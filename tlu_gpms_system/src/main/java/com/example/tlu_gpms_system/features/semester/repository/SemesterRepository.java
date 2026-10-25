@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,9 +19,28 @@ public interface SemesterRepository extends JpaRepository<Semester, Long> {
 
     Optional<Semester> findByPublicId(UUID publicId);
 
+    Optional<Semester> findByName(String name);
+
     boolean existsByName(String name);
 
     boolean existsByNameAndPublicIdNot(String name, UUID publicId);
+
+    Optional<Semester> findFirstByStatus(SemesterStatus status);
+
+    @Query("SELECT s FROM Semester s WHERE :date BETWEEN s.startDate AND s.endDate")
+    Optional<Semester> findSemesterByDate(@Param("date") LocalDate date);
+
+    @Query("""
+        SELECT s FROM Semester s
+        WHERE (:excludePublicId IS NULL OR s.publicId != :excludePublicId)
+          AND s.startDate <= :endDate
+          AND s.endDate >= :startDate
+    """)
+    List<Semester> findOverlappingSemesters(
+            @Param("excludePublicId") UUID excludePublicId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
 
     @Query(value = """
         SELECT s FROM Semester s

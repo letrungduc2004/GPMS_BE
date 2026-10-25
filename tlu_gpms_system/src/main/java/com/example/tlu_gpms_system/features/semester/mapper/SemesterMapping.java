@@ -1,27 +1,16 @@
 package com.example.tlu_gpms_system.features.semester.mapper;
 
 import com.example.tlu_gpms_system.common.enums.SemesterStatus;
-import com.example.tlu_gpms_system.features.semester.dto.request.SemesterRequest;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterResponse;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
-import org.mapstruct.*;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.Named;
 
 import java.util.List;
 
-@Mapper(componentModel = "spring", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+@Mapper(componentModel = "spring")
 public interface SemesterMapping {
-
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "publicId", ignore = true)
-    @Mapping(target = "createdAt", ignore = true)
-    @Mapping(target = "updatedAt", ignore = true)
-    Semester toEntity(SemesterRequest request);
-
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "publicId", ignore = true)
-    @Mapping(target = "createdAt", ignore = true)
-    @Mapping(target = "updatedAt", ignore = true)
-    void toUpdate(@MappingTarget Semester entity, SemesterRequest request);
 
     @Mapping(target = "id", source = "publicId")
     @Mapping(target = "publicId", source = "publicId")

@@ -119,13 +119,13 @@ public enum ErrorCode {
 
 
     // SEMESTER
-    SEMESTER_NAME_EMPTY(4000, "Tên học kỳ không được để trống", HttpStatus.BAD_REQUEST),
     SEMESTER_START_DATE_NULL(4000, "Ngày bắt đầu không được để trống", HttpStatus.BAD_REQUEST),
     SEMESTER_END_DATE_NULL(4000, "Ngày kết thúc không được để trống", HttpStatus.BAD_REQUEST),
     SEMESTER_NOT_FOUND(3004, "Học kỳ không tồn tại", HttpStatus.NOT_FOUND),
     SEMESTER_NAME_EXIST(3005, "Tên học kỳ đã tồn tại trong hệ thống", HttpStatus.CONFLICT),
     INVALID_SEMESTER_DATES(3006, "Ngày bắt đầu phải đứng trước ngày kết thúc", HttpStatus.BAD_REQUEST),
-    SEMESTER_HAS_RELATED_DATA(3007, "Không thể xóa học kỳ vì đã có dữ liệu liên quan (đồ án, đề tài, đợt đăng ký, hoặc hội đồng)", HttpStatus.BAD_REQUEST),
+    SEMESTER_DATE_OVERLAP(3020, "Khoảng thời gian học kỳ bị trùng lặp với học kỳ khác", HttpStatus.CONFLICT),
+    SEMESTER_CONFIG_INVALID(4000, "Cấu hình khung thời gian học kỳ không hợp lệ", HttpStatus.BAD_REQUEST),
 
 
 

@@ -2,6 +2,8 @@ package com.example.tlu_gpms_system.features.semester.controller;
 
 import com.example.tlu_gpms_system.common.dto.APIResponse;
 import com.example.tlu_gpms_system.common.dto.PageResponse;
+import com.example.tlu_gpms_system.features.semester.dto.request.SemesterConfigRequest;
+import com.example.tlu_gpms_system.features.semester.dto.response.SemesterConfigResponse;
 import com.example.tlu_gpms_system.features.semester.dto.request.SemesterRequest;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterResponse;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
 @RestController
+@RequestMapping({"/api/v1/semesters", "/api/v1/semester", "/semester", "/semesters"})
 @RequiredArgsConstructor
 public class SemesterController {
 
@@ -46,7 +49,34 @@ public class SemesterController {
                 .build();
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/current")
+    public APIResponse<SemesterResponse> getCurrent() {
+        return APIResponse.<SemesterResponse>builder()
+                .code(1000)
+                .data(semesterService.getCurrentSemester())
+                .build();
+    }
+
+    @GetMapping("/config")
+    public APIResponse<SemesterConfigResponse> getConfig() {
+        return APIResponse.<SemesterConfigResponse>builder()
+                .code(1000)
+                .data(semesterService.getSemesterConfig())
+                .build();
+    }
+
+    @PutMapping("/config")
+    public APIResponse<SemesterConfigResponse> updateConfig(
+            @RequestBody @Valid SemesterConfigRequest request
+    ) {
+        return APIResponse.<SemesterConfigResponse>builder()
+                .code(1000)
+                .message("Cập nhật khung thời gian học kỳ thành công, các năm học tiếp theo sẽ tự động áp dụng")
+                .data(semesterService.updateSemesterConfig(request))
+                .build();
+    }
+
+    @GetMapping("/{id:[0-9a-fA-F\\-]{36}}")
     public APIResponse<SemesterResponse> getById(@PathVariable("id") UUID id) {
         return APIResponse.<SemesterResponse>builder()
                 .code(1000)
@@ -54,16 +84,7 @@ public class SemesterController {
                 .build();
     }
 
-    @PostMapping
-    public APIResponse<Void> create(@RequestBody @Valid SemesterRequest request) {
-        semesterService.create(request);
-        return APIResponse.<Void>builder()
-                .code(1000)
-                .message("Thêm mới học kỳ thành công")
-                .build();
-    }
-
-    @PutMapping("/{id}")
+    @PutMapping("/{id:[0-9a-fA-F\\-]{36}}")
     public APIResponse<Void> update(
             @PathVariable("id") UUID id,
             @RequestBody @Valid SemesterRequest request
@@ -71,16 +92,16 @@ public class SemesterController {
         semesterService.update(id, request);
         return APIResponse.<Void>builder()
                 .code(1000)
-                .message("Cập nhật học kỳ thành công")
+                .message("Cập nhật thời gian học kỳ thành công")
                 .build();
     }
 
-    @DeleteMapping("/{id}")
-    public APIResponse<Void> delete(@PathVariable("id") UUID id) {
-        semesterService.delete(id);
+    @PostMapping("/sync")
+    public APIResponse<Void> sync() {
+        semesterService.autoSyncSemesters();
         return APIResponse.<Void>builder()
                 .code(1000)
-                .message("Xóa học kỳ thành công")
+                .message("Đồng bộ học kỳ thành công")
                 .build();
     }
 }

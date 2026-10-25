@@ -68,10 +68,19 @@ public class Semester {
      * Tự động tính toán trạng thái dựa trên ngày hiện tại so với startDate và endDate
      */
     public SemesterStatus calculateStatus() {
-        LocalDate now = LocalDate.now();
-        if (startDate != null && now.isBefore(startDate)) {
+        return calculateStatus(LocalDate.now());
+    }
+
+    /**
+     * Tự động tính toán trạng thái dựa trên ngày cụ thể so với startDate và endDate
+     */
+    public SemesterStatus calculateStatus(LocalDate date) {
+        if (date == null) {
+            date = LocalDate.now();
+        }
+        if (startDate != null && date.isBefore(startDate)) {
             return SemesterStatus.UPCOMING;
-        } else if (endDate != null && now.isAfter(endDate)) {
+        } else if (endDate != null && date.isAfter(endDate)) {
             return SemesterStatus.COMPLETED;
         } else {
             return SemesterStatus.ONGOING;

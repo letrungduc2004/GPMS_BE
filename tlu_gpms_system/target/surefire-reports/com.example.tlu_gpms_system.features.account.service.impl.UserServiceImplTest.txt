@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest
+-------------------------------------------------------------------------------
+Tests run: 136, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.56 s -- in com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest
