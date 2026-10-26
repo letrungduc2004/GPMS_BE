@@ -12,8 +12,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 // Chỉ được gọi nội bộ từ Service của feature khác, nên không đặt @PreAuthorize:
 // method public của Service gọi tới đã kiểm tra quyền
@@ -38,6 +42,26 @@ public class AccountQueryServiceImpl implements AccountQueryService {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<Teacher> findTeacherById(Long teacherId) {
+        if (teacherId == null) {
+            return Optional.empty();
+        }
+        return teacherRepository.findById(teacherId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, Teacher> findTeachersByAccountIds(Collection<Long> accountIds) {
+        if (accountIds == null || accountIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return teacherRepository.findAllByAccountIdIn(accountIds).stream()
+                .filter(t -> t.getAccount() != null)
+                .collect(Collectors.toMap(t -> t.getAccount().getId(), t -> t, (t1, t2) -> t1));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean existsActiveStudentOrTeacherInFaculty(Faculty faculty) {
         return studentRepository.countActiveStudentsByFaculty(faculty) > 0
                 || teacherRepository.countActiveTeachersByFaculty(faculty) > 0;
@@ -48,6 +72,12 @@ public class AccountQueryServiceImpl implements AccountQueryService {
     public boolean existsStudentOrTeacherInFaculty(Faculty faculty) {
         return studentRepository.countByMajorFaculty(faculty) > 0
                 || teacherRepository.countByMajorFaculty(faculty) > 0;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Teacher> findActiveInternalTeachers() {
+        return teacherRepository.findActiveInternalTeachers();
     }
 
     @Override

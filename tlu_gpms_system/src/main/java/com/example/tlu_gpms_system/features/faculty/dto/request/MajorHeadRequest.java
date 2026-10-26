@@ -12,6 +12,8 @@ import lombok.experimental.FieldDefaults;
 public class MajorHeadRequest {
 
     // id tài khoản giáo viên trong trường thuộc ngành được gán
-    @NotNull(message = "MAJOR_HEAD_ACCOUNT_NULL")
     Long accountId;
+
+    // id hồ sơ giáo viên (bảng teacher); FE có thể truyền teacherId hoặc accountId
+    Long teacherId;
 }

@@ -16,6 +16,15 @@ public interface AccountQueryService {
     // Hồ sơ giáo viên (kèm account và major) của tài khoản; dùng khi gán Trưởng ngành
     Optional<Teacher> findTeacherByAccountId(Long accountId);
 
+    // Hồ sơ giáo viên theo ID
+    Optional<Teacher> findTeacherById(Long teacherId);
+
+    // Lấy map hồ sơ giáo viên theo danh sách accountId (key là accountId) để tránh N+1 query
+    java.util.Map<Long, Teacher> findTeachersByAccountIds(java.util.Collection<Long> accountIds);
+
+    // Danh sách giáo viên trong trường đang hoạt động (ứng viên Trưởng ngành / Trưởng bộ môn)
+    java.util.List<Teacher> findActiveInternalTeachers();
+
     // Khoa còn sinh viên hoặc giáo viên đang hoạt động
     boolean existsActiveStudentOrTeacherInFaculty(Faculty faculty);
 

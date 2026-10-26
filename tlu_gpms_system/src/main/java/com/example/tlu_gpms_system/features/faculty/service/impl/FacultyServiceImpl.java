@@ -4,12 +4,15 @@ import com.example.tlu_gpms_system.common.dto.PageResponse;
 import com.example.tlu_gpms_system.common.enums.ActiveStatus;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
+import com.example.tlu_gpms_system.features.account.entity.Account;
+import com.example.tlu_gpms_system.features.account.entity.Teacher;
 import com.example.tlu_gpms_system.features.account.service.AccountQueryService;
 import com.example.tlu_gpms_system.features.faculty.dto.request.FacultyCreationRequest;
 import com.example.tlu_gpms_system.features.faculty.dto.request.FacultyUpdateRequest;
 import com.example.tlu_gpms_system.features.faculty.dto.request.MajorCreationRequest;
 import com.example.tlu_gpms_system.features.faculty.dto.response.FacultyDetailResponse;
 import com.example.tlu_gpms_system.features.faculty.dto.response.FacultyResponse;
+import com.example.tlu_gpms_system.features.faculty.dto.response.HeadCandidateResponse;
 import com.example.tlu_gpms_system.features.faculty.dto.response.MajorResponse;
 import com.example.tlu_gpms_system.features.faculty.entity.Faculty;
 import com.example.tlu_gpms_system.features.faculty.entity.Major;
@@ -18,6 +21,7 @@ import com.example.tlu_gpms_system.features.faculty.mapper.MajorMapping;
 import com.example.tlu_gpms_system.features.faculty.repository.FacultyRepository;
 import com.example.tlu_gpms_system.features.faculty.repository.MajorRepository;
 import com.example.tlu_gpms_system.features.faculty.service.FacultyService;
+import com.example.tlu_gpms_system.features.faculty.service.MajorService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -38,11 +42,13 @@ public class FacultyServiceImpl implements FacultyService {
 
     private final FacultyRepository facultyRepository;
     private final MajorRepository majorRepository;
+    private final MajorService majorService;
     private final AccountQueryService accountQueryService;
     private final FacultyMapping facultyMapping;
     private final MajorMapping majorMapping;
 
     @Override
+    @Transactional(readOnly = true)
     @PreAuthorize("hasRole('ADMIN')")
     public PageResponse<FacultyResponse> getAll(String keyword, String status, Pageable pageable) {
         ActiveStatus statusEnum = null;
@@ -76,10 +82,73 @@ public class FacultyServiceImpl implements FacultyService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<HeadCandidateResponse> getHeadCandidates() {
+        List<Teacher> teachers = accountQueryService.findActiveInternalTeachers();
+        return teachers.stream().map(t -> {
+            Account a = t.getAccount();
+            String fullName = "";
+            String email = "";
+            Long accountId = null;
+            if (a != null) {
+                accountId = a.getId();
+                email = a.getEmail();
+                String firstName = a.getFirstName() != null ? a.getFirstName().trim() : "";
+                String lastName = a.getLastName() != null ? a.getLastName().trim() : "";
+                fullName = (firstName + " " + lastName).trim();
+                if (fullName.isEmpty()) {
+                    fullName = email != null ? email : "";
+                }
+            }
+            return HeadCandidateResponse.builder()
+                    .id(accountId)
+                    .teacherId(t.getId())
+                    .teacherPublicId(t.getPublicId())
+                    .fullName(fullName)
+                    .email(email)
+                    .majorName(t.getMajor() != null ? t.getMajor().getName() : null)
+                    .academicRank(null)
+                    .build();
+        }).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     @PreAuthorize("hasRole('ADMIN')")
     public FacultyDetailResponse getById(String id) {
         Faculty faculty = findFacultyByIdOrPublicId(id);
-        return facultyMapping.toDetailResponse(faculty);
+        FacultyDetailResponse response = facultyMapping.toDetailResponse(faculty);
+
+        List<Major> majors = majorRepository.findAllByFacultyOrderByNameAsc(faculty);
+        if (majors.isEmpty()) {
+            response.setMajors(Collections.emptyList());
+            return response;
+        }
+
+        List<Long> headAccountIds = majors.stream()
+                .map(Major::getHead)
+                .filter(Objects::nonNull)
+                .map(Account::getId)
+                .distinct()
+                .toList();
+
+        Map<Long, Teacher> teacherByAccountId = accountQueryService.findTeachersByAccountIds(headAccountIds);
+
+        List<MajorResponse> majorResponses = majors.stream().map(major -> {
+            MajorResponse res = majorMapping.toResponse(major);
+            if (major.getHead() != null) {
+                Teacher teacher = teacherByAccountId.get(major.getHead().getId());
+                if (teacher != null) {
+                    res.setHeadTeacherId(teacher.getId());
+                    res.setHeadTeacherPublicId(teacher.getPublicId());
+                }
+            }
+            return res;
+        }).toList();
+
+        response.setMajors(majorResponses);
+        return response;
     }
 
     @Override
@@ -160,6 +229,7 @@ public class FacultyServiceImpl implements FacultyService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     @PreAuthorize("hasRole('ADMIN')")
     public PageResponse<MajorResponse> getMajorsByFaculty(String id, String keyword, String status, Pageable pageable) {
         Faculty faculty = findFacultyByIdOrPublicId(id);
@@ -170,7 +240,33 @@ public class FacultyServiceImpl implements FacultyService {
         }
 
         Page<Major> page = majorRepository.findMajorsByFacultyWithFilter(faculty, keyword, statusEnum, pageable);
-        return PageResponse.from(page.map(majorMapping::toResponse));
+        List<Major> majors = page.getContent();
+        if (majors.isEmpty()) {
+            return PageResponse.from(new PageImpl<>(Collections.emptyList(), pageable, page.getTotalElements()));
+        }
+
+        List<Long> headAccountIds = majors.stream()
+                .map(Major::getHead)
+                .filter(Objects::nonNull)
+                .map(Account::getId)
+                .distinct()
+                .toList();
+
+        Map<Long, Teacher> teacherByAccountId = accountQueryService.findTeachersByAccountIds(headAccountIds);
+
+        List<MajorResponse> responses = majors.stream().map(major -> {
+            MajorResponse res = majorMapping.toResponse(major);
+            if (major.getHead() != null) {
+                Teacher teacher = teacherByAccountId.get(major.getHead().getId());
+                if (teacher != null) {
+                    res.setHeadTeacherId(teacher.getId());
+                    res.setHeadTeacherPublicId(teacher.getPublicId());
+                }
+            }
+            return res;
+        }).toList();
+
+        return PageResponse.from(new PageImpl<>(responses, pageable, page.getTotalElements()));
     }
 
     @Override
@@ -185,14 +281,44 @@ public class FacultyServiceImpl implements FacultyService {
             throw new AppException(ErrorCode.MAJOR_NAME_EXIST_IN_FACULTY);
         }
 
+        if (request.getCode() != null && !request.getCode().isBlank()) {
+            String trimmedCode = request.getCode().trim();
+            if (majorRepository.existsByCode(trimmedCode)) {
+                throw new AppException(ErrorCode.MAJOR_CODE_EXIST);
+            }
+        }
+
         Major major = majorMapping.toEntity(request);
         major.setName(trimmedName);
+        if (request.getCode() != null && !request.getCode().isBlank()) {
+            major.setCode(request.getCode().trim());
+        }
         major.setFaculty(faculty);
         if (major.getStatus() == null) {
             major.setStatus(ActiveStatus.ACTIVE);
         }
 
-        majorRepository.save(major);
+        major = majorRepository.save(major);
+
+        Long targetAccountId = resolveAccountId(request.getHeadAccountId(), request.getHeadTeacherId());
+        if (targetAccountId != null) {
+            majorService.assignHeadToMajor(major, targetAccountId);
+        }
+    }
+
+    private Long resolveAccountId(Long headAccountId, Long headTeacherId) {
+        if (headAccountId != null) {
+            return headAccountId;
+        }
+        if (headTeacherId != null) {
+            Teacher teacher = accountQueryService.findTeacherById(headTeacherId)
+                    .orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
+            if (teacher.getAccount() == null) {
+                throw new AppException(ErrorCode.HEAD_OF_MAJOR_NOT_FOUND);
+            }
+            return teacher.getAccount().getId();
+        }
+        return null;
     }
 
     /**

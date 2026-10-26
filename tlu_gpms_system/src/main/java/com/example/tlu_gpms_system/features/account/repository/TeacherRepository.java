@@ -102,4 +102,9 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
 
         @Query("SELECT COUNT(t) FROM Teacher t JOIN t.account a WHERE t.major = :major AND a.status = true")
         long countActiveTeachersByMajor(@Param("major") Major major);
+
+    @Query("SELECT t FROM Teacher t JOIN FETCH t.account a LEFT JOIN FETCH t.major m " +
+           "WHERE a.status = true AND t.organization = '" + TeacherOrganization.TLU_NAME + "' " +
+           "ORDER BY a.firstName, a.lastName")
+    List<Teacher> findActiveInternalTeachers();
 }

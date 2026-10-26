@@ -4,6 +4,8 @@ import com.example.tlu_gpms_system.common.enums.ActiveStatus;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Data
@@ -19,4 +21,7 @@ public class FacultyDetailResponse {
     String description;
     String status;
     ActiveStatus statusCode;
+
+    @Builder.Default
+    List<MajorResponse> majors = new ArrayList<>();
 }

@@ -36,6 +36,7 @@ public class MajorServiceImpl implements MajorService {
     private final MajorMapping majorMapping;
 
     @Override
+    @Transactional(readOnly = true)
     @PreAuthorize("hasAuthority('VIEW_MAJOR')")
     public List<MajorResponse> getAllMajors() {
         return majorRepository.findAllMajors();
@@ -43,15 +44,25 @@ public class MajorServiceImpl implements MajorService {
 
     // Chỉ gọi nội bộ từ Service của feature khác (đã kiểm tra quyền ở đó), nên không đặt @PreAuthorize
     @Override
+    @Transactional(readOnly = true)
     public List<Major> getAllMajorEntities() {
         return majorRepository.findAll();
     }
 
     @Override
+    @Transactional(readOnly = true)
     @PreAuthorize("hasAuthority('VIEW_MAJOR')")
     public MajorResponse getById(String id) {
         Major major = findMajorByIdOrPublicId(id);
-        return majorMapping.toResponse(major);
+        MajorResponse response = majorMapping.toResponse(major);
+        if (major.getHead() != null) {
+            accountQueryService.findTeacherByAccountId(major.getHead().getId())
+                    .ifPresent(teacher -> {
+                        response.setHeadTeacherId(teacher.getId());
+                        response.setHeadTeacherPublicId(teacher.getPublicId());
+                    });
+        }
+        return response;
     }
 
     @Override
@@ -67,6 +78,14 @@ public class MajorServiceImpl implements MajorService {
             throw new AppException(ErrorCode.MAJOR_NAME_EXIST_IN_FACULTY);
         }
 
+        if (request.getCode() != null && !request.getCode().isBlank()) {
+            String trimmedCode = request.getCode().trim();
+            if (majorRepository.existsByCodeAndIdNot(trimmedCode, major.getId())) {
+                throw new AppException(ErrorCode.MAJOR_CODE_EXIST);
+            }
+            major.setCode(trimmedCode);
+        }
+
         majorMapping.toUpdate(major, request);
         major.setName(trimmedName);
         if (request.getStatus() != null) {
@@ -74,6 +93,11 @@ public class MajorServiceImpl implements MajorService {
         }
 
         majorRepository.save(major);
+
+        Long targetAccountId = resolveAccountId(request.getHeadAccountId(), request.getHeadTeacherId());
+        if (targetAccountId != null) {
+            assignHeadToMajor(major, targetAccountId);
+        }
     }
 
     @Override
@@ -101,14 +125,26 @@ public class MajorServiceImpl implements MajorService {
     @PreAuthorize("hasAuthority('ASSIGN_HEAD_OF_MAJOR')")
     public void assignHead(String id, MajorHeadRequest request) {
         Major major = findMajorByIdOrPublicId(id);
-        Long accountId = request.getAccountId();
+        Long targetAccountId = resolveAccountId(request.getAccountId(), request.getTeacherId());
+        if (targetAccountId == null) {
+            throw new AppException(ErrorCode.MAJOR_HEAD_ACCOUNT_NULL);
+        }
+        assignHeadToMajor(major, targetAccountId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void assignHeadToMajor(Major major, Long accountId) {
+        if (accountId == null) {
+            return;
+        }
 
         Account oldHead = major.getHead();
         if (oldHead != null && oldHead.getId().equals(accountId)) {
             return;
         }
 
-        // Ràng buộc: Trưởng ngành là giáo viên trong trường, thuộc chính ngành này và tài khoản đang hoạt động
+        // Ràng buộc: Trưởng ngành là giáo viên trong trường, tài khoản đang hoạt động
         if (accountQueryService.findAccountById(accountId).isEmpty()) {
             throw new AppException(ErrorCode.HEAD_OF_MAJOR_NOT_FOUND);
         }
@@ -117,8 +153,7 @@ public class MajorServiceImpl implements MajorService {
         Account account = teacher.getAccount();
         boolean eligible = Boolean.TRUE.equals(account.getStatus())
                 && TeacherOrganization.TLU_NAME.equals(teacher.getOrganization())
-                && teacher.getMajor() != null
-                && teacher.getMajor().getId().equals(major.getId());
+                && (teacher.getMajor() == null || teacher.getMajor().getId().equals(major.getId()));
         if (!eligible) {
             throw new AppException(ErrorCode.ACCOUNT_NOT_ELIGIBLE_HEAD_OF_MAJOR);
         }
@@ -126,6 +161,11 @@ public class MajorServiceImpl implements MajorService {
         // Ràng buộc: Mỗi tài khoản làm trưởng tối đa 1 ngành
         if (majorRepository.existsByHeadIdAndIdNot(accountId, major.getId())) {
             throw new AppException(ErrorCode.ACCOUNT_ALREADY_HEAD_OF_OTHER_MAJOR);
+        }
+
+        // Nếu giáo viên chưa có ngành, gán ngành cho giáo viên
+        if (teacher.getMajor() == null) {
+            accountRoleService.updateTeacherMajor(accountId, major);
         }
 
         if (oldHead != null) {
@@ -137,10 +177,24 @@ public class MajorServiceImpl implements MajorService {
         try {
             majorRepository.saveAndFlush(major);
         } catch (DataIntegrityViolationException e) {
-            // Hai request gán cùng một người cho 2 ngành cùng lúc: unique head_account_id chặn request sau
             log.warn("Trùng head_account_id khi gán Trưởng ngành: {}", e.getMessage());
             throw new AppException(ErrorCode.ACCOUNT_ALREADY_HEAD_OF_OTHER_MAJOR);
         }
+    }
+
+    private Long resolveAccountId(Long headAccountId, Long headTeacherId) {
+        if (headAccountId != null) {
+            return headAccountId;
+        }
+        if (headTeacherId != null) {
+            Teacher teacher = accountQueryService.findTeacherById(headTeacherId)
+                    .orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
+            if (teacher.getAccount() == null) {
+                throw new AppException(ErrorCode.HEAD_OF_MAJOR_NOT_FOUND);
+            }
+            return teacher.getAccount().getId();
+        }
+        return null;
     }
 
     /**

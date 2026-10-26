@@ -35,6 +35,7 @@ public interface FacultyMapping {
     @Mapping(target = "publicId", source = "publicId")
     @Mapping(target = "status", source = "faculty", qualifiedByName = "mapFacultyStatusDescription")
     @Mapping(target = "statusCode", source = "status")
+    @Mapping(target = "majors", ignore = true)
     FacultyDetailResponse toDetailResponse(Faculty faculty);
 
     @Named("mapFacultyStatusDescription")

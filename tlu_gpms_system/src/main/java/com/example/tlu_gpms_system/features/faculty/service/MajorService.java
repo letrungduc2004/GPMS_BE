@@ -22,4 +22,7 @@ public interface MajorService {
 
     // Gán Trưởng ngành; người cũ (nếu có) bị gỡ role HEAD_OF_MAJOR
     void assignHead(String id, MajorHeadRequest request);
+
+    // Gán Trưởng ngành trực tiếp cho thực thể Major (dùng nội bộ khi tạo/sửa ngành)
+    void assignHeadToMajor(Major major, Long accountId);
 }

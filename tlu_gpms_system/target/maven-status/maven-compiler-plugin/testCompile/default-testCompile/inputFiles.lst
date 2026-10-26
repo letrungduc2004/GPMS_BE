@@ -1,5 +1,7 @@
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\test\java\com\example\tlu_gpms_system\AuthenticationFlowTest.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\test\java\com\example\tlu_gpms_system\features\account\service\impl\UserServiceImplTest.java
+C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\test\java\com\example\tlu_gpms_system\features\faculty\service\impl\FacultyServiceImplTest.java
+C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\test\java\com\example\tlu_gpms_system\features\faculty\service\impl\MajorServiceImplTest.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\test\java\com\example\tlu_gpms_system\features\faculty\service\scope\MajorScopeResolverTest.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\test\java\com\example\tlu_gpms_system\features\semester\service\impl\SemesterServiceImplTest.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\test\java\com\example\tlu_gpms_system\testreport\ReportXlsx.java

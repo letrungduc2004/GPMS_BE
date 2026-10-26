@@ -106,6 +106,7 @@ C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\faculty\dto\request\MajorUpdateRequest.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\faculty\dto\response\FacultyDetailResponse.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\faculty\dto\response\FacultyResponse.java
+C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\faculty\dto\response\HeadCandidateResponse.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\faculty\dto\response\MajorResponse.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\faculty\entity\Faculty.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\faculty\entity\Major.java

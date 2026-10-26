@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 
 @Generated(
     value = "org.mapstruct.ap.MappingProcessor",
-    date = "2026-10-25T21:40:21+0700",
+    date = "2026-10-26T17:29:55+0700",
     comments = "version: 1.6.3, compiler: javac, environment: Java 17.0.12 (Oracle Corporation)"
 )
 @Component
@@ -24,6 +24,7 @@ public class MajorMappingImpl implements MajorMapping {
 
         Major.MajorBuilder major = Major.builder();
 
+        major.code( request.getCode() );
         major.name( request.getName() );
         major.description( request.getDescription() );
         major.status( request.getStatus() );
@@ -37,6 +38,9 @@ public class MajorMappingImpl implements MajorMapping {
             return;
         }
 
+        if ( request.getCode() != null ) {
+            entity.setCode( request.getCode() );
+        }
         if ( request.getName() != null ) {
             entity.setName( request.getName() );
         }

@@ -21,6 +21,8 @@ public class MajorResponse {
     ActiveStatus statusCode;
     Long headAccountId; // null khi ngành chưa có trưởng
     String headFullName;
+    Long headTeacherId; // id giáo viên làm trưởng bộ môn
+    UUID headTeacherPublicId; // publicId giáo viên làm trưởng bộ môn
 
     // Dùng cho DTO Projection dropdown "Ngành" (MajorRepository.findAllMajors)
     public MajorResponse(UUID publicId, String code, String name) {

@@ -31,6 +31,8 @@ public interface MajorMapping {
     @Mapping(target = "statusCode", source = "status")
     @Mapping(target = "headAccountId", source = "head.id")
     @Mapping(target = "headFullName", source = "head", qualifiedByName = "mapHeadFullName")
+    @Mapping(target = "headTeacherId", ignore = true)
+    @Mapping(target = "headTeacherPublicId", ignore = true)
     MajorResponse toResponse(Major major);
 
     @Named("mapMajorStatusDescription")

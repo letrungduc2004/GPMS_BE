@@ -24,9 +24,17 @@ public interface MajorRepository extends JpaRepository<Major, Long> {
 
     Optional<Major> findByPublicId(UUID publicId);
 
+    boolean existsByCode(String code);
+
+    boolean existsByCodeAndIdNot(String code, Long id);
+
     boolean existsByNameAndFaculty(String name, Faculty faculty);
 
     boolean existsByNameAndFacultyAndIdNot(String name, Faculty faculty, Long id);
+
+    List<Major> findAllByFacultyOrderByNameAsc(Faculty faculty);
+
+    List<Major> findAllByFaculty(Faculty faculty);
 
     // Tài khoản đã là Trưởng ngành của ngành khác chưa (mỗi người làm trưởng tối đa 1 ngành)
     boolean existsByHeadIdAndIdNot(Long headId, Long id);

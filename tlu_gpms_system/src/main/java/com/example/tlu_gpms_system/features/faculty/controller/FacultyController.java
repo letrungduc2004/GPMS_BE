@@ -7,6 +7,7 @@ import com.example.tlu_gpms_system.features.faculty.dto.request.FacultyUpdateReq
 import com.example.tlu_gpms_system.features.faculty.dto.request.MajorCreationRequest;
 import com.example.tlu_gpms_system.features.faculty.dto.response.FacultyDetailResponse;
 import com.example.tlu_gpms_system.features.faculty.dto.response.FacultyResponse;
+import com.example.tlu_gpms_system.features.faculty.dto.response.HeadCandidateResponse;
 import com.example.tlu_gpms_system.features.faculty.dto.response.MajorResponse;
 import com.example.tlu_gpms_system.features.faculty.service.FacultyService;
 import jakarta.validation.Valid;
@@ -16,6 +17,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
@@ -45,6 +48,14 @@ public class FacultyController {
         return APIResponse.<PageResponse<FacultyResponse>>builder()
                 .code(1000)
                 .data(facultyService.getAll(keyword, status, pageable))
+                .build();
+    }
+
+    @GetMapping({"/api/v1/faculties/head-candidates", "/api/v1/faculty/head-candidates", "/faculties/head-candidates", "/faculty/head-candidates"})
+    public APIResponse<List<HeadCandidateResponse>> getHeadCandidates() {
+        return APIResponse.<List<HeadCandidateResponse>>builder()
+                .code(1000)
+                .data(facultyService.getHeadCandidates())
                 .build();
     }
 

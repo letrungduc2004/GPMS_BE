@@ -150,6 +150,7 @@ public enum ErrorCode {
     ACCOUNT_ALREADY_HEAD_OF_OTHER_MAJOR(3017, "Tài khoản này đang là Trưởng ngành của ngành khác", HttpStatus.CONFLICT),
     MAJOR_NOT_IN_SCOPE(3018, "Bạn không có quyền thao tác trên ngành này", HttpStatus.FORBIDDEN),
     TEACHER_MANAGED_BY_OTHER_MAJOR(3019, "Giáo viên thuộc ngành khác, bạn không có quyền cập nhật", HttpStatus.FORBIDDEN),
+    MAJOR_CODE_EXIST(3021, "Mã ngành đã tồn tại trong hệ thống", HttpStatus.CONFLICT),
 
     ;
     private int code;
