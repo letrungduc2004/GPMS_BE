@@ -18,6 +18,12 @@ public class SemesterRequest {
     // Tên học kỳ (tùy chọn khi chỉnh sửa thời gian học kỳ)
     String name;
 
+    // Năm học (ví dụ: "2024-2025")
+    String academicYear;
+
+    // Học kỳ (ví dụ: "Học kỳ 1", "Học kỳ 2")
+    String term;
+
     @NotNull(message = "SEMESTER_START_DATE_NULL")
     @JsonFormat(pattern = "yyyy-MM-dd")
     LocalDate startDate;

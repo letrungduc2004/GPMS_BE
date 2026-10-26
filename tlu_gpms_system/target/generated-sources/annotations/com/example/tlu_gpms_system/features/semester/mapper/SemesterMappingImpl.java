@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 @Generated(
     value = "org.mapstruct.ap.MappingProcessor",
-    date = "2026-10-26T17:29:55+0700",
+    date = "2026-10-26T22:44:44+0700",
     comments = "version: 1.6.3, compiler: javac, environment: Java 17.0.12 (Oracle Corporation)"
 )
 @Component
@@ -28,6 +28,8 @@ public class SemesterMappingImpl implements SemesterMapping {
         semesterResponse.statusCode( mapStatusCode( semester ) );
         semesterResponse.status( mapStatusDescription( semester ) );
         semesterResponse.name( semester.getName() );
+        semesterResponse.academicYear( semester.getAcademicYear() );
+        semesterResponse.term( semester.getTerm() );
         semesterResponse.startDate( semester.getStartDate() );
         semesterResponse.endDate( semester.getEndDate() );
 

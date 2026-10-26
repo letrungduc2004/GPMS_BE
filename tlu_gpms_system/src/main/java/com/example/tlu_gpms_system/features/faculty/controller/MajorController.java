@@ -18,7 +18,7 @@ public class MajorController {
 
     private final MajorService majorService;
 
-    @GetMapping({"/api/v1/majors", "/api/v1/major", "/majors", "/major"})
+    @GetMapping("/major")
     public APIResponse<List<MajorResponse>> getAllMajors() {
         return APIResponse.<List<MajorResponse>>builder()
                 .code(1000)
@@ -26,7 +26,7 @@ public class MajorController {
                 .build();
     }
 
-    @GetMapping({"/api/v1/majors/{majorId}", "/api/v1/major/{majorId}", "/majors/{majorId}", "/major/{majorId}"})
+    @GetMapping("/major/{majorId}")
     public APIResponse<MajorResponse> getById(@PathVariable("majorId") String majorId) {
         return APIResponse.<MajorResponse>builder()
                 .code(1000)
@@ -34,7 +34,7 @@ public class MajorController {
                 .build();
     }
 
-    @PutMapping({"/api/v1/majors/{majorId}", "/api/v1/major/{majorId}", "/majors/{majorId}", "/major/{majorId}"})
+    @PutMapping("/major/{majorId}")
     public APIResponse<Void> update(
             @PathVariable("majorId") String majorId,
             @RequestBody @Valid MajorUpdateRequest request
@@ -46,7 +46,7 @@ public class MajorController {
                 .build();
     }
 
-    @PutMapping({"/api/v1/majors/{majorId}/head", "/api/v1/major/{majorId}/head", "/majors/{majorId}/head", "/major/{majorId}/head"})
+    @PutMapping("/major/{majorId}/head")
     public APIResponse<Void> assignHead(
             @PathVariable("majorId") String majorId,
             @RequestBody @Valid MajorHeadRequest request
@@ -58,7 +58,7 @@ public class MajorController {
                 .build();
     }
 
-    @DeleteMapping({"/api/v1/majors/{majorId}", "/api/v1/major/{majorId}", "/majors/{majorId}", "/major/{majorId}"})
+    @DeleteMapping("/major/{majorId}")
     public APIResponse<Void> delete(@PathVariable("majorId") String majorId) {
         majorService.delete(majorId);
         return APIResponse.<Void>builder()

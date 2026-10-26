@@ -129,7 +129,6 @@ com\example\tlu_gpms_system\features\account\service\RoleService.class
 com\example\tlu_gpms_system\features\faculty\dto\response\MajorResponse$MajorResponseBuilder.class
 com\example\tlu_gpms_system\features\notification\controller\NotificationController.class
 com\example\tlu_gpms_system\features\account\dto\response\IntrospectResponse$IntrospectResponseBuilder.class
-com\example\tlu_gpms_system\features\semester\schedule\SemesterSchedule.class
 com\example\tlu_gpms_system\features\account\dto\request\StudentCreationRequest.class
 com\example\tlu_gpms_system\features\faculty\mapper\MajorMapping.class
 com\example\tlu_gpms_system\configuration\security\CustomPasswordEncoder.class

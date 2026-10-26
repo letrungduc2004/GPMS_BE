@@ -21,10 +21,17 @@ public class Teacher {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     Long id;
 
-    // publicId dùng để truy xuất thông tin
     @Builder.Default
     @Column(name = "public_id", nullable = false, unique = true, updatable = false)
     private UUID publicId = UuidCreator.getTimeOrderedEpoch();
+
+    // Mã giảng viên (Mã GV)
+    @Column(name = "teacher_code", unique = true)
+    String teacherCode;
+
+    // Học hàm, học vị (ví dụ: TS., ThS., PGS.TS., GS.TS.)
+    @Column(name = "academic_title")
+    String academicTitle;
 
     @Column(name = "organization", nullable = false)
     String organization; // Đơn vị công tác: tên trường (trong trường luôn là "Trường Đại học Thủy lợi")

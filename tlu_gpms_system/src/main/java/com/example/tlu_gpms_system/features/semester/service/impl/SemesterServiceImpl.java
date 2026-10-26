@@ -113,6 +113,13 @@ public class SemesterServiceImpl implements SemesterService {
             entity.setName(trimmedName);
         }
 
+        if (request.getAcademicYear() != null && !request.getAcademicYear().trim().isEmpty()) {
+            entity.setAcademicYear(request.getAcademicYear().trim());
+        }
+        if (request.getTerm() != null && !request.getTerm().trim().isEmpty()) {
+            entity.setTerm(request.getTerm().trim());
+        }
+
         entity.setStartDate(request.getStartDate());
         entity.setEndDate(request.getEndDate());
 
@@ -266,6 +273,8 @@ public class SemesterServiceImpl implements SemesterService {
         if (currentOpt.isEmpty()) {
             Semester currentSemester = Semester.builder()
                     .name(currentName)
+                    .academicYear(String.format("%d-%d", academicStartYear, academicStartYear + 1))
+                    .term(String.format("Học kỳ %d", semesterNum))
                     .startDate(defaultStart)
                     .endDate(defaultEnd)
                     .status(today.isBefore(defaultStart) ? SemesterStatus.UPCOMING : SemesterStatus.ONGOING)
@@ -282,6 +291,8 @@ public class SemesterServiceImpl implements SemesterService {
             if (overlaps.isEmpty()) {
                 Semester nextSemester = Semester.builder()
                         .name(nextName)
+                        .academicYear(String.format("%d-%d", nextAcademicStartYear, nextAcademicStartYear + 1))
+                        .term(String.format("Học kỳ %d", nextSemesterNum))
                         .startDate(nextDefaultStart)
                         .endDate(nextDefaultEnd)
                         .status(SemesterStatus.UPCOMING)

@@ -1,0 +1,119 @@
+package com.example.tlu_gpms_system.features.outline.entity;
+
+import com.example.tlu_gpms_system.features.account.entity.Student;
+import com.example.tlu_gpms_system.features.account.entity.Teacher;
+import com.example.tlu_gpms_system.features.registration.entity.AdvisorRegistration;
+import com.example.tlu_gpms_system.features.semester.entity.Semester;
+import com.github.f4b6a3.uuid.UuidCreator;
+import jakarta.persistence.*;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+/**
+ * Entity Đề tài tốt nghiệp chính thức (ThesisTopic).
+ * Thuộc feature "outline" (phục vụ liên kết giai đoạn đăng ký đề tài, duyệt đề tài và nộp đề cương sau này).
+ * Được tạo / ghi nhận sau khi đơn đăng ký GVHD của sinh viên được duyệt (APPROVED),
+ * hoặc do Trưởng bộ môn / Giảng viên phân công trực tiếp.
+ */
+@Table(
+    name = "thesis_topic",
+    indexes = {
+        @Index(name = "idx_topic_student", columnList = "student_id"),
+        @Index(name = "idx_topic_lecturer", columnList = "lecturer_id"),
+        @Index(name = "idx_topic_semester", columnList = "semester_id")
+    }
+)
+@Entity
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@FieldDefaults(level = AccessLevel.PRIVATE)
+public class ThesisTopic {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    Long id;
+
+    // publicId dùng để truy xuất thông tin từ bên ngoài qua API
+    @Builder.Default
+    @Column(name = "public_id", nullable = false, unique = true, updatable = false)
+    UUID publicId = UuidCreator.getTimeOrderedEpoch();
+
+    // Mã đề tài (ví dụ: "DT-2024-001")
+    @Column(name = "topic_code", unique = true)
+    String topicCode;
+
+    // Tên đề tài chính thức bằng tiếng Việt (ví dụ: "Ứng dụng AI phân tích dữ liệu thủy văn")
+    @Column(name = "name", nullable = false, length = 500)
+    String name;
+
+    // Tên đề tài bằng tiếng Anh (nếu có)
+    @Column(name = "english_name", length = 500)
+    String englishName;
+
+    // Mô tả chi tiết nội dung đề tài
+    @Column(name = "description", columnDefinition = "TEXT")
+    String description;
+
+    // Mục tiêu nghiên cứu và phạm vi đề tài
+    @Column(name = "objectives", columnDefinition = "TEXT")
+    String objectives;
+
+    // Sinh viên thực hiện đề tài (1 sinh viên 1 đề tài tốt nghiệp)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "student_id", nullable = false)
+    Student student;
+
+    // Giảng viên hướng dẫn chính (GVHD)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "lecturer_id", nullable = false)
+    Teacher lecturer;
+
+    // Giảng viên đồng hướng dẫn / hướng dẫn phụ (nếu có, do TBM phân công theo BR-04)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "co_lecturer_id")
+    Teacher coLecturer;
+
+    // Học kỳ thực hiện đồ án
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "semester_id", nullable = false)
+    Semester semester;
+
+    // Liên kết tùy chọn tới đơn đăng ký GVHD ban đầu đã được duyệt
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "advisor_registration_id", unique = true)
+    AdvisorRegistration advisorRegistration;
+
+    // Trạng thái đề tài: OFFICIAL, IN_PROGRESS, COMPLETED, CANCELLED
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    @Builder.Default
+    TopicStatus status = TopicStatus.OFFICIAL;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    LocalDateTime createdAt;
+
+    @Column(name = "updated_at")
+    LocalDateTime updatedAt;
+
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+        if (this.publicId == null) {
+            this.publicId = UuidCreator.getTimeOrderedEpoch();
+        }
+        if (this.status == null) {
+            this.status = TopicStatus.OFFICIAL;
+        }
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
+}

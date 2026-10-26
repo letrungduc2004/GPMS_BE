@@ -32,6 +32,14 @@ public class Semester {
     @Column(name = "name", nullable = false, unique = true)
     String name;
 
+    // Năm học (ví dụ: "2024-2025")
+    @Column(name = "academic_year")
+    String academicYear;
+
+    // Học kỳ (ví dụ: "Học kỳ 1", "Học kỳ 2")
+    @Column(name = "term")
+    String term;
+
     @Column(name = "start_date", nullable = false)
     LocalDate startDate;
 
@@ -53,6 +61,9 @@ public class Semester {
         this.createdAt = LocalDateTime.now();
         if (this.publicId == null) {
             this.publicId = UuidCreator.getTimeOrderedEpoch();
+        }
+        if (this.name == null && this.term != null && this.academicYear != null) {
+            this.name = this.term + " năm học " + this.academicYear;
         }
         if (this.status == null) {
             this.status = calculateStatus();

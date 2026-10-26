@@ -1,4 +1,4 @@
-package com.example.tlu_gpms_system.features.semester.schedule;
+package com.example.tlu_gpms_system.configuration.schedule;
 
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import lombok.RequiredArgsConstructor;

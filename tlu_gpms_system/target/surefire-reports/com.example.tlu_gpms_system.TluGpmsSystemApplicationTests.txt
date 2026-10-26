@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: com.example.tlu_gpms_system.TluGpmsSystemApplicationTests
 -------------------------------------------------------------------------------
-Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.366 s -- in com.example.tlu_gpms_system.TluGpmsSystemApplicationTests
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.988 s -- in com.example.tlu_gpms_system.TluGpmsSystemApplicationTests

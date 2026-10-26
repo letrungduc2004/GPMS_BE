@@ -19,6 +19,8 @@ public class SemesterResponse {
     UUID id;
     UUID publicId;
     String name;
+    String academicYear;
+    String term;
 
     @JsonFormat(pattern = "dd-MM-yyyy")
     LocalDate startDate;

@@ -17,13 +17,12 @@ import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
 @RestController
-@RequestMapping({"/api/v1/semesters", "/api/v1/semester", "/semester", "/semesters"})
 @RequiredArgsConstructor
 public class SemesterController {
 
     private final SemesterService semesterService;
 
-    @GetMapping
+    @GetMapping("/semester")
     public APIResponse<PageResponse<SemesterResponse>> getAll(
             @RequestParam(name = "keyword", required = false) String keyword,
             @RequestParam(name = "status", required = false) String status,
@@ -49,7 +48,7 @@ public class SemesterController {
                 .build();
     }
 
-    @GetMapping("/current")
+    @GetMapping("/semester/current")
     public APIResponse<SemesterResponse> getCurrent() {
         return APIResponse.<SemesterResponse>builder()
                 .code(1000)
@@ -57,7 +56,7 @@ public class SemesterController {
                 .build();
     }
 
-    @GetMapping("/config")
+    @GetMapping("/semester/config")
     public APIResponse<SemesterConfigResponse> getConfig() {
         return APIResponse.<SemesterConfigResponse>builder()
                 .code(1000)
@@ -65,7 +64,7 @@ public class SemesterController {
                 .build();
     }
 
-    @PutMapping("/config")
+    @PutMapping("/semester/config")
     public APIResponse<SemesterConfigResponse> updateConfig(
             @RequestBody @Valid SemesterConfigRequest request
     ) {
@@ -76,7 +75,7 @@ public class SemesterController {
                 .build();
     }
 
-    @GetMapping("/{id:[0-9a-fA-F\\-]{36}}")
+    @GetMapping("/semester/{id}")
     public APIResponse<SemesterResponse> getById(@PathVariable("id") UUID id) {
         return APIResponse.<SemesterResponse>builder()
                 .code(1000)
@@ -84,7 +83,7 @@ public class SemesterController {
                 .build();
     }
 
-    @PutMapping("/{id:[0-9a-fA-F\\-]{36}}")
+    @PutMapping("/semester/{id}")
     public APIResponse<Void> update(
             @PathVariable("id") UUID id,
             @RequestBody @Valid SemesterRequest request
@@ -96,7 +95,7 @@ public class SemesterController {
                 .build();
     }
 
-    @PostMapping("/sync")
+    @PostMapping("/semester/sync")
     public APIResponse<Void> sync() {
         semesterService.autoSyncSemesters();
         return APIResponse.<Void>builder()
