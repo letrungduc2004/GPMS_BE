@@ -1,0 +1,28 @@
+package com.example.tlu_gpms_system.features.advisor.repository;
+
+import com.example.tlu_gpms_system.features.advisor.entity.SemesterAdvisor;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Repository
+public interface SemesterAdvisorRepository extends JpaRepository<SemesterAdvisor, Long> {
+
+    Optional<SemesterAdvisor> findByPublicId(UUID publicId);
+
+    Optional<SemesterAdvisor> findBySemesterIdAndTeacherId(Long semesterId, Long teacherId);
+
+    @Query("SELECT sa FROM SemesterAdvisor sa WHERE sa.semester.id = :semesterId AND sa.teacher.id IN :teacherIds")
+    List<SemesterAdvisor> findBySemesterIdAndTeacherIdIn(
+            @Param("semesterId") Long semesterId,
+            @Param("teacherIds") Collection<Long> teacherIds
+    );
+
+    List<SemesterAdvisor> findAllBySemesterId(Long semesterId);
+}

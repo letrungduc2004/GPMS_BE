@@ -41,6 +41,9 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
 
     Optional<Teacher> findByPublicId(UUID publicId);
 
+    @Query("SELECT t FROM Teacher t JOIN FETCH t.account a LEFT JOIN FETCH a.roles LEFT JOIN FETCH t.major m WHERE a.email = :email")
+    Optional<Teacher> findByEmail(@Param("email") String email);
+
     // Dùng khi import: lấy 1 lần toàn bộ hồ sơ giáo viên theo account (tránh N+1)
     @Query("SELECT t FROM Teacher t JOIN FETCH t.account LEFT JOIN FETCH t.major WHERE t.account.id IN :accountIds")
     List<Teacher> findAllByAccountIdIn(@Param("accountIds") Collection<Long> accountIds);

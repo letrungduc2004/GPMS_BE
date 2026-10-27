@@ -1,8 +1,8 @@
 -------------------------------------------------------------------------------
 Test set: com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest
 -------------------------------------------------------------------------------
-Tests run: 136, Failures: 0, Errors: 136, Skipped: 0, Time elapsed: 20.27 s <<< FAILURE! -- in com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC091_updateTeacherAmount_sameAmount_stillSuccess -- Time elapsed: 0.649 s <<< ERROR!
+Tests run: 136, Failures: 0, Errors: 136, Skipped: 0, Time elapsed: 8.575 s <<< FAILURE! -- in com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC091_updateTeacherAmount_sameAmount_stillSuccess -- Time elapsed: 1.169 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -83,7 +83,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC040_importStudents_mergedCells_throwAppException -- Time elapsed: 0.065 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC040_importStudents_mergedCells_throwAppException -- Time elapsed: 0.031 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -164,7 +164,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC077_importTeachers_formulaErrorCell_readAsInvalid -- Time elapsed: 0.069 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC077_importTeachers_formulaErrorCell_readAsInvalid -- Time elapsed: 0.034 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -245,7 +245,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC110_createTeacher_organizationTooLong_throwAppException -- Time elapsed: 0.081 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC110_createTeacher_organizationTooLong_throwAppException -- Time elapsed: 0.029 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -326,7 +326,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC025_createStudent_activeAndSameData_warnNoChange -- Time elapsed: 0.084 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC025_createStudent_activeAndSameData_warnNoChange -- Time elapsed: 0.035 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -407,7 +407,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC014_createStudent_twoFormatErrors_listInvalidFields -- Time elapsed: 0.082 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC014_createStudent_twoFormatErrors_listInvalidFields -- Time elapsed: 0.037 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -488,7 +488,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC099_getTeacherDetail_notFound_throwAppException -- Time elapsed: 0.086 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC099_getTeacherDetail_notFound_throwAppException -- Time elapsed: 0.040 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -569,7 +569,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC118_createStudent_codeEmailAndPhoneDuplicated_throwDuplicated -- Time elapsed: 0.085 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC118_createStudent_codeEmailAndPhoneDuplicated_throwDuplicated -- Time elapsed: 0.040 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -650,7 +650,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC092_updateTeacherAmount_amountNull_throwAppException -- Time elapsed: 0.092 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC092_updateTeacherAmount_amountNull_throwAppException -- Time elapsed: 0.041 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -731,7 +731,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC103_getAllTeachers_sortByNameAndAmount_mappedInOrder -- Time elapsed: 0.104 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC103_getAllTeachers_sortByNameAndAmount_mappedInOrder -- Time elapsed: 0.038 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -812,7 +812,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC123_createStudent_unknownMajorForHead_throwMajorInvalid -- Time elapsed: 0.117 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC123_createStudent_unknownMajorForHead_throwMajorInvalid -- Time elapsed: 0.037 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -893,7 +893,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC111_createTeacher_externalOrganizationWithPunctuation_createTeacher -- Time elapsed: 0.103 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC111_createTeacher_externalOrganizationWithPunctuation_createTeacher -- Time elapsed: 0.041 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -974,7 +974,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC115_getAllTeachers_unknownOrganizationType_throwAppException -- Time elapsed: 0.213 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC115_getAllTeachers_unknownOrganizationType_throwAppException -- Time elapsed: 0.037 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -1055,7 +1055,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC037_importStudents_activeSameAndChanged_behaveLikeManual -- Time elapsed: 0.087 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC037_importStudents_activeSameAndChanged_behaveLikeManual -- Time elapsed: 0.038 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -1136,7 +1136,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC109_importTeachers_tluEmailWithExternalOrganization_rejectRow -- Time elapsed: 0.083 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC109_importTeachers_tluEmailWithExternalOrganization_rejectRow -- Time elapsed: 0.036 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -1217,7 +1217,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC017_createStudent_majorUnknown_throwAppException -- Time elapsed: 0.136 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC017_createStudent_majorUnknown_throwAppException -- Time elapsed: 0.042 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -1298,7 +1298,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC133_getTeacherDetail_outOfScope_throwNotFound -- Time elapsed: 0.085 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC133_getTeacherDetail_outOfScope_throwNotFound -- Time elapsed: 0.039 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -1379,7 +1379,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC036_importStudents_mixedRows_savePartially -- Time elapsed: 0.096 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC036_importStudents_mixedRows_savePartially -- Time elapsed: 0.038 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -1460,7 +1460,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC128_createTeacher_reactivateExternalWithoutMajorByHead_keepNullMajor -- Time elapsed: 0.077 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC128_createTeacher_reactivateExternalWithoutMajorByHead_keepNullMajor -- Time elapsed: 0.036 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -1541,7 +1541,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC011_getStudentDetail_malformedPublicId_throwAppException -- Time elapsed: 0.078 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC011_getStudentDetail_malformedPublicId_throwAppException -- Time elapsed: 0.033 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -1622,7 +1622,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC003_getAllStudents_statusFilters_mappedToBoolean -- Time elapsed: 0.084 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC003_getAllStudents_statusFilters_mappedToBoolean -- Time elapsed: 0.036 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -1703,7 +1703,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC066_activateTeacher_internalInactive_activateAndResetAmount20 -- Time elapsed: 0.102 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC066_activateTeacher_internalInactive_activateAndResetAmount20 -- Time elapsed: 0.037 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -1784,7 +1784,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC005_getAllStudents_sortByName_sortLastNameThenFirstName -- Time elapsed: 0.090 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC005_getAllStudents_sortByName_sortLastNameThenFirstName -- Time elapsed: 0.032 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -1865,7 +1865,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC076_importTeachers_inactiveAndStudentDomain_reactivateAndRejectDomain -- Time elapsed: 0.094 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC076_importTeachers_inactiveAndStudentDomain_reactivateAndRejectDomain -- Time elapsed: 0.034 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -1946,7 +1946,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC061_createTeacher_activeHeadOfMajor_warnAlreadyActive -- Time elapsed: 0.177 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC061_createTeacher_activeHeadOfMajor_warnAlreadyActive -- Time elapsed: 0.036 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -2027,7 +2027,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC043_createTeacher_oneFormatError_throwSpecificError -- Time elapsed: 0.130 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC043_createTeacher_oneFormatError_throwSpecificError -- Time elapsed: 0.037 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -2108,7 +2108,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC073_importTeachers_mixedRows_savePartially -- Time elapsed: 0.119 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC073_importTeachers_mixedRows_savePartially -- Time elapsed: 0.039 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -2189,7 +2189,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC069_activateTeacher_inactiveHeadOfMajor_activateKeepRole -- Time elapsed: 0.084 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC069_activateTeacher_inactiveHeadOfMajor_activateKeepRole -- Time elapsed: 0.034 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -2270,7 +2270,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC018_createStudent_emailNotGmail_throwDomainError -- Time elapsed: 0.122 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC018_createStudent_emailNotGmail_throwDomainError -- Time elapsed: 0.044 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -2351,7 +2351,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC083_importTeachers_fakeXlsx_throwAppException -- Time elapsed: 0.098 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC083_importTeachers_fakeXlsx_throwAppException -- Time elapsed: 0.036 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -2432,7 +2432,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC078_importTeachers_officialTemplate_acceptHeader -- Time elapsed: 0.144 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC078_importTeachers_officialTemplate_acceptHeader -- Time elapsed: 0.038 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -2513,7 +2513,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC032_activateStudent_onlyAccountInactive_activateAndReturnTrue -- Time elapsed: 0.077 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC032_activateStudent_onlyAccountInactive_activateAndReturnTrue -- Time elapsed: 0.037 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -2594,7 +2594,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC038_importStudents_numericAndFormulaErrorCells_readAsText -- Time elapsed: 0.078 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC038_importStudents_numericAndFormulaErrorCells_readAsText -- Time elapsed: 0.041 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -2675,7 +2675,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC119_createTeacher_emailAndPhoneDuplicated_throwDuplicated -- Time elapsed: 0.119 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC119_createTeacher_emailAndPhoneDuplicated_throwDuplicated -- Time elapsed: 0.035 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -2756,7 +2756,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC026_createStudent_classDiffersOnlyInCase_warnNoChange -- Time elapsed: 0.133 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC026_createStudent_classDiffersOnlyInCase_warnNoChange -- Time elapsed: 0.035 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -2837,7 +2837,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC108_createTeacher_emailInvalidAndMajorEmpty_onlyReportEmail -- Time elapsed: 0.126 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC108_createTeacher_emailInvalidAndMajorEmpty_onlyReportEmail -- Time elapsed: 0.039 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -2918,7 +2918,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC056_createTeacher_newExternal_createWithDefaultAmount10 -- Time elapsed: 0.109 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC056_createTeacher_newExternal_createWithDefaultAmount10 -- Time elapsed: 0.041 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -2999,7 +2999,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC067_activateTeacher_externalInactive_resetAmount10 -- Time elapsed: 0.090 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC067_activateTeacher_externalInactive_resetAmount10 -- Time elapsed: 0.048 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -3080,7 +3080,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC016_createStudent_lastNameHasDigit_throwAppException -- Time elapsed: 0.082 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC016_createStudent_lastNameHasDigit_throwAppException -- Time elapsed: 0.043 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -3161,7 +3161,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC070_activateTeacher_alreadyActive_returnFalse -- Time elapsed: 0.110 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC070_activateTeacher_alreadyActive_returnFalse -- Time elapsed: 0.036 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -3242,7 +3242,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC015_createStudent_blankStudentCode_throwEmptyError -- Time elapsed: 0.104 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC015_createStudent_blankStudentCode_throwEmptyError -- Time elapsed: 0.040 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -3323,7 +3323,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC074_importTeachers_organizationVariants_validateAndCanonicalize -- Time elapsed: 0.118 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC074_importTeachers_organizationVariants_validateAndCanonicalize -- Time elapsed: 0.039 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -3404,7 +3404,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC004_getAllStudents_noSort_defaultActiveFirstNewestFirst -- Time elapsed: 0.098 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC004_getAllStudents_noSort_defaultActiveFirstNewestFirst -- Time elapsed: 0.039 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -3485,7 +3485,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC045_createTeacher_blankEmail_throwEmptyError -- Time elapsed: 0.083 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC045_createTeacher_blankEmail_throwEmptyError -- Time elapsed: 0.044 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -3566,7 +3566,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC064_createTeacher_inactiveAndMajorChanged_reportMajor -- Time elapsed: 0.091 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC064_createTeacher_inactiveAndMajorChanged_reportMajor -- Time elapsed: 0.045 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -3647,7 +3647,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC090_updateTeacherAmount_amountZero_saveZero -- Time elapsed: 0.117 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC090_updateTeacherAmount_amountZero_saveZero -- Time elapsed: 0.041 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -3728,7 +3728,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC086_createTeacher_amountNotNumber_throwAppException -- Time elapsed: 0.101 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC086_createTeacher_amountNotNumber_throwAppException -- Time elapsed: 0.043 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -3809,7 +3809,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC080_importTeachers_extraAmountColumn_throwAppException -- Time elapsed: 0.130 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC080_importTeachers_extraAmountColumn_throwAppException -- Time elapsed: 0.050 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -3890,7 +3890,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC116_createStudent_codeAndPhoneDuplicated_throwDuplicated -- Time elapsed: 0.144 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC116_createStudent_codeAndPhoneDuplicated_throwDuplicated -- Time elapsed: 0.043 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -3971,7 +3971,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC088_createTeacher_amountDecimalAndEmailInvalid_listInvalidFields -- Time elapsed: 0.136 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC088_createTeacher_amountDecimalAndEmailInvalid_listInvalidFields -- Time elapsed: 0.045 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -4052,7 +4052,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC094_updateTeacherAmount_amountDecimal_throwAppException -- Time elapsed: 0.141 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC094_updateTeacherAmount_amountDecimal_throwAppException -- Time elapsed: 0.044 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -4133,7 +4133,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC125_createTeacher_externalWithoutMajorByHead_saveNullMajor -- Time elapsed: 0.150 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC125_createTeacher_externalWithoutMajorByHead_saveNullMajor -- Time elapsed: 0.043 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -4214,7 +4214,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC132_getStudentDetail_otherMajor_throwNotFound -- Time elapsed: 0.111 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC132_getStudentDetail_otherMajor_throwNotFound -- Time elapsed: 0.044 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -4295,7 +4295,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC023_createStudent_codeExistsWithOtherEmail_throwDuplicated -- Time elapsed: 0.099 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC023_createStudent_codeExistsWithOtherEmail_throwDuplicated -- Time elapsed: 0.045 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -4376,7 +4376,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC007_getAllStudents_sortByMajorName_mappedToMajorTable -- Time elapsed: 0.111 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC007_getAllStudents_sortByMajorName_mappedToMajorTable -- Time elapsed: 0.042 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -4457,7 +4457,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC049_createTeacher_gmailWithInternalOrganization_throwAppException -- Time elapsed: 0.092 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC049_createTeacher_gmailWithInternalOrganization_throwAppException -- Time elapsed: 0.045 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -4538,7 +4538,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC130_getAllStudents_headOfMajor_filterByOwnMajor -- Time elapsed: 0.098 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC130_getAllStudents_headOfMajor_filterByOwnMajor -- Time elapsed: 0.048 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -4619,7 +4619,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC084_createStudent_codeAndEmailBelongToDifferentAccounts_throwDuplicated -- Time elapsed: 0.155 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC084_createStudent_codeAndEmailBelongToDifferentAccounts_throwDuplicated -- Time elapsed: 0.053 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -4700,7 +4700,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC120_createStudent_threeFormatErrors_listInvalidFieldsInColumnOrder -- Time elapsed: 0.277 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC120_createStudent_threeFormatErrors_listInvalidFieldsInColumnOrder -- Time elapsed: 0.052 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -4781,7 +4781,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC022_createStudent_emailBelongsToOtherAccount_throwDuplicated -- Time elapsed: 0.177 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC022_createStudent_emailBelongsToOtherAccount_throwDuplicated -- Time elapsed: 0.047 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -4862,7 +4862,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC063_createTeacher_inactiveAndSameInfo_onlyReportReactivated -- Time elapsed: 0.266 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC063_createTeacher_inactiveAndSameInfo_onlyReportReactivated -- Time elapsed: 0.046 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -4943,7 +4943,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC124_importStudents_rowOutOfScope_rejectOnlyThatRow -- Time elapsed: 0.268 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC124_importStudents_rowOutOfScope_rejectOnlyThatRow -- Time elapsed: 0.049 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -5024,7 +5024,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC033_activateStudent_alreadyActive_returnFalse -- Time elapsed: 0.161 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC033_activateStudent_alreadyActive_returnFalse -- Time elapsed: 0.068 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -5105,7 +5105,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC136_updateTeacherAmount_otherMajor_throwAppException -- Time elapsed: 0.155 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC136_updateTeacherAmount_otherMajor_throwAppException -- Time elapsed: 0.052 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -5186,7 +5186,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC121_createStudent_majorOutOfScope_throwAppException -- Time elapsed: 0.152 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC121_createStudent_majorOutOfScope_throwAppException -- Time elapsed: 0.047 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -5267,7 +5267,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC046_createTeacher_emailMalformed_throwFormatErrorOnly -- Time elapsed: 0.145 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC046_createTeacher_emailMalformed_throwFormatErrorOnly -- Time elapsed: 0.054 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -5348,7 +5348,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC041_importStudents_headerOnly_throwAppException -- Time elapsed: 0.128 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC041_importStudents_headerOnly_throwAppException -- Time elapsed: 0.050 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -5429,7 +5429,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC058_createTeacher_emailBelongsToNonTeacher_throwDuplicated -- Time elapsed: 0.133 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC058_createTeacher_emailBelongsToNonTeacher_throwDuplicated -- Time elapsed: 0.042 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -5510,7 +5510,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC096_updateTeacherAmount_notFound_throwAppException -- Time elapsed: 0.147 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC096_updateTeacherAmount_notFound_throwAppException -- Time elapsed: 0.049 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -5591,7 +5591,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC131_getAllTeachers_emptyScope_passPlaceholderId -- Time elapsed: 0.146 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC131_getAllTeachers_emptyScope_passPlaceholderId -- Time elapsed: 0.046 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -5672,7 +5672,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC082_importTeachers_headerOnly_throwAppException -- Time elapsed: 0.160 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC082_importTeachers_headerOnly_throwAppException -- Time elapsed: 0.046 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -5753,7 +5753,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC072_activateTeacher_malformedPublicId_throwAppException -- Time elapsed: 0.165 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC072_activateTeacher_malformedPublicId_throwAppException -- Time elapsed: 0.046 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -5834,7 +5834,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC122_createStudent_emptyScope_throwAppException -- Time elapsed: 0.126 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC122_createStudent_emptyScope_throwAppException -- Time elapsed: 0.048 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -5915,7 +5915,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC029_createStudent_inactiveAndSameData_reactivate -- Time elapsed: 0.191 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC029_createStudent_inactiveAndSameData_reactivate -- Time elapsed: 0.045 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -5996,7 +5996,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC012_getAllTeachers_validFilters_returnPage -- Time elapsed: 0.167 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC012_getAllTeachers_validFilters_returnPage -- Time elapsed: 0.055 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -6077,7 +6077,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC087_createTeacher_amountDecimalZeroFraction_throwAppException -- Time elapsed: 0.087 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC087_createTeacher_amountDecimalZeroFraction_throwAppException -- Time elapsed: 0.051 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -6158,7 +6158,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC062_createTeacher_inactive_reactivateAndUpdate -- Time elapsed: 0.206 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC062_createTeacher_inactive_reactivateAndUpdate -- Time elapsed: 0.045 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -6239,7 +6239,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC081_importTeachers_mergedCells_throwAppException -- Time elapsed: 0.119 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC081_importTeachers_mergedCells_throwAppException -- Time elapsed: 0.050 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -6320,7 +6320,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC044_createTeacher_twoFormatErrors_listInvalidFields -- Time elapsed: 0.110 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC044_createTeacher_twoFormatErrors_listInvalidFields -- Time elapsed: 0.047 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -6401,7 +6401,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC102_getAllTeachers_noSort_defaultActiveFirstNewestFirst -- Time elapsed: 0.116 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC102_getAllTeachers_noSort_defaultActiveFirstNewestFirst -- Time elapsed: 0.049 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -6482,7 +6482,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC105_getAllTeachers_sortFieldNotWhitelisted_throwAppException -- Time elapsed: 0.119 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC105_getAllTeachers_sortFieldNotWhitelisted_throwAppException -- Time elapsed: 0.054 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -6563,7 +6563,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC104_getAllTeachers_sortByMajorAndOrganization_mappedToColumns -- Time elapsed: 0.190 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC104_getAllTeachers_sortByMajorAndOrganization_mappedToColumns -- Time elapsed: 0.054 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -6644,7 +6644,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC052_createTeacher_amountNegative_throwAppException -- Time elapsed: 0.095 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC052_createTeacher_amountNegative_throwAppException -- Time elapsed: 0.055 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -6725,7 +6725,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC048_createTeacher_organizationUnknown_throwAppException -- Time elapsed: 0.099 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC048_createTeacher_organizationUnknown_throwAppException -- Time elapsed: 0.054 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -6806,7 +6806,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC031_activateStudent_inactive_activateAndReturnTrue -- Time elapsed: 0.093 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC031_activateStudent_inactive_activateAndReturnTrue -- Time elapsed: 0.055 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -6887,7 +6887,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC013_createStudent_oneFormatError_throwSpecificError -- Time elapsed: 0.093 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC013_createStudent_oneFormatError_throwSpecificError -- Time elapsed: 0.054 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -6968,7 +6968,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC020_createStudent_newStudent_createAccountAndStudent -- Time elapsed: 0.094 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC020_createStudent_newStudent_createAccountAndStudent -- Time elapsed: 0.052 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -7049,7 +7049,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC030_createStudent_inactiveAndChanged_reactivateAndUpdate -- Time elapsed: 0.104 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC030_createStudent_inactiveAndChanged_reactivateAndUpdate -- Time elapsed: 0.046 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -7130,7 +7130,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC089_updateTeacherAmount_activeTeacher_saveNewAmount -- Time elapsed: 0.108 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC089_updateTeacherAmount_activeTeacher_saveNewAmount -- Time elapsed: 0.058 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -7211,7 +7211,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC028_createStudent_activeAndClassPhoneChanged_listBothFields -- Time elapsed: 0.108 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC028_createStudent_activeAndClassPhoneChanged_listBothFields -- Time elapsed: 0.048 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -7292,7 +7292,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC001_getAllStudents_messyFilters_normalizedBeforeQuery -- Time elapsed: 0.109 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC001_getAllStudents_messyFilters_normalizedBeforeQuery -- Time elapsed: 0.044 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -7373,7 +7373,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC010_getStudentDetail_notFound_throwAppException -- Time elapsed: 0.128 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC010_getStudentDetail_notFound_throwAppException -- Time elapsed: 0.053 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -7454,7 +7454,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC112_createTeacher_inactiveExternalWithoutMajor_reactivateNullSafe -- Time elapsed: 0.204 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC112_createTeacher_inactiveExternalWithoutMajor_reactivateNullSafe -- Time elapsed: 0.048 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -7535,7 +7535,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC135_activateTeacher_withoutMajorByHead_activate -- Time elapsed: 0.227 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC135_activateTeacher_withoutMajorByHead_activate -- Time elapsed: 0.048 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -7616,7 +7616,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC085_createTeacher_amountDecimal_throwAppException -- Time elapsed: 0.132 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC085_createTeacher_amountDecimal_throwAppException -- Time elapsed: 0.047 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -7697,7 +7697,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC113_importTeachers_inactiveExternalWithoutMajor_reactivateNullSafe -- Time elapsed: 0.206 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC113_importTeachers_inactiveExternalWithoutMajor_reactivateNullSafe -- Time elapsed: 0.051 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -7778,7 +7778,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC106_createTeacher_externalWithMajor_ignoreMajor -- Time elapsed: 0.224 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC106_createTeacher_externalWithMajor_ignoreMajor -- Time elapsed: 0.052 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -7859,7 +7859,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC055_createTeacher_newInternal_createWithDefaultAmount20 -- Time elapsed: 0.204 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC055_createTeacher_newInternal_createWithDefaultAmount20 -- Time elapsed: 0.051 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -7940,7 +7940,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC054_createTeacher_majorUnknown_throwAppException -- Time elapsed: 0.127 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC054_createTeacher_majorUnknown_throwAppException -- Time elapsed: 0.058 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -8021,7 +8021,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC098_getTeacherDetail_found_returnFullDetail -- Time elapsed: 0.185 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC098_getTeacherDetail_found_returnFullDetail -- Time elapsed: 0.052 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -8102,7 +8102,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC060_createTeacher_alreadyActive_warnWithoutUpdate -- Time elapsed: 0.181 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC060_createTeacher_alreadyActive_warnWithoutUpdate -- Time elapsed: 0.047 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -8183,7 +8183,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC100_getTeacherDetail_malformedPublicId_throwAppException -- Time elapsed: 0.125 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC100_getTeacherDetail_malformedPublicId_throwAppException -- Time elapsed: 0.047 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -8264,7 +8264,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC027_createStudent_activeAndClassChanged_updateClass -- Time elapsed: 0.111 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC027_createStudent_activeAndClassChanged_updateClass -- Time elapsed: 0.047 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -8345,7 +8345,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC024_createStudent_batchMismatch_throwDuplicated -- Time elapsed: 0.092 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC024_createStudent_batchMismatch_throwDuplicated -- Time elapsed: 0.055 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -8426,7 +8426,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC057_createTeacher_amountAboveDefault_useInputAmount -- Time elapsed: 0.147 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC057_createTeacher_amountAboveDefault_useInputAmount -- Time elapsed: 0.056 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -8507,7 +8507,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC127_createTeacher_reactivateTeacherOfOtherMajor_throwAppException -- Time elapsed: 0.097 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC127_createTeacher_reactivateTeacherOfOtherMajor_throwAppException -- Time elapsed: 0.048 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -8588,7 +8588,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC095_updateTeacherAmount_inactiveTeacher_throwAppException -- Time elapsed: 0.097 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC095_updateTeacherAmount_inactiveTeacher_throwAppException -- Time elapsed: 0.054 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -8669,7 +8669,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC117_createStudent_emailAndPhoneDuplicated_throwDuplicated -- Time elapsed: 0.151 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC117_createStudent_emailAndPhoneDuplicated_throwDuplicated -- Time elapsed: 0.044 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -8750,7 +8750,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC019_createStudent_emailMalformed_throwFormatErrorOnly -- Time elapsed: 0.354 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC019_createStudent_emailMalformed_throwFormatErrorOnly -- Time elapsed: 0.058 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -8831,7 +8831,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC079_importTeachers_wrongHeader_throwAppException -- Time elapsed: 0.103 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC079_importTeachers_wrongHeader_throwAppException -- Time elapsed: 0.057 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -8912,7 +8912,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC051_createTeacher_emailDomainNotAllowed_throwDomainError -- Time elapsed: 0.102 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC051_createTeacher_emailDomainNotAllowed_throwDomainError -- Time elapsed: 0.050 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -8993,7 +8993,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC021_createStudent_messyInput_normalizedBeforeSave -- Time elapsed: 0.102 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC021_createStudent_messyInput_normalizedBeforeSave -- Time elapsed: 0.049 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -9074,7 +9074,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC035_activateStudent_malformedPublicId_throwAppException -- Time elapsed: 0.108 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC035_activateStudent_malformedPublicId_throwAppException -- Time elapsed: 0.055 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -9155,7 +9155,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC126_createTeacher_internalMajorOutOfScope_throwAppException -- Time elapsed: 0.118 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC126_createTeacher_internalMajorOutOfScope_throwAppException -- Time elapsed: 0.052 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -9236,7 +9236,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC053_createTeacher_amountZero_createWithZero -- Time elapsed: 0.131 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC053_createTeacher_amountZero_createWithZero -- Time elapsed: 0.088 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -9317,7 +9317,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC134_activateStudent_otherMajor_throwAppException -- Time elapsed: 0.191 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC134_activateStudent_otherMajor_throwAppException -- Time elapsed: 0.063 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -9398,7 +9398,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC071_activateTeacher_notFound_throwAppException -- Time elapsed: 0.148 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC071_activateTeacher_notFound_throwAppException -- Time elapsed: 0.049 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -9479,7 +9479,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC107_createTeacher_internalWithoutMajor_throwMajorEmpty -- Time elapsed: 0.109 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC107_createTeacher_internalWithoutMajor_throwMajorEmpty -- Time elapsed: 0.051 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -9560,7 +9560,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC042_importStudents_fakeXlsx_throwAppException -- Time elapsed: 0.093 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC042_importStudents_fakeXlsx_throwAppException -- Time elapsed: 0.048 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -9641,7 +9641,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC006_getAllStudents_multipleSortFields_mappedInOrder -- Time elapsed: 0.110 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC006_getAllStudents_multipleSortFields_mappedInOrder -- Time elapsed: 0.054 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -9722,7 +9722,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC114_getAllTeachers_externalType_passInternalFalse -- Time elapsed: 0.100 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC114_getAllTeachers_externalType_passInternalFalse -- Time elapsed: 0.051 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -9803,7 +9803,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC050_createTeacher_tluEmailWithExternalOrganization_throwAppException -- Time elapsed: 0.106 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC050_createTeacher_tluEmailWithExternalOrganization_throwAppException -- Time elapsed: 0.055 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -9884,7 +9884,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC047_createTeacher_organizationNull_throwEmptyError -- Time elapsed: 0.149 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC047_createTeacher_organizationNull_throwEmptyError -- Time elapsed: 0.053 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -9965,7 +9965,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC034_activateStudent_notFound_throwAppException -- Time elapsed: 0.143 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC034_activateStudent_notFound_throwAppException -- Time elapsed: 0.055 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -10046,7 +10046,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC093_updateTeacherAmount_amountNegative_throwAppException -- Time elapsed: 0.136 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC093_updateTeacherAmount_amountNegative_throwAppException -- Time elapsed: 0.061 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -10127,7 +10127,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC059_createTeacher_nameMismatch_throwDuplicated -- Time elapsed: 0.260 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC059_createTeacher_nameMismatch_throwDuplicated -- Time elapsed: 0.060 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -10208,7 +10208,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC097_updateTeacherAmount_invalidPublicId_throwAppException -- Time elapsed: 0.130 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC097_updateTeacherAmount_invalidPublicId_throwAppException -- Time elapsed: 0.054 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -10289,7 +10289,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC065_createTeacher_supervisorRoleMissing_throwAppException -- Time elapsed: 0.106 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC065_createTeacher_supervisorRoleMissing_throwAppException -- Time elapsed: 0.059 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -10370,7 +10370,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC129_importTeachers_rowOutOfScope_rejectRowAndSaveExternalWithoutMajor -- Time elapsed: 0.154 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC129_importTeachers_rowOutOfScope_rejectRowAndSaveExternalWithoutMajor -- Time elapsed: 0.069 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -10451,7 +10451,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC101_getAllTeachers_blankFilters_passNullToRepository -- Time elapsed: 0.102 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC101_getAllTeachers_blankFilters_passNullToRepository -- Time elapsed: 0.062 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -10532,7 +10532,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC068_activateTeacher_legacyEmailDomain_treatAsExternal -- Time elapsed: 0.147 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC068_activateTeacher_legacyEmailDomain_treatAsExternal -- Time elapsed: 0.059 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -10613,7 +10613,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC002_getAllStudents_blankFilters_passNullToRepository -- Time elapsed: 0.154 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC002_getAllStudents_blankFilters_passNullToRepository -- Time elapsed: 0.062 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -10694,7 +10694,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC075_importTeachers_alreadyActive_warnWithDbAmount -- Time elapsed: 0.248 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC075_importTeachers_alreadyActive_warnWithDbAmount -- Time elapsed: 0.055 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -10775,7 +10775,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC008_getAllStudents_sortFieldNotWhitelisted_throwAppException -- Time elapsed: 0.129 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC008_getAllStudents_sortFieldNotWhitelisted_throwAppException -- Time elapsed: 0.057 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -10856,7 +10856,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC039_importStudents_wrongHeader_throwAppException -- Time elapsed: 0.121 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC039_importStudents_wrongHeader_throwAppException -- Time elapsed: 0.059 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.
@@ -10937,7 +10937,7 @@ Caused by: java.lang.IllegalArgumentException: Java 25 (69) is not supported by 
 	at org.mockito.internal.creation.bytebuddy.InlineBytecodeGenerator.triggerRetransformation(InlineBytecodeGenerator.java:281)
 	... 27 more
 
-com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC009_getStudentDetail_found_returnFullDetail -- Time elapsed: 0.128 s <<< ERROR!
+com.example.tlu_gpms_system.features.account.service.impl.UserServiceImplTest.UTC009_getStudentDetail_found_returnFullDetail -- Time elapsed: 0.059 s <<< ERROR!
 org.mockito.exceptions.base.MockitoException: 
 
 Mockito cannot mock this class: class com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver.

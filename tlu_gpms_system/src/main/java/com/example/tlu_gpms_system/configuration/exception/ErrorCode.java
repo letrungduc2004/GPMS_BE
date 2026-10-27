@@ -106,7 +106,7 @@ public enum ErrorCode {
     TEACHER_ALREADY_ACTIVE(1100, "Giáo viên đã có trong hệ thống, thông tin không thay đổi", HttpStatus.OK),
 
     // TEACHER ACTIVATE (cách 3: kích hoạt từ danh sách)
-    TEACHER_NOT_FOUND(3009, "Giáo viên không tồn tại", HttpStatus.NOT_FOUND),
+    TEACHER_NOT_FOUND(4042, "Không tìm thấy thông tin giảng viên", HttpStatus.NOT_FOUND),
 
     // TEACHER UPDATE AMOUNT: chỉ sửa được giáo viên đang hoạt động
     TEACHER_INACTIVE(3012, "Giáo viên không hoạt động trong kì này, không thể cập nhật số lượng hướng dẫn", HttpStatus.CONFLICT),
@@ -121,11 +121,18 @@ public enum ErrorCode {
     // SEMESTER
     SEMESTER_START_DATE_NULL(4000, "Ngày bắt đầu không được để trống", HttpStatus.BAD_REQUEST),
     SEMESTER_END_DATE_NULL(4000, "Ngày kết thúc không được để trống", HttpStatus.BAD_REQUEST),
-    SEMESTER_NOT_FOUND(3004, "Học kỳ không tồn tại", HttpStatus.NOT_FOUND),
+    SEMESTER_NOT_FOUND(4041, "Không tìm thấy học kỳ yêu cầu", HttpStatus.NOT_FOUND),
     SEMESTER_NAME_EXIST(3005, "Tên học kỳ đã tồn tại trong hệ thống", HttpStatus.CONFLICT),
     INVALID_SEMESTER_DATES(3006, "Ngày bắt đầu phải đứng trước ngày kết thúc", HttpStatus.BAD_REQUEST),
     SEMESTER_DATE_OVERLAP(3020, "Khoảng thời gian học kỳ bị trùng lặp với học kỳ khác", HttpStatus.CONFLICT),
     SEMESTER_CONFIG_INVALID(4000, "Cấu hình khung thời gian học kỳ không hợp lệ", HttpStatus.BAD_REQUEST),
+
+    // SEMESTER ADVISOR
+    TEACHER_LIST_EMPTY(4001, "Danh sách giáo viên không được để trống", HttpStatus.BAD_REQUEST),
+    FILE_EXCEL_EMPTY(4002, "File Excel tải lên không có dữ liệu", HttpStatus.BAD_REQUEST),
+    SEMESTER_NOT_EDITABLE(4003, "Học kỳ đã kết thúc hoặc không ở giai đoạn phân công GVHD", HttpStatus.BAD_REQUEST),
+    TEACHER_ACCOUNT_INACTIVE(4004, "Tài khoản giảng viên đang bị khóa hoặc ngưng hoạt động", HttpStatus.BAD_REQUEST),
+    INVALID_EXCEL_FORMAT(4005, "Định dạng file tải lên không hợp lệ, yêu cầu file .xlsx", HttpStatus.BAD_REQUEST),
 
 
 
