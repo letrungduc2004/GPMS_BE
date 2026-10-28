@@ -1,8 +1,6 @@
 package com.example.tlu_gpms_system.features.account.service.helper;
 
 import com.example.tlu_gpms_system.common.utils.excel.TextNormalizer;
-import com.example.tlu_gpms_system.configuration.exception.AppException;
-import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import lombok.Getter;
 
 // Loại giáo viên (trong trường / ngoài trường), suy ra từ đuôi email.
@@ -42,20 +40,5 @@ public enum TeacherOrganization {
     // Tên TLU viết khác hoa/thường -> đổi về chuỗi chuẩn; tên trường khác giữ nguyên
     public static String canonicalize(String value) {
         return isTluName(value) ? TLU_NAME : value;
-    }
-
-    // Bộ lọc danh sách: FE gửi organizationType = "internal" / "external" (không phân biệt hoa/thường).
-    // Trống -> null (không lọc); giá trị khác -> INVALID_REQUEST
-    public static TeacherOrganization fromFilter(String value) {
-        String key = TextNormalizer.toUpperKey(value);
-        if (key.isEmpty()) {
-            return null;
-        }
-        for (TeacherOrganization type : values()) {
-            if (type.name().equals(key)) {
-                return type;
-            }
-        }
-        throw new AppException(ErrorCode.INVALID_REQUEST);
     }
 }
