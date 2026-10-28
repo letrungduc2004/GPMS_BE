@@ -75,8 +75,8 @@ public class UserServiceImpl implements UserService {
             "name", List.of("a.lastName", "a.firstName"),
             "majorName", List.of("m.name"),
             "className", List.of("s.className"));
-    // Mặc định: sinh viên đang hoạt động lên trước (khi lọc ALL), sau đó mới thêm lên trước
-    private static final Sort STUDENT_DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "a.status", "s.status", "s.id");
+    // Mặc định: sinh viên đang theo học lên trước (khi lọc ALL), sau đó mới thêm lên trước
+    private static final Sort STUDENT_DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "s.status", "s.id");
     // Chốt thêm s.id để phân trang ổn định khi nhiều dòng trùng giá trị sort (cùng lớp, cùng khóa...)
     private static final Sort.Order STUDENT_SORT_TIE_BREAKER = Sort.Order.desc("s.id");
 
@@ -187,14 +187,12 @@ public class UserServiceImpl implements UserService {
         Student student = studentRepository.findByPublicId(parsePublicId(publicId, ErrorCode.STUDENT_NOT_FOUND))
                 .orElseThrow(() -> new AppException(ErrorCode.STUDENT_NOT_FOUND));
         majorScopeResolver.requireAllows(student.getMajor());
-        Account account = student.getAccount();
-        if (Boolean.TRUE.equals(account.getStatus()) && Boolean.TRUE.equals(student.getStatus())) {
+        if (Boolean.TRUE.equals(student.getStatus())) {
             return false;
         }
-        // Chỉ bật trạng thái, giữ nguyên lớp/SĐT. Muốn đổi thì dùng nhập thủ công (cách 2)
-        account.setStatus(true);
+        // Chỉ bật Student.status (sinh viên đi học lại), giữ nguyên lớp/SĐT. Muốn đổi thì dùng nhập thủ công (cách 2).
+        // Không đụng Account.status: khóa/mở đăng nhập là thao tác riêng trên tài khoản
         student.setStatus(true);
-        accountRepository.save(account);
         studentRepository.save(student);
         return true;
     }
@@ -402,7 +400,7 @@ public class UserServiceImpl implements UserService {
             return RowOutcome.SUCCESS;
         }
 
-        // Thông tin được phép thay đổi theo kì
+        // Thông tin được phép thay đổi khi nhập lại
         List<String> changedFields = new ArrayList<>();
         if (!TextNormalizer.normalize(student.getClassName()).equalsIgnoreCase(row.getClassName())) {
             changedFields.add("Lớp");
@@ -411,8 +409,8 @@ public class UserServiceImpl implements UserService {
             changedFields.add("Số điện thoại");
         }
 
-        // TH4: đang hoạt động sẵn trong kì này. Không đổi gì thì cảnh báo, có thay đổi thì cập nhật
-        boolean active = Boolean.TRUE.equals(account.getStatus()) && Boolean.TRUE.equals(student.getStatus());
+        // TH4: sinh viên đang theo học. Không đổi gì thì cảnh báo, có thay đổi thì cập nhật
+        boolean active = Boolean.TRUE.equals(student.getStatus());
         if (active && changedFields.isEmpty()) {
             return RowOutcome.warning(ErrorCode.STUDENT_NO_CHANGE, null);
         }
@@ -421,8 +419,8 @@ public class UserServiceImpl implements UserService {
             return RowOutcome.duplicated(List.of("Số điện thoại"));
         }
 
-        // TH5: kích hoạt lại cho kì mới (hoặc TH4 có thay đổi), cập nhật thông tin thay đổi theo kì
-        account.setStatus(true);
+        // TH5: sinh viên đã thôi học nay đi học lại (hoặc TH4 có thay đổi), cập nhật lớp/SĐT.
+        // Không đụng Account.status: tài khoản đang bị khóa đăng nhập thì vẫn giữ nguyên
         account.setPhone(row.getPhone());
         student.setStatus(true);
         student.setClassName(row.getClassName());
@@ -748,8 +746,8 @@ public class UserServiceImpl implements UserService {
         String changes = String.join(", ", outcome.fields());
         if (outcome.reactivated()) {
             return changes.isEmpty()
-                    ? "Đã kích hoạt lại tài khoản sinh viên"
-                    : "Đã kích hoạt lại và cập nhật: " + changes;
+                    ? "Đã kích hoạt lại sinh viên"
+                    : "Đã kích hoạt lại sinh viên và cập nhật: " + changes;
         }
         return changes.isEmpty() ? "Thêm sinh viên thành công" : "Đã cập nhật: " + changes;
     }

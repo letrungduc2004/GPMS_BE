@@ -87,9 +87,9 @@ public enum ErrorCode {
 
     // STUDENT IMPORT - DATABASE
     // Cảnh báo vàng: không phải lỗi, trả HTTP 200 kèm code riêng
-    // Dùng khi bấm Kích hoạt (cách 3) trên sinh viên đang hoạt động sẵn
-    STUDENT_ALREADY_ACTIVE(1100, "Sinh viên đã tồn tại/đang hoạt động trong kì này", HttpStatus.OK),
-    // Sinh viên đang hoạt động và nhập lại (form hoặc Excel) y hệt thông tin cũ
+    // Dùng khi bấm Kích hoạt (cách 3) trên sinh viên đang theo học sẵn
+    STUDENT_ALREADY_ACTIVE(1100, "Sinh viên đang theo học tại trường", HttpStatus.OK),
+    // Sinh viên đang theo học và nhập lại (form hoặc Excel) y hệt thông tin cũ
     STUDENT_NO_CHANGE(1101, "Sinh viên đã có trong hệ thống, thông tin không thay đổi", HttpStatus.OK),
 
     // STUDENT ACTIVATE (cách 3: kích hoạt từ danh sách)

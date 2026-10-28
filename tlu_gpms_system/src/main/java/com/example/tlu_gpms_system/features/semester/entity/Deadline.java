@@ -49,6 +49,11 @@ public class Deadline {
     @Column(name = "name", nullable = false)
     String name;
 
+    // Loại hạn chót theo giai đoạn đồ án (ADVISOR_REGISTRATION, OUTLINE_SUBMISSION...)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type", nullable = false)
+    DeadlineType type;
+
     // Mô tả chi tiết hoặc yêu cầu cụ thể của nhiệm vụ
     @Column(name = "description", columnDefinition = "TEXT")
     String description;

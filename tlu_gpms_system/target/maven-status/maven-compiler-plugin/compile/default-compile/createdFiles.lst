@@ -1,7 +1,10 @@
 com\example\tlu_gpms_system\features\account\service\UserService.class
 com\example\tlu_gpms_system\features\notification\entity\Notification.class
+com\example\tlu_gpms_system\features\registration\entity\AdvisorRegistration$AdvisorRegistrationBuilder.class
 com\example\tlu_gpms_system\features\account\repository\InvalidateTokenRepository.class
 com\example\tlu_gpms_system\features\account\dto\response\OutBoundUserResponse.class
+com\example\tlu_gpms_system\features\outline\entity\ThesisTopic$ThesisTopicBuilder.class
+com\example\tlu_gpms_system\features\registration\entity\AdvisorRegistration.class
 com\example\tlu_gpms_system\features\semester\dto\response\SemesterResponse$SemesterResponseBuilder.class
 com\example\tlu_gpms_system\features\account\dto\response\UserInfoResponse$UserInfoResponseBuilder.class
 com\example\tlu_gpms_system\common\dto\PageResponse$PageResponseBuilder.class
@@ -22,7 +25,9 @@ com\example\tlu_gpms_system\common\utils\excel\TextNormalizer.class
 com\example\tlu_gpms_system\features\account\repository\PermissionRepository.class
 com\example\tlu_gpms_system\features\faculty\entity\Major$MajorBuilder.class
 com\example\tlu_gpms_system\features\account\service\helper\TeacherRowValidator.class
+com\example\tlu_gpms_system\features\outline\entity\ThesisTopic.class
 com\example\tlu_gpms_system\features\advisor\service\impl\AdvisorServiceImpl.class
+com\example\tlu_gpms_system\features\outline\entity\ThesisStage.class
 com\example\tlu_gpms_system\features\account\service\impl\UserServiceImpl$RowOutcome.class
 com\example\tlu_gpms_system\features\notification\dto\request\NotificationRequest$NotificationRequestBuilder.class
 com\example\tlu_gpms_system\features\semester\dto\request\SemesterConfigRequest$SemesterConfigRequestBuilder.class
@@ -32,12 +37,14 @@ com\example\tlu_gpms_system\features\account\dto\response\LoginResponse.class
 com\example\tlu_gpms_system\features\semester\dto\request\SemesterRequest$SemesterRequestBuilder.class
 com\example\tlu_gpms_system\features\account\dto\response\StudentResponse.class
 com\example\tlu_gpms_system\features\account\service\helper\StudentRowData$StudentRowDataBuilder.class
+com\example\tlu_gpms_system\features\faculty\dto\response\HeadCandidateResponse.class
 com\example\tlu_gpms_system\features\faculty\dto\request\FacultyUpdateRequest$FacultyUpdateRequestBuilder.class
 com\example\tlu_gpms_system\features\account\service\impl\UserServiceImpl.class
 com\example\tlu_gpms_system\features\account\dto\request\TeacherCreationRequest.class
 com\example\tlu_gpms_system\features\account\service\helper\TeacherRowData.class
 com\example\tlu_gpms_system\features\faculty\service\scope\MajorScopeResolver.class
 com\example\tlu_gpms_system\features\faculty\dto\request\MajorCreationRequest.class
+com\example\tlu_gpms_system\features\semester\entity\DeadlineType.class
 com\example\tlu_gpms_system\features\semester\dto\request\SemesterRequest.class
 com\example\tlu_gpms_system\common\dto\APIResponse.class
 com\example\tlu_gpms_system\features\account\dto\response\RoleResponse$RoleResponseBuilder.class
@@ -73,6 +80,7 @@ com\example\tlu_gpms_system\TluGpmsSystemApplication.class
 com\example\tlu_gpms_system\features\account\mapper\PermissionMapping.class
 com\example\tlu_gpms_system\features\account\dto\request\LoginRequest$LoginRequestBuilder.class
 com\example\tlu_gpms_system\features\advisor\dto\request\AssignAdvisorsRequest$AssignAdvisorsRequestBuilder.class
+com\example\tlu_gpms_system\configuration\schedule\SemesterSchedule.class
 com\example\tlu_gpms_system\features\faculty\mapper\FacultyMapping.class
 com\example\tlu_gpms_system\features\advisor\repository\SemesterAdvisorRepository.class
 com\example\tlu_gpms_system\features\faculty\entity\Faculty$FacultyBuilder.class
@@ -137,6 +145,7 @@ com\example\tlu_gpms_system\features\faculty\dto\response\MajorResponse$MajorRes
 com\example\tlu_gpms_system\features\notification\controller\NotificationController.class
 com\example\tlu_gpms_system\features\account\dto\response\IntrospectResponse$IntrospectResponseBuilder.class
 com\example\tlu_gpms_system\features\account\dto\request\StudentCreationRequest.class
+com\example\tlu_gpms_system\features\semester\entity\Deadline.class
 com\example\tlu_gpms_system\features\faculty\mapper\MajorMapping.class
 com\example\tlu_gpms_system\configuration\security\CustomPasswordEncoder.class
 com\example\tlu_gpms_system\features\account\service\AuthenticationService.class
@@ -167,6 +176,8 @@ com\example\tlu_gpms_system\features\account\entity\Permission.class
 com\example\tlu_gpms_system\features\account\dto\response\StudentImportRowResult$StudentImportRowResultBuilder.class
 com\example\tlu_gpms_system\configuration\storage\ConfigCloudinary.class
 com\example\tlu_gpms_system\features\account\dto\response\TeacherResponse$TeacherResponseBuilder.class
+com\example\tlu_gpms_system\features\registration\entity\RegistrationStatus.class
+com\example\tlu_gpms_system\features\semester\entity\Deadline$DeadlineBuilder.class
 com\example\tlu_gpms_system\features\account\service\helper\TeacherExcelReader.class
 com\example\tlu_gpms_system\features\semester\controller\SemesterController.class
 com\example\tlu_gpms_system\common\utils\excel\ExcelUtils.class
@@ -185,6 +196,7 @@ com\example\tlu_gpms_system\features\account\mapper\RoleMapping.class
 com\example\tlu_gpms_system\features\advisor\service\helper\AdvisorRowData.class
 com\example\tlu_gpms_system\features\faculty\repository\MajorRepository.class
 com\example\tlu_gpms_system\features\account\entity\Role.class
+com\example\tlu_gpms_system\features\faculty\dto\response\HeadCandidateResponse$HeadCandidateResponseBuilder.class
 com\example\tlu_gpms_system\features\account\mapper\TeacherMapping.class
 com\example\tlu_gpms_system\features\account\mapper\StudentMapping.class
 com\example\tlu_gpms_system\features\account\service\helper\TeacherRowData$TeacherRowDataBuilder.class
@@ -213,6 +225,7 @@ com\example\tlu_gpms_system\features\account\service\helper\StudentColumn.class
 com\example\tlu_gpms_system\features\account\dto\response\StudentImportResponse.class
 com\example\tlu_gpms_system\configuration\security\CustomAuthenticationEntryPoint.class
 com\example\tlu_gpms_system\features\account\dto\request\IntrospectRequest.class
+com\example\tlu_gpms_system\features\outline\entity\TopicStatus.class
 com\example\tlu_gpms_system\features\account\dto\response\StudentDetailResponse.class
 com\example\tlu_gpms_system\features\account\controller\UserController.class
 com\example\tlu_gpms_system\configuration\exception\validator\PasswordValidation.class

@@ -51,9 +51,9 @@ public class AdvisorRegistration {
     @JoinColumn(name = "student_id", nullable = false)
     Student student;
 
-    // Giảng viên được sinh viên gửi đơn đăng ký hướng dẫn
+    // Giảng viên được sinh viên gửi đơn đăng ký hướng dẫn (NULL khi mới import ở trạng thái NOT_REGISTERED)
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "lecturer_id", nullable = false)
+    @JoinColumn(name = "lecturer_id")
     Teacher lecturer;
 
     // Học kỳ đăng ký
@@ -66,23 +66,23 @@ public class AdvisorRegistration {
     @JoinColumn(name = "deadline_id")
     Deadline deadline;
 
-    // Tên đề tài đăng ký dự kiến / sơ bộ (ví dụ: "Ứng dụng AI phân tích dữ liệu thủy văn")
-    @Column(name = "topic_name", nullable = false, length = 500)
+    // Tên đề tài đăng ký dự kiến / sơ bộ (NULL khi ở NOT_REGISTERED)
+    @Column(name = "topic_name", length = 500)
     String topicName;
 
     // Mô tả sơ lược ý tưởng đề tài / mục tiêu dự kiến
     @Column(name = "description", columnDefinition = "TEXT")
     String description;
 
-    // Thời gian sinh viên nộp đơn đăng ký
-    @Column(name = "submitted_at", nullable = false)
+    // Thời gian sinh viên nộp đơn đăng ký (NULL khi ở NOT_REGISTERED)
+    @Column(name = "submitted_at")
     LocalDateTime submittedAt;
 
-    // Trạng thái đơn đăng ký: PENDING, APPROVED, REJECTED, CANCELLED
+    // Trạng thái đơn đăng ký: NOT_REGISTERED, PENDING, TEACHER_APPROVED, REJECTED, HOD_APPROVED, ASSIGNED_BY_HOD
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     @Builder.Default
-    RegistrationStatus status = RegistrationStatus.PENDING;
+    RegistrationStatus status = RegistrationStatus.NOT_REGISTERED;
 
     // Thời gian giảng viên xử lý đơn (duyệt hoặc từ chối)
     @Column(name = "processed_at")
@@ -108,11 +108,11 @@ public class AdvisorRegistration {
         if (this.publicId == null) {
             this.publicId = UuidCreator.getTimeOrderedEpoch();
         }
-        if (this.submittedAt == null) {
-            this.submittedAt = LocalDateTime.now();
-        }
         if (this.status == null) {
-            this.status = RegistrationStatus.PENDING;
+            this.status = RegistrationStatus.NOT_REGISTERED;
+        }
+        if (this.status != RegistrationStatus.NOT_REGISTERED && this.submittedAt == null) {
+            this.submittedAt = LocalDateTime.now();
         }
     }
 

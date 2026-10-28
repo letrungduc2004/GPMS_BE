@@ -35,7 +35,8 @@ public interface UserService {
     StudentImportResponse importStudents(MultipartFile file);
     // Cách 2: nhập thủ công 1 sinh viên. Trả về code + message cho FE (xanh/vàng), lỗi thì ném AppException
     StudentCreationResult createStudent(StudentCreationRequest request);
-    // Cách 3: kích hoạt lại sinh viên đã tắt ngay trên danh sách. Trả về false nếu sinh viên đang hoạt động sẵn
+    // Cách 3: kích hoạt lại sinh viên đã thôi học ngay trên danh sách (chỉ bật Student.status).
+    // Trả về false nếu sinh viên đang theo học sẵn
     boolean activateStudent(String publicId);
 
     // Cách 1: import danh sách giáo viên từ file Excel (lưu một phần: dòng hợp lệ vẫn được lưu)

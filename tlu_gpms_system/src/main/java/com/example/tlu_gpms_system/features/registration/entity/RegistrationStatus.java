@@ -14,24 +14,35 @@ import lombok.RequiredArgsConstructor;
 public enum RegistrationStatus {
 
     /**
-     * Chờ duyệt: Sinh viên đã gửi đơn, chờ GVHD phản hồi.
+     * Chưa đăng ký: Sinh viên có tên trong danh sách đợt đồ án nhưng chưa nộp đơn đăng ký GVHD.
+     */
+    NOT_REGISTERED("Chưa đăng ký"),
+
+    /**
+     * Chờ duyệt: Sinh viên đã gửi đơn, đang chờ GVHD phản hồi.
+     * Ở trạng thái này sinh viên được phép sửa đề tài sơ bộ và đổi GVHD.
      */
     PENDING("Chờ duyệt"),
 
     /**
-     * Đã duyệt: Giảng viên đồng ý tiếp nhận hướng dẫn đồ án.
+     * GV đã chấp thuận: Giảng viên đồng ý tiếp nhận sơ bộ, chờ Trưởng bộ môn thẩm định và chốt.
      */
-    APPROVED("Đã duyệt"),
+    TEACHER_APPROVED("GV đã chấp thuận"),
 
     /**
-     * Đã từ chối: Giảng viên từ chối tiếp nhận (kèm lý do từ chối).
+     * Đã từ chối: Giảng viên từ chối tiếp nhận (kèm lý do từ chối, sinh viên được nộp đơn mới).
      */
     REJECTED("Đã từ chối"),
 
     /**
-     * Đã hủy: Sinh viên chủ động hủy đơn khi đơn vẫn đang ở trạng thái PENDING.
+     * TBM đã duyệt: Trưởng bộ môn phê chuẩn chính thức giảng viên mà sinh viên đã đăng ký.
      */
-    CANCELLED("Đã hủy");
+    HOD_APPROVED("TBM đã duyệt"),
+
+    /**
+     * TBM phân công: Trưởng bộ môn trực tiếp chỉ định hoặc phân công lại sang giảng viên khác để cân bằng tải.
+     */
+    ASSIGNED_BY_HOD("TBM phân công");
 
     private final String description;
 }

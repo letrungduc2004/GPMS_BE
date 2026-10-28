@@ -418,14 +418,13 @@ class UserServiceImplTest {
     @UnitTestCase(id = "UTC004", method = "getAllStudents", type = Type.NORMAL,
             precondition = "studentRepository.findAllStudents trả về trang rỗng",
             input = "status = ALL; pageable = page 2, size 15, không có sort",
-            returns = "Pageable truyền xuống: page 2, size 15, sort a.status DESC, s.status DESC, s.id DESC")
+            returns = "Pageable truyền xuống: page 2, size 15, sort s.status DESC, s.id DESC")
     void UTC004_getAllStudents_noSort_defaultActiveFirstNewestFirst() {
         Pageable result = capturedPageable(null, null, null, AccountStatusFilter.ALL, PageRequest.of(2, 15));
 
         assertThat(result.getPageNumber()).isEqualTo(2);
         assertThat(result.getPageSize()).isEqualTo(15);
-        assertThat(result.getSort()).containsExactly(
-                Sort.Order.desc("a.status"), Sort.Order.desc("s.status"), Sort.Order.desc("s.id"));
+        assertThat(result.getSort()).containsExactly(Sort.Order.desc("s.status"), Sort.Order.desc("s.id"));
     }
 
     @Test
@@ -992,35 +991,35 @@ class UserServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC029", method = "createStudent", type = Type.NORMAL,
-            precondition = "DB có sinh viên 2251172489 đã bị tắt (Account và Student status = false), lớp 63KTPM1, SĐT 0911111111",
+            precondition = "DB có sinh viên 2251172489 đã thôi học (Student status = false) và tài khoản bị khóa (Account status = false), lớp 63KTPM1, SĐT 0911111111",
             input = "request = {className: \"63KTPM1\", phone: \"0911111111\", khớp hết DB}",
-            returns = "code = 1000; Account và Student chuyển status = true, lưu Student",
-            log = "Đã kích hoạt lại tài khoản sinh viên")
+            returns = "code = 1000; Student chuyển status = true, Account vẫn bị khóa (status = false), lưu Student",
+            log = "Đã kích hoạt lại sinh viên")
     void UTC029_createStudent_inactiveAndSameData_reactivate() {
         Student student = existingStudent(false, false);
         givenExisting(student);
 
         StudentCreationResult result = userService.createStudent(sameAsExistingRequest().build());
 
-        assertResult(result, 1000, "Đã kích hoạt lại tài khoản sinh viên");
-        assertThat(student.getAccount().getStatus()).isTrue();
+        assertResult(result, 1000, "Đã kích hoạt lại sinh viên");
+        assertThat(student.getAccount().getStatus()).isFalse();
         assertThat(student.getStatus()).isTrue();
         assertThat(capturedStudents()).containsExactly(student);
     }
 
     @Test
     @UnitTestCase(id = "UTC030", method = "createStudent", type = Type.NORMAL,
-            precondition = "DB có sinh viên 2251172489, Account bị tắt, lớp 63KTPM1, SĐT 0911111111",
+            precondition = "DB có sinh viên 2251172489 đã thôi học (Student status = false), Account đang hoạt động, lớp 63KTPM1, SĐT 0911111111",
             input = "request = {className: \"64KTPM1\", phone: \"0987654321\", các trường khác khớp DB}",
-            returns = "code = 1000; Account và Student status = true, lớp 64KTPM1, SĐT 0987654321",
-            log = "Đã kích hoạt lại và cập nhật: Lớp, Số điện thoại")
+            returns = "code = 1000; Student status = true, Account vẫn status = true, lớp 64KTPM1, SĐT 0987654321",
+            log = "Đã kích hoạt lại sinh viên và cập nhật: Lớp, Số điện thoại")
     void UTC030_createStudent_inactiveAndChanged_reactivateAndUpdate() {
-        Student student = existingStudent(false, true);
+        Student student = existingStudent(true, false);
         givenExisting(student);
 
         StudentCreationResult result = userService.createStudent(validRequest().build());
 
-        assertResult(result, 1000, "Đã kích hoạt lại và cập nhật: Lớp, Số điện thoại");
+        assertResult(result, 1000, "Đã kích hoạt lại sinh viên và cập nhật: Lớp, Số điện thoại");
         assertThat(student.getAccount().getStatus()).isTrue();
         assertThat(student.getStatus()).isTrue();
         assertThat(student.getAccount().getPhone()).isEqualTo("0987654321");
@@ -1032,9 +1031,9 @@ class UserServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC031", method = "activateStudent", type = Type.NORMAL,
-            precondition = "studentRepository.findByPublicId trả về sinh viên đã tắt (Account và Student status = false), lớp 63KTPM1, SĐT 0911111111",
+            precondition = "studentRepository.findByPublicId trả về sinh viên đã thôi học (Student status = false) và tài khoản bị khóa (Account status = false), lớp 63KTPM1, SĐT 0911111111",
             input = "publicId = <uuid sinh viên>",
-            returns = "true; Account và Student status = true, lớp/SĐT giữ nguyên; gọi accountRepository.save và studentRepository.save")
+            returns = "true; Student status = true, Account vẫn bị khóa, lớp/SĐT giữ nguyên; chỉ gọi studentRepository.save")
     void UTC031_activateStudent_inactive_activateAndReturnTrue() {
         Student student = existingStudent(false, false);
         when(studentRepository.findByPublicId(publicId)).thenReturn(Optional.of(student));
@@ -1043,24 +1042,26 @@ class UserServiceImplTest {
 
         assertThat(activated).isTrue();
         assertThat(student.getStatus()).isTrue();
-        assertThat(student.getAccount().getStatus()).isTrue();
+        assertThat(student.getAccount().getStatus()).isFalse();
         assertThat(student.getClassName()).isEqualTo("63KTPM1");
         assertThat(student.getAccount().getPhone()).isEqualTo("0911111111");
-        verify(accountRepository).save(student.getAccount());
+        verify(accountRepository, never()).save(any());
         verify(studentRepository).save(student);
     }
 
     @Test
     @UnitTestCase(id = "UTC032", method = "activateStudent", type = Type.NORMAL,
-            precondition = "studentRepository.findByPublicId trả về sinh viên có Account tắt, Student vẫn bật",
+            precondition = "studentRepository.findByPublicId trả về sinh viên đang theo học (Student status = true) nhưng tài khoản bị khóa",
             input = "publicId = <uuid sinh viên>",
-            returns = "true; Account status = true")
-    void UTC032_activateStudent_onlyAccountInactive_activateAndReturnTrue() {
+            returns = "false; Account vẫn status = false; không gọi accountRepository.save và studentRepository.save")
+    void UTC032_activateStudent_onlyAccountLocked_returnFalseKeepLocked() {
         Student student = existingStudent(false, true);
         when(studentRepository.findByPublicId(publicId)).thenReturn(Optional.of(student));
 
-        assertThat(userService.activateStudent(publicId.toString())).isTrue();
-        assertThat(student.getAccount().getStatus()).isTrue();
+        assertThat(userService.activateStudent(publicId.toString())).isFalse();
+        assertThat(student.getAccount().getStatus()).isFalse();
+        verify(accountRepository, never()).save(any());
+        verify(studentRepository, never()).save(any());
     }
 
     @Test

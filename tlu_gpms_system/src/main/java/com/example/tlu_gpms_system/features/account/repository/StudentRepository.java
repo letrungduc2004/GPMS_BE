@@ -21,7 +21,8 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     // Điều kiện lọc dùng chung cho query danh sách và query đếm.
     // Tham số rỗng đã được Service đổi về null; null nghĩa là không lọc theo điều kiện đó.
     // keyword tìm theo mã SV, họ tên đầy đủ (Họ + Tên) hoặc email.
-    // active: true = đang hoạt động (cả Account và Student đều bật), false = đã tắt.
+    // active: lọc theo Student.status (true = đang theo học tại trường, false = đã thôi học/chuyển trường).
+    // Không lọc theo Account.status: khóa đăng nhập là trạng thái riêng của tài khoản.
     // allMajors = true (Admin): không lọc ngành; false: chỉ lấy sinh viên thuộc majorIds (phạm vi Trưởng ngành).
     String STUDENT_LIST_FILTER = """
             FROM Student s
@@ -33,7 +34,7 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
                    OR LOWER(a.email) LIKE LOWER(CONCAT('%', :keyword, '%')))
               AND (:batch IS NULL OR s.batch = :batch)
               AND (:majorId IS NULL OR m.publicId = :majorId)
-              AND (:active IS NULL OR (CASE WHEN a.status = true AND s.status = true THEN true ELSE false END) = :active)
+              AND (:active IS NULL OR s.status = :active)
               AND (:allMajors = true OR m.id IN :majorIds)
             """;
 
@@ -53,7 +54,8 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
                 TRIM(CONCAT(COALESCE(a.firstName, ''), ' ', COALESCE(a.lastName, ''))),
                 m.name,
                 s.className,
-                CASE WHEN a.status = true AND s.status = true THEN true ELSE false END
+                s.status,
+                a.status
             )
             """ + STUDENT_LIST_FILTER,
             countQuery = "SELECT COUNT(s) " + STUDENT_LIST_FILTER)
@@ -77,7 +79,8 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
                 m.name,
                 s.className,
                 s.batch,
-                CASE WHEN a.status = true AND s.status = true THEN true ELSE false END
+                s.status,
+                a.status
             )
             FROM Student s
             JOIN s.account a
@@ -97,9 +100,10 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     @Query("SELECT COUNT(s) FROM Student s WHERE s.major.faculty = :faculty")
     long countByMajorFaculty(@Param("faculty") com.example.tlu_gpms_system.features.faculty.entity.Faculty faculty);
 
-    @Query("SELECT COUNT(s) FROM Student s JOIN s.account a WHERE s.major.faculty = :faculty AND s.status = true AND a.status = true")
+    // Đếm sinh viên còn đang theo học (Student.status), không phụ thuộc tài khoản có bị khóa đăng nhập hay không
+    @Query("SELECT COUNT(s) FROM Student s WHERE s.major.faculty = :faculty AND s.status = true")
     long countActiveStudentsByFaculty(@Param("faculty") com.example.tlu_gpms_system.features.faculty.entity.Faculty faculty);
 
-    @Query("SELECT COUNT(s) FROM Student s JOIN s.account a WHERE s.major = :major AND s.status = true AND a.status = true")
+    @Query("SELECT COUNT(s) FROM Student s WHERE s.major = :major AND s.status = true")
     long countActiveStudentsByMajor(@Param("major") com.example.tlu_gpms_system.features.faculty.entity.Major major);
 }

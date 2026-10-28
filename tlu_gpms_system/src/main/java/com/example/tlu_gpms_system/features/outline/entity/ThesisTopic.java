@@ -20,6 +20,9 @@ import java.util.UUID;
  */
 @Table(
     name = "thesis_topic",
+    uniqueConstraints = {
+        @UniqueConstraint(name = "uk_topic_student_semester", columnNames = {"student_id", "semester_id"})
+    },
     indexes = {
         @Index(name = "idx_topic_student", columnList = "student_id"),
         @Index(name = "idx_topic_lecturer", columnList = "lecturer_id"),
@@ -64,7 +67,7 @@ public class ThesisTopic {
     @Column(name = "objectives", columnDefinition = "TEXT")
     String objectives;
 
-    // Sinh viên thực hiện đề tài (1 sinh viên 1 đề tài tốt nghiệp)
+    // Sinh viên thực hiện đề tài (1 sinh viên 1 đề tài tốt nghiệp trong kỳ)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "student_id", nullable = false)
     Student student;
@@ -89,11 +92,21 @@ public class ThesisTopic {
     @JoinColumn(name = "advisor_registration_id", unique = true)
     AdvisorRegistration advisorRegistration;
 
-    // Trạng thái đề tài: OFFICIAL, IN_PROGRESS, COMPLETED, CANCELLED
+    // Mốc giai đoạn hiện tại (Stage-Gate Pipeline: STAGE_1 -> STAGE_6)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "current_stage", nullable = false)
+    @Builder.Default
+    ThesisStage currentStage = ThesisStage.STAGE_1_ADVISOR_ASSIGNED;
+
+    // Trạng thái đề tài: OFFICIAL, IN_PROGRESS, COMPLETED, DISQUALIFIED, CANCELLED
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     @Builder.Default
     TopicStatus status = TopicStatus.OFFICIAL;
+
+    // Lý do bị đình chỉ đồ án (nếu có, ví dụ: "Không nộp đề cương đúng hạn")
+    @Column(name = "disqualification_reason", columnDefinition = "TEXT")
+    String disqualificationReason;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     LocalDateTime createdAt;
@@ -106,6 +119,9 @@ public class ThesisTopic {
         this.createdAt = LocalDateTime.now();
         if (this.publicId == null) {
             this.publicId = UuidCreator.getTimeOrderedEpoch();
+        }
+        if (this.currentStage == null) {
+            this.currentStage = ThesisStage.STAGE_1_ADVISOR_ASSIGNED;
         }
         if (this.status == null) {
             this.status = TopicStatus.OFFICIAL;

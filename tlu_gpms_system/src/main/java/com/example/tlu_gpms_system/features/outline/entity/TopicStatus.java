@@ -26,6 +26,11 @@ public enum TopicStatus {
     COMPLETED("Đã hoàn thành"),
 
     /**
+     * Bị đình chỉ: Sinh viên bị dừng thực hiện đồ án trong kỳ do không nộp bài đúng hạn hoặc không đạt yêu cầu ở một giai đoạn.
+     */
+    DISQUALIFIED("Bị đình chỉ / Không đủ điều kiện đi tiếp"),
+
+    /**
      * Đã hủy: Đề tài bị hủy bỏ do vi phạm quy chế hoặc sinh viên thôi học.
      */
     CANCELLED("Đã hủy");

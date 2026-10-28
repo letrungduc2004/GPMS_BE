@@ -33,6 +33,7 @@ public class Account {
     @Column(name = "phone", nullable = false, unique = true)
     String phone;
 
+    // Trạng thái tài khoản: true = hoạt động, false = bị khóa đăng nhập
     @Column(name = "status", nullable = false)
     Boolean status;
 

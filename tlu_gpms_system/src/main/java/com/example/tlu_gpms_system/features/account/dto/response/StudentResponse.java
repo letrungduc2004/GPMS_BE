@@ -19,5 +19,6 @@ public class StudentResponse {
     String name; // Họ tên đầy đủ: Họ + Tên, ví dụ "Lê Trung Đức"
     String majorName; // Trưởng bộ môn quản lý nhiều ngành nên giữ cột này
     String className;
-    Boolean status; // true: đang hoạt động (cả Account và Student đều bật); false: đã tắt, FE hiện nút Kích hoạt
+    Boolean status; // Student.status - true: đang theo học tại trường; false: đã thôi học/chuyển trường, FE hiện nút Kích hoạt
+    Boolean accountStatus; // Account.status - true: được đăng nhập; false: tài khoản bị khóa đăng nhập
 }

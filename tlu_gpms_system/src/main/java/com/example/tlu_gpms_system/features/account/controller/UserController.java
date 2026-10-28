@@ -73,7 +73,7 @@ public class UserController {
     }
 
     // Cách 2: nhập thủ công 1 sinh viên. Message tùy kết quả (thêm mới / kích hoạt lại / cập nhật field nào),
-    // nhập lại y hệt sinh viên đang hoạt động trả 200 với code 1101 để FE báo vàng
+    // nhập lại y hệt sinh viên đang theo học trả 200 với code 1101 để FE báo vàng
     @PostMapping("/student")
     public APIResponse<Void> createStudent(@RequestBody StudentCreationRequest request) {
         StudentCreationResult result = userService.createStudent(request);
@@ -83,7 +83,8 @@ public class UserController {
                 .build();
     }
 
-    // Cách 3: bấm nút Kích hoạt tài khoản trên danh sách. Sinh viên đang hoạt động sẵn trả 200 với code 1100 để FE báo vàng
+    // Cách 3: bấm nút Kích hoạt trên danh sách, chỉ bật Student.status (sinh viên đi học lại), không mở khóa đăng nhập.
+    // Sinh viên đang theo học sẵn trả 200 với code 1100 để FE báo vàng
     @PatchMapping("/student/{publicId}/activate")
     public APIResponse<Void> activateStudent(@PathVariable(name = "publicId") String publicId) {
         if (!userService.activateStudent(publicId)) {
@@ -94,7 +95,7 @@ public class UserController {
         }
         return APIResponse.<Void>builder()
                 .code(1000)
-                .message("Đã kích hoạt lại tài khoản sinh viên")
+                .message("Đã kích hoạt lại sinh viên")
                 .build();
     }
 

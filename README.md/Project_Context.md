@@ -205,6 +205,16 @@ Chủ tịch hoặc Thư ký có quyền đổi lịch bảo vệ.
 
 ---
 
+## BR-11
+Quy trình phê duyệt phân công Giáo viên hướng dẫn (GVHD) là quy trình 2 cấp (Two-tier Approval):
+- Cấp 1 (Giảng viên): Giáo viên duyệt/từ chối đơn đăng ký của sinh viên (chấp thuận tiếp nhận sơ bộ).
+- Cấp 2 (Trưởng bộ môn): Trưởng bộ môn là người xác nhận cuối cùng xem giáo viên đó có được hướng dẫn sinh viên hay không.
+  - Nếu số lượng phân bổ chưa hợp lý (người thừa, người thiếu), Trưởng bộ môn có quyền điều phối, phân công lại để chia đều sinh viên cho các giảng viên (cân bằng tải).
+  - Trưởng bộ môn phân công giáo viên hướng dẫn cho các sinh viên chưa có GVHD (do hết hạn hoặc bị từ chối).
+  - Sau khi Trưởng bộ môn phê duyệt, danh sách phân công GVHD chính thức mới được công bố và có hiệu lực.
+
+---
+
 # 9. Các module nghiệp vụ đã xác định
 
 ## Account Management 
@@ -260,14 +270,16 @@ Chủ tịch hoặc Thư ký có quyền đổi lịch bảo vệ.
 
 # 10. Workflow tổng thể đã hiểu
 Giai đoạn 1: Đăng ký Giáo viên hướng dẫn
-Sinh viên
-→ Đăng ký Giáo viên hướng dẫn
-→ Đăng ký đề tài
-Trương bộ môn
-→ Phân công giáo viên hướng dẫn cho sinh viên (trường hợp chưa có giáo viên hướng dẫn)
-
-Giáo viên hướng dẫn
-→ Duyệt/Từ chối
+1. Sinh viên:
+   → Đăng ký Giáo viên hướng dẫn
+   → Đăng ký đề tài sơ bộ
+2. Giáo viên hướng dẫn (Cấp 1):
+   → Duyệt tiếp nhận sơ bộ / Từ chối (kèm lý do)
+3. Trưởng bộ môn (Cấp 2 - Xác nhận cuối cùng & Điều phối cân bằng tải):
+   → Thẩm định danh sách và chỉ tiêu hướng dẫn của từng giảng viên
+   → Phân công lại giảng viên nếu thấy chưa hợp lý nhằm chia đều sinh viên cho các giáo viên (tránh trường hợp người thừa, người thiếu)
+   → Phân công GVHD cho các sinh viên chưa có giáo viên hướng dẫn
+   → Phê duyệt và chính thức công bố danh sách phân công GVHD cho sinh viên toàn khóa
 
 ---
 
