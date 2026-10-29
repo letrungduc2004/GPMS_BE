@@ -68,7 +68,6 @@ com\example\tlu_gpms_system\features\faculty\dto\request\MajorCreationRequest$Ma
 com\example\tlu_gpms_system\features\notification\mapper\NotificationMappingImpl.class
 com\example\tlu_gpms_system\features\faculty\dto\response\FacultyDetailResponse.class
 com\example\tlu_gpms_system\features\account\mapper\RoleMappingImpl.class
-com\example\tlu_gpms_system\common\enums\AccountStatusFilter.class
 com\example\tlu_gpms_system\TluGpmsSystemApplication.class
 com\example\tlu_gpms_system\features\account\mapper\PermissionMapping.class
 com\example\tlu_gpms_system\features\account\dto\request\LoginRequest$LoginRequestBuilder.class
@@ -198,7 +197,6 @@ com\example\tlu_gpms_system\features\advisor\entity\SemesterAdvisor$SemesterAdvi
 com\example\tlu_gpms_system\configuration\security\CustomAccessDeniedHandler.class
 com\example\tlu_gpms_system\features\account\service\helper\TeacherOrganization.class
 com\example\tlu_gpms_system\common\dto\PageResponse.class
-com\example\tlu_gpms_system\common\enums\AccountStatusFilter$1.class
 com\example\tlu_gpms_system\features\account\repository\AccountRepository.class
 com\example\tlu_gpms_system\features\account\service\helper\StudentColumn.class
 com\example\tlu_gpms_system\features\account\dto\response\StudentImportResponse.class

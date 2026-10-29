@@ -21,6 +21,5 @@ public class StudentDetailResponse {
     String majorName;
     String className;
     String batch;
-    Boolean status; // Student.status - true: đang theo học tại trường; false: đã thôi học/chuyển trường
     Boolean accountStatus; // Account.status - true: được đăng nhập; false: tài khoản bị khóa đăng nhập
 }

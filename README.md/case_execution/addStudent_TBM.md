@@ -20,17 +20,18 @@
 | 8 | API cũ `POST /student` nhận danh sách (seed dữ liệu mẫu) | Đã **xóa**; `POST /student` giờ nhận **1 sinh viên** (Cách 2) | Theo yêu cầu nghiệp vụ |
 | 9 | Ô bị gộp trong "vùng dữ liệu" | Từ chối nếu vùng gộp bắt đầu trong **8 cột A–H**; gộp ở cột ngoài vùng (I trở đi) được bỏ qua | Làm rõ phạm vi "vùng dữ liệu" |
 | 10 | Kiểm tra trùng trong file trên mọi dòng | Chỉ đếm trùng trên các ô **đã qua bước Trống và Định dạng** của cột đó | Đảm bảo fail-fast: 1 ô không sinh 2 lỗi |
-| 11 | TH1/TH5 cùng báo "Thêm sinh viên thành công"; TH4 luôn báo vàng `1100`, không lưu | Message tách theo kết quả (Mục 6). Sinh viên đang hoạt động mà đổi lớp/SĐT thì **được cập nhật**; nhập y hệt thì báo vàng `1101`. Áp dụng cho **cả nhập thủ công và import Excel** (dòng thành công trong Excel cũng có message). `1100` giờ chỉ dùng cho Cách 3 | Báo "Thêm thành công" với sinh viên đã có là gây hiểu nhầm; TBM cần biết đã thêm mới, kích hoạt lại hay cập nhật field nào |
+| 11 | TH1/TH5 cùng báo "Thêm sinh viên thành công"; TH4 luôn báo vàng `1100`, không lưu | Message tách theo kết quả (Mục 6). Sinh viên đang hoạt động mà đổi lớp/SĐT thì **được cập nhật**; nhập y hệt thì báo vàng `1101`. Áp dụng cho **cả nhập thủ công và import Excel** (dòng thành công trong Excel cũng có message). Sinh viên không còn dùng `1100` | Báo "Thêm thành công" với sinh viên đã có là gây hiểu nhầm; TBM cần biết đã thêm mới hay cập nhật field nào |
+| 13 | `Student.status` đánh dấu sinh viên làm đồ án kì này; có TH5 "kích hoạt lại", Cách 3 `PATCH /student/{publicId}/activate`, bộ lọc `status` ở `GET /student` | **Xóa** `Student.status`, TH5 (gộp vào TH4), Cách 3, bộ lọc `status`, `STUDENT_ALREADY_ACTIVE`, enum `AccountStatusFilter`. Ràng buộc tắt Khoa đếm sinh viên theo `Account.status = true`. Chạy `DB_UPDATE/DROP_STUDENT_STATUS.sql` để xóa cột | Không còn quy tắc nghiệp vụ nào dùng: tham gia đồ án từng kì do `thesis_topic` (gắn học kì) quyết định, khóa/mở đăng nhập dùng `Account.status`. Permission `UPDATE_STUDENT_STATUS` vẫn giữ trong `DATA_ROLE_PERMISSION.txt` |
 | 12 | `phone` không kiểm tra trùng | **Mỗi SĐT chỉ thuộc về 1 tài khoản**: trùng trong file → `PHONE_DUPLICATED_IN_FILE`; SĐT đã thuộc tài khoản khác trong DB → `ACCOUNT_DUPLICATED` (`3014`, `409`), message có `Số điện thoại`. Dùng chung luật với thêm giáo viên (Mục 4.1, 4.2) | Theo yêu cầu nghiệp vụ. Cột `phone` trong DB **chưa** có `unique` vì dữ liệu cũ có thể đã trùng, luật chỉ được kiểm tra ở code |
+| 14 | Thêm sinh viên không gắn học kì; `GET /student` trả mọi sinh viên | Import / nhập tay luôn thêm sinh viên vào **học kì hiện tại** (BE tự xác định, FE không gửi học kì); mỗi lần thêm tạo/khôi phục 1 `thesis_topic` của kì đó (Mục 4.3). `GET /student` chỉ trả sinh viên **có `thesis_topic` trong kì được chọn** (mặc định kì hiện tại), thêm cột Bộ môn, Đề tài, GVHD, Trạng thái và bộ lọc `status` (Mục 6.2) | Requirement mới (2026-10-29): việc sinh viên tham gia đồ án kì nào do bảng `thesis_topic` quyết định |
 
 ---
 
 ## 1. TỔNG QUAN NGHIỆP VỤ
 
-Đầu mỗi học kì, **Trưởng bộ môn** thực hiện thêm danh sách sinh viên đủ điều kiện làm đồ án vào hệ thống thông qua 3 phương thức:
+Đầu mỗi học kì, **Trưởng bộ môn** thực hiện thêm danh sách sinh viên đủ điều kiện làm đồ án vào hệ thống thông qua 2 phương thức:
 1. **Cách 1: Import từ file Excel (`.xlsx`)** – Hỗ trợ xử lý hàng loạt, dòng nào hợp lệ vẫn lưu vào Database bình thường, dòng nào lỗi hoặc cảnh báo sẽ trả về trạng thái kèm thông báo tại đúng dòng đó để Frontend tô màu (**Đỏ** hoặc **Vàng**).
 2. **Cách 2: Nhập thủ công từng sinh viên trên Form** – Áp dụng cùng bộ quy tắc kiểm tra định dạng và đối chiếu Database như 1 dòng trong file Excel.
-3. **Cách 3: Tìm trên danh sách rồi bấm Kích hoạt** – Dành cho sinh viên đã có trong hệ thống nhưng bị tắt từ kì trước; không cần nhập lại thông tin (Mục 6.1).
 
 ---
 
@@ -75,8 +76,7 @@ public class Account {
 
 ### 2.2. Entity `Student`
 Lưu trữ hồ sơ học vụ của sinh viên.
-* `Student.status = true`: Sinh viên đủ điều kiện tiếp tục làm đồ án trong kì hiện tại.
-* `Student.status = false`: Sinh viên không làm đồ án trong kì hiện tại (đã hoàn thành, trượt hoặc tạm dừng từ kì trước).
+* Không có cờ trạng thái riêng: sinh viên tham gia đồ án kì nào do `thesis_topic` (gắn học kì) quyết định; khóa/mở đăng nhập dùng `Account.status`.
 
 ```java
 public class Student {
@@ -96,9 +96,6 @@ public class Student {
 
     @Column(name = "class_name", nullable = false)
     String className; // Tên lớp quản lý
-
-    @Column(name = "status", nullable = false)
-    Boolean status;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "major_id", nullable = false)
@@ -266,7 +263,7 @@ Với mỗi dòng đã vượt qua Bước 1, hệ thống thực hiện tra c�
 3. `Student.batch` (so sánh khớp chuỗi không phân biệt hoa/thường)
 4. `Student.major.id` (so sánh khớp ID ngành học)
 
-* Đúng là sinh viên cũ → đi tiếp **TH4 / TH5**.
+* Đúng là sinh viên cũ → đi tiếp **TH4**.
 * Không phải → đi **TH2** (có trường trùng) hoặc **TH1** (không trùng gì).
 
 #### Trường hợp 2: Trùng định danh với tài khoản đã có
@@ -296,34 +293,53 @@ Có ít nhất 1 trường trùng:
 * **Kết quả:** Hợp lệ – Trạng thái **`SUCCESS`**.
 * **Hành động:**
   1. Tạo mới đối tượng `Account` với `email`, `firstName`, `lastName`, `phone`, `status = true`, gán Role `STUDENT` (Role được load 1 lần, nếu không có thì ném `ROLE_NOT_EXIST`).
-  2. Tạo mới đối tượng `Student` với `studentCode`, `batch`, `className`, `major`, `status = true`, liên kết với `Account` vừa tạo.
+  2. Tạo mới đối tượng `Student` với `studentCode`, `batch`, `className`, `major`, liên kết với `Account` vừa tạo.
 
 #### Trường hợp 3: (đã gộp vào TH2)
 Trước đây TH3 báo `"Thông tin không khớp với hồ sơ gốc trong hệ thống"` (`STUDENT_PROFILE_MISMATCH` 3005). Nay báo theo TH2.
 
-#### Trường hợp 4: Khớp 100% hồ sơ gốc NHƯNG sinh viên đang hoạt động sẵn trong kì này
-Khi cả 6 trường cứng (`studentCode`, `email`, `firstName`, `lastName`, `batch`, `major`) đều khớp 100% với Database, hệ thống kiểm tra trạng thái `status`:
-* Nếu **`Account.status == true` VÀ `Student.status == true`**, so sánh lớp (không phân biệt hoa/thường) và SĐT với DB. **Import Excel và nhập thủ công xử lý giống nhau:**
-  * Không khác gì → **`WARNING` (Báo Vàng)**, `"Sinh viên đã có trong hệ thống, thông tin không thay đổi"` (`STUDENT_NO_CHANGE`, code `1101`), không lưu.
-  * Có khác → kiểm tra *Luật SĐT không trùng*; qua thì **`SUCCESS`**, cập nhật `Account.phone`, `Student.className`, message liệt kê field đã đổi (Mục 6).
+#### Trường hợp 4: Khớp 100% hồ sơ gốc (sinh viên đã có trong hệ thống)
+Khi cả 6 trường cứng (`studentCode`, `email`, `firstName`, `lastName`, `batch`, `major`) đều khớp 100% với Database, hệ thống **đối chiếu đề tài theo học kì trước** (Mục 4.3). Bị chặn hoặc cảnh báo ở bước này thì dừng, không cập nhật hồ sơ. Qua được thì so sánh lớp (không phân biệt hoa/thường) và SĐT với DB. **Import Excel và nhập thủ công xử lý giống nhau:**
+* Đã có đề tài đang làm trong kì và không khác gì → **`WARNING` (Báo Vàng)**, `"Sinh viên đã có trong học kỳ, thông tin không thay đổi"` (`STUDENT_NO_CHANGE`, code `1101`), không lưu.
+* Có khác → kiểm tra *Luật SĐT không trùng*; qua thì **`SUCCESS`**, cập nhật `Account.phone`, `Student.className`, message liệt kê field đã đổi (Mục 6).
+* Thêm vào kì / khôi phục đề tài (Mục 4.3) cũng là **`SUCCESS`**, kể cả khi lớp và SĐT không đổi.
+* **Không** đụng tới `Account.status`: tài khoản đang bị khóa đăng nhập thì vẫn khóa.
 
-#### Trường hợp 5: Khớp 100% hồ sơ gốc VÀ sinh viên cần được kích hoạt lại cho kì mới
-Khi cả 6 trường cứng (`studentCode`, `email`, `firstName`, `lastName`, `batch`, `major`) đều khớp 100% với Database, và **`Account.status == false` HOẶC `Student.status == false`**:
-* **Kết quả:** Hợp lệ – Trạng thái **`SUCCESS`**.
-* **Hành động:**
-  1. Bật `Account.status = true`.
-  2. Bật `Student.status = true`.
-  3. **Cho phép cập nhật thông tin thay đổi theo kì:** Cập nhật `Account.phone = excelRow.phone` và `Student.className = excelRow.className`.
-* Trước khi lưu phải qua *Luật SĐT không trùng*.
+#### Trường hợp 5: (đã gộp vào TH4)
+Trước đây TH5 "kích hoạt lại" sinh viên có `Account.status` hoặc `Student.status` tắt. `Student.status` đã bị xóa (Mục 0 #13), nên nay xử lý theo TH4.
 
 #### Luật SĐT không trùng (dùng chung với thêm giáo viên)
 Mỗi số điện thoại chỉ được thuộc về **1 tài khoản duy nhất**, tính trên **mọi** tài khoản: sinh viên, giáo viên, admin, trưởng bộ môn, kể cả tài khoản đã bị tắt.
-* Chỉ kiểm tra khi SĐT **sắp được ghi** vào DB: TH1/TH2, TH4 có thay đổi, TH5.
+* Chỉ kiểm tra khi SĐT **sắp được ghi** vào DB: TH1/TH2, TH4 có thay đổi.
 * Không phải sinh viên cũ quay lại (TH1/TH2): SĐT đã thuộc bất kỳ tài khoản nào → thêm `Số điện thoại` vào danh sách trường trùng của TH2.
-* TH4 có thay đổi / TH5: SĐT thuộc một tài khoản **khác** với tài khoản của chính dòng đó → lỗi `"Số điện thoại trùng với tài khoản đã tồn tại trong hệ thống"`. Giữ nguyên SĐT cũ của mình thì không lỗi.
+* TH4 có thay đổi: SĐT thuộc một tài khoản **khác** với tài khoản của chính dòng đó → lỗi `"Số điện thoại trùng với tài khoản đã tồn tại trong hệ thống"`. Giữ nguyên SĐT cũ của mình thì không lỗi.
 * TH4 y hệt (báo vàng `1101`) không kiểm tra, vì không ghi gì. Nhờ vậy dữ liệu cũ đã trùng SĐT từ trước khi có luật này không bị báo lỗi oan.
 * Lỗi: **`ERROR` (Báo Đỏ)**, `ACCOUNT_DUPLICATED`, code `3014`, HTTP `409`. Không lưu.
 * Danh sách tài khoản giữ SĐT được lấy **trước khi lưu** cả lô. Vì vậy trong cùng 1 file, nếu SV A đổi sang SĐT mới để "nhường" SĐT cũ cho SV B thì dòng B vẫn bị báo trùng SĐT. TBM import lại dòng B ở lần sau.
+
+### 4.3. Học kì và `thesis_topic`
+
+Import và nhập tay **không nhận học kì từ FE**: sinh viên luôn được thêm vào **năm học + học kì hiện tại**, do BE tự xác định qua `SemesterService.findCurrentSemesterEntity()` (học kì chứa ngày hôm nay, không có thì lấy học kì đầu tiên có `status = ONGOING`). Kiểm tra trước khi đọc từng dòng:
+
+| Lỗi | HTTP | `code` | Message |
+| :--- | :--- | :--- | :--- |
+| Chưa có học kì hiện tại | `409` | `3030` | Hiện chưa có học kỳ nào đang diễn ra, không thể thêm sinh viên |
+| Học kì `ONGOING` trong DB nhưng thực tế đã qua `endDate` (chốt an toàn) | `409` | `3023` | Học kỳ đã kết thúc, không thể thêm sinh viên |
+
+Mỗi sinh viên có tối đa 1 `thesis_topic` trong 1 kì. Đề tài của sinh viên được lấy 1 lần cho cả lô (`ThesisTopicService.getTopicsByStudentIds`, chống N+1). Đề tài được coi là **đã dừng** khi `status` là `DISQUALIFIED` hoặc `CANCELLED`.
+
+| Tình huống (TH4: sinh viên đã có) | Kết quả | `code` | Message |
+| :--- | :--- | :--- | :--- |
+| TH1: sinh viên mới | Tạo `Account`, `Student` và `thesis_topic` của kì (Giai đoạn 1, `IN_PROGRESS`) | `1000` | Thêm sinh viên thành công |
+| Chưa có đề tài ở kì nào, hoặc mọi đề tài kì trước đều đã dừng | Tạo `thesis_topic` **mới** ở kì này (Giai đoạn 1). Đề tài cũ giữ nguyên làm lịch sử | `1000` | Đã thêm sinh viên vào học kỳ |
+| Đề tài **trong kì này** đã dừng | **Khôi phục**: `status = IN_PROGRESS`, `disqualificationReason = null`; giữ nguyên giai đoạn, GVHD, đề tài | `1000` | Đã khôi phục đồ án của sinh viên trong học kỳ |
+| Đề tài trong kì này đang làm (`IN_PROGRESS` / `OFFICIAL`) | Giữ nguyên đề tài; chỉ cập nhật lớp/SĐT nếu đổi, y hệt thì báo vàng | `1000` / `1101` | Đã cập nhật: ... / Sinh viên đã có trong học kỳ, thông tin không thay đổi |
+| Đề tài trong kì này đã `COMPLETED` | **Báo Vàng**, không lưu gì | `1102` | Sinh viên đã hoàn thành đồ án trong học kỳ này |
+| Đã `COMPLETED` ở kì khác | **Báo Đỏ**, không lưu | `3024` | Sinh viên đã hoàn thành đồ án ở học kỳ trước, không thể thêm vào học kỳ mới |
+| Đang làm (`IN_PROGRESS` / `OFFICIAL`) ở kì khác | **Báo Đỏ**, không lưu | `3025` | Sinh viên đang làm đồ án ở học kỳ khác |
+
+* Thêm vào kì / khôi phục kèm đổi lớp, SĐT thì message ghép bằng `". "`, ví dụ `"Đã thêm sinh viên vào học kỳ. Đã cập nhật: Lớp"`.
+* Ghi `thesis_topic` đi qua `ThesisTopicService.saveAll` (feature `outline`), không inject chéo Repository.
 
 ---
 
@@ -365,7 +381,7 @@ Tuyệt đối **KHÔNG** gọi lệnh truy vấn Database (`findByStudentCode`,
 * Quá trình phân loại các dòng thành `accountsToSave`, `studentsToSave` và `rowResults` diễn ra hoàn toàn trên bộ nhớ (In-memory) mà không ném Exception làm đứt luồng.
 * Sau khi kết thúc kiểm tra toàn bộ các dòng trong file:
   * Nếu danh sách hợp lệ (`accountsToSave`, `studentsToSave`) khác rỗng, thực hiện `accountRepository.saveAll(accountsToSave)` rồi `studentRepository.saveAll(studentsToSave)` trong cùng một Transaction (`@Transactional` trên method service).
-  * TH5 (kích hoạt lại) sửa trực tiếp entity đã load, rồi cũng đưa vào 2 danh sách trên để lưu.
+  * TH4 có thay đổi sửa trực tiếp entity đã load, rồi cũng đưa vào 2 danh sách trên để lưu.
   * Trả về đối tượng Response chứa thống kê tổng quan và danh sách kết quả chi tiết của từng dòng cho Frontend.
 * **Hạn chế đã biết:** nếu 2 lần import chạy đồng thời cùng chèn một `studentCode`/`email`, vi phạm unique constraint sẽ rollback **toàn bộ lô** và trả `500`. Với `phone` (chưa có unique ở DB), 2 lần import đồng thời cùng một SĐT có thể **cùng lưu thành công**, tạo ra SĐT trùng.
 
@@ -377,6 +393,7 @@ Khi Trưởng bộ môn thêm 1 sinh viên qua Form nhập tay, request (`Studen
 * Request **không dùng** annotation `@Valid`/`@NotBlank`; mọi kiểm tra nằm trong pipeline để đảm bảo cùng thứ tự và cùng message.
 * Field `major` nhận tên ngành hoặc mã ngành.
 * Bước "Trùng trong file" không có tác dụng vì chỉ có 1 dòng.
+* Request **không** có field học kì: sinh viên được thêm vào học kì hiện tại (BE tự xác định). Các kết quả theo học kì (thêm vào kì, khôi phục, `1102`, `3024`, `3025`) xem Mục 4.3.
 
 Field được phép thay đổi theo kì: **Lớp** (`className`, so sánh không phân biệt hoa/thường) và **Số điện thoại** (`phone`). Message liệt kê field đã đổi theo thứ tự "Lớp, Số điện thoại".
 
@@ -385,10 +402,11 @@ Ví dụ: DB có SV mã `2251172489`, email `duc@gmail.com`, khóa `K64`, lớp 
 | Kết quả | Ví dụ TBM nhập | HTTP | `code` | Message |
 | :--- | :--- | :--- | :--- | :--- |
 | **TH1** (Mới) – lưu DB | Mã/email chưa có trong DB | `200` | `1000` | Thêm sinh viên thành công |
-| **TH4** đang hoạt động, có thay đổi – cập nhật | Lớp `64KTPM1` | `200` | `1000` | Đã cập nhật: Lớp |
-| **TH4** đang hoạt động, y hệt – Báo Vàng, không lưu | Lớp `63KTPM1`, SĐT `0911111111` | `200` | `1101` | Sinh viên đã có trong hệ thống, thông tin không thay đổi |
-| **TH5** bị tắt từ kì trước, y hệt – kích hoạt lại | Lớp `63KTPM1`, SĐT `0911111111` | `200` | `1000` | Đã kích hoạt lại tài khoản sinh viên |
-| **TH5** bị tắt từ kì trước, có thay đổi – kích hoạt lại + cập nhật | Lớp `64KTPM1`, SĐT `0987654321` | `200` | `1000` | Đã kích hoạt lại và cập nhật: Lớp, Số điện thoại |
+| **TH4** có thay đổi – cập nhật | Lớp `64KTPM1` | `200` | `1000` | Đã cập nhật: Lớp |
+| **TH4** đổi cả lớp và SĐT – cập nhật | Lớp `64KTPM1`, SĐT `0987654321` | `200` | `1000` | Đã cập nhật: Lớp, Số điện thoại |
+| **TH4** y hệt, đã có trong kì – Báo Vàng, không lưu | Lớp `63KTPM1`, SĐT `0911111111` | `200` | `1101` | Sinh viên đã có trong học kỳ, thông tin không thay đổi |
+| **TH4** y hệt, chưa có trong kì – thêm đề tài kì này | Lớp `63KTPM1`, SĐT `0911111111` | `200` | `1000` | Đã thêm sinh viên vào học kỳ |
+| **TH4** đã hoàn thành đồ án trong kì – Báo Vàng | | `200` | `1102` | Sinh viên đã hoàn thành đồ án trong học kỳ này |
 | Bước 1 có đúng 1 lỗi | | `400` | `4000` | Message của lỗi cụ thể (bảng ErrorCode Mục 4.1) |
 | Bước 1 có $\ge 2$ lỗi | | `400` | `4000` | `<các trường sai> không hợp lệ, vui lòng kiểm tra lại` |
 | **TH2** (email đã thuộc tài khoản khác) | Mã mới + email của một giáo viên/SV khác | `409` | `3014` | Email trùng với tài khoản đã tồn tại trong hệ thống |
@@ -398,58 +416,94 @@ Ví dụ: DB có SV mã `2251172489`, email `duc@gmail.com`, khóa `K64`, lớp 
 | **TH2** (mã SV + SĐT trùng) | Mã `2251172489` + email mới + SĐT của một tài khoản khác | `409` | `3014` | Mã sinh viên, Số điện thoại trùng với tài khoản đã tồn tại trong hệ thống |
 | **TH2** (email + SĐT trùng) | Mã mới + email và SĐT của một tài khoản khác | `409` | `3014` | Email, Số điện thoại trùng với tài khoản đã tồn tại trong hệ thống |
 | **TH2** (mã SV + email + SĐT trùng) | Cả 3 đều đã có trong DB | `409` | `3014` | Mã sinh viên, Email, Số điện thoại trùng với tài khoản đã tồn tại trong hệ thống |
-| **TH1 / TH4 có thay đổi / TH5** nhưng SĐT đã thuộc tài khoản khác | SĐT `0911111111` cho một SV mới, hoặc SV Đức đổi sang SĐT của một giáo viên | `409` | `3014` | Số điện thoại trùng với tài khoản đã tồn tại trong hệ thống |
+| **TH1 / TH4 có thay đổi** nhưng SĐT đã thuộc tài khoản khác | SĐT `0911111111` cho một SV mới, hoặc SV Đức đổi sang SĐT của một giáo viên | `409` | `3014` | Số điện thoại trùng với tài khoản đã tồn tại trong hệ thống |
 
-FE phân biệt Xanh / Vàng bằng `code` trong body (`1000` hoặc `1101`), vì cả hai đều trả HTTP `200`. Service trả `StudentCreationResult` (`code`, `message`), controller gói vào `APIResponse<Void>`.
+FE phân biệt Xanh / Vàng bằng `code` trong body (`1000` hoặc `1101` / `1102`), vì cả hai đều trả HTTP `200`. Service trả `StudentCreationResult` (`code`, `message`), controller gói vào `APIResponse<Void>`.
 
-> Import Excel dùng **cùng** các kết quả và message trên cho từng dòng: dòng `SUCCESS` có `message` "Thêm sinh viên thành công" / "Đã cập nhật: ..." / "Đã kích hoạt lại ...", dòng TH4 y hệt là `WARNING` với message `1101`. Ví dụ trong cùng 1 file: SV Đức nhập y hệt DB → Vàng "Sinh viên đã có trong hệ thống, thông tin không thay đổi"; SV An đổi lớp `63KTPM2` → `64KTPM1` → Xanh "Đã cập nhật: Lớp" và lớp mới được lưu. Thêm giáo viên **không** áp dụng.
+> Import Excel dùng **cùng** các kết quả và message trên cho từng dòng: dòng `SUCCESS` có `message` "Thêm sinh viên thành công" / "Đã cập nhật: ...", dòng TH4 y hệt là `WARNING` với message `1101`. Ví dụ trong cùng 1 file: SV Đức đã có trong kì, nhập y hệt DB → Vàng "Sinh viên đã có trong học kỳ, thông tin không thay đổi"; SV An đổi lớp `63KTPM2` → `64KTPM1` → Xanh "Đã cập nhật: Lớp" và lớp mới được lưu. Thêm giáo viên **không** áp dụng.
 
-### 6.1. Cách 3: Kích hoạt từ danh sách sinh viên
+### 6.1. (Đã xóa) Cách 3: Kích hoạt từ danh sách sinh viên
 
-* `GET /student` trả thêm field `status` cho mỗi sinh viên: `true` khi **cả** `Account.status` và `Student.status` đều bật, ngược lại `false`. FE hiện nút **Kích hoạt** ở các dòng `status = false`.
-* Bấm nút gọi `PATCH /student/{publicId}/activate`. API chỉ bật `Account.status` và `Student.status`, **giữ nguyên** lớp/SĐT. Muốn đổi lớp/SĐT thì dùng Cách 2.
+API `PATCH /student/{publicId}/activate` và nút **Kích hoạt** đã bị xóa cùng `Student.status` (Mục 0 #13).
 
-| Kết quả | HTTP | `code` | Message |
-| :--- | :--- | :--- | :--- |
-| Sinh viên đã tắt → bật lại | `200` | `1000` | Đã kích hoạt lại tài khoản sinh viên |
-| Sinh viên đang hoạt động sẵn – Báo Vàng, không lưu | `200` | `1100` | Sinh viên đã tồn tại/đang hoạt động trong kì này |
-| Không tìm thấy `publicId`, hoặc `publicId` sai định dạng UUID | `404` | `3008` | Sinh viên không tồn tại |
+### 6.2. Danh sách sinh viên (`GET /student`) – theo học kì
 
-### 6.2. Danh sách sinh viên (`GET /student`) – Giai đoạn 1
-
-Màn hình để Trưởng bộ môn xem sinh viên làm đồ án kì này và tìm nhanh 1 sinh viên.
+Màn hình để Trưởng bộ môn xem sinh viên làm đồ án trong 1 kì và tìm nhanh 1 sinh viên. Query đi từ `thesis_topic` (JOIN chỉ đọc sang feature `outline`): mỗi dòng ứng với 1 đề tài của kì được chọn, sinh viên không có đề tài trong kì thì không hiện.
 
 **Tham số (đều không bắt buộc):**
 
 | Tham số | Ý nghĩa | Ví dụ |
 | :--- | :--- | :--- |
+| `semesterId` | `publicId` học kì, FE lấy từ `GET /semester`. Bỏ trống → **học kì hiện tại**; chưa có học kì hiện tại → trang rỗng | `0192f3a1-...` |
+| `status` | Cột "Trạng thái": tên `ThesisStage` (`STAGE_1_REGISTERING_ADVISOR`, `STAGE_1_ADVISOR_ASSIGNED`, `STAGE_2_TOPIC_CONFIRMED`, ...) → đề tài đang ở giai đoạn đó và **chưa** bị đình chỉ/hủy; `DISQUALIFIED` / `CANCELLED` → lọc theo `TopicStatus`. Không phân biệt hoa/thường | `STAGE_2_TOPIC_CONFIRMED`, `DISQUALIFIED` |
 | `keyword` | Tìm gần đúng, không phân biệt hoa/thường, theo **mã SV**, **họ tên đầy đủ** (Họ + Tên) hoặc **email**. Được trim và gộp khoảng trắng | `2251172489`, `trung đức`, `@gmail.com` |
 | `batch` | Khóa, so khớp chính xác, tự viết hoa (`k63` → `K63`) | `K63` |
 | `majorId` | `publicId` của ngành, lấy từ dropdown `GET /major`. Khớp chính xác | `0192f3a1-...` |
-| `status` | `ACTIVE` (**mặc định**) = đang hoạt động · `INACTIVE` = đã tắt (FE hiện nút Kích hoạt) · `ALL` = tất cả | `INACTIVE` |
 | `page`, `size` | Phân trang, mặc định `page=0`, `size=15` | `page=1&size=15` |
-| `sort` | Chỉ nhận các key ứng với cột trên bảng: `studentCode`, `name`, `majorName`, `className`. Có thể gửi nhiều lần | `sort=className,asc&sort=name,asc` |
+| `sort` | Chỉ nhận các key ứng với cột trên bảng: `studentCode`, `name`, `majorName`, `className`, `batch`. Có thể gửi nhiều lần | `sort=className,asc&sort=name,asc` |
 
 * `sort=name` sắp theo **Tên rồi đến Họ** (đúng thói quen tra danh sách tiếng Việt): "Nguyễn Văn An" đứng trước "Lê Trung Đức".
-* Không gửi `sort`: sinh viên đang hoạt động lên trước (khi lọc `ALL`), sau đó sinh viên mới thêm lên trước.
-* Mọi kiểu sort đều được chốt thêm `s.id DESC` ở cuối để phân trang không bị nhảy dòng khi nhiều sinh viên cùng lớp/cùng khóa.
+* Không gửi `sort`: sinh viên mới thêm vào kì lên trước (`t.id DESC`).
+* Mọi kiểu sort đều được chốt thêm `t.id DESC` ở cuối để phân trang không bị nhảy dòng khi nhiều sinh viên cùng lớp/cùng khóa.
 
-**Response mỗi dòng (`StudentResponse`, bản gọn):** `publicId`, `studentCode`, `name` (Họ + Tên, ví dụ "Lê Trung Đức"), `majorName` (TBM quản lý nhiều ngành nên cần cột này), `className`, `status`. Không trả `email`, `phone`, `batch` để bảng không phình ra khi sau này thêm cột GVHD/Đề tài; các thông tin này xem ở popup. `keyword` vẫn tìm được theo email và bộ lọc `batch` vẫn dùng được.
+**Response mỗi dòng (`StudentResponse`):**
+
+| Field | Cột trên bảng | Ghi chú |
+| :--- | :--- | :--- |
+| `publicId` | *(ẩn)* | `publicId` sinh viên, dùng mở popup |
+| `studentCode`, `name` | Họ và tên | `name` = Họ + Tên |
+| `className`, `batch` | Lớp / Khóa | |
+| `majorName` | Bộ môn | Tên ngành |
+| `topicName` | Đề tài | `null` khi chưa chốt tên đề tài |
+| `lecturerName`, `coLecturerName` | GVHD | Học hàm học vị + Họ + Tên; `null` khi chưa phân công |
+| `status`, `statusLabel` | Trạng thái | Đề tài `DISQUALIFIED` / `CANCELLED` → lấy `TopicStatus`; còn lại lấy `ThesisStage`. `status` là mã enum (dùng làm giá trị bộ lọc), `statusLabel` là mô tả tiếng Việt |
+| `accountStatus` | | `Account.status`: `true` được đăng nhập, `false` bị khóa |
 
 | Lỗi | HTTP | `code` | Message |
 | :--- | :--- | :--- | :--- |
+| `status` không phải tên `ThesisStage` / `DISQUALIFIED` / `CANCELLED` | `400` | `3026` | Trạng thái lọc không hợp lệ |
 | `sort` ngoài danh sách trên (ví dụ `sort=id`, `sort=password`) | `400` | `1008` | Trường sắp xếp không hợp lệ |
-| `majorId` không phải UUID, hoặc `status` khác `ACTIVE`/`INACTIVE`/`ALL` | `400` | `1006` | Yêu cầu không hợp lệ |
+| `majorId` không phải UUID | `400` | `1006` | Yêu cầu không hợp lệ |
 
-> Ví dụ: `GET /student?keyword=đức&status=ALL&sort=name,asc` trả cả SV Đức đang hoạt động lẫn SV Đức đã tắt ở kì trước, sắp theo tên.
+> Ví dụ: `GET /student?keyword=đức&sort=name,asc` trả mọi SV có "đức" trong mã/họ tên/email, sắp theo tên.
 
 **Dropdown ngành – `GET /major`:** trả `List<MajorResponse>` (`publicId`, `code`, `name`), sắp theo tên ngành. Cùng quyền với `GET /student`.
 
-**Popup chi tiết – `GET /student/{publicId}`:** FE gọi khi bấm vào 1 dòng, dùng `publicId` của dòng đó. Trả `StudentDetailResponse`: `publicId`, `studentCode`, `name`, `email`, `phone`, `majorName`, `className`, `batch`, `status`. Cùng quyền với `GET /student`.
+**Popup chi tiết – `GET /student/{publicId}`:** FE gọi khi bấm vào 1 dòng, dùng `publicId` của dòng đó. Trả `StudentDetailResponse`: `publicId`, `studentCode`, `name`, `email`, `phone`, `majorName`, `className`, `batch`, `accountStatus`. Cùng quyền với `GET /student`.
 
 | Lỗi | HTTP | `code` | Message |
 | :--- | :--- | :--- | :--- |
 | `publicId` không phải UUID hoặc không có trong DB | `404` | `3008` | Sinh viên không tồn tại |
+
+### 6.3. Dropdown "Tất cả khóa" – `GET /student/batch`
+
+* Query `semesterId` (bỏ trống → kì hiện tại; chưa có kì hiện tại → `[]`), `majorId` (tùy chọn, khi FE đã chọn ngành).
+* Trả `List<String>` các khóa **đang có sinh viên có `thesis_topic` trong kì**, không trùng, sắp tăng dần (VD `["K63", "K64"]`). Trưởng ngành chỉ thấy khóa của sinh viên thuộc ngành mình phụ trách.
+* Quyền `VIEW_STUDENT` (giống `GET /student`). Query: `StudentRepository.findBatchesInSemester` (JOIN chỉ đọc từ `thesis_topic`).
+
+### 6.4. Sửa sinh viên – `PUT /student/{publicId}`
+
+* Body `StudentUpdateRequest`: đúng 8 trường của form thêm (`studentCode`, `firstName`, `lastName`, `email`, `phone`, `batch`, `className`, `major`), **không** có `semesterId`, không đụng `Account.status` (khóa đăng nhập).
+* Quyền `IMPORT_STUDENT` (cùng quyền thêm sinh viên).
+* Thứ tự kiểm tra:
+  1. Tìm sinh viên theo `publicId`; sai định dạng / không có / thuộc ngành ngoài phạm vi → `3008`.
+  2. Validate y hệt lúc thêm (`StudentRowValidator`: trống, định dạng, email `@gmail.com`, ngành có trong danh mục) + ngành mới phải trong phạm vi (`3018`). 1 lỗi → lỗi cụ thể, ≥ 2 lỗi → `ROW_INFO_INVALID` liệt kê các trường.
+  3. Mã SV / email / SĐT mới không được thuộc sinh viên / tài khoản **khác** → `3014` (message liệt kê `Mã sinh viên`, `Email`, `Số điện thoại`).
+  4. So sánh sau chuẩn hóa. Không đổi gì → `1103` "Thông tin sinh viên không thay đổi" (HTTP `200`, FE báo vàng). Có đổi → lưu, `1000` "Đã cập nhật: Tên, Số điện thoại, Lớp" (liệt kê theo thứ tự cột). Lớp so sánh phân biệt hoa thường để sửa được lỗi viết hoa.
+
+### 6.5. Xóa sinh viên import nhầm – `DELETE /student/{publicId}?semesterId=`
+
+* Xóa **theo học kì**: luôn xóa `thesis_topic` của kì `semesterId`. Nếu sinh viên **không còn đề tài ở kì nào khác** → xóa luôn thông báo, hồ sơ `Student` và `Account` ("Xóa sinh viên thành công"). Còn lịch sử ở kì khác → giữ hồ sơ + tài khoản ("Đã xóa sinh viên khỏi học kỳ").
+* Chỉ cho xóa khi đề tài trong kì còn nguyên như lúc vừa thêm: `STAGE_1_REGISTERING_ADVISOR`, `IN_PROGRESS`, chưa có GVHD / đồng hướng dẫn / tên đề tài / `advisorRegistration`, **và** sinh viên chưa có `AdvisorRegistration` nào trong kì (kể cả đơn bị từ chối).
+* Quyền `IMPORT_STUDENT`.
+
+| Lỗi | HTTP | `code` | Message |
+| :--- | :--- | :--- | :--- |
+| `publicId` sai / không có / ngoài phạm vi ngành | `404` | `3008` | Sinh viên không tồn tại |
+| Thiếu `semesterId` | `400` | `3022` | *(theo `SEMESTER_REQUIRED`)* |
+| Học kì đã kết thúc | `409` | `3029` | Học kỳ đã kết thúc, không thể xóa sinh viên |
+| Sinh viên không có đề tài trong kì | `404` | `3027` | Sinh viên không có trong học kỳ này |
+| Đã đăng ký GVHD / có đề tài / đã sang giai đoạn sau | `409` | `3028` | Sinh viên đã đăng ký giáo viên hướng dẫn hoặc đề tài, không thể xóa |
 
 ---
 
@@ -461,12 +515,14 @@ Mọi endpoint dưới đây yêu cầu quyền `hasRole('ADMIN') or hasRole('HE
 
 | Method | URL | Request | Response `data` |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/student` | Query `keyword`, `batch`, `majorId`, `status`, `page`, `size`, `sort` (Mục 6.2) | `Page<StudentResponse>` |
+| `GET` | `/student` | Query `semesterId`, `keyword`, `batch`, `majorId`, `status`, `page`, `size`, `sort` (Mục 6.2) | `Page<StudentResponse>` |
 | `GET` | `/student/{publicId}` | Không có (popup chi tiết) | `StudentDetailResponse` |
 | `GET` | `/major` | Không có | `List<MajorResponse>` |
-| `POST` | `/student/import` | `multipart/form-data`, part `file` (.xlsx) | `StudentImportResponse` |
+| `POST` | `/student/import` | `multipart/form-data`, part `file` (.xlsx); luôn vào học kì hiện tại | `StudentImportResponse` |
 | `POST` | `/student` | JSON `StudentCreationRequest` (1 sinh viên) | *(không có)* |
-| `PATCH` | `/student/{publicId}/activate` | Không có body | *(không có)* |
+| `GET` | `/student/batch` | Query `semesterId`, `majorId` (Mục 6.3) | `List<String>` |
+| `PUT` | `/student/{publicId}` | JSON `StudentUpdateRequest` (Mục 6.4) | *(không có)*, `code` `1000` / `1103` |
+| `DELETE` | `/student/{publicId}` | Query `semesterId` (Mục 6.5) | *(không có)* |
 
 * `/student/import` luôn trả HTTP `200`, `code = 1000`, message `"Xử lý file import hoàn tất"`, kèm kết quả từng dòng. Chỉ lỗi mức toàn file (Mục 3.2) mới trả `400`.
 * API cũ `POST /student` nhận `List<StudentCreationRequest>` (dùng để seed dữ liệu mẫu) **đã bị xóa**, cùng với `UserService.createStudents`.
@@ -489,7 +545,7 @@ Mọi endpoint dưới đây yêu cầu quyền `hasRole('ADMIN') or hasRole('HE
 
 ```java
 public enum RowImportStatus {
-    SUCCESS, // Hợp lệ -> Đã lưu DB (Tạo mới hoặc Kích hoạt lại)
+    SUCCESS, // Hợp lệ -> Đã lưu DB (Tạo mới hoặc Cập nhật lớp/SĐT)
     WARNING, // Báo Vàng -> Đã active sẵn trong kì, thông tin không đổi, bỏ qua không lưu lại
     ERROR    // Báo Đỏ -> Lỗi dữ liệu hoặc xung đột DB, không lưu
 }
@@ -507,7 +563,7 @@ public class StudentImportRowResult {
     private String className;
     private String majorName;
     private RowImportStatus status;   // SUCCESS | WARNING | ERROR
-    private String message;           // SUCCESS: thêm mới / kích hoạt lại / đã cập nhật field nào; WARNING, ERROR: lý do
+    private String message;           // SUCCESS: thêm mới / đã cập nhật field nào; WARNING, ERROR: lý do
 }
 
 @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
@@ -527,11 +583,16 @@ Package gốc: `com.example.tlu_gpms_system`
 
 | File | Vai trò |
 | :--- | :--- |
-| `features/account/controller/UserController.java` | `GET /student`, `GET /student/{publicId}`, `POST /student/import`, `POST /student`, `PATCH /student/{publicId}/activate` |
-| `features/account/dto/response/StudentResponse.java`, `repository/StudentRepository.java` (`findAllStudents`) | `GET /student`: bản gọn 6 field, họ tên đúng thứ tự Họ + Tên, lọc `keyword` / `batch` / `majorId` / `status` (Mục 6.1, 6.2) |
+| `features/account/controller/UserController.java` | `GET /student`, `GET /student/{publicId}`, `POST /student/import`, `POST /student`, `GET /student/batch`, `PUT /student/{publicId}`, `DELETE /student/{publicId}` |
+| `features/account/dto/request/StudentUpdateRequest.java`, `service/helper/StudentRowData.java` (`fromRequest(StudentUpdateRequest)`) | Body của `PUT /student/{publicId}` (Mục 6.4) |
+| `features/account/repository/StudentRepository.java` (`findBatchesInSemester`, `findWithAccountByPublicId`) | Dropdown khóa (Mục 6.3); nạp sinh viên kèm account + ngành để sửa / xóa |
+| `features/outline/service/ThesisTopicService.java` (`hasAdvisorRegistration`, `delete`), `repository/ThesisTopicRepository.java` (`existsAdvisorRegistration`) | Điều kiện và thao tác xóa đề tài khi xóa sinh viên (Mục 6.5) |
+| `features/notification/service/NotificationService.java` (`deleteAllOfAccount`), `repository/NotificationRepository.java` (`deleteAllByAccountId`) | Xóa thông báo trước khi xóa tài khoản (khóa ngoại) |
+| `features/account/dto/response/StudentResponse.java`, `repository/StudentRepository.java` (`findAllStudents`) | `GET /student`: query đi từ `thesis_topic` của 1 học kì, cột Họ tên / Lớp-Khóa / Bộ môn / Đề tài / GVHD / Trạng thái, lọc `keyword` / `batch` / `majorId` / `status` (Mục 6.2) |
+| `features/outline/service/ThesisTopicService.java` (+ `impl/`), `features/outline/repository/ThesisTopicRepository.java` | `getTopicsByStudentIds` (lấy đề tài của các sinh viên trong file 1 lần), `saveAll` (tạo mới / khôi phục đề tài). `UserServiceImpl` chỉ gọi qua Service này (Mục 4.3) |
+| `features/semester/service/SemesterService.java` (+ `impl/`) | `getSemesterEntity` (học kì TBM chọn, không có → `SEMESTER_NOT_FOUND`), `findCurrentSemesterEntity` (học kì mặc định của danh sách) |
 | `features/account/dto/response/StudentDetailResponse.java`, `repository/StudentRepository.java` (`findStudentDetail`) | `GET /student/{publicId}`: popup chi tiết, có thêm `email`, `phone`, `batch` |
 | `features/account/service/impl/UserServiceImpl.java` (`toStudentPageable`) | Whitelist sort: đổi key FE (`name`, `className`...) sang đường dẫn JPQL, key lạ ném `INVALID_SORT_FIELD` |
-| `common/enums/AccountStatusFilter.java` | `ACTIVE` / `INACTIVE` / `ALL` cho bộ lọc trạng thái |
 | `features/account/controller/MajorController.java`, `service/MajorService.java` (+ `impl/MajorServiceImpl.java`), `dto/response/MajorResponse.java` | `GET /major` cho dropdown ngành |
 | `features/account/service/UserService.java` (+ `impl/UserServiceImpl.java`) | `importStudents`, `createStudent` dùng chung pipeline `processStudentRows()`: Bước 1 → gom query → Bước 2 (`reconcileStudent`) → `saveAll` |
 | `features/account/service/helper/StudentExcelReader.java` | Kiểm tra tiêu đề / ô gộp theo file mẫu sinh viên, đọc sheet đầu thành `List<StudentRowData>`, bỏ dòng trống |
@@ -549,16 +610,17 @@ Package gốc: `com.example.tlu_gpms_system`
 | `src/main/resources/templates/student_import_template.xlsx` | File Excel mẫu |
 | `pom.xml` | Thêm `org.apache.poi:poi-ooxml:5.2.5` |
 
-**Unit test:** `src/test/.../features/account/service/impl/UserServiceImplTest.java` (30 test thêm sinh viên trong các nhóm `@Nested`). Bao phủ:
-* TH1–TH5, kèm message nhập thủ công: y hệt / đổi lớp / đổi lớp + SĐT / kích hoạt lại / kích hoạt lại + cập nhật.
-* Import Excel với sinh viên đang hoạt động giống nhập thủ công: dòng y hệt báo vàng `1101`, dòng đổi lớp báo "Đã cập nhật: Lớp" và lưu lớp mới; dòng thêm mới có message "Thêm sinh viên thành công".
-* Kích hoạt từ danh sách: đã tắt, chỉ Account tắt, đang hoạt động sẵn, không tìm thấy, `publicId` sai định dạng.
+**Unit test:** `src/test/.../features/account/service/impl/UserServiceImplTest.java` (76 test, chuẩn UTC, không dùng `@Nested`). Bao phủ:
+* TH1–TH4, kèm message nhập thủ công: y hệt / đổi lớp / đổi lớp + SĐT; tài khoản đang khóa đăng nhập nhập y hệt báo vàng `1101`, có thay đổi thì cập nhật và vẫn giữ khóa.
+* Import Excel với sinh viên đã có giống nhập thủ công: dòng y hệt báo vàng `1101`, dòng đổi lớp báo "Đã cập nhật: Lớp" và lưu lớp mới; dòng thêm mới có message "Thêm sinh viên thành công".
 * Gom 1 lỗi và gom ≥ 2 lỗi; fail-fast trên ô trống.
 * Email không có đuôi `@gmail.com` (`@e.tlu.edu.vn`, `@tlu.edu.vn`, `@sub.gmail.com`, `@gmail.com.vn`) → `STUDENT_EMAIL_DOMAIN_INVALID`; email sai định dạng (`duc@gmail`) chỉ báo `EMAIL_INVALID`.
 * Trùng trong file; dòng trống; ô số và ô lỗi công thức.
 * Sai tiêu đề, ô gộp, file không có dữ liệu, file giả đuôi `.xlsx`.
-* Danh sách sinh viên (nhóm `StudentListTests`, 8 test): chuẩn hóa `keyword`/`batch`, tham số rỗng thành `null`, `status` ACTIVE/INACTIVE/ALL/mặc định, sort mặc định, sort theo `name` (Tên rồi Họ), nhiều sort, từ chối key ngoài whitelist (kể cả `email`, `batch`).
-* Popup chi tiết (nhóm `StudentDetailTests`, 3 test): tìm thấy (có email, SĐT, khóa), không có trong DB, `publicId` sai định dạng.
+* Danh sách sinh viên: chuẩn hóa `keyword`/`batch`, tham số rỗng thành `null`, sort mặc định `t.id DESC`, sort theo `name` (Tên rồi Họ), nhiều sort, từ chối key ngoài whitelist (kể cả `email`).
+* Học kì và `thesis_topic` (UTC200–214): mặc định học kì hiện tại, chưa có học kì hiện tại → trang rỗng, lọc theo giai đoạn / `DISQUALIFIED`, `status` sai → `3026`; chưa có học kì hiện tại → `3030`, học kì hiện tại thực tế đã kết thúc → `3023`; tạo đề tài cho SV mới / SV cũ chưa có đề tài trong kì; khôi phục trong cùng kì; `1102`, `3024`, `3025`; bị đình chỉ ở kì khác → tạo đề tài mới; map cột Trạng thái của `StudentResponse`.
+* Popup chi tiết (3 test): tìm thấy (có email, SĐT, khóa), không có trong DB, `publicId` sai định dạng.
+* Khóa / Sửa / Xóa (UTC215–229): danh sách khóa có kì / chưa có kì hiện tại; sửa với `publicId` sai, sinh viên ngoài phạm vi, ngành mới ngoài phạm vi, trùng mã SV + email với người khác, không đổi gì → `1103`, đổi Tên/SĐT/Lớp (giữ khóa tài khoản); xóa thiếu kì, kì đã kết thúc, không có trong kì, đề tài đã sang giai đoạn 2, đã có đơn đăng ký GVHD, xóa hẳn (chỉ có 1 kì), chỉ gỡ khỏi kì (còn lịch sử).
 
 ---
 
@@ -568,10 +630,12 @@ Package gốc: `com.example.tlu_gpms_system`
 * [ ] Chốt phạm vi quyền: hiện cho phép cả `ADMIN` lẫn `HEAD_OF_DEPARTMENT`.
 * [ ] Endpoint tải file mẫu, trong đó dropdown ngành được sinh động từ DB thay vì danh sách cố định trong file.
 * [ ] Trả lỗi chi tiết theo từng ô (field-level errors) trong `StudentImportRowResult`. Hiện mỗi dòng chỉ có 1 `message`.
-* [ ] Lưu lịch sử tham gia theo học kì (hiện chỉ bật/tắt `status`).
+* [x] Xác định sinh viên tham gia đồ án theo học kì qua `thesis_topic` (Mục 4.3, 6.2).
+* [x] Dropdown khóa, sửa và xóa sinh viên (Mục 6.3–6.5).
+* [ ] Khi các feature khác thêm bảng tham chiếu tới `student` / `account` (ngoài `thesis_topic`, `advisor_registration`, `notification`), cần bổ sung vào luồng xóa hẳn ở Mục 6.5 để tránh lỗi khóa ngoại.
 * [ ] Thêm `unique` cho `Major.name` và seed `Major.code`.
 * [ ] Migrate/xóa cột `className` cũ trong bảng `student` (Mục 2.3).
 * [ ] Dọn dữ liệu SĐT đang trùng giữa các tài khoản rồi thêm `unique` cho `Account.phone` (Mục 0 #12).
-* [ ] `GET /student` giai đoạn 2 (khi có module đề tài): thêm cột GVHD, Đề tài và bộ lọc "chưa có GVHD / chưa có đề tài" (JOIN chỉ đọc ở Repository).
+* [x] `GET /student` thêm cột GVHD, Đề tài, Trạng thái (JOIN chỉ đọc sang `thesis_topic`). Bộ lọc riêng "chưa có GVHD / chưa có đề tài" chưa làm: dùng bộ lọc `status` theo giai đoạn.
 * [x] `GET /teacher` ghép họ tên đúng thứ tự Họ + Tên (đã sửa cùng lúc thêm `GET /teacher/{publicId}`, xem `addLecturer_TBM.md` Mục 8.1).
 * [x] `GET /teacher` có whitelist sort theo cùng cách với `GET /student` (dùng chung `toWhitelistedPageable`, xem `addLecturer_TBM.md` Mục 8.1).

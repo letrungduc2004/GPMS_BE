@@ -103,6 +103,12 @@ public class NotificationServiceImpl implements NotificationService {
         notificationRepository.updateNotification(account.getId());
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteAllOfAccount(Long accountId) {
+        notificationRepository.deleteAllByAccountId(accountId);
+    }
+
     @Scheduled(fixedRate = 20_000)
     public void heartbeat() {
         emitterMap.values().forEach(

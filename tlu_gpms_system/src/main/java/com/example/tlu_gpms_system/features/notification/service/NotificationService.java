@@ -12,4 +12,6 @@ public interface NotificationService {
     SseEmitter getConnection();
     void pushNotification(String message, Account recipient);
     void readNotification();
+    // Xóa toàn bộ thông báo của tài khoản sắp bị xóa
+    void deleteAllOfAccount(Long accountId);
 }

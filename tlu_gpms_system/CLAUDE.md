@@ -180,7 +180,7 @@ Trước khi viết hàm tiện ích mới, kiểm tra `common/` đã có chưa:
 - API thay đổi dữ liệu (POST create, PUT update, DELETE): Trả về `APIResponse<Void>` chứa `code(1000)` và `message("...")` tiếng Việt (ví dụ: "Thêm mới thành công", "Cập nhật thành công", "Xóa thành công"), KHÔNG trả về entity trong data
 - **Ngoại lệ**:
   + API import/xử lý hàng loạt được trả `data` là kết quả xử lý từng dòng (ví dụ `POST /student/import` trả `StudentImportResponse`, message "Xử lý file import hoàn tất")
-  + Kết quả nghiệp vụ dạng cảnh báo (không phải lỗi) dùng mã `11xx` với HTTP 200 (ví dụ `STUDENT_ALREADY_ACTIVE` 1100)
+  + Kết quả nghiệp vụ dạng cảnh báo (không phải lỗi) dùng mã `11xx` với HTTP 200 (ví dụ `STUDENT_NO_CHANGE` 1101)
 - API lỗi: Bắn `AppException(ErrorCode.XXX)`, xử lý tập trung qua `GlobalException` (@ControllerAdvice)
 
 ## Convention Notification
@@ -192,7 +192,7 @@ Trước khi viết hàm tiện ích mới, kiểm tra `common/` đã có chưa:
 - Khi thêm error mới, thêm vào `ErrorCode` enum với format: `ERROR_NAME(code, "message tiếng Việt", HttpStatus.XXX)`
 - Code ranges hiện tại:
   + `1000` = Success; `1001–1007` = lỗi chung (`SYSTEM_ERROR`, `VALIDATION_FAIL`, `RESOURCE_NOT_FOUND`...)
-  + `11xx` = cảnh báo nghiệp vụ, HTTP 200 (`STUDENT_ALREADY_ACTIVE` 1100)
+  + `11xx` = cảnh báo nghiệp vụ, HTTP 200 (`STUDENT_NO_CHANGE` 1101)
   + `2xxx` = Security / Role / Permission (`UNAUTHORIZED` 2000, `FORBIDDEN` 2001...)
   + `3xxx` = Business Logic (`EMAIL_EXIST` 3001 ... `ACCOUNT_DUPLICATED` 3014) — lỗi nghiệp vụ mới lấy số tiếp theo, KHÔNG trùng số đã có
   + `4000` = Field validation, lỗi file import và External Service (Mail, Cloudinary)

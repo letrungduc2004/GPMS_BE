@@ -33,7 +33,7 @@ description: >-
 | `405` / `1007`, `404` / `1005` | Sai HTTP method; URL không khớp API nào (thừa / thiếu dấu `/`, sai đường dẫn) | So lại method và URL với Controller |
 | 500 khi gửi `sort` | Field trong `?sort=` không tồn tại trên entity/query (`PropertyReferenceException`) | Dùng đúng tên field; với DTO Projection chỉ sort theo field của entity gốc |
 | API chậm, log ra rất nhiều câu SELECT giống nhau | N+1 query do lazy relation bị truy cập trong vòng lặp | Dùng `JOIN FETCH ... IN :list` (mẫu `StudentRepository.findAllByStudentCodeIn`) hoặc DTO Projection |
-| Code `1100` trả về với HTTP 200 | Không phải lỗi: là cảnh báo nghiệp vụ (`STUDENT_ALREADY_ACTIVE`) | FE xử lý như cảnh báo |
+| Code `11xx` (ví dụ `1101`) trả về với HTTP 200 | Không phải lỗi: là cảnh báo nghiệp vụ (`STUDENT_NO_CHANGE`) | FE xử lý như cảnh báo |
 
 ## Checklist khi gặp lỗi
 

@@ -26,4 +26,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Query("update Notification n set n.isRead = true where n.account.id = :accountId")
     void updateNotification(@Param("accountId") Long accountId);
 
+    // Xóa toàn bộ thông báo của 1 tài khoản (trước khi xóa tài khoản, tránh lỗi khóa ngoại)
+    @Modifying
+    @Query("delete from Notification n where n.account.id = :accountId")
+    void deleteAllByAccountId(@Param("accountId") Long accountId);
+
 }

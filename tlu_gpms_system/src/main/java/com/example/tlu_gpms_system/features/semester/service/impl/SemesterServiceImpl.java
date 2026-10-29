@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
@@ -36,7 +37,6 @@ public class SemesterServiceImpl implements SemesterService {
     private final SemesterMapping semesterMapping;
 
     @Override
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('VIEW_SEMESTER')")
     @Transactional(readOnly = true)
     public PageResponse<SemesterResponse> getAll(String keyword, String status, Pageable pageable) {
         SemesterStatus statusEnum = null;
@@ -55,6 +55,20 @@ public class SemesterServiceImpl implements SemesterService {
         Semester semester = semesterRepository.findByPublicId(publicId)
                 .orElseThrow(() -> new AppException(ErrorCode.SEMESTER_NOT_FOUND));
         return semesterMapping.toResponse(semester);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Semester getSemesterEntity(UUID publicId) {
+        return semesterRepository.findByPublicId(publicId)
+                .orElseThrow(() -> new AppException(ErrorCode.SEMESTER_NOT_FOUND));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Semester> findCurrentSemesterEntity() {
+        return semesterRepository.findSemesterByDate(LocalDate.now())
+                .or(() -> semesterRepository.findFirstByStatus(SemesterStatus.ONGOING));
     }
 
     @Override

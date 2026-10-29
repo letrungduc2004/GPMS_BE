@@ -14,7 +14,7 @@ public enum ThesisStage {
     /**
      * Mốc khởi tạo: Sinh viên có tên trong danh sách đợt đồ án của kỳ (import từ Excel), đang thực hiện đăng ký GVHD.
      */
-    STAGE_1_REGISTERING_ADVISOR("Đang đăng ký GVHD", 0),
+    STAGE_1_REGISTERING_ADVISOR("Chưa đăng ký GVHD", 0),
 
     /**
      * Giai đoạn 1 hoàn tất: Đã hoàn tất phân công GVHD chính thức (TBM đã chốt danh sách).

@@ -1,6 +1,5 @@
 D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\common\dto\APIResponse.java
 D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\common\dto\PageResponse.java
-D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\common\enums\AccountStatusFilter.java
 D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\common\enums\ActiveStatus.java
 D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\common\enums\Role.java
 D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\common\enums\RowImportStatus.java
@@ -38,6 +37,7 @@ D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms
 D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\account\dto\request\PermissionRequest.java
 D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\account\dto\request\RoleRequest.java
 D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\account\dto\request\StudentCreationRequest.java
+D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\account\dto\request\StudentUpdateRequest.java
 D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\account\dto\response\ExchangeTokenResponse.java
 D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\account\dto\response\IntrospectResponse.java
 D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\account\dto\response\LoginPostManResponse.java
@@ -130,6 +130,9 @@ D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms
 D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\outline\entity\ThesisStage.java
 D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\outline\entity\ThesisTopic.java
 D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\outline\entity\TopicStatus.java
+D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\outline\repository\ThesisTopicRepository.java
+D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\outline\service\impl\ThesisTopicServiceImpl.java
+D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\outline\service\ThesisTopicService.java
 D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\registration\entity\AdvisorRegistration.java
 D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\registration\entity\RegistrationStatus.java
 D:\Dowload for d\Do_An_Fall26\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\semester\controller\SemesterController.java

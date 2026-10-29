@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 @Generated(
     value = "org.mapstruct.ap.MappingProcessor",
-    date = "2026-10-29T15:09:35+0700",
+    date = "2026-10-29T21:26:32+0700",
     comments = "version: 1.6.3, compiler: javac, environment: Java 17.0.12 (Oracle Corporation)"
 )
 @Component
@@ -27,7 +27,7 @@ public class StudentMappingImpl implements StudentMapping {
         studentResponse.publicId( student.getPublicId() );
         studentResponse.studentCode( student.getStudentCode() );
         studentResponse.className( student.getClassName() );
-        studentResponse.status( student.getStatus() );
+        studentResponse.batch( student.getBatch() );
 
         return studentResponse.build();
     }

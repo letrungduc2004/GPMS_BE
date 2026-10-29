@@ -8,6 +8,8 @@ import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -58,7 +60,7 @@ public class ThesisTopic {
     String topicCode;
 
     // Tên đề tài chính thức bằng tiếng Việt (NULL khi mới import từ Excel, được chốt ở Giai đoạn 2)
-    @Column(name = "name", length = 500)
+    @Column(name = "name", length = 500, nullable = false)
     String name;
 
     // Mô tả chi tiết nội dung đề tài
@@ -72,7 +74,7 @@ public class ThesisTopic {
 
     // Giảng viên hướng dẫn chính (GVHD) (NULL khi mới import từ Excel, được cập nhật sau khi TBM chốt danh sách phân công)
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "lecturer_id")
+    @JoinColumn(name = "lecturer_id", nullable = false)
     Teacher lecturer;
 
     // Giảng viên đồng hướng dẫn / hướng dẫn phụ (nếu có, do TBM phân công theo BR-04)
@@ -91,14 +93,17 @@ public class ThesisTopic {
     AdvisorRegistration advisorRegistration;
 
     // Mốc giai đoạn hiện tại (Stage-Gate Pipeline: STAGE_1_REGISTERING_ADVISOR -> STAGE_6_DEFENSE_COMPLETED)
+    // Lưu VARCHAR thay vì ENUM của MySQL: thêm giá trị enum mới không phải ALTER lại cột
     @Enumerated(EnumType.STRING)
-    @Column(name = "current_stage", nullable = false)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "current_stage", nullable = false, length = 50)
     @Builder.Default
     ThesisStage currentStage = ThesisStage.STAGE_1_REGISTERING_ADVISOR;
 
     // Trạng thái đề tài: OFFICIAL, IN_PROGRESS, COMPLETED, DISQUALIFIED, CANCELLED
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "status", nullable = false, length = 50)
     @Builder.Default
     TopicStatus status = TopicStatus.IN_PROGRESS;
 

@@ -9,7 +9,7 @@ Tài liệu này tổng hợp toàn bộ các đề xuất sửa đổi và chu�
 > **Thống nhất Hướng 1:** Bảng `thesis_topic` là bảng nguồn duy nhất đại diện cho việc sinh viên có đồ án trong kỳ (`UK(student_id, semester_id)`), được khởi tạo ngay khi Trưởng bộ môn import danh sách sinh viên đủ điều kiện từ Excel. Bảng `advisor_registration` thuần túy lưu các lá đơn đăng ký GVHD của sinh viên.
 
 Mục tiêu chính:
-- Khắc phục các xung đột và hạn chế trong thiết kế trước đó (không cần đẻ thêm bảng `semester_student`, loại bỏ bản ghi rác `NOT_REGISTERED` trong bảng đơn đăng ký).
+- Khắc phục các xung đột và hạn chế trong thiết kế trước đó (không cần đẻ thêm bảng `semester_student`, loại bỏ các bản ghi giữ chỗ ảo `NOT_REGISTERED` trong bảng đơn đăng ký).
 - Đảm bảo tính toàn vẹn dữ liệu (Data Integrity) và tuân thủ chặt chẽ các quy tắc nghiệp vụ (BR-01, BR-02, BR-11).
 - Tối ưu hóa cho quy trình vận hành thực tế: Import sinh viên đủ điều kiện từ Excel, sinh viên nộp/đổi GVHD khi chờ duyệt, TBM điều phối cân bằng tải và chốt danh sách chính thức.
 

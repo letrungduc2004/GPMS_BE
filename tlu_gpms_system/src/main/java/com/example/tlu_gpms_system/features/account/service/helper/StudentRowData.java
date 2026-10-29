@@ -2,6 +2,7 @@ package com.example.tlu_gpms_system.features.account.service.helper;
 
 import com.example.tlu_gpms_system.common.utils.excel.TextNormalizer;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentCreationRequest;
+import com.example.tlu_gpms_system.features.account.dto.request.StudentUpdateRequest;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -40,15 +41,26 @@ public class StudentRowData {
     }
 
     public static StudentRowData fromRequest(StudentCreationRequest request) {
+        return fromFields(request.getStudentCode(), request.getFirstName(), request.getLastName(), request.getEmail(),
+                request.getPhone(), request.getBatch(), request.getClassName(), request.getMajor());
+    }
+
+    public static StudentRowData fromRequest(StudentUpdateRequest request) {
+        return fromFields(request.getStudentCode(), request.getFirstName(), request.getLastName(), request.getEmail(),
+                request.getPhone(), request.getBatch(), request.getClassName(), request.getMajor());
+    }
+
+    private static StudentRowData fromFields(String studentCode, String firstName, String lastName, String email,
+                                             String phone, String batch, String className, String major) {
         return fromCells(0, List.of(
-                nullToEmpty(request.getStudentCode()),
-                nullToEmpty(request.getFirstName()),
-                nullToEmpty(request.getLastName()),
-                nullToEmpty(request.getEmail()),
-                nullToEmpty(request.getPhone()),
-                nullToEmpty(request.getBatch()),
-                nullToEmpty(request.getClassName()),
-                nullToEmpty(request.getMajor())));
+                nullToEmpty(studentCode),
+                nullToEmpty(firstName),
+                nullToEmpty(lastName),
+                nullToEmpty(email),
+                nullToEmpty(phone),
+                nullToEmpty(batch),
+                nullToEmpty(className),
+                nullToEmpty(major)));
     }
 
     private static String nullToEmpty(String value) {

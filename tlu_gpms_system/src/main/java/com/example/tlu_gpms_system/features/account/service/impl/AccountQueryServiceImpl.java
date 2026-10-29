@@ -62,6 +62,7 @@ public class AccountQueryServiceImpl implements AccountQueryService {
 
     @Override
     @Transactional(readOnly = true)
+    // Sinh viên tính theo Account.status (tài khoản còn đăng nhập được)
     public boolean existsActiveStudentOrTeacherInFaculty(Faculty faculty) {
         return studentRepository.countActiveStudentsByFaculty(faculty) > 0
                 || teacherRepository.countActiveTeachersByFaculty(faculty) > 0;

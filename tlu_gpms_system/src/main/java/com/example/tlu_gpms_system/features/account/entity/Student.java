@@ -35,10 +35,8 @@ public class Student {
     @Column(name = "class_name", nullable = false)
     String className; // Tên lớp
 
-    // Trạng thái sinh viên tại trường: true = đang theo học, false = đã thôi học/nghỉ học/chuyển trường.
-    // Việc tham gia đồ án trong từng kỳ do AdvisorRegistration/ThesisTopic (gắn semester) quyết định, không dùng cờ này
-    @Column(name = "status", nullable = false)
-    Boolean status;
+    // Không có cờ trạng thái riêng: tham gia đồ án từng kỳ do ThesisTopic (gắn semester) quyết định,
+    // khóa/mở đăng nhập dùng Account.status
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "major_id", nullable = false)

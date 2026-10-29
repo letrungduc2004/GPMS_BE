@@ -14,11 +14,6 @@ import lombok.RequiredArgsConstructor;
 public enum RegistrationStatus {
 
     /**
-     * Chưa đăng ký: Sinh viên có tên trong danh sách đợt đồ án nhưng chưa nộp đơn đăng ký GVHD.
-     */
-    NOT_REGISTERED("Chưa đăng ký"),
-
-    /**
      * Chờ duyệt: Sinh viên đã gửi đơn, đang chờ GVHD phản hồi.
      * Ở trạng thái này sinh viên được phép sửa đề tài sơ bộ và đổi GVHD.
      */

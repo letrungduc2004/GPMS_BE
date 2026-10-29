@@ -5,8 +5,10 @@ import com.example.tlu_gpms_system.features.semester.dto.request.SemesterRequest
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterResponse;
 import com.example.tlu_gpms_system.features.semester.dto.request.SemesterConfigRequest;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterConfigResponse;
+import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import org.springframework.data.domain.Pageable;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public interface SemesterService {
@@ -33,5 +35,17 @@ public interface SemesterService {
      * Cập nhật cấu hình khung thời gian học kỳ (áp dụng làm chuẩn cho các năm học tiếp theo)
      */
     SemesterConfigResponse updateSemesterConfig(SemesterConfigRequest request);
+
+    // ----- Dùng nội bộ cho feature khác (account), không gắn quyền: method gọi tới đã kiểm tra quyền -----
+
+    /**
+     * Lấy entity học kỳ theo publicId, không có -> SEMESTER_NOT_FOUND
+     */
+    Semester getSemesterEntity(UUID publicId);
+
+    /**
+     * Học kỳ hiện tại (chứa ngày hôm nay, hoặc đang ONGOING). Chỉ đọc, không tự đồng bộ như getCurrentSemester()
+     */
+    Optional<Semester> findCurrentSemesterEntity();
 }
 

@@ -1,0 +1,24 @@
+package com.example.tlu_gpms_system.features.outline.service;
+
+import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+
+// Feature khác (account) truy cập thesis_topic qua service này, không inject ThesisTopicRepository.
+// Không gắn quyền: method gọi tới đã kiểm tra quyền
+public interface ThesisTopicService {
+
+    // Toàn bộ đề tài (mọi học kỳ) của các sinh viên, key là id sinh viên. Sinh viên chưa có đề tài thì không có key
+    Map<Long, List<ThesisTopic>> getTopicsByStudentIds(Collection<Long> studentIds);
+
+    // Lưu đề tài mới (sinh viên được thêm vào học kỳ) và đề tài được khôi phục
+    void saveAll(Collection<ThesisTopic> topics);
+
+    // Sinh viên đã gửi đơn đăng ký GVHD trong học kỳ chưa (mọi trạng thái đơn)
+    boolean hasAdvisorRegistration(Long studentId, Long semesterId);
+
+    // Xóa đề tài của sinh viên trong 1 học kỳ (TBM xóa sinh viên thêm nhầm)
+    void delete(ThesisTopic topic);
+}

@@ -1,7 +1,7 @@
 package com.example.tlu_gpms_system.features.account.service;
 
-import com.example.tlu_gpms_system.common.enums.AccountStatusFilter;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentCreationRequest;
+import com.example.tlu_gpms_system.features.account.dto.request.StudentUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentCreationResult;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentImportResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentDetailResponse;
@@ -10,20 +10,30 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
 import java.util.UUID;
 
 public interface UserService {
-    // Danh sách sinh viên: keyword tìm theo mã SV / họ tên / email, majorId là publicId ngành lấy từ GET /major.
+    // Danh sách sinh viên có thesis_topic trong học kỳ semesterId (null -> học kỳ hiện tại; không có kỳ hiện tại -> trang rỗng).
+    // keyword tìm theo mã SV / họ tên / email, majorId là publicId ngành lấy từ GET /major.
+    // status: tên ThesisStage (VD STAGE_1_REGISTERING_ADVISOR) hoặc DISQUALIFIED / CANCELLED, sai -> STUDENT_STATUS_FILTER_INVALID.
     // Chỉ sort được theo các trường trong whitelist, trường khác ném INVALID_SORT_FIELD
-    Page<StudentResponse> getAllStudents(String keyword, String batch, UUID majorId, AccountStatusFilter status, Pageable pageable);
+    Page<StudentResponse> getAllStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status,
+                                         Pageable pageable);
     // Popup chi tiết 1 sinh viên. publicId sai định dạng hoặc không có -> STUDENT_NOT_FOUND
     StudentDetailResponse getStudentDetail(String publicId);
 
-    // Cách 1: import danh sách sinh viên từ file Excel (lưu một phần: dòng hợp lệ vẫn được lưu)
+    // Cách 1: import danh sách sinh viên từ file Excel vào học kỳ hiện tại (lưu một phần: dòng hợp lệ vẫn được lưu)
     StudentImportResponse importStudents(MultipartFile file);
-    // Cách 2: nhập thủ công 1 sinh viên. Trả về code + message cho FE (xanh/vàng), lỗi thì ném AppException
+    // Cách 2: nhập thủ công 1 sinh viên vào học kỳ hiện tại. Trả về code + message cho FE (xanh/vàng), lỗi thì ném AppException
     StudentCreationResult createStudent(StudentCreationRequest request);
-    // Cách 3: kích hoạt lại sinh viên đã thôi học ngay trên danh sách (chỉ bật Student.status).
-    // Trả về false nếu sinh viên đang theo học sẵn
-    boolean activateStudent(String publicId);
+
+    // Các khóa đang có sinh viên trong học kỳ (dropdown "Tất cả khóa"), lọc thêm theo ngành nếu có majorId.
+    // semesterId null -> học kỳ hiện tại; không có kỳ hiện tại -> danh sách rỗng
+    List<String> getBatches(UUID semesterId, UUID majorId);
+    // Sửa toàn bộ 8 trường của sinh viên. Không đổi gì -> 1103 (HTTP 200), lỗi validate / trùng -> AppException
+    StudentCreationResult updateStudent(String publicId, StudentUpdateRequest request);
+    // Xóa sinh viên khỏi học kỳ semesterId khi chưa đăng ký GVHD / đề tài (TBM import nhầm).
+    // Không còn đồ án ở kỳ nào khác thì xóa luôn hồ sơ + tài khoản. Trả về message cho FE
+    String deleteStudent(String publicId, UUID semesterId);
 }

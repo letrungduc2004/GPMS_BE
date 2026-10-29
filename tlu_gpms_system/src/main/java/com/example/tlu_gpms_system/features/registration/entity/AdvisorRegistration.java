@@ -51,7 +51,7 @@ public class AdvisorRegistration {
     @JoinColumn(name = "student_id", nullable = false)
     Student student;
 
-    // Giảng viên được sinh viên gửi đơn đăng ký hướng dẫn (NULL khi mới import ở trạng thái NOT_REGISTERED)
+    // Giảng viên được sinh viên gửi đơn đăng ký hướng dẫn
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "lecturer_id")
     Teacher lecturer;
@@ -66,7 +66,7 @@ public class AdvisorRegistration {
     @JoinColumn(name = "deadline_id")
     Deadline deadline;
 
-    // Tên đề tài đăng ký dự kiến / sơ bộ (NULL khi ở NOT_REGISTERED)
+    // Tên đề tài đăng ký dự kiến / sơ bộ
     @Column(name = "topic_name", length = 500)
     String topicName;
 
@@ -74,15 +74,15 @@ public class AdvisorRegistration {
     @Column(name = "description", columnDefinition = "TEXT")
     String description;
 
-    // Thời gian sinh viên nộp đơn đăng ký (NULL khi ở NOT_REGISTERED)
+    // Thời gian sinh viên nộp đơn đăng ký
     @Column(name = "submitted_at")
     LocalDateTime submittedAt;
 
-    // Trạng thái đơn đăng ký: NOT_REGISTERED, PENDING, TEACHER_APPROVED, REJECTED, HOD_APPROVED, ASSIGNED_BY_HOD
+    // Trạng thái đơn đăng ký: PENDING, TEACHER_APPROVED, REJECTED, HOD_APPROVED, ASSIGNED_BY_HOD
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     @Builder.Default
-    RegistrationStatus status = RegistrationStatus.NOT_REGISTERED;
+    RegistrationStatus status = RegistrationStatus.PENDING;
 
     // Thời gian giảng viên xử lý đơn (duyệt hoặc từ chối)
     @Column(name = "processed_at")
@@ -105,9 +105,9 @@ public class AdvisorRegistration {
             this.publicId = UuidCreator.getTimeOrderedEpoch();
         }
         if (this.status == null) {
-            this.status = RegistrationStatus.NOT_REGISTERED;
+            this.status = RegistrationStatus.PENDING;
         }
-        if (this.status != RegistrationStatus.NOT_REGISTERED && this.submittedAt == null) {
+        if (this.submittedAt == null) {
             this.submittedAt = LocalDateTime.now();
         }
     }

@@ -87,12 +87,30 @@ public enum ErrorCode {
 
     // STUDENT IMPORT - DATABASE
     // Cảnh báo vàng: không phải lỗi, trả HTTP 200 kèm code riêng
-    // Dùng khi bấm Kích hoạt (cách 3) trên sinh viên đang theo học sẵn
-    STUDENT_ALREADY_ACTIVE(1100, "Sinh viên đang theo học tại trường", HttpStatus.OK),
-    // Sinh viên đang theo học và nhập lại (form hoặc Excel) y hệt thông tin cũ
-    STUDENT_NO_CHANGE(1101, "Sinh viên đã có trong hệ thống, thông tin không thay đổi", HttpStatus.OK),
+    // Sinh viên đã có và nhập lại (form hoặc Excel) y hệt thông tin cũ
+    STUDENT_NO_CHANGE(1101, "Sinh viên đã có trong học kỳ, thông tin không thay đổi", HttpStatus.OK),
+    // Nhập lại sinh viên đã hoàn thành đồ án (COMPLETED) trong chính học kỳ đang chọn
+    STUDENT_THESIS_COMPLETED_IN_SEMESTER(1102, "Sinh viên đã hoàn thành đồ án trong học kỳ này", HttpStatus.OK),
 
-    // STUDENT ACTIVATE (cách 3: kích hoạt từ danh sách)
+    // STUDENT IMPORT - HỌC KỲ (sinh viên tham gia đồ án theo học kỳ qua thesis_topic)
+    SEMESTER_REQUIRED(3022, "Vui lòng chọn học kỳ", HttpStatus.BAD_REQUEST),
+    SEMESTER_ALREADY_COMPLETED(3023, "Học kỳ đã kết thúc, không thể thêm sinh viên", HttpStatus.CONFLICT),
+    STUDENT_THESIS_ALREADY_COMPLETED(3024, "Sinh viên đã hoàn thành đồ án ở học kỳ trước, không thể thêm vào học kỳ mới", HttpStatus.CONFLICT),
+    STUDENT_THESIS_IN_OTHER_SEMESTER(3025, "Sinh viên đang làm đồ án ở học kỳ khác", HttpStatus.CONFLICT),
+    // Bộ lọc trạng thái trên danh sách sinh viên không phải ThesisStage hay DISQUALIFIED/CANCELLED
+    STUDENT_STATUS_FILTER_INVALID(3026, "Trạng thái lọc không hợp lệ", HttpStatus.BAD_REQUEST),
+
+    // STUDENT UPDATE / DELETE
+    // Cảnh báo vàng: sửa sinh viên nhưng gửi lên y hệt thông tin cũ
+    STUDENT_UPDATE_NO_CHANGE(1103, "Thông tin sinh viên không thay đổi", HttpStatus.OK),
+    STUDENT_NOT_IN_SEMESTER(3027, "Sinh viên không có trong học kỳ này", HttpStatus.NOT_FOUND),
+    // Chỉ xóa được sinh viên chưa gửi đơn đăng ký GVHD, chưa được phân công GVHD và chưa có tên đề tài
+    STUDENT_CANNOT_BE_DELETED(3028, "Sinh viên đã đăng ký giáo viên hướng dẫn hoặc đề tài, không thể xóa", HttpStatus.CONFLICT),
+    SEMESTER_COMPLETED_CANNOT_DELETE(3029, "Học kỳ đã kết thúc, không thể xóa sinh viên", HttpStatus.CONFLICT),
+    // Import / nhập thủ công sinh viên luôn vào học kỳ hiện tại, chưa có kỳ nào đang diễn ra thì chặn
+    CURRENT_SEMESTER_NOT_FOUND(3030, "Hiện chưa có học kỳ nào đang diễn ra, không thể thêm sinh viên", HttpStatus.CONFLICT),
+
+    // STUDENT DETAIL
     STUDENT_NOT_FOUND(3008, "Sinh viên không tồn tại", HttpStatus.NOT_FOUND),
 
     // TEACHER IMPORT - ROW (dùng chung cho import Excel và nhập thủ công)
