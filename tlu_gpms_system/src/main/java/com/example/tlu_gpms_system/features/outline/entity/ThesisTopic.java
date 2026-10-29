@@ -14,21 +14,19 @@ import java.util.UUID;
 
 /**
  * Entity Đề tài tốt nghiệp chính thức (ThesisTopic).
- * Thuộc feature "outline" (phục vụ liên kết giai đoạn đăng ký đề tài, duyệt đề tài và nộp đề cương sau này).
- * Được tạo / ghi nhận sau khi đơn đăng ký GVHD của sinh viên được duyệt (APPROVED),
+ * Thuộc feature "outline" (phục vụ liên kết giai đoạn đăng ký đề tài, duyệt đề
+ * tài và nộp đề cương sau này).
+ * Được tạo / ghi nhận sau khi đơn đăng ký GVHD của sinh viên được duyệt
+ * (APPROVED),
  * hoặc do Trưởng bộ môn / Giảng viên phân công trực tiếp.
  */
-@Table(
-    name = "thesis_topic",
-    uniqueConstraints = {
-        @UniqueConstraint(name = "uk_topic_student_semester", columnNames = {"student_id", "semester_id"})
-    },
-    indexes = {
+@Table(name = "thesis_topic", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_topic_student_semester", columnNames = { "student_id", "semester_id" })
+}, indexes = {
         @Index(name = "idx_topic_student", columnList = "student_id"),
         @Index(name = "idx_topic_lecturer", columnList = "lecturer_id"),
         @Index(name = "idx_topic_semester", columnList = "semester_id")
-    }
-)
+})
 @Entity
 @Getter
 @Setter
@@ -51,21 +49,13 @@ public class ThesisTopic {
     @Column(name = "topic_code", unique = true)
     String topicCode;
 
-    // Tên đề tài chính thức bằng tiếng Việt (ví dụ: "Ứng dụng AI phân tích dữ liệu thủy văn")
+    // Tên đề tài chính thức bằng tiếng Việt (ví dụ: "Ứng dụng AI phân tích dữ liệu)
     @Column(name = "name", nullable = false, length = 500)
     String name;
-
-    // Tên đề tài bằng tiếng Anh (nếu có)
-    @Column(name = "english_name", length = 500)
-    String englishName;
 
     // Mô tả chi tiết nội dung đề tài
     @Column(name = "description", columnDefinition = "TEXT")
     String description;
-
-    // Mục tiêu nghiên cứu và phạm vi đề tài
-    @Column(name = "objectives", columnDefinition = "TEXT")
-    String objectives;
 
     // Sinh viên thực hiện đề tài (1 sinh viên 1 đề tài tốt nghiệp trong kỳ)
     @ManyToOne(fetch = FetchType.LAZY)
@@ -77,7 +67,8 @@ public class ThesisTopic {
     @JoinColumn(name = "lecturer_id", nullable = false)
     Teacher lecturer;
 
-    // Giảng viên đồng hướng dẫn / hướng dẫn phụ (nếu có, do TBM phân công theo BR-04)
+    // Giảng viên đồng hướng dẫn / hướng dẫn phụ (nếu có, do TBM phân công theo
+    // BR-04)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "co_lecturer_id")
     Teacher coLecturer;

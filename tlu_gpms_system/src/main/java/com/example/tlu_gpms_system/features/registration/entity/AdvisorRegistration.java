@@ -88,10 +88,6 @@ public class AdvisorRegistration {
     @Column(name = "processed_at")
     LocalDateTime processedAt;
 
-    // Lý do từ chối (bắt buộc khi giảng viên chọn từ chối đơn)
-    @Column(name = "rejection_reason", columnDefinition = "TEXT")
-    String rejectionReason;
-
     // Đề tài chính thức được liên kết sau khi đơn được duyệt (nếu có)
     @OneToOne(mappedBy = "advisorRegistration", fetch = FetchType.LAZY)
     ThesisTopic thesisTopic;

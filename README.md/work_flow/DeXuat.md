@@ -60,7 +60,7 @@ public enum RegistrationStatus {
     /** GV đã đồng ý tiếp nhận sơ bộ (chờ TBM thẩm định và chốt) */
     TEACHER_APPROVED("GV đã chấp thuận"),
 
-    /** GV từ chối tiếp nhận (kèm lý do từ chối, SV được nộp đơn mới) */
+    /** GV từ chối tiếp nhận (không cần nêu lý do, SV được nộp đơn mới nếu còn hạn) */
     REJECTED("Đã từ chối"),
 
     /** TBM phê duyệt chính thức giảng viên mà sinh viên đã đăng ký */

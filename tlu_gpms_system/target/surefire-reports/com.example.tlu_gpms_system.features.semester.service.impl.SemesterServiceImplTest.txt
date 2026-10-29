@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.example.tlu_gpms_system.features.semester.service.impl.SemesterServiceImplTest
--------------------------------------------------------------------------------
-Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.150 s -- in com.example.tlu_gpms_system.features.semester.service.impl.SemesterServiceImplTest

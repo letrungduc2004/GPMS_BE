@@ -30,7 +30,7 @@ public enum RegistrationStatus {
     TEACHER_APPROVED("GV đã chấp thuận"),
 
     /**
-     * Đã từ chối: Giảng viên từ chối tiếp nhận (kèm lý do từ chối, sinh viên được nộp đơn mới).
+     * Đã từ chối: Giảng viên từ chối tiếp nhận (sinh viên được nộp đơn mới nếu còn hạn).
      */
     REJECTED("Đã từ chối"),
 

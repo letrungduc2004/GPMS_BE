@@ -51,14 +51,14 @@ Mục tiêu chính của Giai đoạn 1:
    - Xem danh sách giảng viên hướng dẫn và chỉ tiêu của từng giảng viên trong kỳ.
    - Nộp đơn đăng ký GVHD và đề xuất tên đề tài sơ bộ.
    - Cập nhật thông tin đề tài hoặc thay đổi GVHD khi đơn còn đang ở trạng thái chờ giảng viên duyệt (`PENDING`).
-   - Theo dõi trạng thái đơn, xem lý do từ chối và lịch sử các lần bị từ chối (nếu có).
+   - Theo dõi trạng thái đơn và xem lịch sử các lần bị từ chối (nếu có).
    - Nộp đơn mới nếu đơn trước đó bị từ chối và thời hạn đăng ký vẫn còn.
    - Chỉnh sửa lại tên đề tài chính thức sau khi danh sách phân công GVHD được TBM công bố.
 
 3. **Giảng viên hướng dẫn (Supervisor / Teacher):**
    - Xem danh sách các đơn đăng ký do sinh viên gửi đến mình.
    - Duyệt tiếp nhận sơ bộ sinh viên (`TEACHER_APPROVED`).
-   - Từ chối tiếp nhận sinh viên (`REJECTED`) và bắt buộc cung cấp lý do từ chối.
+   - Từ chối tiếp nhận sinh viên (`REJECTED`) (không cần nêu lý do từ chối).
    - Giám sát số lượng sinh viên đã nhận so với chỉ tiêu được giao trong kỳ.
 
 4. **Hệ thống (System):**
@@ -88,8 +88,8 @@ Mục tiêu chính của Giai đoạn 1:
   - Sinh viên được phép cập nhật lại tên đề tài sơ bộ (`topic_name`) và mô tả (`description`).
   - Sinh viên được phép sửa/đổi Giảng viên hướng dẫn (`lecturer_id`) sang một thầy/cô khác.
 - **Quy tắc khi bị từ chối (`REJECTED`):**
-  - Giảng viên bắt buộc phải nhập lý do từ chối.
-  - Sinh viên xem được lý do từ chối và xem được lịch sử các lần bị từ chối trước đó.
+  - Giảng viên không cần nêu lý do khi từ chối tiếp nhận sinh viên.
+  - Sinh viên xem được lịch sử các lần bị từ chối trước đó.
   - Khi bị từ chối và thời hạn đăng ký vẫn còn hiệu lực, sinh viên được quyền nộp tiếp đơn mới cho giảng viên khác.
 
 ### 3.3. Quy tắc chỉ tiêu & kiểm tra hạn ngạch (Quota Check)
@@ -127,7 +127,7 @@ Bảng đơn đăng ký GVHD vận hành qua 6 trạng thái nghiệp vụ chu�
 | **`NOT_REGISTERED`** | Sinh viên chưa đăng ký GVHD (mặc định ban đầu). | Hệ thống tự động gán khi TBM import danh sách sinh viên đủ điều kiện vào học kỳ. Lúc này thông tin giảng viên và đề tài để trống (`NULL`). |
 | **`PENDING`** | Sinh viên đã nộp đơn, đang chờ GV duyệt. | - Sinh viên được phép sửa đề tài sơ bộ.<br>- Sinh viên được phép đổi GVHD.<br>- Sinh viên **không được** tự hủy đơn. |
 | **`TEACHER_APPROVED`** | Giảng viên đã đồng ý tiếp nhận sơ bộ. | Đơn chuyển sang hàng đợi chờ Trưởng bộ môn thẩm định và chốt cuối cùng. |
-| **`REJECTED`** | Giảng viên từ chối tiếp nhận. | - Kèm theo lý do từ chối.<br>- Hiển thị trong lịch sử của sinh viên.<br>- Sinh viên được nộp đơn mới nếu còn hạn. |
+| **`REJECTED`** | Giảng viên từ chối tiếp nhận. | - Không cần nêu lý do từ chối.<br>- Hiển thị trong lịch sử của sinh viên.<br>- Sinh viên được nộp đơn mới nếu còn hạn. |
 | **`HOD_APPROVED`** | Trưởng bộ môn phê chuẩn chính thức GV mà SV đã đăng ký. | Xác lập sau khi TBM thẩm định và bấm chốt danh sách. |
 | **`ASSIGNED_BY_HOD`** | Đơn do Trưởng bộ môn trực tiếp chỉ định hoặc phân công lại để cân bằng tải. | Xác lập khi TBM can thiệp điều chuyển GV hoặc gán GV cho SV chưa có đơn. |
 
@@ -153,8 +153,8 @@ Bảng đơn đăng ký GVHD vận hành qua 6 trạng thái nghiệp vụ chu�
 1. Giảng viên đăng nhập, vào danh sách đơn gửi đến mình.
 2. Giảng viên kiểm tra thông tin sinh viên và ý tưởng đề tài:
    - **Nếu chấp thuận:** Giảng viên bấm duyệt $\rightarrow$ Hệ thống kiểm tra hạn mức `max_students`. Nếu còn chỉ tiêu, trạng thái đơn chuyển thành **`TEACHER_APPROVED`**. Nếu đã hết chỉ tiêu, hệ thống báo lỗi chặn lại.
-   - **Nếu từ chối:** Giảng viên nhập lý do từ chối và bấm từ chối $\rightarrow$ Trạng thái đơn chuyển thành **`REJECTED`**.
-3. Trường hợp bị từ chối: Sinh viên nhận được thông báo kèm lý do từ chối, được xem lại lịch sử và được quyền nộp đơn mới cho GV khác (nếu còn hạn đăng ký).
+   - **Nếu từ chối:** Giảng viên bấm từ chối (không cần nhập lý do) $\rightarrow$ Trạng thái đơn chuyển thành **`REJECTED`**.
+3. Trường hợp bị từ chối: Sinh viên nhận được thông báo, được xem lại lịch sử và được quyền nộp đơn mới cho GV khác (nếu còn hạn đăng ký).
 
 ### Bước 4: Trưởng bộ môn thẩm định, Cân bằng tải & Chốt danh sách (Cấp 2)
 1. Khi hết hạn đăng ký hoặc khi các giảng viên đã hoàn tất duyệt sơ bộ, Trưởng bộ môn truy cập bảng tổng hợp phân bổ toàn khoa/bộ môn:
