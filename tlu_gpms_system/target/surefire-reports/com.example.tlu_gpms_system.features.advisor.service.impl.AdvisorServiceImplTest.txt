@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.example.tlu_gpms_system.features.advisor.service.impl.AdvisorServiceImplTest
--------------------------------------------------------------------------------
-Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.378 s -- in com.example.tlu_gpms_system.features.advisor.service.impl.AdvisorServiceImplTest

@@ -11,7 +11,6 @@ import lombok.experimental.FieldDefaults;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
@@ -60,7 +59,7 @@ public class ThesisTopic {
     String topicCode;
 
     // Tên đề tài chính thức bằng tiếng Việt (NULL khi mới import từ Excel, được chốt ở Giai đoạn 2)
-    @Column(name = "name", length = 500, nullable = false)
+    @Column(name = "name", length = 500)
     String name;
 
     // Mô tả chi tiết nội dung đề tài
@@ -74,7 +73,7 @@ public class ThesisTopic {
 
     // Giảng viên hướng dẫn chính (GVHD) (NULL khi mới import từ Excel, được cập nhật sau khi TBM chốt danh sách phân công)
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "lecturer_id", nullable = false)
+    @JoinColumn(name = "lecturer_id")
     Teacher lecturer;
 
     // Giảng viên đồng hướng dẫn / hướng dẫn phụ (nếu có, do TBM phân công theo BR-04)
@@ -111,15 +110,8 @@ public class ThesisTopic {
     @Column(name = "disqualification_reason", columnDefinition = "TEXT")
     String disqualificationReason;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    LocalDateTime createdAt;
-
-    @Column(name = "updated_at")
-    LocalDateTime updatedAt;
-
     @PrePersist
     protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
         if (this.publicId == null) {
             this.publicId = UuidCreator.getTimeOrderedEpoch();
         }
@@ -129,10 +121,5 @@ public class ThesisTopic {
         if (this.status == null) {
             this.status = TopicStatus.IN_PROGRESS;
         }
-    }
-
-    @PreUpdate
-    protected void onUpdate() {
-        this.updatedAt = LocalDateTime.now();
     }
 }
