@@ -8,8 +8,8 @@ import org.springframework.stereotype.Component;
 
 @Generated(
     value = "org.mapstruct.ap.MappingProcessor",
-    date = "2026-10-27T02:39:54+0700",
-    comments = "version: 1.6.3, compiler: javac, environment: Java 17.0.12 (Oracle Corporation)"
+    date = "2026-10-28T16:12:50+0700",
+    comments = "version: 1.6.3, compiler: Eclipse JDT (IDE) 3.46.200.v20261008-1115, environment: Java 25.0.4.1 (Eclipse Adoptium)"
 )
 @Component
 public class StudentMappingImpl implements StudentMapping {
@@ -24,10 +24,10 @@ public class StudentMappingImpl implements StudentMapping {
 
         studentResponse.majorName( studentMajorName( student ) );
         studentResponse.name( concatFullName( student ) );
-        studentResponse.publicId( student.getPublicId() );
-        studentResponse.studentCode( student.getStudentCode() );
         studentResponse.className( student.getClassName() );
+        studentResponse.publicId( student.getPublicId() );
         studentResponse.status( student.getStatus() );
+        studentResponse.studentCode( student.getStudentCode() );
 
         return studentResponse.build();
     }

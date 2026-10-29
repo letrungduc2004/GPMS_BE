@@ -1,7 +1,9 @@
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\common\dto\APIResponse.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\common\dto\PageResponse.java
+C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\common\entity\File.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\common\enums\AccountStatusFilter.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\common\enums\ActiveStatus.java
+C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\common\enums\FileType.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\common\enums\Role.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\common\enums\RowImportStatus.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\common\enums\SemesterStatus.java
@@ -139,8 +141,13 @@ C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\notification\repository\NotificationRepository.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\notification\service\impl\NotificationServiceImpl.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\notification\service\NotificationService.java
+C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\outline\entity\OutlineStatus.java
+C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\outline\entity\ThesisOutline.java
+C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\outline\entity\ThesisOutlineHistory.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\outline\entity\ThesisTopic.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\outline\entity\TopicStatus.java
+C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\outline\entity\TopicTitleChangeStatus.java
+C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\outline\entity\TopicTitleHistory.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\registration\entity\AdvisorRegistration.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\registration\entity\RegistrationStatus.java
 C:\GPMS_TLU_BE\GPMS_BE\tlu_gpms_system\src\main\java\com\example\tlu_gpms_system\features\semester\controller\SemesterController.java

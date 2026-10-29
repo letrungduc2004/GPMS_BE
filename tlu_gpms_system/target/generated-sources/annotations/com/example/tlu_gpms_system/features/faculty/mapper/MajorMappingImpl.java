@@ -10,8 +10,8 @@ import org.springframework.stereotype.Component;
 
 @Generated(
     value = "org.mapstruct.ap.MappingProcessor",
-    date = "2026-10-27T02:39:53+0700",
-    comments = "version: 1.6.3, compiler: javac, environment: Java 17.0.12 (Oracle Corporation)"
+    date = "2026-10-28T16:12:50+0700",
+    comments = "version: 1.6.3, compiler: Eclipse JDT (IDE) 3.46.200.v20261008-1115, environment: Java 25.0.4.1 (Eclipse Adoptium)"
 )
 @Component
 public class MajorMappingImpl implements MajorMapping {
@@ -25,8 +25,8 @@ public class MajorMappingImpl implements MajorMapping {
         Major.MajorBuilder major = Major.builder();
 
         major.code( request.getCode() );
-        major.name( request.getName() );
         major.description( request.getDescription() );
+        major.name( request.getName() );
         major.status( request.getStatus() );
 
         return major.build();
@@ -41,11 +41,11 @@ public class MajorMappingImpl implements MajorMapping {
         if ( request.getCode() != null ) {
             entity.setCode( request.getCode() );
         }
-        if ( request.getName() != null ) {
-            entity.setName( request.getName() );
-        }
         if ( request.getDescription() != null ) {
             entity.setDescription( request.getDescription() );
+        }
+        if ( request.getName() != null ) {
+            entity.setName( request.getName() );
         }
         if ( request.getStatus() != null ) {
             entity.setStatus( request.getStatus() );
@@ -66,8 +66,8 @@ public class MajorMappingImpl implements MajorMapping {
         majorResponse.headAccountId( majorHeadId( major ) );
         majorResponse.headFullName( mapHeadFullName( major.getHead() ) );
         majorResponse.code( major.getCode() );
-        majorResponse.name( major.getName() );
         majorResponse.description( major.getDescription() );
+        majorResponse.name( major.getName() );
 
         return majorResponse.build();
     }

@@ -10,8 +10,8 @@ import org.springframework.stereotype.Component;
 
 @Generated(
     value = "org.mapstruct.ap.MappingProcessor",
-    date = "2026-10-27T02:39:54+0700",
-    comments = "version: 1.6.3, compiler: javac, environment: Java 17.0.12 (Oracle Corporation)"
+    date = "2026-10-28T16:12:50+0700",
+    comments = "version: 1.6.3, compiler: Eclipse JDT (IDE) 3.46.200.v20261008-1115, environment: Java 25.0.4.1 (Eclipse Adoptium)"
 )
 @Component
 public class FacultyMappingImpl implements FacultyMapping {
@@ -25,8 +25,8 @@ public class FacultyMappingImpl implements FacultyMapping {
         Faculty.FacultyBuilder faculty = Faculty.builder();
 
         faculty.code( request.getCode() );
-        faculty.name( request.getName() );
         faculty.description( request.getDescription() );
+        faculty.name( request.getName() );
         faculty.status( request.getStatus() );
 
         return faculty.build();
@@ -41,11 +41,11 @@ public class FacultyMappingImpl implements FacultyMapping {
         if ( request.getCode() != null ) {
             entity.setCode( request.getCode() );
         }
-        if ( request.getName() != null ) {
-            entity.setName( request.getName() );
-        }
         if ( request.getDescription() != null ) {
             entity.setDescription( request.getDescription() );
+        }
+        if ( request.getName() != null ) {
+            entity.setName( request.getName() );
         }
         if ( request.getStatus() != null ) {
             entity.setStatus( request.getStatus() );
@@ -83,8 +83,8 @@ public class FacultyMappingImpl implements FacultyMapping {
         facultyDetailResponse.status( mapFacultyStatusDescription( faculty ) );
         facultyDetailResponse.statusCode( faculty.getStatus() );
         facultyDetailResponse.code( faculty.getCode() );
-        facultyDetailResponse.name( faculty.getName() );
         facultyDetailResponse.description( faculty.getDescription() );
+        facultyDetailResponse.name( faculty.getName() );
 
         return facultyDetailResponse.build();
     }

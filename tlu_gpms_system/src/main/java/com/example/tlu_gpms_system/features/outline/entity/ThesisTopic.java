@@ -9,7 +9,6 @@ import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
@@ -95,25 +94,13 @@ public class ThesisTopic {
     @Builder.Default
     TopicStatus status = TopicStatus.OFFICIAL;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    LocalDateTime createdAt;
-
-    @Column(name = "updated_at")
-    LocalDateTime updatedAt;
-
     @PrePersist
     protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
         if (this.publicId == null) {
             this.publicId = UuidCreator.getTimeOrderedEpoch();
         }
         if (this.status == null) {
             this.status = TopicStatus.OFFICIAL;
         }
-    }
-
-    @PreUpdate
-    protected void onUpdate() {
-        this.updatedAt = LocalDateTime.now();
     }
 }
