@@ -36,10 +36,6 @@ public class Teacher {
     @Column(name = "organization", nullable = false)
     String organization; // Đơn vị công tác: tên trường (trong trường luôn là "Trường Đại học Thủy lợi")
 
-    // Số lượng sinh viên tối đa hướng dẫn
-    @Column(name = "amount", nullable = false)
-    Long amount;
-
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "major_id") // null với giáo viên ngoài trường
     Major major;
@@ -47,4 +43,11 @@ public class Teacher {
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "account_id", nullable = false)
     Account account;
+
+    @PrePersist
+    protected void onCreate() {
+        if (this.publicId == null) {
+            this.publicId = UuidCreator.getTimeOrderedEpoch();
+        }
+    }
 }

@@ -15,6 +15,7 @@ import java.util.List;
 public class TeacherImportResponse {
     int totalRows;
     int successCount;
+    int skippedCount;
     int failedCount;
 
     @Builder.Default

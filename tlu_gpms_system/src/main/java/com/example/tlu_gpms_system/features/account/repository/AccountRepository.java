@@ -13,6 +13,8 @@ import java.util.Optional;
 public interface AccountRepository extends JpaRepository<Account, Long> {
     boolean existsByEmail(String userName);
 
+    Optional<Account> findByEmail(String email);
+
     // Dùng khi import: lấy 1 lần toàn bộ tài khoản theo email (tránh N+1).
     // Không bọc LOWER(a.email) để còn dùng được index; collation mặc định của MySQL đã không phân biệt hoa/thường
     @Query("SELECT a FROM Account a WHERE a.email IN :emails")

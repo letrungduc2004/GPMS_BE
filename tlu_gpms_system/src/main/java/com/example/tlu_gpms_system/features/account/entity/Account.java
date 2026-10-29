@@ -30,7 +30,7 @@ public class Account {
     @Column(name = "last_name", nullable = false)
     String lastName; // Tên
 
-    @Column(name = "phone", nullable = false, unique = true)
+    @Column(name = "phone", unique = true)
     String phone;
 
     // Trạng thái tài khoản: true = hoạt động, false = bị khóa đăng nhập

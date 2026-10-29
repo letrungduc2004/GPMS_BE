@@ -2,11 +2,16 @@ package com.example.tlu_gpms_system.features.advisor.service.impl;
 
 import com.example.tlu_gpms_system.common.enums.ActiveStatus;
 import com.example.tlu_gpms_system.common.enums.SemesterStatus;
+import com.example.tlu_gpms_system.testreport.UnitTestCase;
+import com.example.tlu_gpms_system.testreport.UnitTestCase.Type;
+import com.example.tlu_gpms_system.testreport.UtcReportExtension;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
 import com.example.tlu_gpms_system.features.account.entity.Role;
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
+import com.example.tlu_gpms_system.features.account.repository.AccountRepository;
+import com.example.tlu_gpms_system.features.account.repository.RoleRepository;
 import com.example.tlu_gpms_system.features.account.repository.TeacherRepository;
 import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
 import com.example.tlu_gpms_system.features.advisor.dto.request.AssignAdvisorsRequest;
@@ -16,9 +21,6 @@ import com.example.tlu_gpms_system.features.advisor.repository.SemesterAdvisorRe
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.repository.SemesterRepository;
-import com.example.tlu_gpms_system.testreport.UnitTestCase;
-import com.example.tlu_gpms_system.testreport.UnitTestCase.Type;
-import com.example.tlu_gpms_system.testreport.UtcReportExtension;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -61,6 +63,12 @@ class AdvisorServiceImplTest {
     @Mock
     private NotificationService notificationService;
 
+    @Mock
+    private AccountRepository accountRepository;
+
+    @Mock
+    private RoleRepository roleRepository;
+
     @InjectMocks
     private AdvisorServiceImpl advisorService;
 
@@ -96,6 +104,7 @@ class AdvisorServiceImplTest {
                 .build();
 
         lenient().when(authenticationService.getAccountInfo()).thenReturn(currentAccount);
+        lenient().when(roleRepository.findById("SUPERVISOR")).thenReturn(Optional.of(supervisorRole));
     }
 
     private Teacher createTeacher(Long id, String email, String teacherCode, boolean active) {
@@ -112,7 +121,6 @@ class AdvisorServiceImplTest {
                 .id(id)
                 .teacherCode(teacherCode)
                 .organization("Trường Đại học Thủy lợi")
-                .amount(15L)
                 .account(account)
                 .build();
     }
@@ -239,9 +247,9 @@ class AdvisorServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC004", method = "importAdvisorsExcel", type = Type.NORMAL,
-            precondition = "File Excel chuẩn .xlsx, tìm thấy email khớp các giảng viên trong DB",
+            precondition = "File Excel chuẩn .xlsx, tìm thấy email khớp các giảng viên trong DB, chưa có trong kì",
             input = "File Excel có 2 dòng giảng viên hợp lệ",
-            returns = "totalRows = 2, successCount = 2, failedCount = 0, errors rỗng")
+            returns = "totalRows = 2, successCount = 2, skippedCount = 0, failedCount = 0, errors rỗng")
     void importAdvisors_excel_success() throws IOException {
         Teacher teacher1 = createTeacher(10L, "gv1@tlu.edu.vn", "GV01", true);
         Teacher teacher2 = createTeacher(20L, "gv2@tlu.edu.vn", "GV02", true);
@@ -262,6 +270,7 @@ class AdvisorServiceImplTest {
 
         assertThat(response.getTotalRows()).isEqualTo(2);
         assertThat(response.getSuccessCount()).isEqualTo(2);
+        assertThat(response.getSkippedCount()).isEqualTo(0);
         assertThat(response.getFailedCount()).isEqualTo(0);
         assertThat(response.getErrors()).isEmpty();
 
@@ -296,52 +305,61 @@ class AdvisorServiceImplTest {
     }
 
     // =========================================================================
-    // 6. importAdvisors_excel_partialErrors
+    // 6. importAdvisors_excel_autoCreateNewTeacher_and_skipExisting
     // =========================================================================
 
     @Test
     @UnitTestCase(id = "UTC006", method = "importAdvisorsExcel", type = Type.NORMAL,
-            precondition = "File có 5 dòng nhưng 2 dòng email sai hoặc không tồn tại tài khoản",
-            input = "File Excel 5 dòng: 3 dòng hợp lệ, dòng 3 sai email, dòng 5 không tìm thấy giáo viên",
-            returns = "totalRows = 5, successCount = 3, failedCount = 2 kèm danh sách lỗi đúng rowNumber 3 và 5")
-    void importAdvisors_excel_partialErrors() throws IOException {
-        Teacher teacher1 = createTeacher(10L, "gv1@tlu.edu.vn", "GV01", true);
-        Teacher teacher2 = createTeacher(20L, "gv2@tlu.edu.vn", "GV02", true);
-        Teacher teacher3 = createTeacher(30L, "gv3@tlu.edu.vn", "GV03", true);
+            precondition = "File có GV chưa có trong hệ thống (sẽ tạo mới), GV đã có nhưng chưa có trong kì (thêm mới), GV đã có trong kì (bỏ qua), và dòng email lỗi (báo lỗi)",
+            input = "File Excel 4 dòng",
+            returns = "totalRows = 4, successCount = 2, skippedCount = 1, failedCount = 1")
+    void importAdvisors_excel_autoCreateNewTeacher_and_skipExisting() throws IOException {
+        // GV 1: Đã có trong hệ thống, chưa có trong kì này -> thêm vào kì này (success)
+        Teacher existingTeacher = createTeacher(10L, "gv1@tlu.edu.vn", "GV01", true);
+        when(teacherRepository.findByEmail("gv1@tlu.edu.vn")).thenReturn(Optional.of(existingTeacher));
+        when(semesterAdvisorRepository.findBySemesterIdAndTeacherId(1L, 10L)).thenReturn(Optional.empty());
+
+        // GV 2: Chưa có trong hệ thống -> tạo mới Account + Teacher và thêm vào kì này (success)
+        when(teacherRepository.findByEmail("newgv@tlu.edu.vn")).thenReturn(Optional.empty());
+        when(accountRepository.findByEmail("newgv@tlu.edu.vn")).thenReturn(Optional.empty());
+        when(teacherRepository.existsByTeacherCode("GV99")).thenReturn(false);
+
+        Account newAcc = Account.builder().id(99L).email("newgv@tlu.edu.vn").status(true).build();
+        Teacher newTeacher = Teacher.builder().id(99L).account(newAcc).teacherCode("GV99").build();
+        when(accountRepository.save(any(Account.class))).thenReturn(newAcc);
+        when(teacherRepository.save(any(Teacher.class))).thenReturn(newTeacher);
+        when(semesterAdvisorRepository.findBySemesterIdAndTeacherId(1L, 99L)).thenReturn(Optional.empty());
+
+        // GV 3: Đã có trong kì này -> BỎ QUA (skipped)
+        Teacher alreadyInSemesterTeacher = createTeacher(20L, "gv2@tlu.edu.vn", "GV02", true);
+        when(teacherRepository.findByEmail("gv2@tlu.edu.vn")).thenReturn(Optional.of(alreadyInSemesterTeacher));
+        SemesterAdvisor existingAdvisor = SemesterAdvisor.builder().id(50L).teacher(alreadyInSemesterTeacher).build();
+        when(semesterAdvisorRepository.findBySemesterIdAndTeacherId(1L, 20L)).thenReturn(Optional.of(existingAdvisor));
 
         when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
-        when(teacherRepository.findByEmail("gv1@tlu.edu.vn")).thenReturn(Optional.of(teacher1));
-        when(teacherRepository.findByEmail("gv2@tlu.edu.vn")).thenReturn(Optional.of(teacher2));
-        when(teacherRepository.findByEmail("gv3@tlu.edu.vn")).thenReturn(Optional.of(teacher3));
-        when(teacherRepository.findByEmail("unknown@tlu.edu.vn")).thenReturn(Optional.empty());
-
-        when(semesterAdvisorRepository.findBySemesterIdAndTeacherId(eq(1L), anyLong()))
-                .thenReturn(Optional.empty());
 
         List<List<String>> rows = List.of(
                 List.of("1", "GV01", "Nguyễn Văn A", "gv1@tlu.edu.vn", "10"),
-                List.of("2", "GV02", "Trần Thị B", "email-sai-dinh-dang", "10"), // Dòng 3 trong Excel
-                List.of("3", "GV03", "Lê Văn C", "gv2@tlu.edu.vn", "10"),
-                List.of("4", "GV04", "Phạm Văn D", "unknown@tlu.edu.vn", "10"), // Dòng 5 trong Excel
-                List.of("5", "GV05", "Hoàng Thị E", "gv3@tlu.edu.vn", "10")
+                List.of("2", "GV99", "TS. Trần Văn Mới", "newgv@tlu.edu.vn", "15"),
+                List.of("3", "GV02", "Lê Thị C", "gv2@tlu.edu.vn", "10"),
+                List.of("4", "GV03", "Lỗi Email", "email-sai-dinh-dang", "10")
         );
         MockMultipartFile file = createExcelFile("danh_sach_mixed.xlsx", rows);
 
         TeacherImportResponse response = advisorService.importAdvisorsExcel(1L, file);
 
-        assertThat(response.getTotalRows()).isEqualTo(5);
-        assertThat(response.getSuccessCount()).isEqualTo(3);
-        assertThat(response.getFailedCount()).isEqualTo(2);
-        assertThat(response.getErrors()).hasSize(2);
-
-        // Kiểm tra đúng số dòng báo lỗi trong file Excel (header là dòng 1)
-        assertThat(response.getErrors().get(0).getRowNumber()).isEqualTo(3);
+        assertThat(response.getTotalRows()).isEqualTo(4);
+        assertThat(response.getSuccessCount()).isEqualTo(2); // gv1 + newgv
+        assertThat(response.getSkippedCount()).isEqualTo(1); // gv2
+        assertThat(response.getFailedCount()).isEqualTo(1);  // email sai
+        assertThat(response.getErrors()).hasSize(1);
+        assertThat(response.getErrors().get(0).getRowNumber()).isEqualTo(5); // row 5 in sheet
         assertThat(response.getErrors().get(0).getEmail()).isEqualTo("email-sai-dinh-dang");
 
-        assertThat(response.getErrors().get(1).getRowNumber()).isEqualTo(5);
-        assertThat(response.getErrors().get(1).getEmail()).isEqualTo("unknown@tlu.edu.vn");
-        assertThat(response.getErrors().get(1).getReason()).isEqualTo(ErrorCode.TEACHER_NOT_FOUND.getMessage());
-
-        verify(semesterAdvisorRepository, times(3)).save(any(SemesterAdvisor.class));
+        // Verify that semesterAdvisorRepository.save was called 2 times (for gv1 and newgv)
+        verify(semesterAdvisorRepository, times(2)).save(any(SemesterAdvisor.class));
+        // Verify that new teacher and account were saved
+        verify(accountRepository).save(any(Account.class));
+        verify(teacherRepository).save(any(Teacher.class));
     }
 }
