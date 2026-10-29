@@ -388,8 +388,8 @@ INSERT INTO account (email, first_name, last_name, phone, status) VALUES
 ('truongnganh.ai@tlu.edu.vn', 'Nguyễn', 'Trí tuệ nhân tạo và Khoa học dữ liệu', '0399990005', 1);
 
 -- 5.2 Teacher: giáo viên trong trường thuộc đúng ngành mình làm trưởng, số lượng hướng dẫn mặc định 20
-INSERT INTO teacher (public_id, organization, amount, major_id, account_id)
-SELECT UUID_TO_BIN(UUID()), 'Trường Đại học Thủy lợi', 20, m.id, a.id
+INSERT INTO teacher (public_id, organization, major_id, account_id)
+SELECT UUID_TO_BIN(UUID()), 'Trường Đại học Thủy lợi', m.id, a.id
 FROM major m
 JOIN account a ON a.first_name = 'Nguyễn' AND a.last_name = m.name
 WHERE m.code IN ('KTPM01', 'HTTT01', 'CNTT01', 'ANM01', 'AI01');
