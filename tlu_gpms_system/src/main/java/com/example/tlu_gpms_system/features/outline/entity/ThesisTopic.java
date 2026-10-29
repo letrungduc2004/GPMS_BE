@@ -14,19 +14,27 @@ import java.util.UUID;
 
 /**
  * Entity Đề tài tốt nghiệp chính thức (ThesisTopic).
- * Thuộc feature "outline" (phục vụ liên kết giai đoạn đăng ký đề tài, duyệt đề
- * tài và nộp đề cương sau này).
- * Được tạo / ghi nhận sau khi đơn đăng ký GVHD của sinh viên được duyệt
- * (APPROVED),
- * hoặc do Trưởng bộ môn / Giảng viên phân công trực tiếp.
+ * Thuộc feature "outline" (phục vụ liên kết xuyên suốt từ giai đoạn đăng ký đề tài, duyệt đề cương đến bảo vệ hội đồng).
+ * 
+ * Bảng này là bản ghi gốc đại diện cho việc sinh viên có đồ án trong kỳ:
+ * - Được khởi tạo ngay khi Trưởng bộ môn import danh sách sinh viên đủ điều kiện làm đồ án vào học kỳ từ file Excel.
+ * - Ban đầu: lecturer_id và name để NULL, current_stage = STAGE_1_REGISTERING_ADVISOR.
+ * - Sau khi TBM chốt danh sách phân công GVHD: Cập nhật lecturer_id và chuyển stage sang STAGE_1_ADVISOR_ASSIGNED.
+ * - Sau khi chốt tên đề tài chính thức (Giai đoạn 2): Cập nhật name và chuyển stage sang STAGE_2_TOPIC_CONFIRMED.
  */
-@Table(name = "thesis_topic", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_topic_student_semester", columnNames = { "student_id", "semester_id" })
-}, indexes = {
+@Table(
+    name = "thesis_topic",
+    uniqueConstraints = {
+        @UniqueConstraint(name = "uk_topic_student_semester", columnNames = {"student_id", "semester_id"})
+    },
+    indexes = {
         @Index(name = "idx_topic_student", columnList = "student_id"),
         @Index(name = "idx_topic_lecturer", columnList = "lecturer_id"),
-        @Index(name = "idx_topic_semester", columnList = "semester_id")
-})
+        @Index(name = "idx_topic_semester", columnList = "semester_id"),
+        @Index(name = "idx_topic_stage", columnList = "current_stage"),
+        @Index(name = "idx_topic_status", columnList = "status")
+    }
+)
 @Entity
 @Getter
 @Setter
@@ -49,8 +57,8 @@ public class ThesisTopic {
     @Column(name = "topic_code", unique = true)
     String topicCode;
 
-    // Tên đề tài chính thức bằng tiếng Việt (ví dụ: "Ứng dụng AI phân tích dữ liệu)
-    @Column(name = "name", nullable = false, length = 500)
+    // Tên đề tài chính thức bằng tiếng Việt (NULL khi mới import từ Excel, được chốt ở Giai đoạn 2)
+    @Column(name = "name", length = 500)
     String name;
 
     // Mô tả chi tiết nội dung đề tài
@@ -62,13 +70,12 @@ public class ThesisTopic {
     @JoinColumn(name = "student_id", nullable = false)
     Student student;
 
-    // Giảng viên hướng dẫn chính (GVHD)
+    // Giảng viên hướng dẫn chính (GVHD) (NULL khi mới import từ Excel, được cập nhật sau khi TBM chốt danh sách phân công)
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "lecturer_id", nullable = false)
+    @JoinColumn(name = "lecturer_id")
     Teacher lecturer;
 
-    // Giảng viên đồng hướng dẫn / hướng dẫn phụ (nếu có, do TBM phân công theo
-    // BR-04)
+    // Giảng viên đồng hướng dẫn / hướng dẫn phụ (nếu có, do TBM phân công theo BR-04)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "co_lecturer_id")
     Teacher coLecturer;
@@ -78,22 +85,22 @@ public class ThesisTopic {
     @JoinColumn(name = "semester_id", nullable = false)
     Semester semester;
 
-    // Liên kết tùy chọn tới đơn đăng ký GVHD ban đầu đã được duyệt
+    // Liên kết tùy chọn tới đơn đăng ký GVHD ban đầu đã được duyệt chính thức
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "advisor_registration_id", unique = true)
     AdvisorRegistration advisorRegistration;
 
-    // Mốc giai đoạn hiện tại (Stage-Gate Pipeline: STAGE_1 -> STAGE_6)
+    // Mốc giai đoạn hiện tại (Stage-Gate Pipeline: STAGE_1_REGISTERING_ADVISOR -> STAGE_6_DEFENSE_COMPLETED)
     @Enumerated(EnumType.STRING)
     @Column(name = "current_stage", nullable = false)
     @Builder.Default
-    ThesisStage currentStage = ThesisStage.STAGE_1_ADVISOR_ASSIGNED;
+    ThesisStage currentStage = ThesisStage.STAGE_1_REGISTERING_ADVISOR;
 
     // Trạng thái đề tài: OFFICIAL, IN_PROGRESS, COMPLETED, DISQUALIFIED, CANCELLED
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     @Builder.Default
-    TopicStatus status = TopicStatus.OFFICIAL;
+    TopicStatus status = TopicStatus.IN_PROGRESS;
 
     // Lý do bị đình chỉ đồ án (nếu có, ví dụ: "Không nộp đề cương đúng hạn")
     @Column(name = "disqualification_reason", columnDefinition = "TEXT")
@@ -112,10 +119,10 @@ public class ThesisTopic {
             this.publicId = UuidCreator.getTimeOrderedEpoch();
         }
         if (this.currentStage == null) {
-            this.currentStage = ThesisStage.STAGE_1_ADVISOR_ASSIGNED;
+            this.currentStage = ThesisStage.STAGE_1_REGISTERING_ADVISOR;
         }
         if (this.status == null) {
-            this.status = TopicStatus.OFFICIAL;
+            this.status = TopicStatus.IN_PROGRESS;
         }
     }
 
