@@ -68,7 +68,7 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.*;
 
 @ExtendWith({MockitoExtension.class, UtcReportExtension.class})
-class UserServiceImplTest {
+class StudentServiceImplTest {
 
     private static final String[] HEADER = {"Mã sinh viên", "Họ", "Tên", "Email", "Số điện thoại", "Khóa", "Lớp", "Ngành"};
 
@@ -97,7 +97,7 @@ class UserServiceImplTest {
     private NotificationService notificationService;
 
     @InjectMocks
-    private UserServiceImpl userService;
+    private StudentServiceImpl userService;
 
     private final UUID majorId = UUID.randomUUID();
     private final UUID publicId = UUID.randomUUID();
@@ -1279,7 +1279,7 @@ class UserServiceImplTest {
     private StudentUpdateRequest.StudentUpdateRequestBuilder sameAsExistingUpdate() {
         return StudentUpdateRequest.builder()
                 .studentCode("2251172489").firstName("Lê Trung").lastName("Đức").email("duc@gmail.com")
-                .phone("0911111111").batch("K64").className("63KTPM1").major("Kỹ thuật phần mềm");
+                .phone("0911111111").batch("K64").className("63KTPM1");
     }
 
     // Đề tài lúc vừa thêm vào kỳ: Giai đoạn 1, đang làm, chưa có GVHD / đề tài / đơn
@@ -1348,18 +1348,23 @@ class UserServiceImplTest {
     }
 
     @Test
-    @UnitTestCase(id = "UTC219", method = "updateStudent", type = Type.ABNORMAL,
-            precondition = "Người gọi là Trưởng ngành Kỹ thuật phần mềm (id 1); danh mục có thêm ngành Hệ thống thông tin",
-            input = "request đổi major = \"Hệ thống thông tin\"",
-            exception = "AppException: MAJOR_NOT_IN_SCOPE; không lưu")
-    void UTC219_updateStudent_newMajorOutOfScope_throwAppException() {
-        givenHeadOfMajor(1L);
-        when(majorService.getAllMajorEntities()).thenReturn(List.of(major, otherMajor()));
-        givenStudentById(existingStudent(true));
+    @UnitTestCase(id = "UTC219", method = "updateStudent", type = Type.NORMAL,
+            precondition = "Sinh viên tồn tại, tài khoản đang active; mã SV / email / SĐT chỉ thuộc chính sinh viên này",
+            input = "request y hệt thông tin hiện tại, accountStatus = false",
+            returns = "code 1000, message \"Đã cập nhật: Trạng thái tài khoản\"; account được lưu với status = false")
+    void UTC219_updateStudent_lockAccount_saveStatusFalse() {
+        Student student = existingStudent(true);
+        givenStudentById(student);
+        when(studentRepository.findAllByStudentCodeIn(anyCollection())).thenReturn(List.of(student));
+        when(accountRepository.findAllByEmailIn(anyCollection())).thenReturn(List.of(student.getAccount()));
+        when(accountRepository.findAllByPhoneIn(any())).thenReturn(List.of(student.getAccount()));
 
-        assertAppError(() -> userService.updateStudent(publicId.toString(),
-                sameAsExistingUpdate().major("Hệ thống thông tin").build()), ErrorCode.MAJOR_NOT_IN_SCOPE);
-        verify(studentRepository, never()).save(any());
+        StudentCreationResult result = userService.updateStudent(publicId.toString(),
+                sameAsExistingUpdate().accountStatus(false).build());
+
+        assertResult(result, 1000, "Đã cập nhật: Trạng thái tài khoản");
+        verify(accountRepository).save(student.getAccount());
+        assertThat(student.getAccount().getStatus()).isFalse();
     }
 
     @Test
@@ -1525,8 +1530,9 @@ class UserServiceImplTest {
     @UnitTestCase(id = "UTC229", method = "deleteStudent", type = Type.NORMAL,
             precondition = "Sinh viên có đề tài ở kỳ trước (đã bị đình chỉ) và đề tài chưa có gì ở kỳ này",
             input = "publicId = <uuid sinh viên>, semesterId = <uuid học kỳ>",
-            returns = "\"Đã xóa sinh viên khỏi học kỳ\"; chỉ xóa đề tài kỳ này, giữ hồ sơ và tài khoản")
-    void UTC229_deleteStudent_hasHistory_keepAccount() {
+            returns = "\"Đã xóa sinh viên khỏi học kỳ, tài khoản bị khóa đăng nhập\"; chỉ xóa đề tài kỳ này, "
+                    + "giữ hồ sơ và tài khoản, tài khoản chuyển status = false")
+    void UTC229_deleteStudent_hasHistory_lockAccount() {
         Student student = existingStudent(true);
         givenStudentById(student);
         ThesisTopic topic = untouchedTopic(student, semester);
@@ -1534,10 +1540,135 @@ class UserServiceImplTest {
 
         String message = userService.deleteStudent(publicId.toString(), semesterId);
 
-        assertThat(message).isEqualTo("Đã xóa sinh viên khỏi học kỳ");
+        assertThat(message).isEqualTo("Đã xóa sinh viên khỏi học kỳ, tài khoản bị khóa đăng nhập");
+        assertThat(student.getAccount().getStatus()).isFalse();
+        verify(accountRepository).save(student.getAccount());
         verify(thesisTopicService).delete(topic);
         verifyNoInteractions(notificationService);
         verify(studentRepository, never()).delete(any());
         verify(accountRepository, never()).delete(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC230", method = "updateStudent", type = Type.ABNORMAL,
+            precondition = "Tài khoản đang bị khóa; sinh viên chỉ có đề tài ở kỳ trước, không có trong học kỳ hiện tại",
+            input = "request y hệt thông tin hiện tại, accountStatus = true",
+            exception = "AppException: STUDENT_NOT_IN_CURRENT_SEMESTER_CANNOT_ACTIVATE; không lưu, tài khoản vẫn khóa")
+    void UTC230_updateStudent_activateNotInCurrentSemester_throwAppException() {
+        Student student = existingStudent(false);
+        givenStudentById(student);
+        when(studentRepository.findAllByStudentCodeIn(anyCollection())).thenReturn(List.of(student));
+        when(accountRepository.findAllByEmailIn(anyCollection())).thenReturn(List.of(student.getAccount()));
+        when(accountRepository.findAllByPhoneIn(any())).thenReturn(List.of(student.getAccount()));
+        givenTopics(student, topic(student, otherSemester(), TopicStatus.COMPLETED));
+
+        assertAppError(() -> userService.updateStudent(publicId.toString(),
+                sameAsExistingUpdate().accountStatus(true).build()),
+                ErrorCode.STUDENT_NOT_IN_CURRENT_SEMESTER_CANNOT_ACTIVATE);
+        assertThat(student.getAccount().getStatus()).isFalse();
+        verify(accountRepository, never()).save(any());
+        verify(studentRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC231", method = "updateStudent", type = Type.NORMAL,
+            precondition = "Tài khoản đang bị khóa; sinh viên có đề tài trong học kỳ hiện tại",
+            input = "request y hệt thông tin hiện tại, accountStatus = true",
+            returns = "code 1000, message \"Đã cập nhật: Trạng thái tài khoản\"; account được lưu với status = true")
+    void UTC231_updateStudent_activateInCurrentSemester_saveStatusTrue() {
+        Student student = existingStudent(false);
+        givenStudentById(student);
+        when(studentRepository.findAllByStudentCodeIn(anyCollection())).thenReturn(List.of(student));
+        when(accountRepository.findAllByEmailIn(anyCollection())).thenReturn(List.of(student.getAccount()));
+        when(accountRepository.findAllByPhoneIn(any())).thenReturn(List.of(student.getAccount()));
+        givenTopics(student, untouchedTopic(student, semester));
+
+        StudentCreationResult result = userService.updateStudent(publicId.toString(),
+                sameAsExistingUpdate().accountStatus(true).build());
+
+        assertResult(result, 1000, "Đã cập nhật: Trạng thái tài khoản");
+        assertThat(student.getAccount().getStatus()).isTrue();
+        verify(accountRepository).save(student.getAccount());
+    }
+
+    // ===================== Xuất Excel danh sách sinh viên =====================
+
+    private Sheet readExportedSheet(byte[] file) throws IOException {
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new java.io.ByteArrayInputStream(file))) {
+            return workbook.getSheetAt(0);
+        }
+    }
+
+    private List<String> rowValues(Row row) {
+        List<String> values = new java.util.ArrayList<>();
+        row.forEach(cell -> values.add(cell.getCellType() == org.apache.poi.ss.usermodel.CellType.NUMERIC
+                ? String.valueOf((int) cell.getNumericCellValue()) : cell.getStringCellValue()));
+        return values;
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC232", method = "exportStudents", type = Type.NORMAL,
+            precondition = "Người gọi là Trưởng ngành Hệ thống thông tin (id 2); studentRepository.findAllStudents trả về 2 sinh viên "
+                    + "(1 sinh viên chưa có đề tài / GVHD, tài khoản bị khóa)",
+            input = "semesterId = <uuid học kỳ>, keyword = \"  đức \", batch = \"k64\", majorId = null, status = null, sort = name,asc",
+            returns = "File .xlsx có dòng tiêu đề 11 cột + 2 dòng dữ liệu đúng thứ tự; repository được gọi với bộ lọc đã chuẩn hóa, "
+                    + "allMajors = true (không giới hạn ngành), không phân trang, sort lastName, firstName, t.id")
+    void UTC232_exportStudents_headOfMajor_exportAllMajorsWithFilters() throws IOException {
+        lenient().when(majorScopeResolver.current()).thenReturn(MajorScope.of(Set.of(2L)));
+        StudentResponse first = StudentResponse.builder().studentCode("2251172489").name("Lê Trung Đức")
+                .className("64KTPM1").batch("K64").majorName("Kỹ thuật phần mềm").topicName("Hệ thống quản lý đồ án")
+                .lecturerName("TS. Nguyễn Văn A").coLecturerName("ThS. Trần Thị B")
+                .statusLabel("Giai đoạn 2").accountStatus(true).build();
+        StudentResponse second = StudentResponse.builder().studentCode("2251170001").name("Phạm Minh Đức")
+                .className("64HTTT1").batch("K64").majorName("Hệ thống thông tin")
+                .statusLabel("Giai đoạn 1").accountStatus(false).build();
+        when(studentRepository.findAllStudents(any(), any(), any(), any(), any(), any(), anyBoolean(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(first, second)));
+
+        byte[] file = userService.exportStudents(semesterId, "  đức ", "k64", null, null, Sort.by("name"));
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(studentRepository).findAllStudents(eq(semesterId), eq("đức"), eq("K64"), isNull(), isNull(), isNull(),
+                eq(true), any(), pageable.capture());
+        assertThat(pageable.getValue().isUnpaged()).isTrue();
+        assertThat(pageable.getValue().getSort().stream().map(Sort.Order::getProperty))
+                .containsExactly("a.lastName", "a.firstName", "t.id");
+
+        Sheet sheet = readExportedSheet(file);
+        assertThat(sheet.getLastRowNum()).isEqualTo(2);
+        assertThat(rowValues(sheet.getRow(0))).containsExactly("STT", "Mã sinh viên", "Họ tên", "Lớp", "Khóa",
+                "Ngành", "Tên đề tài", "Giáo viên hướng dẫn", "Giáo viên đồng hướng dẫn", "Trạng thái",
+                "Trạng thái tài khoản");
+        assertThat(rowValues(sheet.getRow(1))).containsExactly("1", "2251172489", "Lê Trung Đức", "64KTPM1", "K64",
+                "Kỹ thuật phần mềm", "Hệ thống quản lý đồ án", "TS. Nguyễn Văn A", "ThS. Trần Thị B", "Giai đoạn 2",
+                "Đang hoạt động");
+        assertThat(rowValues(sheet.getRow(2))).containsExactly("2", "2251170001", "Phạm Minh Đức", "64HTTT1", "K64",
+                "Hệ thống thông tin", "", "", "", "Giai đoạn 1", "Bị khóa");
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC233", method = "exportStudents", type = Type.BOUNDARY,
+            precondition = "Chưa có học kỳ hiện tại",
+            input = "semesterId = null, các bộ lọc null, sort = unsorted",
+            returns = "File .xlsx chỉ có dòng tiêu đề; không gọi studentRepository")
+    void UTC233_exportStudents_noCurrentSemester_headerOnly() throws IOException {
+        when(semesterService.findCurrentSemesterEntity()).thenReturn(Optional.empty());
+
+        byte[] file = userService.exportStudents(null, null, null, null, null, Sort.unsorted());
+
+        Sheet sheet = readExportedSheet(file);
+        assertThat(sheet.getLastRowNum()).isZero();
+        assertThat(sheet.getRow(0).getCell(1).getStringCellValue()).isEqualTo("Mã sinh viên");
+        verifyNoInteractions(studentRepository);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC234", method = "exportStudents", type = Type.ABNORMAL,
+            input = "semesterId = <uuid học kỳ>, sort = email,asc (không có trong whitelist)",
+            exception = "AppException: INVALID_SORT_FIELD; không gọi studentRepository")
+    void UTC234_exportStudents_sortFieldNotWhitelisted_throwAppException() {
+        assertAppError(() -> userService.exportStudents(semesterId, null, null, null, null, Sort.by("email")),
+                ErrorCode.INVALID_SORT_FIELD);
+        verifyNoInteractions(studentRepository);
     }
 }

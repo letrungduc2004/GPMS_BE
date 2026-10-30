@@ -66,6 +66,7 @@ public enum ErrorCode {
     FILE_MERGED_CELLS(4000, "File import không được chứa ô bị gộp", HttpStatus.BAD_REQUEST),
     FILE_NO_DATA(4000, "File import không có dòng dữ liệu nào", HttpStatus.BAD_REQUEST),
     FILE_TOO_LARGE(4000, "File import vượt quá dung lượng cho phép (50MB)", HttpStatus.BAD_REQUEST),
+    FILE_EXPORT_FAIL(4000, "Không tạo được file Excel, vui lòng thử lại", HttpStatus.INTERNAL_SERVER_ERROR),
 
     // STUDENT IMPORT - ROW (dùng chung cho import Excel và nhập thủ công)
     STUDENT_CODE_INVALID(4000, "Mã sinh viên phải gồm đúng 10 chữ số", HttpStatus.BAD_REQUEST),
@@ -109,6 +110,8 @@ public enum ErrorCode {
     SEMESTER_COMPLETED_CANNOT_DELETE(3029, "Học kỳ đã kết thúc, không thể xóa sinh viên", HttpStatus.CONFLICT),
     // Import / nhập thủ công sinh viên luôn vào học kỳ hiện tại, chưa có kỳ nào đang diễn ra thì chặn
     CURRENT_SEMESTER_NOT_FOUND(3030, "Hiện chưa có học kỳ nào đang diễn ra, không thể thêm sinh viên", HttpStatus.CONFLICT),
+    // Sửa sinh viên: chỉ mở khóa tài khoản cho sinh viên đang có trong học kỳ hiện tại (giữ quy tắc của deleteStudent)
+    STUDENT_NOT_IN_CURRENT_SEMESTER_CANNOT_ACTIVATE(3031, "Sinh viên không có trong học kỳ hiện tại, không thể mở khóa tài khoản", HttpStatus.CONFLICT),
 
     // STUDENT DETAIL
     STUDENT_NOT_FOUND(3008, "Sinh viên không tồn tại", HttpStatus.NOT_FOUND),

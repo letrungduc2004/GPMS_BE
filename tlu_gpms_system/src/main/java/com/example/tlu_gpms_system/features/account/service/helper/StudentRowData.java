@@ -45,9 +45,10 @@ public class StudentRowData {
                 request.getPhone(), request.getBatch(), request.getClassName(), request.getMajor());
     }
 
-    public static StudentRowData fromRequest(StudentUpdateRequest request) {
+    // Form sửa không có Ngành: truyền ngành hiện tại của sinh viên để vẫn dùng chung StudentRowValidator
+    public static StudentRowData fromRequest(StudentUpdateRequest request, String currentMajor) {
         return fromFields(request.getStudentCode(), request.getFirstName(), request.getLastName(), request.getEmail(),
-                request.getPhone(), request.getBatch(), request.getClassName(), request.getMajor());
+                request.getPhone(), request.getBatch(), request.getClassName(), currentMajor);
     }
 
     private static StudentRowData fromFields(String studentCode, String firstName, String lastName, String email,

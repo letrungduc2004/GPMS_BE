@@ -7,12 +7,16 @@ import com.example.tlu_gpms_system.features.account.dto.response.StudentCreation
 import com.example.tlu_gpms_system.features.account.dto.response.StudentImportResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentDetailResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentResponse;
-import com.example.tlu_gpms_system.features.account.service.UserService;
+import com.example.tlu_gpms_system.features.account.service.StudentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,9 +32,12 @@ import java.util.UUID;
 
 @RestController
 @RequiredArgsConstructor
-public class UserController {
+public class StudentController {
 
-    private final UserService userService;
+    private static final String EXPORT_FILE_NAME = "danh_sach_sinh_vien.xlsx";
+    private static final String XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+    private final StudentService studentService;
 
     // Danh sách sinh viên tham gia đồ án trong 1 học kỳ.
     // Ví dụ: /student?semesterId=<publicId học kỳ>&keyword=đức&majorId=<publicId ngành>&status=STAGE_1_ADVISOR_ASSIGNED&sort=name,asc
@@ -46,8 +53,27 @@ public class UserController {
             @PageableDefault(size = 15) Pageable pageable) {
         return APIResponse.<Page<StudentResponse>>builder()
                 .code(1000)
-                .data(userService.getAllStudents(semesterId, keyword, batch, majorId, status, pageable))
+                .data(studentService.getAllStudents(semesterId, keyword, batch, majorId, status, pageable))
                 .build();
+    }
+
+    // Xuất Excel danh sách sinh viên theo đúng bộ lọc + sort đang chọn trên màn hình, không phân trang.
+    // Ví dụ: /student/export?semesterId=<publicId học kỳ>&majorId=<publicId ngành>&sort=name,asc
+    // Ngoại lệ của quy ước APIResponse: trả thẳng file; lỗi vẫn trả APIResponse qua GlobalException
+    @GetMapping("/student/export")
+    public ResponseEntity<byte[]> exportStudents(
+            @RequestParam(name = "semesterId", required = false) UUID semesterId,
+            @RequestParam(name = "keyword", required = false) String keyword,
+            @RequestParam(name = "batch", required = false) String batch,
+            @RequestParam(name = "majorId", required = false) UUID majorId,
+            @RequestParam(name = "status", required = false) String status,
+            Sort sort) {
+        byte[] file = studentService.exportStudents(semesterId, keyword, batch, majorId, status, sort);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(EXPORT_FILE_NAME).build().toString())
+                .contentType(MediaType.parseMediaType(XLSX_CONTENT_TYPE))
+                .body(file);
     }
 
     // Popup chi tiết khi bấm vào 1 dòng trên danh sách sinh viên
@@ -55,7 +81,7 @@ public class UserController {
     public APIResponse<StudentDetailResponse> getStudentDetail(@PathVariable(name = "publicId") String publicId) {
         return APIResponse.<StudentDetailResponse>builder()
                 .code(1000)
-                .data(userService.getStudentDetail(publicId))
+                .data(studentService.getStudentDetail(publicId))
                 .build();
     }
 
@@ -67,7 +93,7 @@ public class UserController {
         return APIResponse.<StudentImportResponse>builder()
                 .code(1000)
                 .message("Xử lý file import hoàn tất")
-                .data(userService.importStudents(file))
+                .data(studentService.importStudents(file))
                 .build();
     }
 
@@ -75,7 +101,7 @@ public class UserController {
     // nhập lại y hệt sinh viên đã có trong kỳ (1101) hoặc đã hoàn thành đồ án trong kỳ (1102) trả 200 để FE báo vàng
     @PostMapping("/student")
     public APIResponse<Void> createStudent(@RequestBody StudentCreationRequest request) {
-        StudentCreationResult result = userService.createStudent(request);
+        StudentCreationResult result = studentService.createStudent(request);
         return APIResponse.<Void>builder()
                 .code(result.getCode())
                 .message(result.getMessage())
@@ -89,28 +115,30 @@ public class UserController {
             @RequestParam(name = "majorId", required = false) UUID majorId) {
         return APIResponse.<List<String>>builder()
                 .code(1000)
-                .data(userService.getBatches(semesterId, majorId))
+                .data(studentService.getBatches(semesterId, majorId))
                 .build();
     }
 
-    // Sửa toàn bộ thông tin sinh viên (8 trường như form thêm). Không đổi gì -> 1103, HTTP 200 để FE báo vàng
+    // Sửa thông tin sinh viên (7 trường như form thêm trừ Ngành + trạng thái tài khoản).
+    // Không đổi gì -> 1103, HTTP 200 để FE báo vàng
     @PutMapping("/student/{publicId}")
     public APIResponse<Void> updateStudent(@PathVariable(name = "publicId") String publicId,
                                            @RequestBody StudentUpdateRequest request) {
-        StudentCreationResult result = userService.updateStudent(publicId, request);
+        StudentCreationResult result = studentService.updateStudent(publicId, request);
         return APIResponse.<Void>builder()
                 .code(result.getCode())
                 .message(result.getMessage())
                 .build();
     }
 
-    // Xóa sinh viên TBM import nhầm khỏi học kỳ semesterId (chỉ khi chưa đăng ký GVHD / đề tài)
+    // Xóa sinh viên TBM import nhầm khỏi học kỳ semesterId (chỉ khi chưa đăng ký GVHD / đề tài).
+    // Không còn đề tài ở kỳ khác -> xóa hẳn hồ sơ + tài khoản; còn đề tài ở kỳ trước -> khóa đăng nhập
     @DeleteMapping("/student/{publicId}")
     public APIResponse<Void> deleteStudent(@PathVariable(name = "publicId") String publicId,
                                            @RequestParam(name = "semesterId", required = false) UUID semesterId) {
         return APIResponse.<Void>builder()
                 .code(1000)
-                .message(userService.deleteStudent(publicId, semesterId))
+                .message(studentService.deleteStudent(publicId, semesterId))
                 .build();
     }
 

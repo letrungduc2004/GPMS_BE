@@ -19,9 +19,10 @@ import com.example.tlu_gpms_system.features.account.entity.Student;
 import com.example.tlu_gpms_system.features.account.repository.AccountRepository;
 import com.example.tlu_gpms_system.features.account.repository.RoleRepository;
 import com.example.tlu_gpms_system.features.account.repository.StudentRepository;
-import com.example.tlu_gpms_system.features.account.service.UserService;
+import com.example.tlu_gpms_system.features.account.service.StudentService;
 import com.example.tlu_gpms_system.features.account.service.helper.StudentColumn;
 import com.example.tlu_gpms_system.features.account.service.helper.StudentExcelReader;
+import com.example.tlu_gpms_system.features.account.service.helper.StudentExcelWriter;
 import com.example.tlu_gpms_system.features.account.service.helper.StudentRowData;
 import com.example.tlu_gpms_system.features.account.service.helper.StudentRowValidator;
 import com.example.tlu_gpms_system.features.faculty.entity.Major;
@@ -57,7 +58,7 @@ import java.util.function.Function;
 
 @Service
 @RequiredArgsConstructor
-public class UserServiceImpl implements UserService {
+public class StudentServiceImpl implements StudentService {
 
     // Whitelist sort cho danh sách sinh viên: key FE gửi lên -> đường dẫn JPQL (alias t., s., a., m. trong StudentRepository).
     // Sort theo field ngoài danh sách sẽ làm Spring ghép sai ORDER BY (lỗi 500) nên phải chặn ở đây.
@@ -102,6 +103,30 @@ public class UserServiceImpl implements UserService {
                 blankToNull(TextNormalizer.toUpperKey(batch)), majorId,
                 statusFilter.stage(), statusFilter.topicStatus(),
                 scope.all(), queryMajorIds(scope), whitelisted);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('EXPORT_STUDENT')")
+    public byte[] exportStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status,
+                                 Sort sort) {
+        StatusFilter statusFilter = parseStatusFilter(status);
+        Sort whitelisted = toWhitelistedSort(sort, STUDENT_SORT_FIELDS, STUDENT_DEFAULT_SORT,
+                STUDENT_SORT_TIE_BREAKER);
+        // Cùng quy ước với danh sách: không chọn kỳ -> kỳ hiện tại; chưa có kỳ hiện tại -> file chỉ có dòng tiêu đề
+        UUID targetSemesterId = semesterId != null ? semesterId
+                : semesterService.findCurrentSemesterEntity().map(Semester::getPublicId).orElse(null);
+        if (targetSemesterId == null) {
+            return StudentExcelWriter.write(List.of());
+        }
+        // Trưởng ngành được xuất sinh viên mọi ngành nên không áp phạm vi ngành (khác getAllStudents).
+        // Không phân trang -> Spring Data không chạy câu count
+        MajorScope scope = MajorScope.allMajors();
+        List<StudentResponse> students = studentRepository.findAllStudents(targetSemesterId,
+                blankToNull(TextNormalizer.normalize(keyword)), blankToNull(TextNormalizer.toUpperKey(batch)), majorId,
+                statusFilter.stage(), statusFilter.topicStatus(),
+                scope.all(), queryMajorIds(scope), Pageable.unpaged(whitelisted)).getContent();
+        return StudentExcelWriter.write(students);
     }
 
     @Override
@@ -171,17 +196,14 @@ public class UserServiceImpl implements UserService {
         Student student = findStudentInScope(publicId, scope);
         Account account = student.getAccount();
 
-        // Kiểm tra định dạng / danh mục / phạm vi ngành giống hệt lúc thêm sinh viên
+        // Kiểm tra định dạng giống hệt lúc thêm sinh viên. Ngành không sửa ở form này nên dùng ngành hiện tại
         Map<String, Major> majorMap = buildMajorMap(majorService.getAllMajorEntities());
-        StudentRowData row = StudentRowData.fromRequest(request);
-        List<StudentRowData> rows = List.of(row);
-        List<Map<StudentColumn, ErrorCode>> rowErrors = List.of(StudentRowValidator.validate(row, majorMap));
-        markOutOfScope(rows, rowErrors, StudentColumn.MAJOR, StudentRowData::getMajor, majorMap, scope);
-        if (!rowErrors.get(0).isEmpty()) {
-            RowOutcome outcome = rowError(rowErrors.get(0), StudentColumn::getLabel);
+        StudentRowData row = StudentRowData.fromRequest(request, student.getMajor().getName());
+        Map<StudentColumn, ErrorCode> errors = StudentRowValidator.validate(row, majorMap);
+        if (!errors.isEmpty()) {
+            RowOutcome outcome = rowError(errors, StudentColumn::getLabel);
             throw new AppException(outcome.error(), outcome.errorMessage());
         }
-        Major major = majorMap.get(TextNormalizer.toLowerKey(row.getMajor()));
 
         // Mã SV / email / SĐT mới không được thuộc sinh viên / tài khoản khác
         List<String> duplicatedFields = new ArrayList<>();
@@ -225,26 +247,46 @@ public class UserServiceImpl implements UserService {
         if (!TextNormalizer.normalize(student.getClassName()).equals(row.getClassName())) {
             changedFields.add("Lớp");
         }
-        if (!student.getMajor().getId().equals(major.getId())) {
-            changedFields.add("Ngành");
+        // Không gửi accountStatus (null) -> giữ nguyên trạng thái tài khoản
+        Boolean newStatus = request.getAccountStatus();
+        if (newStatus != null && !newStatus.equals(Boolean.TRUE.equals(account.getStatus()))) {
+            if (newStatus) {
+                ensureInCurrentSemester(student);
+            }
+            changedFields.add("Trạng thái tài khoản");
         }
         if (changedFields.isEmpty()) {
             return new StudentCreationResult(ErrorCode.STUDENT_UPDATE_NO_CHANGE.getCode(),
                     ErrorCode.STUDENT_UPDATE_NO_CHANGE.getMessage());
         }
 
-        // Không đụng Account.status (khóa đăng nhập không thuộc form này)
         account.setFirstName(row.getFirstName());
         account.setLastName(row.getLastName());
         account.setEmail(row.getEmail());
         account.setPhone(row.getPhone());
+        // Khóa (false) thì token đang dùng cũng mất hiệu lực vì getAccountInfo() chỉ nhận tài khoản status = true
+        if (newStatus != null) {
+            account.setStatus(newStatus);
+        }
         student.setStudentCode(row.getStudentCode());
         student.setBatch(row.getBatch());
         student.setClassName(row.getClassName());
-        student.setMajor(major);
         accountRepository.save(account);
         studentRepository.save(student);
         return new StudentCreationResult(1000, "Đã cập nhật: " + String.join(", ", changedFields));
+    }
+
+    // Mở khóa chỉ hợp lệ khi sinh viên có đề tài ở học kỳ hiện tại, tránh mở lại tài khoản đã bị khóa ở deleteStudent.
+    // Chưa có học kỳ hiện tại -> cũng chặn
+    private void ensureInCurrentSemester(Student student) {
+        Semester current = semesterService.findCurrentSemesterEntity()
+                .orElseThrow(() -> new AppException(ErrorCode.STUDENT_NOT_IN_CURRENT_SEMESTER_CANNOT_ACTIVATE));
+        boolean inCurrent = thesisTopicService.getTopicsByStudentIds(List.of(student.getId()))
+                .getOrDefault(student.getId(), List.of()).stream()
+                .anyMatch(topic -> topic.getSemester().getId().equals(current.getId()));
+        if (!inCurrent) {
+            throw new AppException(ErrorCode.STUDENT_NOT_IN_CURRENT_SEMESTER_CANNOT_ACTIVATE);
+        }
     }
 
     @Override
@@ -274,12 +316,16 @@ public class UserServiceImpl implements UserService {
         }
         thesisTopicService.delete(topicInSemester);
 
-        // Còn đồ án ở kỳ khác (lịch sử) -> giữ hồ sơ + tài khoản, chỉ gỡ khỏi kỳ này
+        Account account = student.getAccount();
+        // Còn đồ án ở kỳ khác (lịch sử) -> giữ hồ sơ, gỡ khỏi kỳ này và khóa đăng nhập.
+        // Token đang dùng cũng mất hiệu lực vì getAccountInfo() chỉ nhận tài khoản status = true.
+        // Import lại vào học kỳ sẽ mở khóa (xem reconcileStudent)
         if (topics.size() > 1) {
-            return "Đã xóa sinh viên khỏi học kỳ";
+            account.setStatus(false);
+            accountRepository.save(account);
+            return "Đã xóa sinh viên khỏi học kỳ, tài khoản bị khóa đăng nhập";
         }
         // Không còn kỳ nào -> xóa hẳn hồ sơ và tài khoản (thông báo trước vì khóa ngoại tới account)
-        Account account = student.getAccount();
         notificationService.deleteAllOfAccount(account.getId());
         studentRepository.delete(student);
         accountRepository.delete(account);
@@ -473,9 +519,13 @@ public class UserServiceImpl implements UserService {
             return RowOutcome.duplicated(List.of("Số điện thoại"));
         }
 
-        if (!changedFields.isEmpty()) {
-            // Không đụng Account.status: tài khoản đang bị khóa đăng nhập thì vẫn giữ nguyên
+        // Được thêm lại / khôi phục trong kỳ -> mở khóa tài khoản đã bị khóa khi xóa khỏi kỳ (deleteStudent)
+        boolean unlock = topicAction != TopicAction.KEEP && !Boolean.TRUE.equals(account.getStatus());
+        if (!changedFields.isEmpty() || unlock) {
             account.setPhone(row.getPhone());
+            if (unlock) {
+                account.setStatus(true);
+            }
             student.setClassName(row.getClassName());
             pending.accounts().add(account);
             pending.students().add(student);
@@ -643,11 +693,17 @@ public class UserServiceImpl implements UserService {
     // Đổi sort FE gửi lên (name, majorName...) sang đường dẫn JPQL theo whitelist; không gửi sort thì dùng thứ tự mặc định.
     private Pageable toWhitelistedPageable(Pageable pageable, Map<String, List<String>> sortFields,
                                            Sort defaultSort, Sort.Order tieBreaker) {
-        if (pageable.getSort().isUnsorted()) {
-            return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), defaultSort);
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                toWhitelistedSort(pageable.getSort(), sortFields, defaultSort, tieBreaker));
+    }
+
+    private Sort toWhitelistedSort(Sort sort, Map<String, List<String>> sortFields,
+                                   Sort defaultSort, Sort.Order tieBreaker) {
+        if (sort == null || sort.isUnsorted()) {
+            return defaultSort;
         }
         List<Sort.Order> orders = new ArrayList<>();
-        for (Sort.Order order : pageable.getSort()) {
+        for (Sort.Order order : sort) {
             List<String> paths = sortFields.get(order.getProperty());
             if (paths == null) {
                 throw new AppException(ErrorCode.INVALID_SORT_FIELD);
@@ -655,7 +711,7 @@ public class UserServiceImpl implements UserService {
             paths.forEach(path -> orders.add(new Sort.Order(order.getDirection(), path)));
         }
         orders.add(tieBreaker);
-        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(orders));
+        return Sort.by(orders);
     }
 
     // publicId sai định dạng cũng coi như không tìm thấy, tránh rơi vào lỗi 500

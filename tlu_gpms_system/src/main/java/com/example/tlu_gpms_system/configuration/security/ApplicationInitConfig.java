@@ -20,10 +20,10 @@ public class ApplicationInitConfig implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
-        if (!accountRepository.existsByEmail("tlugpmssystem@gmail.com")) {
+        if (!accountRepository.existsByEmail("letrungduc19022004@gmail.com")) {
             List<Role> role = roleRepository.findAllById(List.of(com.example.tlu_gpms_system.common.enums.Role.ADMIN.name()));
             Account user = Account.builder()
-                    .email("tlugpmssystem@gmail.com")
+                    .email("letrungduc19022004@gmail.com")
                     .status(true)
                     .firstName("Ad")
                     .lastName("min")

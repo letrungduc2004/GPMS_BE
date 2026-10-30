@@ -76,6 +76,8 @@ public class SecurityConfiguration {
         configuration.setAllowedOriginPatterns(List.of("http://localhost:5173"));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
+        // FE đọc được tên file khi tải file export
+        configuration.setExposedHeaders(List.of("Content-Disposition"));
         // Cho phép trình duyệt gửi cookie tự động
         configuration.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
