@@ -52,10 +52,9 @@ public class SemesterAdvisor {
     @JoinColumn(name = "teacher_id", nullable = false)
     Teacher teacher;
 
-    // Số sinh viên tối đa mỗi GV được hướng dẫn trong kỳ
-    @Column(name = "max_students", nullable = false)
-    @Builder.Default
-    Integer maxStudents = 10;
+    // Số sinh viên tối đa mỗi GV được hướng dẫn trong kỳ (nếu chưa thiết lập thì bỏ trống null)
+    @Column(name = "max_students")
+    Integer maxStudents;
 
     // Trạng thái phân công
     @Enumerated(EnumType.STRING)
@@ -82,9 +81,6 @@ public class SemesterAdvisor {
         }
         if (this.status == null) {
             this.status = ActiveStatus.ACTIVE;
-        }
-        if (this.maxStudents == null) {
-            this.maxStudents = 10;
         }
     }
 

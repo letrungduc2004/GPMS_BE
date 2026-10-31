@@ -4,6 +4,9 @@ import com.example.tlu_gpms_system.features.account.entity.Teacher;
 import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherOrganization;
 import com.example.tlu_gpms_system.features.faculty.entity.Faculty;
 import com.example.tlu_gpms_system.features.faculty.entity.Major;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,14 +15,63 @@ import org.springframework.stereotype.Repository;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Repository
 public interface TeacherRepository extends JpaRepository<Teacher, Long> {
+
+    String TEACHER_LIST_FILTER = """
+            FROM Teacher t
+            JOIN t.account a
+            LEFT JOIN t.major m
+            WHERE a.status = true
+              AND (:keyword IS NULL
+                   OR LOWER(COALESCE(t.teacherCode, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(CONCAT(COALESCE(a.firstName, ''), ' ', COALESCE(a.lastName, ''))) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(COALESCE(a.email, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(COALESCE(a.phone, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(COALESCE(t.organization, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(COALESCE(m.name, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
+              AND (:majorId IS NULL OR m.publicId = :majorId)
+              AND (:unitType IS NULL
+                   OR (:unitType = 'INTERNAL' AND (t.organization = 'Trường Đại học Thủy lợi' OR a.email LIKE '%@tlu.edu.vn'))
+                   OR (:unitType = 'EXTERNAL' AND (t.organization <> 'Trường Đại học Thủy lợi' AND a.email NOT LIKE '%@tlu.edu.vn')))
+              AND (:allMajors = true OR (m.id IS NOT NULL AND m.id IN :majorIds))
+              AND (:targetSemesterId IS NULL OR :isAssigned IS NULL
+                   OR (:isAssigned = true AND EXISTS (
+                       SELECT 1 FROM SemesterAdvisor sa
+                       WHERE sa.teacher.id = t.id
+                         AND sa.semester.id = :targetSemesterId
+                         AND (sa.status = com.example.tlu_gpms_system.common.enums.ActiveStatus.ACTIVE OR sa.status IS NULL)
+                   ))
+                   OR (:isAssigned = false AND NOT EXISTS (
+                       SELECT 1 FROM SemesterAdvisor sa
+                       WHERE sa.teacher.id = t.id
+                         AND sa.semester.id = :targetSemesterId
+                         AND (sa.status = com.example.tlu_gpms_system.common.enums.ActiveStatus.ACTIVE OR sa.status IS NULL)
+                   )))
+            """;
+
+    @Query(value = "SELECT t " + TEACHER_LIST_FILTER,
+           countQuery = "SELECT COUNT(t) " + TEACHER_LIST_FILTER)
+    @EntityGraph(attributePaths = {"account", "major"})
+    Page<Teacher> findAllTeachers(
+            @Param("targetSemesterId") Long targetSemesterId,
+            @Param("keyword") String keyword,
+            @Param("majorId") UUID majorId,
+            @Param("unitType") String unitType,
+            @Param("isAssigned") Boolean isAssigned,
+            @Param("allMajors") boolean allMajors,
+            @Param("majorIds") Collection<Long> majorIds,
+            Pageable pageable
+    );
 
     @Query("SELECT t FROM Teacher t JOIN FETCH t.account a LEFT JOIN FETCH a.roles LEFT JOIN FETCH t.major m WHERE a.email = :email")
     Optional<Teacher> findByEmail(@Param("email") String email);
 
     Optional<Teacher> findByTeacherCode(String teacherCode);
+
+    Optional<Teacher> findByPublicId(UUID publicId);
 
     boolean existsByTeacherCode(String teacherCode);
 
@@ -44,4 +96,28 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
            "WHERE a.status = true AND t.organization = '" + TeacherOrganization.TLU_NAME + "' " +
            "ORDER BY a.firstName, a.lastName")
     List<Teacher> findActiveInternalTeachers();
+
+    @Query("""
+        SELECT t FROM Teacher t
+        JOIN FETCH t.account a
+        LEFT JOIN FETCH t.major m
+        WHERE a.status = true
+        ORDER BY a.firstName ASC, a.lastName ASC
+    """)
+    List<Teacher> findAllActiveTeachers();
+
+    @Query("""
+        SELECT t FROM Teacher t
+        JOIN FETCH t.account a
+        LEFT JOIN FETCH t.major m
+        WHERE a.status = true
+          AND NOT EXISTS (
+              SELECT 1 FROM SemesterAdvisor sa
+              WHERE sa.teacher.id = t.id
+                AND sa.semester.id = :semesterId
+                AND (sa.status = com.example.tlu_gpms_system.common.enums.ActiveStatus.ACTIVE OR sa.status IS NULL)
+          )
+        ORDER BY a.firstName ASC, a.lastName ASC
+    """)
+    List<Teacher> findAvailableTeachersForSemester(@Param("semesterId") Long semesterId);
 }

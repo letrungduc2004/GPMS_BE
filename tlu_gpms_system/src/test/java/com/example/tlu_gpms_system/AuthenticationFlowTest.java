@@ -35,6 +35,7 @@ public class AuthenticationFlowTest {
 
         @Test
         @DisplayName("Kiểm tra toàn bộ luồng xác thực sau đăng nhập và refresh-token")
+        @Transactional
         void testAuthenticationFlow() throws Exception {
                 Account account = accountRepository.findByEmailAndStatus("tlugpmssystem@gmail.com")
                                 .orElseThrow();
@@ -82,7 +83,8 @@ public class AuthenticationFlowTest {
                 assertThat(setCookieHeader).isNotNull();
                 assertThat(setCookieHeader).contains("access_token=");
 
-                // 7. POST /log-out với cookie -> 200 code 1000, Set-Cookie xóa access_token và refresh_token với Max-Age=0
+                // 7. POST /log-out với cookie -> 200 code 1000, Set-Cookie xóa access_token và
+                // refresh_token với Max-Age=0
                 MvcResult logoutResult = mockMvc.perform(post("/log-out").cookie(cookie))
                                 .andDo(print())
                                 .andExpect(status().isOk())
@@ -91,10 +93,13 @@ public class AuthenticationFlowTest {
 
                 java.util.List<String> logoutCookies = logoutResult.getResponse().getHeaders("Set-Cookie");
                 assertThat(logoutCookies).isNotEmpty();
-                assertThat(logoutCookies.stream().anyMatch(c -> c.contains("access_token=") && c.contains("Max-Age=0"))).isTrue();
-                assertThat(logoutCookies.stream().anyMatch(c -> c.contains("refresh_token=") && c.contains("Max-Age=0"))).isTrue();
+                assertThat(logoutCookies.stream().anyMatch(c -> c.contains("access_token=") && c.contains("Max-Age=0")))
+                                .isTrue();
+                assertThat(logoutCookies.stream()
+                                .anyMatch(c -> c.contains("refresh_token=") && c.contains("Max-Age=0"))).isTrue();
 
-                // 8. Ngay sau khi logout, gọi GET /my-info với token cũ -> 401 (do token đã vào blacklist)
+                // 8. Ngay sau khi logout, gọi GET /my-info với token cũ -> 401 (do token đã vào
+                // blacklist)
                 mockMvc.perform(get("/my-info").cookie(cookie))
                                 .andDo(print())
                                 .andExpect(status().isUnauthorized())

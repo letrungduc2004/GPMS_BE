@@ -29,9 +29,10 @@ public class Teacher {
     @Column(name = "teacher_code", unique = true)
     String teacherCode;
 
-    // Học hàm, học vị (ví dụ: TS., ThS., PGS.TS., GS.TS.)
-    @Column(name = "academic_title")
-    String academicTitle;
+    // Học hàm, học vị (liên kết bảng academic_title qua academic_title_id)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "academic_title_id")
+    AcademicTitle academicTitle;
 
     @Column(name = "organization", nullable = false)
     String organization; // Đơn vị công tác: tên trường (trong trường luôn là "Trường Đại học Thủy lợi")
@@ -49,5 +50,9 @@ public class Teacher {
         if (this.publicId == null) {
             this.publicId = UuidCreator.getTimeOrderedEpoch();
         }
+    }
+
+    public String getAcademicTitleString() {
+        return academicTitle != null ? academicTitle.getAbbreviation() : null;
     }
 }

@@ -1,4 +1,4 @@
-package com.example.tlu_gpms_system.features.advisor.service.impl;
+﻿package com.example.tlu_gpms_system.features.advisor.service.impl;
 
 import com.example.tlu_gpms_system.common.enums.ActiveStatus;
 import com.example.tlu_gpms_system.common.enums.SemesterStatus;
@@ -7,9 +7,12 @@ import com.example.tlu_gpms_system.testreport.UnitTestCase.Type;
 import com.example.tlu_gpms_system.testreport.UtcReportExtension;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
+import com.example.tlu_gpms_system.features.account.dto.response.TeacherResponse;
 import com.example.tlu_gpms_system.features.account.entity.Account;
 import com.example.tlu_gpms_system.features.account.entity.Role;
+import com.example.tlu_gpms_system.features.account.entity.AcademicTitle;
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
+import com.example.tlu_gpms_system.features.account.repository.AcademicTitleRepository;
 import com.example.tlu_gpms_system.features.account.repository.AccountRepository;
 import com.example.tlu_gpms_system.features.account.repository.RoleRepository;
 import com.example.tlu_gpms_system.features.account.repository.TeacherRepository;
@@ -17,6 +20,9 @@ import com.example.tlu_gpms_system.features.account.service.AuthenticationServic
 import com.example.tlu_gpms_system.features.advisor.dto.request.AssignAdvisorsRequest;
 import com.example.tlu_gpms_system.features.advisor.dto.response.TeacherImportResponse;
 import com.example.tlu_gpms_system.features.advisor.entity.SemesterAdvisor;
+import com.example.tlu_gpms_system.features.advisor.entity.AdvisorTitleQuota;
+import com.example.tlu_gpms_system.features.advisor.dto.request.AdvisorTitleQuotaDTO;
+import com.example.tlu_gpms_system.features.advisor.repository.AdvisorTitleQuotaRepository;
 import com.example.tlu_gpms_system.features.advisor.repository.SemesterAdvisorRepository;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
@@ -69,6 +75,12 @@ class AdvisorServiceImplTest {
     @Mock
     private RoleRepository roleRepository;
 
+    @Mock
+    private AdvisorTitleQuotaRepository advisorTitleQuotaRepository;
+
+    @Mock
+    private AcademicTitleRepository academicTitleRepository;
+
     @InjectMocks
     private AdvisorServiceImpl advisorService;
 
@@ -105,6 +117,7 @@ class AdvisorServiceImplTest {
 
         lenient().when(authenticationService.getAccountInfo()).thenReturn(currentAccount);
         lenient().when(roleRepository.findById("SUPERVISOR")).thenReturn(Optional.of(supervisorRole));
+        lenient().when(teacherRepository.findByEmail("admin@tlu.edu.vn")).thenReturn(Optional.empty());
     }
 
     private Teacher createTeacher(Long id, String email, String teacherCode, boolean active) {
@@ -361,5 +374,404 @@ class AdvisorServiceImplTest {
         // Verify that new teacher and account were saved
         verify(accountRepository).save(any(Account.class));
         verify(teacherRepository).save(any(Teacher.class));
+    }
+
+    // =========================================================================
+    // 7. getAvailableTeachers_success
+    // =========================================================================
+
+    @Test
+    @UnitTestCase(id = "UTC007", method = "getAvailableTeachers", type = Type.NORMAL,
+            precondition = "Học kỳ tồn tại, repository trả về danh sách giảng viên chưa phân công GVHD",
+            input = "semesterId = 1L",
+            returns = "Danh sách TeacherResponse tương ứng")
+    void getAvailableTeachers_success() {
+        Teacher teacher1 = createTeacher(10L, "teacher1@tlu.edu.vn", "GV01", true);
+        Teacher teacher2 = createTeacher(20L, "teacher2@tlu.edu.vn", "GV02", true);
+
+        when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
+        when(teacherRepository.findAvailableTeachersForSemester(1L)).thenReturn(List.of(teacher1, teacher2));
+
+        List<TeacherResponse> result = advisorService.getAvailableTeachers(1L);
+
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).getEmail()).isEqualTo("teacher1@tlu.edu.vn");
+        assertThat(result.get(1).getEmail()).isEqualTo("teacher2@tlu.edu.vn");
+    }
+
+    // =========================================================================
+    // 8. getAvailableTeachers_withKeyword_filtersCorrectly
+    // =========================================================================
+
+    @Test
+    @UnitTestCase(id = "UTC008", method = "getAvailableTeachers", type = Type.NORMAL,
+            precondition = "Học kỳ tồn tại, lọc kết quả theo keyword",
+            input = "semesterId = '1', keyword = 'GV01'",
+            returns = "Chỉ trả về giảng viên khớp keyword")
+    void getAvailableTeachers_withKeyword_filtersCorrectly() {
+        Teacher teacher1 = createTeacher(10L, "teacher1@tlu.edu.vn", "GV01", true);
+        Teacher teacher2 = createTeacher(20L, "teacher2@tlu.edu.vn", "GV02", true);
+
+        when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
+        when(teacherRepository.findAvailableTeachersForSemester(1L)).thenReturn(List.of(teacher1, teacher2));
+
+        List<TeacherResponse> result = advisorService.getAvailableTeachers("1", "GV01");
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getTeacherCode()).isEqualTo("GV01");
+    }
+
+    // =========================================================================
+    // 9. getAdvisorTitleQuotas_default_success
+    // =========================================================================
+
+    @Test
+    @UnitTestCase(id = "UTC009", method = "getAdvisorTitleQuotas", type = Type.NORMAL,
+            precondition = "DB chưa có cấu hình hạn mức",
+            input = "semesterId = null",
+            returns = "4 cấu hình mặc định (ThS 5-3, TS 7-4, PGS.TS 8-5, GS.TS 10-6)")
+    void getAdvisorTitleQuotas_default_success() {
+        when(advisorTitleQuotaRepository.findBySemesterIsNull()).thenReturn(Collections.emptyList());
+
+        List<AdvisorTitleQuotaDTO> quotas = advisorService.getAdvisorTitleQuotas((String) null);
+
+        assertThat(quotas).hasSize(4);
+        assertThat(quotas.get(0).getAcademicTitle()).isEqualTo("ThS.");
+        assertThat(quotas.get(0).getInternalQuota()).isNull();
+        assertThat(quotas.get(0).getExternalQuota()).isNull();
+
+        assertThat(quotas.get(1).getAcademicTitle()).isEqualTo("TS.");
+        assertThat(quotas.get(1).getInternalQuota()).isNull();
+        assertThat(quotas.get(1).getExternalQuota()).isNull();
+
+        assertThat(quotas.get(2).getAcademicTitle()).isEqualTo("PGS.TS.");
+        assertThat(quotas.get(2).getInternalQuota()).isNull();
+        assertThat(quotas.get(2).getExternalQuota()).isNull();
+
+        assertThat(quotas.get(3).getAcademicTitle()).isEqualTo("GS.TS.");
+        assertThat(quotas.get(3).getInternalQuota()).isNull();
+        assertThat(quotas.get(3).getExternalQuota()).isNull();
+    }
+
+    // =========================================================================
+    // 10. saveAdvisorTitleQuotas_success
+    // =========================================================================
+
+    @Test
+    @UnitTestCase(id = "UTC010", method = "saveAdvisorTitleQuotas", type = Type.NORMAL,
+            precondition = "Cập nhật hạn mức mới",
+            input = "Danh sách hạn mức mới cho ThS (6-4)",
+            returns = "Lưu thành công vào DB và trả về danh sách cập nhật")
+    void saveAdvisorTitleQuotas_success() {
+        List<AdvisorTitleQuotaDTO> input = List.of(
+                AdvisorTitleQuotaDTO.builder().titleCode("MASTER").titleName("Thạc sĩ").academicTitle("ThS.").internalQuota(6).externalQuota(4).build()
+        );
+
+        when(advisorTitleQuotaRepository.findBySemesterIsNull()).thenReturn(Collections.emptyList());
+
+        List<AdvisorTitleQuotaDTO> saved = advisorService.saveAdvisorTitleQuotas((String) null, input);
+
+        assertThat(saved).hasSize(1);
+        assertThat(saved.get(0).getInternalQuota()).isEqualTo(6);
+        assertThat(saved.get(0).getExternalQuota()).isEqualTo(4);
+        verify(advisorTitleQuotaRepository).saveAll(any());
+    }
+
+    // =========================================================================
+    // 11. assignAdvisors_automaticQuotaByTitle_success
+    // =========================================================================
+
+    @Test
+    @UnitTestCase(id = "UTC011", method = "assignAdvisors", type = Type.NORMAL,
+            precondition = "Không truyền maxStudentsPerTeacher -> hệ thống tự tính theo chức danh (PGS.TS -> 8)",
+            input = "maxStudentsPerTeacher = null, teacher có academicTitle = 'PGS.TS.'",
+            returns = "SemesterAdvisor có maxStudents = 8")
+    void assignAdvisors_automaticQuotaByTitle_success() {
+        Teacher teacher1 = createTeacher(10L, "teacher1@tlu.edu.vn", "GV01", true);
+        AcademicTitle pgs = AcademicTitle.builder().id(3L).code("ASSOCIATE_PROFESSOR").name("Phó Giáo sư").abbreviation("PGS.TS.").build();
+        teacher1.setAcademicTitle(pgs);
+
+        when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
+        when(teacherRepository.findAllById(List.of(10L))).thenReturn(List.of(teacher1));
+        when(semesterAdvisorRepository.findBySemesterIdAndTeacherIdIn(eq(1L), anyCollection()))
+                .thenReturn(Collections.emptyList());
+        AdvisorTitleQuota quotaPgs = AdvisorTitleQuota.builder()
+                .id(1L)
+                .semester(ongoingSemester)
+                .academicTitleRef(pgs)
+                .titleCode("ASSOCIATE_PROFESSOR")
+                .titleName("PhÃ³ GiÃ¡o sÆ°")
+                .academicTitle("PGS.TS.")
+                .internalQuota(8)
+                .externalQuota(5)
+                .build();
+        when(advisorTitleQuotaRepository.findBySemesterId(1L)).thenReturn(List.of(quotaPgs));
+
+        AssignAdvisorsRequest request = AssignAdvisorsRequest.builder()
+                .teacherIds(List.of(10L))
+                .build();
+
+        advisorService.assignAdvisors(1L, request);
+
+        ArgumentCaptor<List<SemesterAdvisor>> captor = ArgumentCaptor.forClass(List.class);
+        verify(semesterAdvisorRepository).saveAll(captor.capture());
+
+        List<SemesterAdvisor> saved = captor.getValue();
+        assertThat(saved).hasSize(1);
+        assertThat(saved.get(0).getMaxStudents()).isEqualTo(8); // PGS.TS trong trường = 8
+    }
+
+    // =========================================================================
+    // 12. assignAdvisors_upcomingSemester_throwsAppException
+    // =========================================================================
+
+    @Test
+    @UnitTestCase(id = "UTC012", method = "assignAdvisors", type = Type.ABNORMAL,
+            precondition = "Học kỳ ở trạng thái UPCOMING (chưa diễn ra)",
+            input = "semesterId = 2L (UPCOMING)",
+            exception = "AppException: SEMESTER_NOT_EDITABLE")
+    void assignAdvisors_upcomingSemester_throwsAppException() {
+        Semester upcomingSemester = Semester.builder()
+                .id(2L)
+                .name("Học kỳ 2 năm học 2026-2027")
+                .status(SemesterStatus.UPCOMING)
+                .build();
+        when(semesterRepository.findById(2L)).thenReturn(Optional.of(upcomingSemester));
+
+        AssignAdvisorsRequest request = AssignAdvisorsRequest.builder()
+                .teacherIds(List.of(10L))
+                .build();
+
+        assertThatThrownBy(() -> advisorService.assignAdvisors(2L, request))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.SEMESTER_NOT_EDITABLE);
+
+        verify(semesterAdvisorRepository, never()).saveAll(any());
+    }
+
+    // =========================================================================
+    // 13. assignAdvisors_completedSemester_throwsAppException
+    // =========================================================================
+
+    @Test
+    @UnitTestCase(id = "UTC013", method = "assignAdvisors", type = Type.ABNORMAL,
+            precondition = "Học kỳ ở trạng thái COMPLETED (đã kết thúc)",
+            input = "semesterId = 3L (COMPLETED)",
+            exception = "AppException: SEMESTER_NOT_EDITABLE")
+    void assignAdvisors_completedSemester_throwsAppException() {
+        Semester completedSemester = Semester.builder()
+                .id(3L)
+                .name("Học kỳ cũ")
+                .status(SemesterStatus.COMPLETED)
+                .build();
+        when(semesterRepository.findById(3L)).thenReturn(Optional.of(completedSemester));
+
+        AssignAdvisorsRequest request = AssignAdvisorsRequest.builder()
+                .teacherIds(List.of(10L))
+                .build();
+
+        assertThatThrownBy(() -> advisorService.assignAdvisors(3L, request))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.SEMESTER_NOT_EDITABLE);
+
+        verify(semesterAdvisorRepository, never()).saveAll(any());
+    }
+
+    // =========================================================================
+    // 14. importAdvisorsExcel_upcomingSemester_throwsAppException
+    // =========================================================================
+
+    @Test
+    @UnitTestCase(id = "UTC014", method = "importAdvisorsExcel", type = Type.ABNORMAL,
+            precondition = "Import GVHD nhưng học kỳ chưa diễn ra (UPCOMING)",
+            input = "semesterId = 2L (UPCOMING)",
+            exception = "AppException: SEMESTER_NOT_EDITABLE")
+    void importAdvisorsExcel_upcomingSemester_throwsAppException() {
+        Semester upcomingSemester = Semester.builder()
+                .id(2L)
+                .name("Học kỳ 2 năm học 2026-2027")
+                .status(SemesterStatus.UPCOMING)
+                .build();
+        when(semesterRepository.findById(2L)).thenReturn(Optional.of(upcomingSemester));
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "test.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "dummy".getBytes()
+        );
+
+        assertThatThrownBy(() -> advisorService.importAdvisorsExcel(2L, file))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.SEMESTER_NOT_EDITABLE);
+
+        verify(semesterAdvisorRepository, never()).save(any());
+    }
+    
+    // =========================================================================
+    // 15. saveAdvisorTitleQuotas_syncsQuotasToSemesterAdvisors
+    // =========================================================================
+
+    @Test
+    @UnitTestCase(id = "UTC015", method = "saveAdvisorTitleQuotas", type = Type.NORMAL,
+            precondition = "Thiet lap han muc chuc danh cho hoc ky dang dien ra co san GVHD",
+            input = "semesterId = '1', quotas = [TS. internal=9], ky 1 co GVHD la TS",
+            returns = "Han muc cua GVHD trong ky duoc tu dong cap nhat len 9")
+    void saveAdvisorTitleQuotas_syncsQuotasToSemesterAdvisors() {
+        AcademicTitle tsTitle = AcademicTitle.builder().id(2L).code("DOCTOR").name("Tiáº¿n sÄ©").abbreviation("TS.").build();
+        Teacher teacher = createTeacher(20L, "doctor@tlu.edu.vn", "GV20", true);
+        teacher.setAcademicTitle(tsTitle);
+
+        SemesterAdvisor existingAdvisor = SemesterAdvisor.builder()
+                .id(100L)
+                .semester(ongoingSemester)
+                .teacher(teacher)
+                .maxStudents(7)
+                .build();
+
+        when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
+        when(semesterAdvisorRepository.findAllBySemesterId(1L)).thenReturn(List.of(existingAdvisor));
+        when(advisorTitleQuotaRepository.findBySemesterId(1L)).thenReturn(Collections.emptyList());
+
+        List<AdvisorTitleQuotaDTO> input = List.of(
+                AdvisorTitleQuotaDTO.builder()
+                        .academicTitleId(2L)
+                        .titleCode("DOCTOR")
+                        .titleName("Tiáº¿n sÄ©")
+                        .academicTitle("TS.")
+                        .internalQuota(9)
+                        .externalQuota(5)
+                        .build()
+        );
+
+        List<AdvisorTitleQuotaDTO> result = advisorService.saveAdvisorTitleQuotas("1", input);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getInternalQuota()).isEqualTo(9);
+
+        // Kiem tra dong bo han muc vao bang semester_advisor
+        ArgumentCaptor<List<SemesterAdvisor>> captor = ArgumentCaptor.forClass(List.class);
+        verify(semesterAdvisorRepository).saveAll(captor.capture());
+        List<SemesterAdvisor> syncedAdvisors = captor.getValue();
+        assertThat(syncedAdvisors).hasSize(1);
+        assertThat(syncedAdvisors.get(0).getMaxStudents()).isEqualTo(9);
+    }
+
+    // =========================================================================
+    // 16. getAssignedAdvisors_success
+    // =========================================================================
+
+    @Test
+    @UnitTestCase(id = "UTC016", method = "getAssignedAdvisors", type = Type.NORMAL,
+            precondition = "Lay danh sach GVHD trong ky",
+            input = "semesterId = '1', keyword = null",
+            returns = "Danh sach SemesterAdvisorResponse")
+    void getAssignedAdvisors_success() {
+        AcademicTitle pgs = AcademicTitle.builder().id(3L).code("ASSOCIATE_PROFESSOR").name("PhÃ³ GiÃ¡o sÆ°").abbreviation("PGS.TS.").build();
+        Teacher teacher = createTeacher(10L, "advisor@tlu.edu.vn", "GV10", true);
+        teacher.setAcademicTitle(pgs);
+
+        SemesterAdvisor sa = SemesterAdvisor.builder()
+                .id(1L)
+                .semester(ongoingSemester)
+                .teacher(teacher)
+                .maxStudents(8)
+                .build();
+
+        when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
+        when(semesterAdvisorRepository.findAllBySemesterId(1L)).thenReturn(List.of(sa));
+
+        List<com.example.tlu_gpms_system.features.advisor.dto.response.SemesterAdvisorResponse> result = advisorService.getAssignedAdvisors("1", null);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getTeacherCode()).isEqualTo("GV10");
+        assertThat(result.get(0).getMaxStudents()).isEqualTo(8);
+        assertThat(result.get(0).getFullNameWithTitle()).contains("PGS.TS.");
+    }
+
+    // =========================================================================
+    // 17. assignAdvisors_whenNoQuotaConfigured_leavesMaxStudentsNull
+    // =========================================================================
+
+    @Test
+    @UnitTestCase(id = "UTC017", method = "assignAdvisors", type = Type.NORMAL,
+            precondition = "Chua thiet lap han muc chuc danh cho ky",
+            input = "maxStudentsPerTeacher = null, ky chua co quota",
+            returns = "SemesterAdvisor co maxStudents = null")
+    void assignAdvisors_whenNoQuotaConfigured_leavesMaxStudentsNull() {
+        Teacher teacher1 = createTeacher(10L, "teacher1@tlu.edu.vn", "GV01", true);
+        AcademicTitle pgs = AcademicTitle.builder().id(3L).code("ASSOCIATE_PROFESSOR").name("PhÃ³ GiÃ¡o sÆ°").abbreviation("PGS.TS.").build();
+        teacher1.setAcademicTitle(pgs);
+
+        when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
+        when(teacherRepository.findAllById(List.of(10L))).thenReturn(List.of(teacher1));
+        when(semesterAdvisorRepository.findBySemesterIdAndTeacherIdIn(eq(1L), anyCollection()))
+                .thenReturn(Collections.emptyList());
+        when(advisorTitleQuotaRepository.findBySemesterId(1L)).thenReturn(Collections.emptyList());
+        when(advisorTitleQuotaRepository.findBySemesterIsNull()).thenReturn(Collections.emptyList());
+
+        AssignAdvisorsRequest request = AssignAdvisorsRequest.builder()
+                .teacherIds(List.of(10L))
+                .build();
+
+        advisorService.assignAdvisors(1L, request);
+
+        ArgumentCaptor<List<SemesterAdvisor>> captor = ArgumentCaptor.forClass(List.class);
+        verify(semesterAdvisorRepository).saveAll(captor.capture());
+
+        List<SemesterAdvisor> saved = captor.getValue();
+        assertThat(saved).hasSize(1);
+        assertThat(saved.get(0).getMaxStudents()).isNull();
+    }
+
+    // =========================================================================
+    // 18. getAdvisorTitleQuotas_whenNoQuotasConfigured_returnsNullQuotas
+    // =========================================================================
+
+    @Test
+    @UnitTestCase(id = "UTC018", method = "getAdvisorTitleQuotas", type = Type.NORMAL,
+            precondition = "Ky chua thiet lap han muc theo chuc danh",
+            input = "semesterId = '1'",
+            returns = "Danh sach chuc danh voi internalQuota va externalQuota deu la null")
+    void getAdvisorTitleQuotas_whenNoQuotasConfigured_returnsNullQuotas() {
+        when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
+        when(advisorTitleQuotaRepository.findBySemesterId(1L)).thenReturn(Collections.emptyList());
+        when(advisorTitleQuotaRepository.findBySemesterIsNull()).thenReturn(Collections.emptyList());
+
+        List<AdvisorTitleQuotaDTO> result = advisorService.getAdvisorTitleQuotas("1");
+
+        assertThat(result).isNotEmpty();
+        assertThat(result).allMatch(q -> q.getInternalQuota() == null && q.getExternalQuota() == null);
+    }
+
+    // =========================================================================
+    // 19. updateAdvisorQuota_success
+    // =========================================================================
+
+    @Test
+    @UnitTestCase(id = "UTC019", method = "updateAdvisorQuota", type = Type.NORMAL,
+            precondition = "Giang vien da co trong danh sach GVHD hoc ky",
+            input = "semesterId = '1', teacherId = '10', maxStudents = 12",
+            returns = "Cap nhat thanh cong maxStudents = 12")
+    void updateAdvisorQuota_success() {
+        Teacher teacher = createTeacher(10L, "advisor10@tlu.edu.vn", "GV10", true);
+        SemesterAdvisor sa = SemesterAdvisor.builder()
+                .id(50L)
+                .semester(ongoingSemester)
+                .teacher(teacher)
+                .maxStudents(8)
+                .build();
+
+        when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
+        when(semesterAdvisorRepository.findById(10L)).thenReturn(Optional.empty());
+        when(semesterAdvisorRepository.findBySemesterIdAndTeacherId(1L, 10L)).thenReturn(Optional.of(sa));
+        when(semesterAdvisorRepository.save(any(SemesterAdvisor.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        com.example.tlu_gpms_system.features.advisor.dto.response.SemesterAdvisorResponse result =
+                advisorService.updateAdvisorQuota("1", "10", 12);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getMaxStudents()).isEqualTo(12);
+        assertThat(sa.getMaxStudents()).isEqualTo(12);
+        verify(semesterAdvisorRepository).save(sa);
     }
 }

@@ -1,0 +1,49 @@
+package com.example.tlu_gpms_system.features.account.service;
+
+import com.example.tlu_gpms_system.features.account.dto.request.TeacherCreationRequest;
+import com.example.tlu_gpms_system.features.account.dto.response.TeacherCreationResult;
+import com.example.tlu_gpms_system.features.account.dto.response.TeacherImportResponse;
+import com.example.tlu_gpms_system.features.account.dto.response.TeacherResponse;
+import com.example.tlu_gpms_system.features.account.entity.AcademicTitle;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+import java.util.UUID;
+
+public interface TeacherService {
+
+    // Lấy danh sách giảng viên quản lý (hỗ trợ phân trang, tìm kiếm, lọc theo ngành, lọc theo trong/ngoài trường, trạng thái phân công GVHD)
+    Page<TeacherResponse> getAllTeachers(
+            UUID semesterId,
+            String keyword,
+            UUID majorId,
+            String unitType,
+            Boolean isAssigned,
+            Pageable pageable
+    );
+
+    // Cách 1: import danh sách giáo viên từ file Excel (lưu một phần: dòng hợp lệ vẫn được lưu)
+    TeacherImportResponse importTeachers(MultipartFile file);
+
+    // Cách 2: nhập thủ công 1 giáo viên. Trả về code + message cho FE (xanh/vàng), lỗi thì ném AppException
+    TeacherCreationResult createTeacher(TeacherCreationRequest request);
+
+    // Lấy tất cả giáo viên chưa làm GVHD trong học kỳ (nếu không truyền semesterId thì lấy kỳ hiện tại)
+    List<TeacherResponse> getAvailableTeachers(UUID semesterId, String keyword);
+
+    default List<TeacherResponse> getAvailableTeachers(String semesterId, String keyword) {
+        if (semesterId == null || semesterId.isBlank() || "current".equalsIgnoreCase(semesterId)) {
+            return getAvailableTeachers((UUID) null, keyword);
+        }
+        try {
+            return getAvailableTeachers(UUID.fromString(semesterId), keyword);
+        } catch (IllegalArgumentException e) {
+            return getAvailableTeachers((UUID) null, keyword);
+        }
+    }
+
+    // Lấy danh mục học hàm, học vị
+    List<AcademicTitle> getAcademicTitles();
+}

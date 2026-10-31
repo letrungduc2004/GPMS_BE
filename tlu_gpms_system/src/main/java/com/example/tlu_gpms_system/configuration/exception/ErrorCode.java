@@ -153,9 +153,10 @@ public enum ErrorCode {
     // SEMESTER ADVISOR
     TEACHER_LIST_EMPTY(4001, "Danh sách giáo viên không được để trống", HttpStatus.BAD_REQUEST),
     FILE_EXCEL_EMPTY(4002, "File Excel tải lên không có dữ liệu", HttpStatus.BAD_REQUEST),
-    SEMESTER_NOT_EDITABLE(4003, "Học kỳ đã kết thúc hoặc không ở giai đoạn phân công GVHD", HttpStatus.BAD_REQUEST),
+    SEMESTER_NOT_EDITABLE(4003, "Chỉ có thể phân công giáo viên hướng dẫn cho học kỳ đang diễn ra", HttpStatus.BAD_REQUEST),
     TEACHER_ACCOUNT_INACTIVE(4004, "Tài khoản giảng viên đang bị khóa hoặc ngưng hoạt động", HttpStatus.BAD_REQUEST),
     INVALID_EXCEL_FORMAT(4005, "Định dạng file tải lên không hợp lệ, yêu cầu file .xlsx", HttpStatus.BAD_REQUEST),
+    ADVISOR_NOT_FOUND(4006, "Giảng viên chưa được phân công làm giáo viên hướng dẫn trong kỳ này", HttpStatus.NOT_FOUND),
 
 
 
