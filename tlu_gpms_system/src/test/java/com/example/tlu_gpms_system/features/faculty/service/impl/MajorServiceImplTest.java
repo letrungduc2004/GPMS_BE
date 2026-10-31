@@ -8,7 +8,7 @@ import com.example.tlu_gpms_system.features.account.entity.Account;
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
 import com.example.tlu_gpms_system.features.account.service.AccountQueryService;
 import com.example.tlu_gpms_system.features.account.service.AccountRoleService;
-import com.example.tlu_gpms_system.features.account.service.helper.TeacherOrganization;
+import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherOrganization;
 import com.example.tlu_gpms_system.features.faculty.dto.request.MajorHeadRequest;
 import com.example.tlu_gpms_system.features.faculty.dto.request.MajorUpdateRequest;
 import com.example.tlu_gpms_system.features.faculty.dto.response.MajorResponse;

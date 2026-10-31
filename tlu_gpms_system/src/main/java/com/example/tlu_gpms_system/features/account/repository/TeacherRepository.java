@@ -1,7 +1,7 @@
 package com.example.tlu_gpms_system.features.account.repository;
 
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
-import com.example.tlu_gpms_system.features.account.service.helper.TeacherOrganization;
+import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherOrganization;
 import com.example.tlu_gpms_system.features.faculty.entity.Faculty;
 import com.example.tlu_gpms_system.features.faculty.entity.Major;
 import org.springframework.data.jpa.repository.JpaRepository;

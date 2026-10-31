@@ -1,7 +1,9 @@
 package com.example.tlu_gpms_system.features.account.service;
 
+import com.example.tlu_gpms_system.features.account.dto.request.StudentAccountUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentCreationRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentUpdateRequest;
+import com.example.tlu_gpms_system.features.account.dto.response.StudentAccountResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentCreationResult;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentImportResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentDetailResponse;
@@ -35,7 +37,30 @@ public interface StudentService {
     // Các khóa đang có sinh viên trong học kỳ (dropdown "Tất cả khóa"), lọc thêm theo ngành nếu có majorId.
     // semesterId null -> học kỳ hiện tại; không có kỳ hiện tại -> danh sách rỗng
     List<String> getBatches(UUID semesterId, UUID majorId);
-    // Sửa 7 trường của sinh viên (trừ Ngành) + trạng thái tài khoản. Không đổi gì -> 1103 (HTTP 200), lỗi validate / trùng -> AppException
+    // Màn hình Admin quản lý tài khoản sinh viên: mọi sinh viên trong hệ thống (không theo học kỳ).
+    // keyword tìm theo mã SV / họ tên / email, batch lấy từ GET /student/batch/all, majorId là publicId ngành lấy từ GET /major,
+    // status: true = Hoạt động, false = Không hoạt động, null = tất cả. Sort ngoài whitelist ném INVALID_SORT_FIELD
+    Page<StudentAccountResponse> getAllStudentAccounts(String keyword, String batch, UUID majorId, Boolean status,
+                                                       Pageable pageable);
+    // Admin xuất file .xlsx toàn bộ tài khoản sinh viên khớp bộ lọc (giống getAllStudentAccounts nhưng không phân trang)
+    byte[] exportStudentAccounts(String keyword, String batch, UUID majorId, Boolean status, Sort sort);
+    // Admin tạo 1 tài khoản sinh viên, không gắn vào học kỳ nào. Mã SV / email / SĐT đã có -> ACCOUNT_DUPLICATED.
+    // Trả về message cho FE, lỗi thì ném AppException
+    String createStudentAccount(StudentCreationRequest request);
+    // Admin import file Excel (cùng file mẫu với TBM) chỉ để tạo tài khoản, không gắn học kỳ. Lưu một phần: dòng hợp lệ vẫn được lưu
+    StudentImportResponse importStudentAccounts(MultipartFile file);
+    // Admin sửa 8 trường (có Ngành) + mở / khóa tài khoản. Đổi ngành khi đang làm đồ án -> 3033.
+    // Không đổi gì -> 1103 (HTTP 200), lỗi validate / trùng -> AppException
+    StudentCreationResult updateStudentAccount(String publicId, StudentAccountUpdateRequest request);
+    // Popup chi tiết khi Admin bấm vào 1 sinh viên trên màn hình quản lý tài khoản.
+    // publicId sai định dạng hoặc không có -> STUDENT_NOT_FOUND
+    StudentDetailResponse getStudentAccountDetail(String publicId);
+    // Admin bấm icon thùng rác: chưa có thesis_topic nào -> xóa hẳn hồ sơ + tài khoản;
+    // đã có thesis_topic (đã tham gia đồ án) -> chỉ khóa tài khoản. Trả về message cho FE
+    String deleteStudentAccount(String publicId);
+    // Tất cả khóa của mọi sinh viên trong hệ thống, sắp tăng dần (không theo học kỳ, không lọc phạm vi ngành)
+    List<String> getAllBatches();
+    // Sửa 7 trường của sinh viên (trừ Ngành), không đổi trạng thái tài khoản. Không đổi gì -> 1103 (HTTP 200), lỗi validate / trùng -> AppException
     StudentCreationResult updateStudent(String publicId, StudentUpdateRequest request);
     // Xóa sinh viên khỏi học kỳ semesterId khi chưa đăng ký GVHD / đề tài (TBM import nhầm).
     // Không còn đồ án ở kỳ nào khác thì xóa luôn hồ sơ + tài khoản. Trả về message cho FE

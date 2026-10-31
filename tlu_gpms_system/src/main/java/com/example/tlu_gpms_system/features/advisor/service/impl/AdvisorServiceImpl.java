@@ -11,7 +11,7 @@ import com.example.tlu_gpms_system.features.account.repository.AccountRepository
 import com.example.tlu_gpms_system.features.account.repository.RoleRepository;
 import com.example.tlu_gpms_system.features.account.repository.TeacherRepository;
 import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
-import com.example.tlu_gpms_system.features.account.service.helper.TeacherOrganization;
+import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherOrganization;
 import com.example.tlu_gpms_system.features.advisor.dto.request.AssignAdvisorsRequest;
 import com.example.tlu_gpms_system.features.advisor.dto.response.TeacherImportResponse;
 import com.example.tlu_gpms_system.features.advisor.dto.response.TeacherImportRowResult;

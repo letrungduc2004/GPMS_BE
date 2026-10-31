@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.account.repository;
 
+import com.example.tlu_gpms_system.features.account.dto.response.StudentAccountResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentDetailResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentResponse;
 import com.example.tlu_gpms_system.features.account.entity.Student;
@@ -25,7 +26,7 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     // Tham số rỗng đã được Service đổi về null; null nghĩa là không lọc theo điều kiện đó.
     // keyword tìm theo mã SV, họ tên đầy đủ (Họ + Tên) hoặc email.
     // Lọc trạng thái: stage -> đề tài đang ở giai đoạn đó và không bị đình chỉ/hủy; topicStatus -> DISQUALIFIED hoặc CANCELLED.
-    // allMajors = true (Admin): không lọc ngành; false: chỉ lấy sinh viên thuộc majorIds (phạm vi Trưởng ngành).
+    // Không lọc theo phạm vi ngành: Trưởng ngành xem được sinh viên mọi ngành (chỉ import / sửa / xóa mới giới hạn ngành).
     String STUDENT_LIST_FILTER = """
             FROM ThesisTopic t
             JOIN t.semester se
@@ -48,7 +49,6 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
                    OR LOWER(a.email) LIKE LOWER(CONCAT('%', :keyword, '%')))
               AND (:batch IS NULL OR s.batch = :batch)
               AND (:majorId IS NULL OR m.publicId = :majorId)
-              AND (:allMajors = true OR m.id IN :majorIds)
             """;
 
     Optional<Student> findByPublicId(UUID publicId);
@@ -85,12 +85,10 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
             @Param("majorId") UUID majorId,
             @Param("stage") ThesisStage stage,
             @Param("topicStatus") TopicStatus topicStatus,
-            @Param("allMajors") boolean allMajors,
-            @Param("majorIds") Collection<Long> majorIds,
             Pageable pageable
     );
 
-    // Dropdown "Khóa": các khóa đang có sinh viên trong học kỳ semesterId (JOIN chỉ đọc sang thesis_topic), trong phạm vi ngành
+    // Dropdown "Khóa": các khóa đang có sinh viên trong học kỳ semesterId (JOIN chỉ đọc sang thesis_topic), mọi ngành
     @Query("""
             SELECT DISTINCT s.batch
             FROM ThesisTopic t
@@ -99,13 +97,52 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
             LEFT JOIN s.major m
             WHERE se.publicId = :semesterId
               AND (:majorId IS NULL OR m.publicId = :majorId)
-              AND (:allMajors = true OR m.id IN :majorIds)
             ORDER BY s.batch
             """)
     List<String> findBatchesInSemester(@Param("semesterId") UUID semesterId,
-                                       @Param("majorId") UUID majorId,
-                                       @Param("allMajors") boolean allMajors,
-                                       @Param("majorIds") Collection<Long> majorIds);
+                                       @Param("majorId") UUID majorId);
+
+    // Điều kiện lọc dùng chung cho danh sách tài khoản sinh viên (Admin) và query đếm.
+    // Không theo học kỳ: lấy mọi sinh viên trong hệ thống. Tham số rỗng đã được Service đổi về null (null = không lọc).
+    // keyword tìm theo mã SV, họ tên đầy đủ (Họ + Tên) hoặc email; status lọc theo Account.status
+    String STUDENT_ACCOUNT_FILTER = """
+            FROM Student s
+            JOIN s.account a
+            LEFT JOIN s.major m
+            WHERE (:keyword IS NULL
+                   OR LOWER(s.studentCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(CONCAT(COALESCE(a.firstName, ''), ' ', COALESCE(a.lastName, ''))) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(a.email) LIKE LOWER(CONCAT('%', :keyword, '%')))
+              AND (:batch IS NULL OR s.batch = :batch)
+              AND (:majorId IS NULL OR m.publicId = :majorId)
+              AND (:status IS NULL OR a.status = :status)
+            """;
+
+    // Không có ORDER BY cố định: Service luôn truyền Sort đã qua whitelist (alias s., a., m. của query này)
+    @Query(value = """
+            SELECT new com.example.tlu_gpms_system.features.account.dto.response.StudentAccountResponse(
+                s.publicId,
+                s.studentCode,
+                TRIM(CONCAT(COALESCE(a.firstName, ''), ' ', COALESCE(a.lastName, ''))),
+                a.email,
+                s.className,
+                s.batch,
+                m.name,
+                a.status
+            )
+            """ + STUDENT_ACCOUNT_FILTER,
+            countQuery = "SELECT COUNT(s) " + STUDENT_ACCOUNT_FILTER)
+    Page<StudentAccountResponse> findAllStudentAccounts(
+            @Param("keyword") String keyword,
+            @Param("batch") String batch,
+            @Param("majorId") UUID majorId,
+            @Param("status") Boolean status,
+            Pageable pageable
+    );
+
+    // Tất cả khóa của mọi sinh viên trong hệ thống (không theo học kỳ, không lọc phạm vi ngành)
+    @Query("SELECT DISTINCT s.batch FROM Student s WHERE s.batch IS NOT NULL ORDER BY s.batch")
+    List<String> findAllBatches();
 
     // Dùng khi sửa / xóa: lấy sinh viên kèm tài khoản và ngành để kiểm tra phạm vi, so sánh thay đổi
     @Query("SELECT s FROM Student s JOIN FETCH s.account JOIN FETCH s.major WHERE s.publicId = :publicId")
@@ -127,11 +164,8 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
             JOIN s.account a
             LEFT JOIN s.major m
             WHERE s.publicId = :publicId
-              AND (:allMajors = true OR m.id IN :majorIds)
             """)
-    Optional<StudentDetailResponse> findStudentDetail(@Param("publicId") UUID publicId,
-                                                      @Param("allMajors") boolean allMajors,
-                                                      @Param("majorIds") Collection<Long> majorIds);
+    Optional<StudentDetailResponse> findStudentDetail(@Param("publicId") UUID publicId);
 
 
     //------------------------------------------Dương------------------------------------

@@ -110,8 +110,10 @@ public enum ErrorCode {
     SEMESTER_COMPLETED_CANNOT_DELETE(3029, "Học kỳ đã kết thúc, không thể xóa sinh viên", HttpStatus.CONFLICT),
     // Import / nhập thủ công sinh viên luôn vào học kỳ hiện tại, chưa có kỳ nào đang diễn ra thì chặn
     CURRENT_SEMESTER_NOT_FOUND(3030, "Hiện chưa có học kỳ nào đang diễn ra, không thể thêm sinh viên", HttpStatus.CONFLICT),
-    // Sửa sinh viên: chỉ mở khóa tài khoản cho sinh viên đang có trong học kỳ hiện tại (giữ quy tắc của deleteStudent)
-    STUDENT_NOT_IN_CURRENT_SEMESTER_CANNOT_ACTIVATE(3031, "Sinh viên không có trong học kỳ hiện tại, không thể mở khóa tài khoản", HttpStatus.CONFLICT),
+    // Sửa / xóa sinh viên thuộc ngành mà Trưởng ngành không phụ trách (vẫn xem được trên danh sách)
+    STUDENT_NOT_IN_MAJOR_SCOPE(3032, "Bạn không có quyền thao tác với sinh viên không thuộc ngành phụ trách", HttpStatus.FORBIDDEN),
+    // Admin đổi ngành khi sinh viên đang làm đồ án (có đề tài OFFICIAL / IN_PROGRESS ở bất kỳ học kỳ nào)
+    STUDENT_THESIS_IN_PROGRESS_CANNOT_CHANGE_MAJOR(3033, "Sinh viên đang làm đồ án, không thể đổi ngành", HttpStatus.CONFLICT),
 
     // STUDENT DETAIL
     STUDENT_NOT_FOUND(3008, "Sinh viên không tồn tại", HttpStatus.NOT_FOUND),

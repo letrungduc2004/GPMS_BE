@@ -44,7 +44,7 @@ features/<feature_name>/
     └── impl/
         └── <Feature>ServiceImpl.java  # Service implementation
 ```
-- `service/helper/`: class `final`, constructor `private`, method `static`, không phải Spring bean (ví dụ: `StudentExcelReader`, `StudentRowValidator`, `StudentColumn`, `StudentRowData` trong `features/account/service/helper`).
+- `service/helper/`: class `final`, constructor `private`, method `static`, không phải Spring bean. Feature có nhiều nhóm đối tượng thì chia thư mục con theo đối tượng, ví dụ `features/account/service/helper/student/` (`StudentExcelReader`, `StudentExcelWriter`, `StudentRowValidator`, `StudentColumn`, `StudentRowData`, `StudentRowChecks`, `StudentQueryHelper`, `StudentTopicRules`, `StudentRowOutcome`) và `features/account/service/helper/teacher/` (`TeacherOrganization`).
 
 ### Quy tắc độc lập giữa các feature (Modular Monolith, BẮT BUỘC)
 - Các feature đóng gói độc lập.
@@ -95,7 +95,7 @@ Trước khi viết hàm tiện ích mới, kiểm tra `common/` đã có chưa:
   + `@NoArgsConstructor` + `@Setter`: Jackson cần để đọc JSON vào Request; `@AllArgsConstructor` cần khi dùng `@Builder` cùng `@NoArgsConstructor`
   + DTO Projection: thêm constructor riêng khớp đúng thứ tự field trong `SELECT new ...(...)` nếu query không lấy đủ field (mẫu `StudentResponse`, `TeacherResponse`)
 - **Class có chủ đích riêng** (không phải DTO nhận/trả qua API) được tự ý bỏ bớt annotation không cần thiết, và ghi comment tiếng Việt giải thích chủ đích. Ví dụ:
-  + Value object bất biến nội bộ: `StudentRowData`, `TeacherRowData` (`service/helper/`) chỉ dùng `@Getter @Builder @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)` — tạo một lần qua `fromCells` / `fromRequest`, không bị sửa sau khi chuẩn hóa, không qua Jackson
+  + Value object bất biến nội bộ: `StudentRowData` (`service/helper/student/`) chỉ dùng `@Getter @Builder @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)` — tạo một lần qua `fromCells` / `fromRequest`, không bị sửa sau khi chuẩn hóa, không qua Jackson
   + Wrapper chỉ dùng để trả về: `APIResponse` (`@Getter @Setter @Builder`)
   + Khi bỏ annotation, đảm bảo không làm hỏng chỗ đang dùng (Jackson deserialize, MapStruct, `new ...()` trong query)
 - KHÔNG expose `id` (Long) ra response/request, chỉ expose `publicId` (UUID)

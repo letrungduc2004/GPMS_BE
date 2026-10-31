@@ -34,7 +34,7 @@ INSERT INTO permission (name, description) VALUES
 ('VIEW_ACCOUNT_ACTIVITY_LOG', 'Xem lịch sử hoạt động của tài khoản'),
 ('CREATE_ACCOUNT', 'Thêm tài khoản'),
 ('DELETE_ACCOUNT', 'Xóa tài khoản'),
-('UPDATE_ACCOUNT_STATUS', 'Cập nhật trạng thái tài khoản'),
+('UPDATE_ACCOUNT', 'Cập nhật trạng thái tài khoản'),
 ('ASSIGN_ROLE', 'Gán role cho tài khoản'),
 ('REVOKE_ROLE', 'Thu hồi role của tài khoản'),
 -- Admin: học kỳ, ngành
@@ -54,10 +54,8 @@ INSERT INTO permission (name, description) VALUES
 ('VIEW_STUDENT', 'Xem danh sách, chi tiết sinh viên'),
 ('IMPORT_STUDENT', 'Import Excel / thêm thủ công sinh viên'),
 ('EXPORT_STUDENT', 'Xuất danh sách sinh viên'),
-('UPDATE_STUDENT_STATUS', 'Kích hoạt lại / vô hiệu hóa sinh viên'),
 ('IMPORT_TEACHER', 'Import Excel / thêm thủ công giáo viên (trong và ngoài trường)'),
-('EXPORT_TEACHER', 'Xuất danh sách giáo viên'),
-('UPDATE_TEACHER_STATUS', 'Kích hoạt lại / vô hiệu hóa giáo viên'),
+('EXPORT_TEACHER', 'Xuất danh sách giáo viên');
 
 -- Sinh viên
 ('VIEW_ADVISOR', 'Xem và tìm kiếm danh sách giáo viên hướng dẫn'),
@@ -170,7 +168,7 @@ INSERT INTO role_permission (role_name, permession_name) VALUES
 ('ADMIN', 'VIEW_ACCOUNT_ACTIVITY_LOG'),
 ('ADMIN', 'CREATE_ACCOUNT'),
 ('ADMIN', 'DELETE_ACCOUNT'),
-('ADMIN', 'UPDATE_ACCOUNT_STATUS'),
+('ADMIN', 'UPDATE_ACCOUNT'),
 ('ADMIN', 'ASSIGN_ROLE'),
 ('ADMIN', 'REVOKE_ROLE'),
 ('ADMIN', 'VIEW_SEMESTER'),
@@ -185,11 +183,9 @@ INSERT INTO role_permission (role_name, permession_name) VALUES
 ('ADMIN', 'VIEW_STUDENT'),
 ('ADMIN', 'IMPORT_STUDENT'),
 ('ADMIN', 'EXPORT_STUDENT'),
-('ADMIN', 'UPDATE_STUDENT_STATUS'),
 ('ADMIN', 'VIEW_TEACHER'),
 ('ADMIN', 'IMPORT_TEACHER'),
 ('ADMIN', 'EXPORT_TEACHER'),
-('ADMIN', 'UPDATE_TEACHER_STATUS'),
 ('ADMIN', 'CONFIG_ADVISOR_QUOTA'),
 ('ADMIN', 'ASSIGN_ADVISOR');
 
@@ -217,10 +213,8 @@ INSERT INTO role_permission (role_name, permession_name) VALUES
 ('HEAD_OF_MAJOR', 'VIEW_STUDENT'),
 ('HEAD_OF_MAJOR', 'IMPORT_STUDENT'),
 ('HEAD_OF_MAJOR', 'EXPORT_STUDENT'),
-('HEAD_OF_MAJOR', 'UPDATE_STUDENT_STATUS'),
 ('HEAD_OF_MAJOR', 'IMPORT_TEACHER'),
 ('HEAD_OF_MAJOR', 'EXPORT_TEACHER'),
-('HEAD_OF_MAJOR', 'UPDATE_TEACHER_STATUS'),
 ('HEAD_OF_MAJOR', 'CREATE_TEMPLATE_DOC'),
 ('HEAD_OF_MAJOR', 'UPDATE_TEMPLATE_DOC'),
 ('HEAD_OF_MAJOR', 'DELETE_TEMPLATE_DOC'),
@@ -324,10 +318,8 @@ INSERT IGNORE INTO permission (name, description) VALUES
 ('VIEW_STUDENT', 'Xem danh sách, chi tiết sinh viên'),
 ('IMPORT_STUDENT', 'Import Excel / thêm thủ công sinh viên'),
 ('EXPORT_STUDENT', 'Xuất danh sách sinh viên'),
-('UPDATE_STUDENT_STATUS', 'Kích hoạt lại / vô hiệu hóa sinh viên'),
 ('IMPORT_TEACHER', 'Import Excel / thêm thủ công giáo viên (trong và ngoài trường)'),
 ('EXPORT_TEACHER', 'Xuất danh sách giáo viên'),
-('UPDATE_TEACHER_STATUS', 'Kích hoạt lại / vô hiệu hóa giáo viên');
 
 -- 4.2 Role mới
 INSERT IGNORE INTO role (name, description) VALUES
@@ -344,10 +336,8 @@ INSERT IGNORE INTO role_permission (role_name, permession_name) VALUES
 ('HEAD_OF_MAJOR', 'VIEW_STUDENT'),
 ('HEAD_OF_MAJOR', 'IMPORT_STUDENT'),
 ('HEAD_OF_MAJOR', 'EXPORT_STUDENT'),
-('HEAD_OF_MAJOR', 'UPDATE_STUDENT_STATUS'),
 ('HEAD_OF_MAJOR', 'IMPORT_TEACHER'),
 ('HEAD_OF_MAJOR', 'EXPORT_TEACHER'),
-('HEAD_OF_MAJOR', 'UPDATE_TEACHER_STATUS'),
 -- Code dùng hasAuthority cho các quyền dưới; INSERT IGNORE để không phụ thuộc seed cũ đã có hay chưa
 ('HEAD_OF_MAJOR', 'VIEW_TEACHER'),
 ('HEAD_OF_MAJOR', 'CONFIG_ADVISOR_QUOTA'),
@@ -359,11 +349,9 @@ INSERT IGNORE INTO role_permission (role_name, permession_name) VALUES
 ('ADMIN', 'VIEW_STUDENT'),
 ('ADMIN', 'IMPORT_STUDENT'),
 ('ADMIN', 'EXPORT_STUDENT'),
-('ADMIN', 'UPDATE_STUDENT_STATUS'),
 ('ADMIN', 'VIEW_TEACHER'),
 ('ADMIN', 'IMPORT_TEACHER'),
 ('ADMIN', 'EXPORT_TEACHER'),
-('ADMIN', 'UPDATE_TEACHER_STATUS'),
 ('ADMIN', 'CONFIG_ADVISOR_QUOTA'),
 ('ADMIN', 'ASSIGN_ADVISOR');
 

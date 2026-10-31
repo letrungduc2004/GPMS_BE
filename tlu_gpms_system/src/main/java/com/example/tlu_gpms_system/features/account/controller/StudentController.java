@@ -1,8 +1,10 @@
 package com.example.tlu_gpms_system.features.account.controller;
 
 import com.example.tlu_gpms_system.common.dto.APIResponse;
+import com.example.tlu_gpms_system.features.account.dto.request.StudentAccountUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentCreationRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentUpdateRequest;
+import com.example.tlu_gpms_system.features.account.dto.response.StudentAccountResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentCreationResult;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentImportResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentDetailResponse;
@@ -27,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -35,9 +38,14 @@ import java.util.UUID;
 public class StudentController {
 
     private static final String EXPORT_FILE_NAME = "danh_sach_sinh_vien.xlsx";
+    private static final String ACCOUNT_EXPORT_FILE_NAME = "danh_sach_tai_khoan_sinh_vien.xlsx";
     private static final String XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private final StudentService studentService;
+
+
+//=======================================TBM=======================================================
+
 
     // Danh sách sinh viên tham gia đồ án trong 1 học kỳ.
     // Ví dụ: /student?semesterId=<publicId học kỳ>&keyword=đức&majorId=<publicId ngành>&status=STAGE_1_ADVISOR_ASSIGNED&sort=name,asc
@@ -119,7 +127,16 @@ public class StudentController {
                 .build();
     }
 
-    // Sửa thông tin sinh viên (7 trường như form thêm trừ Ngành + trạng thái tài khoản).
+    // Tất cả khóa của mọi sinh viên trong hệ thống (không theo học kỳ, không lọc phạm vi ngành), sắp tăng dần
+    @GetMapping("/student/batch/all")
+    public APIResponse<List<String>> getAllBatches() {
+        return APIResponse.<List<String>>builder()
+                .code(1000)
+                .data(studentService.getAllBatches())
+                .build();
+    }
+
+    // Sửa thông tin sinh viên (7 trường như form thêm trừ Ngành, không sửa trạng thái tài khoản).
     // Không đổi gì -> 1103, HTTP 200 để FE báo vàng
     @PutMapping("/student/{publicId}")
     public APIResponse<Void> updateStudent(@PathVariable(name = "publicId") String publicId,
@@ -142,6 +159,94 @@ public class StudentController {
                 .build();
     }
 
+//============================================= ADMIN =============================================
 
-    //------------------------------------Giao Vien---------------------------------------
+
+// Màn hình Admin quản lý tài khoản sinh viên (admin/accounts-students): mọi sinh viên trong hệ thống, không theo học kỳ.
+// Ví dụ: /student/account?keyword=đức&batch=K65&majorId=<publicId ngành>&status=true&page=0&size=10&sort=name,asc
+// status: true = Hoạt động, false = Không hoạt động, bỏ trống = tất cả
+// sort: studentCode | name | email | majorName | className | batch | accountStatus
+    @GetMapping("/student/account")
+    public APIResponse<Page<StudentAccountResponse>> getAllStudentAccounts(
+            @RequestParam(name = "keyword", required = false) String keyword,
+            @RequestParam(name = "batch", required = false) String batch,
+            @RequestParam(name = "majorId", required = false) UUID majorId,
+            @RequestParam(name = "status", required = false) Boolean status,
+            @PageableDefault(size = 10) Pageable pageable) {
+        return APIResponse.<Page<StudentAccountResponse>>builder()
+                .code(1000)
+                .data(studentService.getAllStudentAccounts(keyword, batch, majorId, status, pageable))
+                .build();
+    }
+
+    // Admin xuất Excel tài khoản sinh viên theo đúng bộ lọc + sort của GET /student/account, không phân trang.
+    // Ví dụ: /student/account/export?keyword=đức&batch=K65&majorId=<publicId ngành>&status=true&sort=name,asc
+    // Ngoại lệ của quy ước APIResponse: trả thẳng file; lỗi vẫn trả APIResponse qua GlobalException
+    @GetMapping("/student/account/export")
+    public ResponseEntity<byte[]> exportStudentAccounts(
+            @RequestParam(name = "keyword", required = false) String keyword,
+            @RequestParam(name = "batch", required = false) String batch,
+            @RequestParam(name = "majorId", required = false) UUID majorId,
+            @RequestParam(name = "status", required = false) Boolean status,
+            Sort sort) {
+        byte[] file = studentService.exportStudentAccounts(keyword, batch, majorId, status, sort);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(ACCOUNT_EXPORT_FILE_NAME).build().toString())
+                .contentType(MediaType.parseMediaType(XLSX_CONTENT_TYPE))
+                .body(file);
+    }
+
+    // Admin thêm thủ công 1 tài khoản sinh viên (8 trường như form của TBM), không gắn vào học kỳ nào.
+    // Mã SV / email / SĐT đã có -> 3014 kèm danh sách trường bị trùng
+    @PostMapping("/student/account")
+    public APIResponse<Void> createStudentAccount(@RequestBody StudentCreationRequest request) {
+        return APIResponse.<Void>builder()
+                .code(1000)
+                .message(studentService.createStudentAccount(request))
+                .build();
+    }
+
+    // Admin import Excel (cùng file mẫu với TBM) chỉ để tạo tài khoản, không gắn học kỳ. Luôn trả 200 kèm kết quả từng dòng
+    @PostMapping(value = "/student/account/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public APIResponse<StudentImportResponse> importStudentAccounts(@RequestPart("file") MultipartFile file) {
+        return APIResponse.<StudentImportResponse>builder()
+                .code(1000)
+                .message("Xử lý file import hoàn tất")
+                .data(studentService.importStudentAccounts(file))
+                .build();
+    }
+
+    // Admin bấm bút chì: sửa 8 trường (có Ngành) + mở / khóa tài khoản (accountStatus null = giữ nguyên).
+    // Đổi ngành khi sinh viên đang làm đồ án -> 3033. Không đổi gì -> 1103, HTTP 200 để FE báo vàng
+    @PutMapping("/student/account/{publicId}")
+    public APIResponse<Void> updateStudentAccount(@PathVariable(name = "publicId") String publicId,
+                                                  @RequestBody StudentAccountUpdateRequest request) {
+        StudentCreationResult result = studentService.updateStudentAccount(publicId, request);
+        return APIResponse.<Void>builder()
+                .code(result.getCode())
+                .message(result.getMessage())
+                .build();
+    }
+
+    // Popup chi tiết khi Admin bấm vào 1 sinh viên trên màn hình quản lý tài khoản (admin/accounts-students)
+    // Trả về: Họ và tên, Mã SV, Bộ môn, Lớp / Khóa, Email, SĐT, Trạng thái tài khoản
+    @GetMapping("/student/account/{publicId}")
+    public APIResponse<StudentDetailResponse> getStudentAccountDetail(@PathVariable(name = "publicId") String publicId) {
+        return APIResponse.<StudentDetailResponse>builder()
+                .code(1000)
+                .data(studentService.getStudentAccountDetail(publicId))
+                .build();
+    }
+
+    // Admin bấm icon thùng rác trên màn hình quản lý tài khoản. Không theo học kỳ, khác DELETE /student/{publicId} của TBM:
+    // chưa có thesis_topic -> xóa hẳn hồ sơ + tài khoản; đã có -> chỉ khóa tài khoản. Message cho biết đã làm gì
+    @DeleteMapping("/student/account/{publicId}")
+    public APIResponse<Void> deleteStudentAccount(@PathVariable(name = "publicId") String publicId) {
+        return APIResponse.<Void>builder()
+                .code(1000)
+                .message(studentService.deleteStudentAccount(publicId))
+                .build();
+    }
+
 }

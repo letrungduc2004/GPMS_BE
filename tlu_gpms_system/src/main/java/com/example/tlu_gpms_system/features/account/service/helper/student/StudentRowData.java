@@ -1,6 +1,7 @@
-package com.example.tlu_gpms_system.features.account.service.helper;
+package com.example.tlu_gpms_system.features.account.service.helper.student;
 
 import com.example.tlu_gpms_system.common.utils.excel.TextNormalizer;
+import com.example.tlu_gpms_system.features.account.dto.request.StudentAccountUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentCreationRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentUpdateRequest;
 import lombok.AccessLevel;
@@ -49,6 +50,12 @@ public class StudentRowData {
     public static StudentRowData fromRequest(StudentUpdateRequest request, String currentMajor) {
         return fromFields(request.getStudentCode(), request.getFirstName(), request.getLastName(), request.getEmail(),
                 request.getPhone(), request.getBatch(), request.getClassName(), currentMajor);
+    }
+
+    // Form sửa của Admin có Ngành nên kiểm tra luôn ngành mới
+    public static StudentRowData fromRequest(StudentAccountUpdateRequest request) {
+        return fromFields(request.getStudentCode(), request.getFirstName(), request.getLastName(), request.getEmail(),
+                request.getPhone(), request.getBatch(), request.getClassName(), request.getMajor());
     }
 
     private static StudentRowData fromFields(String studentCode, String firstName, String lastName, String email,

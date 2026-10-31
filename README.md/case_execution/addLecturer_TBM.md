@@ -126,7 +126,7 @@ public class Teacher {
 * **Đuôi khác** (VD `@outlook.com`, email sinh viên `@e.tlu.edu.vn`): bị chặn ở Giai đoạn 1 với lỗi `TEACHER_EMAIL_DOMAIN_INVALID` (Mục 5.1), không tạo tài khoản.
   * Riêng cách 3 (kích hoạt từ danh sách): tài khoản cũ tạo trước khi có luật đuôi email mà không thuộc 2 đuôi trên → coi là ngoài trường (`amount = 10L`) như luật cũ. Các tài khoản này không đi qua được cách 1 / cách 2 nữa vì bị chặn ở Giai đoạn 1.
 
-Email quyết định loại giáo viên (trong / ngoài trường), từ đó suy ra `amount` mặc định và tên trường bắt buộc, nên gom vào 1 enum `TeacherOrganization` (`features/account/service/helper`):
+Email quyết định loại giáo viên (trong / ngoài trường), từ đó suy ra `amount` mặc định và tên trường bắt buộc, nên gom vào 1 enum `TeacherOrganization` (`features/account/service/helper/teacher`):
 
 ```java
 public enum TeacherOrganization {
@@ -573,11 +573,8 @@ Các mã khác dùng lại: `FILE_*`, `FIRST_NAME_*`, `LAST_NAME_*`, `EMAIL_*`, 
 | `features/account/controller/UserController.java` | `GET /teacher`, `GET /teacher/{publicId}`, `POST /teacher/import`, `POST /teacher`, `PATCH /teacher/{publicId}/activate`, `PATCH /teacher/{publicId}/amount` |
 | `features/account/dto/response/TeacherDetailResponse.java` | Popup chi tiết (`GET /teacher/{publicId}`), lấy bằng DTO projection `TeacherRepository.findTeacherDetail` |
 | `features/account/service/UserService.java` (+ `impl/UserServiceImpl.java`) | `importTeachers(MultipartFile)`, `createTeacher(TeacherCreationRequest)` dùng chung `processTeacherRows()`; `activateTeacher(String publicId)` cho cách 3; `updateTeacherAmount(String publicId, TeacherAmountRequest)` (Mục 7C) |
-| `features/account/service/helper/TeacherExcelReader.java` | Kiểm tra tiêu đề / ô gộp, đọc sheet đầu thành `List<TeacherRowData>` |
-| `features/account/service/helper/TeacherRowValidator.java` | Giai đoạn 1; `isValidAmount` dùng chung cho nhập thủ công và API sửa số lượng |
 | `features/account/dto/request/TeacherAmountRequest.java` | Body của `PATCH /teacher/{publicId}/amount` |
-| `features/account/service/helper/TeacherColumn.java`, `TeacherRowData.java` | Enum 6 cột (+ `AMOUNT` cho nhập thủ công), dữ liệu 1 dòng |
-| `features/account/service/helper/TeacherOrganization.java` | 2 giá trị đơn vị công tác, suy ra từ email, kèm `amount` mặc định |
+| `features/account/service/helper/teacher/TeacherOrganization.java` | 2 giá trị đơn vị công tác, suy ra từ email, kèm `amount` mặc định |
 | `features/account/repository/TeacherRepository.java` | `findAllByAccountIdIn` (Query 3); `findAllTeachers` dùng chung điều kiện `TEACHER_LIST_FILTER` cho query danh sách và query đếm, không có `ORDER BY` cố định |
 | `features/account/repository/AccountRepository.java` | `findAllByEmailIn` (Query 2), `findAllByPhoneIn` (Query 4, luật SĐT không trùng) |
 | `UserServiceImpl` – `groupAccountsByPhone`, `isPhoneTakenByOther` | Luật SĐT không trùng (Mục 5.2), dùng chung với thêm sinh viên |
