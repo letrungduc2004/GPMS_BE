@@ -1,6 +1,5 @@
 package com.example.tlu_gpms_system.features.advisor.service;
 
-import com.example.tlu_gpms_system.features.account.dto.response.TeacherResponse;
 import com.example.tlu_gpms_system.features.advisor.dto.request.AdvisorTitleQuotaDTO;
 import com.example.tlu_gpms_system.features.advisor.dto.request.AssignAdvisorsRequest;
 import com.example.tlu_gpms_system.features.advisor.dto.response.SemesterAdvisorResponse;
@@ -9,51 +8,71 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
+/**
+ * Service xử lý các nghiệp vụ liên quan đến Giảng viên hướng dẫn (Advisor) trong học kỳ:
+ * <ul>
+ *     <li>Phân công giảng viên hướng dẫn thủ công vào học kỳ.</li>
+ *     <li>Import danh sách giảng viên hướng dẫn từ file Excel.</li>
+ *     <li>Lấy danh sách giảng viên hướng dẫn đã được phân công trong học kỳ.</li>
+ *     <li>Quản lý cấu hình hạn mức hướng dẫn (quota) theo học hàm / học vị.</li>
+ *     <li>Cập nhật hạn mức số lượng sinh viên hướng dẫn tối đa cho từng giảng viên.</li>
+ * </ul>
+ */
 public interface AdvisorService {
 
+    /**
+     * Phân công danh sách giảng viên làm giảng viên hướng dẫn trong học kỳ.
+     *
+     * @param semesterId ID học kỳ (chuỗi ID số hoặc UUID)
+     * @param request    Chứa danh sách ID giảng viên và hạn mức số sinh viên tối đa (nếu có cấu hình đè)
+     */
     void assignAdvisors(String semesterId, AssignAdvisorsRequest request);
 
-    default void assignAdvisors(Long semesterId, AssignAdvisorsRequest request) {
-        assignAdvisors(String.valueOf(semesterId), request);
-    }
-
+    /**
+     * Import danh sách giảng viên hướng dẫn vào học kỳ từ file Excel (.xlsx).
+     * Tự động thêm tài khoản, vai trò hoặc tạo giảng viên mới nếu chưa tồn tại trong hệ thống.
+     *
+     * @param semesterId ID học kỳ
+     * @param file       File Excel (.xlsx) chứa danh sách giảng viên
+     * @return Kết quả import chi tiết (tổng số dòng, thành công, bỏ qua, thất bại kèm lý do)
+     */
     TeacherImportResponse importAdvisorsExcel(String semesterId, MultipartFile file);
 
-    default TeacherImportResponse importAdvisorsExcel(Long semesterId, MultipartFile file) {
-        return importAdvisorsExcel(String.valueOf(semesterId), file);
-    }
-
-    List<TeacherResponse> getAvailableTeachers(String semesterId);
-
-    default List<TeacherResponse> getAvailableTeachers(Long semesterId) {
-        return getAvailableTeachers(String.valueOf(semesterId));
-    }
-
-    List<TeacherResponse> getAvailableTeachers(String semesterId, String keyword);
-
-    // Lấy danh sách GVHD đã phân công trong kỳ (từ bảng semester_advisor)
+    /**
+     * Lấy danh sách giảng viên đã được phân công làm GVHD trong học kỳ, hỗ trợ tìm kiếm theo từ khóa.
+     *
+     * @param semesterId ID học kỳ
+     * @param keyword    Từ khóa tìm kiếm (họ tên, email, mã GV, đơn vị công tác)
+     * @return Danh sách DTO SemesterAdvisorResponse
+     */
     List<SemesterAdvisorResponse> getAssignedAdvisors(String semesterId, String keyword);
 
-    default List<SemesterAdvisorResponse> getAssignedAdvisors(String semesterId) {
-        return getAssignedAdvisors(semesterId, null);
-    }
-
-    default List<SemesterAdvisorResponse> getAssignedAdvisors(Long semesterId) {
-        return getAssignedAdvisors(semesterId != null ? String.valueOf(semesterId) : null, null);
-    }
-
+    /**
+     * Lấy danh sách cấu hình hạn mức sinh viên hướng dẫn theo học hàm / học vị của học kỳ.
+     * Nếu học kỳ chưa có cấu hình riêng, sẽ lấy cấu hình mặc định (semester is null) hoặc hệ thống.
+     *
+     * @param semesterId ID học kỳ (hoặc "current" / null để lấy mặc định)
+     * @return Danh sách hạn mức theo chức danh (AdvisorTitleQuotaDTO)
+     */
     List<AdvisorTitleQuotaDTO> getAdvisorTitleQuotas(String semesterId);
 
-    default List<AdvisorTitleQuotaDTO> getAdvisorTitleQuotas(Long semesterId) {
-        return getAdvisorTitleQuotas(semesterId != null ? String.valueOf(semesterId) : null);
-    }
-
+    /**
+     * Lưu/Cập nhật cấu hình hạn mức hướng dẫn theo học hàm / học vị cho học kỳ,
+     * đồng thời tự động đồng bộ lại hạn mức cho các giảng viên đã được phân công trong kỳ đó.
+     *
+     * @param semesterId ID học kỳ
+     * @param quotas     Danh sách DTO hạn mức cần lưu
+     * @return Danh sách DTO hạn mức sau khi lưu
+     */
     List<AdvisorTitleQuotaDTO> saveAdvisorTitleQuotas(String semesterId, List<AdvisorTitleQuotaDTO> quotas);
 
-    default List<AdvisorTitleQuotaDTO> saveAdvisorTitleQuotas(Long semesterId, List<AdvisorTitleQuotaDTO> quotas) {
-        return saveAdvisorTitleQuotas(semesterId != null ? String.valueOf(semesterId) : null, quotas);
-    }
-
-    // Cập nhật hạn mức hướng dẫn riêng cho từng giáo viên trong kỳ
+    /**
+     * Cập nhật hạn mức số sinh viên hướng dẫn tối đa cho một giảng viên cụ thể trong học kỳ.
+     *
+     * @param semesterId         ID học kỳ
+     * @param teacherOrAdvisorId ID giảng viên (Teacher ID), hoặc ID phân công (SemesterAdvisor ID), hoặc mã GV/email/UUID
+     * @param maxStudents        Số lượng sinh viên hướng dẫn tối đa mới
+     * @return Thông tin phân công sau khi cập nhật (SemesterAdvisorResponse)
+     */
     SemesterAdvisorResponse updateAdvisorQuota(String semesterId, String teacherOrAdvisorId, Integer maxStudents);
 }

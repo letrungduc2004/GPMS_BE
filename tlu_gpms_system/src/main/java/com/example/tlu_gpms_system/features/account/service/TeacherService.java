@@ -46,4 +46,7 @@ public interface TeacherService {
 
     // Lấy danh mục học hàm, học vị
     List<AcademicTitle> getAcademicTitles();
+
+    // Lấy thông tin chi tiết của 1 giáo viên theo publicId
+    TeacherResponse getTeacher(UUID publicId);
 }

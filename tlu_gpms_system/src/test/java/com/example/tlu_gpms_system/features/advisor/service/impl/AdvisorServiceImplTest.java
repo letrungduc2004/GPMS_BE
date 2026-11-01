@@ -1,4 +1,4 @@
-﻿package com.example.tlu_gpms_system.features.advisor.service.impl;
+package com.example.tlu_gpms_system.features.advisor.service.impl;
 
 import com.example.tlu_gpms_system.common.enums.ActiveStatus;
 import com.example.tlu_gpms_system.common.enums.SemesterStatus;
@@ -37,6 +37,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mapstruct.factory.Mappers;
+import com.example.tlu_gpms_system.features.advisor.mapper.AdvisorMapping;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 
@@ -80,6 +83,9 @@ class AdvisorServiceImplTest {
 
     @Mock
     private AcademicTitleRepository academicTitleRepository;
+
+    @Spy
+    private AdvisorMapping advisorMapping = Mappers.getMapper(AdvisorMapping.class);
 
     @InjectMocks
     private AdvisorServiceImpl advisorService;
@@ -190,7 +196,7 @@ class AdvisorServiceImplTest {
                 .maxStudentsPerTeacher(15)
                 .build();
 
-        advisorService.assignAdvisors(1L, request);
+        advisorService.assignAdvisors("1", request);
 
         ArgumentCaptor<List<SemesterAdvisor>> captor = ArgumentCaptor.forClass(List.class);
         verify(semesterAdvisorRepository).saveAll(captor.capture());
@@ -220,7 +226,7 @@ class AdvisorServiceImplTest {
                 .teacherIds(List.of(10L))
                 .build();
 
-        assertThatThrownBy(() -> advisorService.assignAdvisors(999L, request))
+        assertThatThrownBy(() -> advisorService.assignAdvisors("999", request))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.SEMESTER_NOT_FOUND);
 
@@ -247,7 +253,7 @@ class AdvisorServiceImplTest {
                 .teacherIds(List.of(10L, 999L))
                 .build();
 
-        assertThatThrownBy(() -> advisorService.assignAdvisors(1L, request))
+        assertThatThrownBy(() -> advisorService.assignAdvisors("1", request))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.TEACHER_NOT_FOUND);
 
@@ -279,7 +285,7 @@ class AdvisorServiceImplTest {
         );
         MockMultipartFile file = createExcelFile("danh_sach_gvhd.xlsx", rows);
 
-        TeacherImportResponse response = advisorService.importAdvisorsExcel(1L, file);
+        TeacherImportResponse response = advisorService.importAdvisorsExcel("1", file);
 
         assertThat(response.getTotalRows()).isEqualTo(2);
         assertThat(response.getSuccessCount()).isEqualTo(2);
@@ -310,7 +316,7 @@ class AdvisorServiceImplTest {
                 "1,GV01,Nguyen Van A,gv1@tlu.edu.vn,10".getBytes()
         );
 
-        assertThatThrownBy(() -> advisorService.importAdvisorsExcel(1L, invalidFile))
+        assertThatThrownBy(() -> advisorService.importAdvisorsExcel("1", invalidFile))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_EXCEL_FORMAT);
 
@@ -359,7 +365,7 @@ class AdvisorServiceImplTest {
         );
         MockMultipartFile file = createExcelFile("danh_sach_mixed.xlsx", rows);
 
-        TeacherImportResponse response = advisorService.importAdvisorsExcel(1L, file);
+        TeacherImportResponse response = advisorService.importAdvisorsExcel("1", file);
 
         assertThat(response.getTotalRows()).isEqualTo(4);
         assertThat(response.getSuccessCount()).isEqualTo(2); // gv1 + newgv
@@ -374,51 +380,6 @@ class AdvisorServiceImplTest {
         // Verify that new teacher and account were saved
         verify(accountRepository).save(any(Account.class));
         verify(teacherRepository).save(any(Teacher.class));
-    }
-
-    // =========================================================================
-    // 7. getAvailableTeachers_success
-    // =========================================================================
-
-    @Test
-    @UnitTestCase(id = "UTC007", method = "getAvailableTeachers", type = Type.NORMAL,
-            precondition = "Học kỳ tồn tại, repository trả về danh sách giảng viên chưa phân công GVHD",
-            input = "semesterId = 1L",
-            returns = "Danh sách TeacherResponse tương ứng")
-    void getAvailableTeachers_success() {
-        Teacher teacher1 = createTeacher(10L, "teacher1@tlu.edu.vn", "GV01", true);
-        Teacher teacher2 = createTeacher(20L, "teacher2@tlu.edu.vn", "GV02", true);
-
-        when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
-        when(teacherRepository.findAvailableTeachersForSemester(1L)).thenReturn(List.of(teacher1, teacher2));
-
-        List<TeacherResponse> result = advisorService.getAvailableTeachers(1L);
-
-        assertThat(result).hasSize(2);
-        assertThat(result.get(0).getEmail()).isEqualTo("teacher1@tlu.edu.vn");
-        assertThat(result.get(1).getEmail()).isEqualTo("teacher2@tlu.edu.vn");
-    }
-
-    // =========================================================================
-    // 8. getAvailableTeachers_withKeyword_filtersCorrectly
-    // =========================================================================
-
-    @Test
-    @UnitTestCase(id = "UTC008", method = "getAvailableTeachers", type = Type.NORMAL,
-            precondition = "Học kỳ tồn tại, lọc kết quả theo keyword",
-            input = "semesterId = '1', keyword = 'GV01'",
-            returns = "Chỉ trả về giảng viên khớp keyword")
-    void getAvailableTeachers_withKeyword_filtersCorrectly() {
-        Teacher teacher1 = createTeacher(10L, "teacher1@tlu.edu.vn", "GV01", true);
-        Teacher teacher2 = createTeacher(20L, "teacher2@tlu.edu.vn", "GV02", true);
-
-        when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
-        when(teacherRepository.findAvailableTeachersForSemester(1L)).thenReturn(List.of(teacher1, teacher2));
-
-        List<TeacherResponse> result = advisorService.getAvailableTeachers("1", "GV01");
-
-        assertThat(result).hasSize(1);
-        assertThat(result.get(0).getTeacherCode()).isEqualTo("GV01");
     }
 
     // =========================================================================
@@ -511,7 +472,7 @@ class AdvisorServiceImplTest {
                 .teacherIds(List.of(10L))
                 .build();
 
-        advisorService.assignAdvisors(1L, request);
+        advisorService.assignAdvisors("1", request);
 
         ArgumentCaptor<List<SemesterAdvisor>> captor = ArgumentCaptor.forClass(List.class);
         verify(semesterAdvisorRepository).saveAll(captor.capture());
@@ -542,7 +503,7 @@ class AdvisorServiceImplTest {
                 .teacherIds(List.of(10L))
                 .build();
 
-        assertThatThrownBy(() -> advisorService.assignAdvisors(2L, request))
+        assertThatThrownBy(() -> advisorService.assignAdvisors("2", request))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.SEMESTER_NOT_EDITABLE);
 
@@ -570,7 +531,7 @@ class AdvisorServiceImplTest {
                 .teacherIds(List.of(10L))
                 .build();
 
-        assertThatThrownBy(() -> advisorService.assignAdvisors(3L, request))
+        assertThatThrownBy(() -> advisorService.assignAdvisors("3", request))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.SEMESTER_NOT_EDITABLE);
 
@@ -600,7 +561,7 @@ class AdvisorServiceImplTest {
                 "dummy".getBytes()
         );
 
-        assertThatThrownBy(() -> advisorService.importAdvisorsExcel(2L, file))
+        assertThatThrownBy(() -> advisorService.importAdvisorsExcel("2", file))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.SEMESTER_NOT_EDITABLE);
 
@@ -713,7 +674,7 @@ class AdvisorServiceImplTest {
                 .teacherIds(List.of(10L))
                 .build();
 
-        advisorService.assignAdvisors(1L, request);
+        advisorService.assignAdvisors("1", request);
 
         ArgumentCaptor<List<SemesterAdvisor>> captor = ArgumentCaptor.forClass(List.class);
         verify(semesterAdvisorRepository).saveAll(captor.capture());

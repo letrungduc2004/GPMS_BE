@@ -12,7 +12,7 @@ import lombok.experimental.FieldDefaults;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class UpdateAdvisorQuotaRequest {
 
-    @Min(value = 0, message = "Số lượng sinh viên tối đa phải lớn hơn hoặc bằng 0")
+    @Min(value = 0, message = "AMOUNT_INVALID")
     Integer maxStudents;
 }
 

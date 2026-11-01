@@ -5,8 +5,11 @@ import com.example.tlu_gpms_system.features.account.dto.request.TeacherCreationR
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherCreationResult;
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherImportResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherResponse;
-import com.example.tlu_gpms_system.features.account.service.TeacherService;
 import com.example.tlu_gpms_system.features.account.entity.AcademicTitle;
+import com.example.tlu_gpms_system.features.account.service.TeacherService;
+import com.example.tlu_gpms_system.features.advisor.dto.response.SemesterAdvisorResponse;
+import com.example.tlu_gpms_system.features.advisor.service.AdvisorService;
+import com.example.tlu_gpms_system.features.advisor.service.helper.AdvisorPayloadParser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,14 +21,20 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * REST Controller cho màn hình Quản lý giáo viên (/department/lecturers) và danh mục giáo viên.
+ */
 @RestController
 @RequiredArgsConstructor
 public class TeacherController {
 
     private final TeacherService teacherService;
+    private final AdvisorService advisorService;
 
-    // Quản lý danh sách giảng viên (màn hình chính): có phân trang (15/trang), tìm kiếm, lọc theo ngành, lọc theo đơn vị trong/ngoài trường
-    @GetMapping({"/teacher", "/teachers"})
+    /**
+     * Lấy danh sách toàn bộ giáo viên hệ thống (có phân trang, tìm kiếm, lọc theo ngành, lọc đơn vị trong/ngoài trường).
+     */
+    @GetMapping("/teacher")
     public APIResponse<Page<TeacherResponse>> getAllTeachers(
             @RequestParam(name = "semesterId", required = false) UUID semesterId,
             @RequestParam(name = "keyword", required = false) String keyword,
@@ -40,7 +49,50 @@ public class TeacherController {
                 .build();
     }
 
-    // Cách 1: import Excel danh sách giáo viên. TBM chỉ được import GV thuộc ngành của mình. Luôn trả 200 kèm kết quả từng dòng
+    /**
+     * Thêm mới 1 giáo viên thủ công.
+     */
+    @PostMapping("/teacher")
+    public APIResponse<Void> createTeacher(@RequestBody TeacherCreationRequest request) {
+        TeacherCreationResult result = teacherService.createTeacher(request);
+        return APIResponse.<Void>builder()
+                .code(result.getCode())
+                .message(result.getMessage())
+                .build();
+    }
+
+    /**
+     * Xem thông tin chi tiết 1 giáo viên theo publicId.
+     */
+    @GetMapping("/teacher/{publicId}")
+    public APIResponse<TeacherResponse> getTeacher(@PathVariable("publicId") UUID publicId) {
+        return APIResponse.<TeacherResponse>builder()
+                .code(1000)
+                .message("Lấy thông tin chi tiết giáo viên thành công")
+                .data(teacherService.getTeacher(publicId))
+                .build();
+    }
+
+    /**
+     * Sửa hạn mức mặc định của giáo viên (cập nhật hạn mức trong học kỳ đang diễn ra).
+     */
+    @PatchMapping("/teacher/{publicId}/amount")
+    public APIResponse<SemesterAdvisorResponse> updateTeacherAmount(
+            @PathVariable("publicId") UUID publicId,
+            @RequestBody(required = false) Object payload
+    ) {
+        Integer amount = AdvisorPayloadParser.extractMaxStudents(payload);
+        SemesterAdvisorResponse response = advisorService.updateAdvisorQuota(null, publicId.toString(), amount);
+        return APIResponse.<SemesterAdvisorResponse>builder()
+                .code(1000)
+                .message("Cập nhật số lượng hướng dẫn thành công")
+                .data(response)
+                .build();
+    }
+
+    /**
+     * Import Excel danh sách giáo viên hệ thống.
+     */
     @PostMapping(value = "/teacher/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public APIResponse<TeacherImportResponse> importTeachers(
             @RequestPart("file") MultipartFile file) {
@@ -51,20 +103,10 @@ public class TeacherController {
                 .build();
     }
 
-    // Cách 2: nhập thủ công 1 giáo viên. Message tùy kết quả (thêm mới / kích hoạt lại / cập nhật field nào),
-    // giáo viên đang hoạt động trả 1100 (HTTP 200) để FE báo vàng
-    @PostMapping("/teacher")
-    public APIResponse<Void> createTeacher(@RequestBody TeacherCreationRequest request) {
-        TeacherCreationResult result = teacherService.createTeacher(request);
-        return APIResponse.<Void>builder()
-                .code(result.getCode())
-                .message(result.getMessage())
-                .build();
-    }
-
-    // Lấy danh sách giáo viên khả dụng (nếu đã là GVHD kỳ này thì không hiện nữa)
-    // semesterId: có thể là publicId học kỳ, hoặc bỏ trống -> mặc định học kỳ hiện tại
-    @GetMapping({"/teacher/available", "/teachers/available"})
+    /**
+     * Lấy danh sách giáo viên khả dụng (chưa phân công làm GVHD trong kỳ).
+     */
+    @GetMapping("/teacher/available")
     public APIResponse<List<TeacherResponse>> getAvailableTeachers(
             @RequestParam(name = "semesterId", required = false) UUID semesterId,
             @RequestParam(name = "keyword", required = false) String keyword) {
@@ -75,8 +117,10 @@ public class TeacherController {
                 .build();
     }
 
-    // Lấy danh mục học hàm, học vị cho form thêm GV và bộ lọc
-    @GetMapping({"/teacher/academic-titles", "/teachers/academic-titles", "/academic-titles"})
+    /**
+     * Lấy danh mục học hàm, học vị (ThS., TS., PGS.TS., GS.TS.).
+     */
+    @GetMapping("/teacher/academic-titles")
     public APIResponse<List<AcademicTitle>> getAcademicTitles() {
         return APIResponse.<List<AcademicTitle>>builder()
                 .code(1000)

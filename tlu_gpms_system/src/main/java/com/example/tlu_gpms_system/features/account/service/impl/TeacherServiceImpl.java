@@ -65,6 +65,18 @@ public class TeacherServiceImpl implements TeacherService {
         return academicTitleRepository.findAllByOrderBySortOrderAsc();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('VIEW_TEACHER') or hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
+    public TeacherResponse getTeacher(UUID publicId) {
+        if (publicId == null) {
+            throw new AppException(ErrorCode.TEACHER_NOT_FOUND);
+        }
+        Teacher teacher = teacherRepository.findByPublicId(publicId)
+                .orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
+        return TeacherResponse.fromEntity(teacher);
+    }
+
     // ================================= QUẢN LÝ DANH SÁCH GIẢNG VIÊN (PHÂN TRANG & LỌC) =================================
     @Override
     @Transactional(readOnly = true)
