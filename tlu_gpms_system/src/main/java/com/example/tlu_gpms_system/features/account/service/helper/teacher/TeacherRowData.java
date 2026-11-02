@@ -43,8 +43,8 @@ public class TeacherRowData {
                 ? normalizeAcademicTitle(academicTitle)
                 : extractAcademicTitle(normalizedFirstName);
 
-        if (resolvedTitle != null && (academicTitle == null || academicTitle.isBlank())) {
-            // Đã tách title từ firstName -> loại bỏ title ra khỏi firstName
+        if (resolvedTitle != null) {
+            // Đã tách hoặc có title -> loại bỏ title ra khỏi firstName nếu còn sót
             this.firstName = removeAcademicTitlePrefix(normalizedFirstName, resolvedTitle);
         } else {
             this.firstName = normalizedFirstName;
@@ -141,6 +141,24 @@ public class TeacherRowData {
             }
         }
         return trimmed;
+    }
+
+    public static String[] splitName(String name) {
+        if (name == null || name.isBlank()) {
+            return new String[]{"", "", ""};
+        }
+        String trimmed = name.trim();
+        String title = extractAcademicTitle(trimmed);
+        if (title != null) {
+            trimmed = removeAcademicTitlePrefix(trimmed, title);
+        }
+        String[] parts = trimmed.trim().split("\\s+");
+        if (parts.length == 1) {
+            return new String[]{"", parts[0], title != null ? title : ""};
+        }
+        String lastName = parts[parts.length - 1];
+        String firstName = String.join(" ", java.util.Arrays.copyOfRange(parts, 0, parts.length - 1));
+        return new String[]{firstName, lastName, title != null ? title : ""};
     }
 
     public int getRowNumber() {

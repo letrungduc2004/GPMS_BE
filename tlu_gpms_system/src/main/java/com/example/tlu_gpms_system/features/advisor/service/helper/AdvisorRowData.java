@@ -17,8 +17,13 @@ public class AdvisorRowData {
     int rowNumber;
     String teacherCode;
     String fullName;
+    String firstName;
+    String lastName;
     String email;
+    String phone;
     Integer maxStudents;
+    String organization;
+    String major;
 
     public static AdvisorRowData fromCells(int rowNumber, List<String> cells) {
         String teacherCode = cells.size() > 1 ? cells.get(1) : "";

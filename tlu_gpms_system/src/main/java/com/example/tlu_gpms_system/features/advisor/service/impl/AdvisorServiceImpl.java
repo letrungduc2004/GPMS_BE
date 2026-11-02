@@ -28,6 +28,8 @@ import com.example.tlu_gpms_system.features.advisor.service.AdvisorService;
 import com.example.tlu_gpms_system.features.advisor.service.helper.AdvisorExcelReader;
 import com.example.tlu_gpms_system.features.advisor.service.helper.AdvisorRowData;
 import com.example.tlu_gpms_system.features.advisor.service.helper.AdvisorTitleHelper;
+import com.example.tlu_gpms_system.features.faculty.entity.Major;
+import com.example.tlu_gpms_system.features.faculty.repository.MajorRepository;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.repository.SemesterRepository;
@@ -70,6 +72,7 @@ public class AdvisorServiceImpl implements AdvisorService {
     private final AdvisorTitleQuotaRepository advisorTitleQuotaRepository;
     private final AcademicTitleRepository academicTitleRepository;
     private final AdvisorMapping advisorMapping;
+    private final MajorRepository majorRepository;
 
     /**
      * Phân công danh sách giảng viên làm Giảng viên hướng dẫn (GVHD) cho một học kỳ.
@@ -124,6 +127,7 @@ public class AdvisorServiceImpl implements AdvisorService {
         List<SemesterAdvisor> toSave = new ArrayList<>();
         for (Teacher teacher : teachers) {
             Integer maxStudents = resolveQuota(teacher, semester, requestedMax);
+            if (maxStudents == null) maxStudents = 0;
             SemesterAdvisor advisor = existingMap.get(teacher.getId());
             if (advisor != null) {
                 advisor.setMaxStudents(maxStudents);
@@ -175,40 +179,53 @@ public class AdvisorServiceImpl implements AdvisorService {
         List<TeacherImportRowResult> errors = new ArrayList<>();
 
         for (AdvisorRowData row : rows) {
-            String email = row.getEmail() != null ? row.getEmail().trim() : "";
-            if (email.isEmpty() || !email.matches(AdvisorTitleHelper.EMAIL_PATTERN)) {
+            try {
+                String email = row.getEmail() != null ? row.getEmail().trim() : "";
+                if (email.isEmpty() || !email.matches(AdvisorTitleHelper.EMAIL_PATTERN)) {
+                    failedCount++;
+                    errors.add(buildImportError(row.getRowNumber(), email, "Email không đúng định dạng"));
+                    continue;
+                }
+
+                Teacher teacher = processImportTeacher(row, currentAccount, errors);
+                if (teacher == null) {
+                    failedCount++;
+                    continue;
+                }
+
+                Optional<SemesterAdvisor> existingOpt = semesterAdvisorRepository
+                        .findBySemesterIdAndTeacherId(semester.getId(), teacher.getId());
+
+                if (existingOpt.isPresent()) {
+                    skippedCount++;
+                    log.info("Giảng viên {} đã có trong danh sách HD kì {}, bỏ qua", email, semester.getName());
+                    continue;
+                }
+
+                Integer quota = resolveQuota(teacher, semester, row.getMaxStudents());
+                if (quota == null) {
+                    quota = 0;
+                }
+                SemesterAdvisor advisor = SemesterAdvisor.builder()
+                        .semester(semester)
+                        .teacher(teacher)
+                        .maxStudents(quota)
+                        .status(ActiveStatus.ACTIVE)
+                        .assignedBy(currentAccount)
+                        .build();
+
+                semesterAdvisorRepository.save(advisor);
+                successCount++;
+                try {
+                    notifyAssignedAdvisor(semester, teacher);
+                } catch (Exception ex) {
+                    log.warn("Không thể gửi thông báo cho GV {}: {}", email, ex.getMessage());
+                }
+            } catch (Exception e) {
+                log.error("Lỗi khi xử lý dòng {}: ", row.getRowNumber(), e);
                 failedCount++;
-                errors.add(buildImportError(row.getRowNumber(), email, "Email không đúng định dạng"));
-                continue;
+                errors.add(buildImportError(row.getRowNumber(), row.getEmail(), "Lỗi xử lý dòng: " + (e.getMessage() != null ? e.getMessage() : "Dữ liệu không hợp lệ")));
             }
-
-            Teacher teacher = processImportTeacher(row, currentAccount, errors);
-            if (teacher == null) {
-                failedCount++;
-                continue;
-            }
-
-            Optional<SemesterAdvisor> existingOpt = semesterAdvisorRepository
-                    .findBySemesterIdAndTeacherId(semester.getId(), teacher.getId());
-
-            if (existingOpt.isPresent()) {
-                skippedCount++;
-                log.info("Giảng viên {} đã có trong danh sách HD kì {}, bỏ qua", email, semester.getName());
-                continue;
-            }
-
-            Integer quota = resolveQuota(teacher, semester, row.getMaxStudents());
-            SemesterAdvisor advisor = SemesterAdvisor.builder()
-                    .semester(semester)
-                    .teacher(teacher)
-                    .maxStudents(quota)
-                    .status(ActiveStatus.ACTIVE)
-                    .assignedBy(currentAccount)
-                    .build();
-
-            semesterAdvisorRepository.save(advisor);
-            successCount++;
-            notifyAssignedAdvisor(semester, teacher);
         }
 
         log.info(
@@ -271,12 +288,36 @@ public class AdvisorServiceImpl implements AdvisorService {
         } else {
             String rawFullName = row.getFullName() != null ? row.getFullName().trim() : "";
             String cleanName = AdvisorTitleHelper.removeAcademicTitle(rawFullName);
-            String[] nameParts = AdvisorTitleHelper.splitName(cleanName, email);
+            String firstName = row.getFirstName();
+            String lastName = row.getLastName();
+            if (firstName == null || lastName == null || (firstName.isBlank() && lastName.isBlank())) {
+                String[] nameParts = AdvisorTitleHelper.splitName(cleanName, email);
+                firstName = nameParts[0];
+                lastName = nameParts[1];
+            }
+            if (firstName == null) firstName = "";
+            if (lastName == null || lastName.isBlank()) {
+                lastName = email.contains("@") ? email.split("@")[0] : "Giảng viên";
+            }
+            if (firstName.isBlank() && lastName.contains(" ")) {
+                String[] parts = lastName.split("\\s+");
+                lastName = parts[parts.length - 1];
+                firstName = String.join(" ", java.util.Arrays.copyOfRange(parts, 0, parts.length - 1));
+            }
+            if (firstName.isBlank()) {
+                firstName = "Thầy/Cô";
+            }
+
+            String phone = row.getPhone() != null && !row.getPhone().isBlank() ? row.getPhone().trim() : null;
+            if (phone != null && accountRepository.existsByPhone(phone)) {
+                phone = null;
+            }
 
             account = Account.builder()
                     .email(email)
-                    .firstName(nameParts[0])
-                    .lastName(nameParts[1])
+                    .firstName(firstName)
+                    .lastName(lastName)
+                    .phone(phone)
                     .status(true)
                     .roles(new HashSet<>())
                     .build();
@@ -296,15 +337,31 @@ public class AdvisorServiceImpl implements AdvisorService {
         String rawFullName = row.getFullName() != null ? row.getFullName().trim() : "";
         String academicTitleStr = AdvisorTitleHelper.extractAcademicTitle(rawFullName);
         AcademicTitle academicTitleEntity = findAcademicTitleByText(academicTitleStr);
-        String organization = email.toLowerCase().endsWith("@tlu.edu.vn")
-                ? TeacherOrganization.TLU_NAME
-                : "Ngoài trường";
+        String organization = (row.getOrganization() != null && !row.getOrganization().isBlank())
+                ? (TeacherOrganization.isTluName(row.getOrganization().trim()) ? TeacherOrganization.TLU_NAME : row.getOrganization().trim())
+                : (email.toLowerCase().endsWith("@tlu.edu.vn") ? TeacherOrganization.TLU_NAME : "Ngoài trường");
 
-        com.example.tlu_gpms_system.features.faculty.entity.Major majorOfCreator = null;
-        if (TeacherOrganization.isTluName(organization) && currentAccount != null) {
-            Optional<Teacher> creatorTeacherOpt = teacherRepository.findByEmail(currentAccount.getEmail());
-            if (creatorTeacherOpt.isPresent()) {
-                majorOfCreator = creatorTeacherOpt.get().getMajor();
+        Major teacherMajor = null;
+        if (TeacherOrganization.isTluName(organization)) {
+            if (row.getMajor() != null && !row.getMajor().isBlank()) {
+                String majorKey = com.example.tlu_gpms_system.common.utils.excel.TextNormalizer.toLowerKey(row.getMajor().trim());
+                teacherMajor = majorRepository.findAll().stream()
+                        .filter(m -> com.example.tlu_gpms_system.common.utils.excel.TextNormalizer.toLowerKey(m.getName()).equals(majorKey)
+                                || (m.getCode() != null && com.example.tlu_gpms_system.common.utils.excel.TextNormalizer.toLowerKey(m.getCode()).equals(majorKey)))
+                        .findFirst()
+                        .orElse(null);
+            }
+            if (teacherMajor == null && currentAccount != null) {
+                Optional<Teacher> creatorTeacherOpt = teacherRepository.findByEmail(currentAccount.getEmail());
+                if (creatorTeacherOpt.isPresent()) {
+                    teacherMajor = creatorTeacherOpt.get().getMajor();
+                }
+            }
+            if (teacherMajor == null) {
+                List<Major> allMajors = majorRepository.findAll();
+                if (!allMajors.isEmpty()) {
+                    teacherMajor = allMajors.get(0);
+                }
             }
         }
 
@@ -313,7 +370,7 @@ public class AdvisorServiceImpl implements AdvisorService {
                 .teacherCode(rowCode)
                 .academicTitle(academicTitleEntity)
                 .organization(organization)
-                .major(majorOfCreator)
+                .major(teacherMajor)
                 .build();
 
         teacher = teacherRepository.save(teacher);
@@ -507,7 +564,7 @@ public class AdvisorServiceImpl implements AdvisorService {
         for (SemesterAdvisor sa : advisors) {
             try {
                 Integer newQuota = resolveQuotaWithQuotas(sa.getTeacher(), savedDtos, null);
-                sa.setMaxStudents(newQuota);
+                sa.setMaxStudents(newQuota != null ? newQuota : 0);
             } catch (Exception e) {
                 log.warn("Lỗi khi đồng bộ quota cho GVHD {}: {}", sa.getId(), e.getMessage());
             }
@@ -549,23 +606,24 @@ public class AdvisorServiceImpl implements AdvisorService {
      * Xác định số lượng sinh viên hướng dẫn tối đa cho giảng viên trong học kỳ.
      */
     private Integer resolveQuota(Teacher teacher, Semester semester, Integer requestedQuota) {
-        if (requestedQuota != null && requestedQuota > 0) {
+        if (requestedQuota != null && requestedQuota >= 0) {
             return requestedQuota;
         }
         List<AdvisorTitleQuotaDTO> quotas = getAdvisorTitleQuotas(
                 semester != null ? String.valueOf(semester.getId()) : null);
-        return resolveQuotaWithQuotas(teacher, quotas, requestedQuota);
+        Integer quota = resolveQuotaWithQuotas(teacher, quotas, requestedQuota);
+        return quota != null ? quota : 0;
     }
 
     /**
      * Khớp thông tin chức danh của giảng viên với bảng danh sách hạn mức để lấy ra số lượng sinh viên tối đa.
      */
     private Integer resolveQuotaWithQuotas(Teacher teacher, List<AdvisorTitleQuotaDTO> quotas, Integer requestedQuota) {
-        if (requestedQuota != null && requestedQuota > 0) {
+        if (requestedQuota != null && requestedQuota >= 0) {
             return requestedQuota;
         }
         if (quotas == null || quotas.isEmpty()) {
-            return null;
+            return 0;
         }
 
         boolean isInternal = AdvisorTitleHelper.isInternalTeacher(teacher);
@@ -574,7 +632,8 @@ public class AdvisorServiceImpl implements AdvisorService {
             Long titleId = teacher.getAcademicTitle().getId();
             for (AdvisorTitleQuotaDTO q : quotas) {
                 if (titleId.equals(q.getAcademicTitleId())) {
-                    return isInternal ? q.getInternalQuota() : q.getExternalQuota();
+                    Integer qVal = isInternal ? q.getInternalQuota() : q.getExternalQuota();
+                    return qVal != null ? qVal : 0;
                 }
             }
         }
@@ -590,16 +649,18 @@ public class AdvisorServiceImpl implements AdvisorService {
         }
 
         String category = AdvisorTitleHelper.normalizeTitleCategory(rawTitle);
-
-        for (AdvisorTitleQuotaDTO q : quotas) {
-            String qCategory = AdvisorTitleHelper
-                    .normalizeTitleCategory(q.getAcademicTitle() != null ? q.getAcademicTitle() : q.getTitleCode());
-            if (Objects.equals(qCategory, category)) {
-                return isInternal ? q.getInternalQuota() : q.getExternalQuota();
+        if (category != null) {
+            for (AdvisorTitleQuotaDTO q : quotas) {
+                String qCategory = AdvisorTitleHelper
+                        .normalizeTitleCategory(q.getAcademicTitle() != null ? q.getAcademicTitle() : q.getTitleCode());
+                if (Objects.equals(qCategory, category)) {
+                    Integer qVal = isInternal ? q.getInternalQuota() : q.getExternalQuota();
+                    return qVal != null ? qVal : 0;
+                }
             }
         }
 
-        return null;
+        return 0;
     }
 
     /**
@@ -633,7 +694,8 @@ public class AdvisorServiceImpl implements AdvisorService {
                     .orElseGet(() -> {
                         Role r = new Role();
                         r.setName(com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name());
-                        return r;
+                        r.setDescription("Giảng viên hướng dẫn");
+                        return roleRepository.save(r);
                     });
             account.getRoles().add(role);
         }

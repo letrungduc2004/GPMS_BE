@@ -24,6 +24,7 @@ import com.example.tlu_gpms_system.features.advisor.entity.AdvisorTitleQuota;
 import com.example.tlu_gpms_system.features.advisor.dto.request.AdvisorTitleQuotaDTO;
 import com.example.tlu_gpms_system.features.advisor.repository.AdvisorTitleQuotaRepository;
 import com.example.tlu_gpms_system.features.advisor.repository.SemesterAdvisorRepository;
+import com.example.tlu_gpms_system.features.faculty.repository.MajorRepository;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.repository.SemesterRepository;
@@ -83,6 +84,9 @@ class AdvisorServiceImplTest {
 
     @Mock
     private AcademicTitleRepository academicTitleRepository;
+
+    @Mock
+    private MajorRepository majorRepository;
 
     @Spy
     private AdvisorMapping advisorMapping = Mappers.getMapper(AdvisorMapping.class);

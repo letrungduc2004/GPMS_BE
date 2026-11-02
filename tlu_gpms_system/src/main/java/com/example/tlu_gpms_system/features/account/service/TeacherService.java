@@ -5,6 +5,7 @@ import com.example.tlu_gpms_system.features.account.dto.response.TeacherCreation
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherImportResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherResponse;
 import com.example.tlu_gpms_system.features.account.entity.AcademicTitle;
+import com.example.tlu_gpms_system.features.faculty.dto.response.MajorResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.multipart.MultipartFile;
@@ -49,4 +50,7 @@ public interface TeacherService {
 
     // Lấy thông tin chi tiết của 1 giáo viên theo publicId
     TeacherResponse getTeacher(UUID publicId);
+
+    // Lấy thông tin ngành mà người dùng hiện tại (Trưởng bộ môn) đang phụ trách quản lý
+    MajorResponse getManagedMajor();
 }

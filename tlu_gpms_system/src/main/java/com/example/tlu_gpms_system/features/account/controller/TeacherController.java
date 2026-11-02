@@ -10,6 +10,7 @@ import com.example.tlu_gpms_system.features.account.service.TeacherService;
 import com.example.tlu_gpms_system.features.advisor.dto.response.SemesterAdvisorResponse;
 import com.example.tlu_gpms_system.features.advisor.service.AdvisorService;
 import com.example.tlu_gpms_system.features.advisor.service.helper.AdvisorPayloadParser;
+import com.example.tlu_gpms_system.features.faculty.dto.response.MajorResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -126,6 +127,18 @@ public class TeacherController {
                 .code(1000)
                 .message("Lấy danh mục học hàm, học vị thành công")
                 .data(teacherService.getAcademicTitles())
+                .build();
+    }
+
+    /**
+     * Lấy ngành mà người dùng hiện tại (Trưởng bộ môn) đang phụ trách quản lý.
+     */
+    @GetMapping("/teacher/managed-major")
+    public APIResponse<MajorResponse> getManagedMajor() {
+        return APIResponse.<MajorResponse>builder()
+                .code(1000)
+                .message("Lấy ngành phụ trách thành công")
+                .data(teacherService.getManagedMajor())
                 .build();
     }
 }

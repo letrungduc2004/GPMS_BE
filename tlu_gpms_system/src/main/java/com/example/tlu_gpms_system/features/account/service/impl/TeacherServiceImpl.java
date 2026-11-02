@@ -26,6 +26,7 @@ import com.example.tlu_gpms_system.features.account.service.helper.teacher.Teach
 import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherRowData;
 import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherRowValidator;
 import com.example.tlu_gpms_system.features.advisor.repository.SemesterAdvisorRepository;
+import com.example.tlu_gpms_system.features.faculty.dto.response.MajorResponse;
 import com.example.tlu_gpms_system.features.faculty.entity.Major;
 import com.example.tlu_gpms_system.features.faculty.service.MajorService;
 import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScope;
@@ -75,6 +76,21 @@ public class TeacherServiceImpl implements TeacherService {
         Teacher teacher = teacherRepository.findByPublicId(publicId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
         return TeacherResponse.fromEntity(teacher);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
+    public MajorResponse getManagedMajor() {
+        MajorScope scope = currentWriteScope();
+        if (scope.all()) {
+            return null;
+        }
+        return majorService.getAllMajorEntities().stream()
+                .filter(scope::allows)
+                .findFirst()
+                .map(m -> new MajorResponse(m.getPublicId(), m.getCode(), m.getName()))
+                .orElse(null);
     }
 
     // ================================= QUẢN LÝ DANH SÁCH GIẢNG VIÊN (PHÂN TRANG & LỌC) =================================
@@ -165,7 +181,8 @@ public class TeacherServiceImpl implements TeacherService {
     @PreAuthorize("hasAuthority('IMPORT_TEACHER') or hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
     public TeacherCreationResult createTeacher(TeacherCreationRequest request) {
         MajorScope scope = currentWriteScope();
-        if (!scope.all() && (request.getMajor() == null || request.getMajor().isBlank())) {
+        boolean isExternal = request.getEmail() != null && request.getEmail().toLowerCase().endsWith("@gmail.com");
+        if (!scope.all() && !isExternal && (request.getMajor() == null || request.getMajor().isBlank())) {
             Major tbmMajor = majorService.getAllMajorEntities().stream()
                     .filter(scope::allows)
                     .findFirst()
@@ -174,7 +191,7 @@ public class TeacherServiceImpl implements TeacherService {
                 request.setMajor(tbmMajor.getName());
             }
         }
-        if (!scope.all() && (request.getOrganization() == null || request.getOrganization().isBlank())) {
+        if (!scope.all() && !isExternal && (request.getOrganization() == null || request.getOrganization().isBlank())) {
             request.setOrganization(TeacherOrganization.TLU_NAME);
         }
         RowOutcome outcome = processTeacherRows(List.of(TeacherRowData.fromRequest(request)), scope).get(0);
@@ -261,13 +278,12 @@ public class TeacherServiceImpl implements TeacherService {
                 TeacherRowData row = rows.get(i);
                 boolean isExternal = row.getEmail().endsWith("@gmail.com");
                 if (isExternal) {
-                    // Giảng viên ngoài trường không thuộc ngành của TBM -> TBM không có quyền import
-                    errors.put(TeacherColumn.ORGANIZATION, ErrorCode.MAJOR_NOT_IN_SCOPE);
-                } else {
-                    Major major = majorMap.get(TextNormalizer.toLowerKey(row.getMajor()));
-                    if (major == null || !scope.allows(major)) {
-                        errors.put(TeacherColumn.MAJOR, ErrorCode.MAJOR_NOT_IN_SCOPE);
-                    }
+                    // Giảng viên ngoài trường: TBM được phép thêm/import, không giới hạn theo ngành
+                    continue;
+                }
+                Major major = majorMap.get(TextNormalizer.toLowerKey(row.getMajor()));
+                if (major == null || !scope.allows(major)) {
+                    errors.put(TeacherColumn.MAJOR, ErrorCode.MAJOR_NOT_IN_SCOPE);
                 }
             }
         }

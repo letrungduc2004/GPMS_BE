@@ -217,6 +217,46 @@ class TeacherServiceImplTest {
     }
 
     @Test
+    @DisplayName("TBM thêm thủ công GV ngoài trường: thành công")
+    void createTeacher_tbm_externalTeacher_success() {
+        when(majorScopeResolver.current()).thenReturn(MajorScope.of(Set.of(1L)));
+        when(majorService.getAllMajorEntities()).thenReturn(List.of(ktpmMajor, cnthMajor));
+        when(roleRepository.findById("SUPERVISOR")).thenReturn(Optional.of(supervisorRole));
+
+        TeacherCreationRequest request = TeacherCreationRequest.builder()
+                .firstName("Dương")
+                .lastName("Hà")
+                .email("hhduong2305@gmail.com")
+                .phone("0975770282")
+                .organization("Trường đại học FPT")
+                .major("")
+                .build();
+
+        TeacherCreationResult result = teacherService.createTeacher(request);
+        assertThat(result.getCode()).isEqualTo(1000);
+    }
+
+    @Test
+    @DisplayName("Lấy ngành phụ trách của TBM: trả về đúng ngành trong scope")
+    void getManagedMajor_tbm_returnsMajor() {
+        when(majorScopeResolver.current()).thenReturn(MajorScope.of(Set.of(1L)));
+        when(majorService.getAllMajorEntities()).thenReturn(List.of(ktpmMajor, cnthMajor));
+
+        var res = teacherService.getManagedMajor();
+        assertThat(res).isNotNull();
+        assertThat(res.getName()).isEqualTo(ktpmMajor.getName());
+    }
+
+    @Test
+    @DisplayName("Lấy ngành phụ trách của Admin: trả về null vì Admin quản lý tất cả")
+    void getManagedMajor_admin_returnsNull() {
+        when(majorScopeResolver.current()).thenReturn(MajorScope.allMajors());
+
+        var res = teacherService.getManagedMajor();
+        assertThat(res).isNull();
+    }
+
+    @Test
     @DisplayName("Thêm thủ công nhưng giáo viên đang hoạt động sẵn: trả mã 1100 báo vàng")
     void createTeacher_alreadyActive_warning() {
         when(majorService.getAllMajorEntities()).thenReturn(List.of(ktpmMajor, cnthMajor));
@@ -329,7 +369,7 @@ class TeacherServiceImplTest {
     }
 
     @Test
-    @DisplayName("TBM import file Excel: dòng thuộc ngành phụ trách SUCCESS, dòng ngoài ngành hoặc ngoài trường ERROR")
+    @DisplayName("TBM import file Excel: dòng thuộc ngành phụ trách hoặc ngoài trường SUCCESS, dòng ngoài ngành ERROR")
     void importTeachers_tbm_scopeCheck() throws IOException {
         // TBM chỉ phụ trách ngành KTPM (id = 1)
         when(majorScopeResolver.current()).thenReturn(MajorScope.of(Set.of(1L)));
@@ -343,7 +383,7 @@ class TeacherServiceImplTest {
                 new String[]{"Nguyễn Văn", "An", "an.nv@tlu.edu.vn", "0987654321", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm"},
                 // Dòng 2: Ngành CNTH (ngoài scope TBM) -> Bị chặn
                 new String[]{"Lê Thị", "Cúc", "cuc.lt@tlu.edu.vn", "0988888888", "Trường Đại học Thủy lợi", "Công nghệ thông tin"},
-                // Dòng 3: GV ngoài trường -> TBM không có quyền import
+                // Dòng 3: GV ngoài trường -> TBM được phép import
                 new String[]{"Hoàng", "Dũng", "dung.h@gmail.com", "0977777777", "FPT Software", ""}
         );
         MockMultipartFile file = buildExcel(dataRows);
@@ -351,14 +391,13 @@ class TeacherServiceImplTest {
         TeacherImportResponse response = teacherService.importTeachers(file);
 
         assertThat(response.getTotalRows()).isEqualTo(3);
-        assertThat(response.getSuccessCount()).isEqualTo(1);
-        assertThat(response.getErrorCount()).isEqualTo(2);
+        assertThat(response.getSuccessCount()).isEqualTo(2);
+        assertThat(response.getErrorCount()).isEqualTo(1);
 
         assertThat(response.getRowResults().get(0).getStatus()).isEqualTo(RowImportStatus.SUCCESS);
         assertThat(response.getRowResults().get(1).getStatus()).isEqualTo(RowImportStatus.ERROR);
         assertThat(response.getRowResults().get(1).getMessage()).isEqualTo(ErrorCode.MAJOR_NOT_IN_SCOPE.getMessage());
-        assertThat(response.getRowResults().get(2).getStatus()).isEqualTo(RowImportStatus.ERROR);
-        assertThat(response.getRowResults().get(2).getMessage()).isEqualTo(ErrorCode.MAJOR_NOT_IN_SCOPE.getMessage());
+        assertThat(response.getRowResults().get(2).getStatus()).isEqualTo(RowImportStatus.SUCCESS);
     }
 
     @Test
