@@ -35,8 +35,10 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
             LEFT JOIN s.major m
             LEFT JOIN t.lecturer l
             LEFT JOIN l.account la
+            LEFT JOIN l.academicTitle lat
             LEFT JOIN t.coLecturer cl
             LEFT JOIN cl.account cla
+            LEFT JOIN cl.academicTitle clat
             WHERE se.publicId = :semesterId
               AND (:stage IS NULL
                    OR (t.currentStage = :stage
@@ -60,7 +62,7 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     List<Student> findAllByStudentCodeIn(@Param("studentCodes") Collection<String> studentCodes);
 
     // Không có ORDER BY cố định: Service luôn truyền Sort đã qua whitelist (alias s., a., m. của query này)
-    // Tên GV = học hàm học vị + Họ + Tên; không có GV thì ra chuỗi rỗng, StudentResponse đổi về null
+    // Tên GV = học hàm học vị (viết tắt, bảng academic_title) + Họ + Tên; không có GV thì ra chuỗi rỗng, StudentResponse đổi về null
     @Query(value = """
             SELECT new com.example.tlu_gpms_system.features.account.dto.response.StudentResponse(
                 s.publicId,
@@ -70,8 +72,8 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
                 s.batch,
                 m.name,
                 t.name,
-                TRIM(CONCAT(COALESCE(l.academicTitle, ''), ' ', COALESCE(la.firstName, ''), ' ', COALESCE(la.lastName, ''))),
-                TRIM(CONCAT(COALESCE(cl.academicTitle, ''), ' ', COALESCE(cla.firstName, ''), ' ', COALESCE(cla.lastName, ''))),
+                TRIM(CONCAT(COALESCE(lat.abbreviation, ''), ' ', COALESCE(la.firstName, ''), ' ', COALESCE(la.lastName, ''))),
+                TRIM(CONCAT(COALESCE(clat.abbreviation, ''), ' ', COALESCE(cla.firstName, ''), ' ', COALESCE(cla.lastName, ''))),
                 t.status,
                 t.currentStage,
                 a.status
