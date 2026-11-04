@@ -56,6 +56,15 @@ public interface AdvisorRegistrationRepository extends JpaRepository<AdvisorRegi
     List<AdvisorRegistration> findAllWithDetailsByPublicIdIn(@Param("publicIds") Collection<UUID> publicIds);
 
     @Query("""
+            SELECT ar FROM AdvisorRegistration ar
+            WHERE ar.semester.id = :semesterId AND ar.student.id = :studentId
+            """)
+    List<AdvisorRegistration> findAllBySemesterIdAndStudentId(
+            @Param("semesterId") Long semesterId,
+            @Param("studentId") Long studentId
+    );
+
+    @Query("""
             SELECT ar.lecturer.id, COUNT(ar)
             FROM AdvisorRegistration ar
             WHERE ar.semester.id = :semesterId
@@ -81,4 +90,3 @@ public interface AdvisorRegistrationRepository extends JpaRepository<AdvisorRegi
             @Param("statuses") Collection<RegistrationStatus> statuses
     );
 }
-
