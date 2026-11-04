@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> {
@@ -23,4 +24,24 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
             WHERE r.student.id = :studentId AND r.semester.id = :semesterId
             """)
     boolean existsAdvisorRegistration(@Param("studentId") Long studentId, @Param("semesterId") Long semesterId);
+
+    @Query("""
+            SELECT t FROM ThesisTopic t
+            JOIN FETCH t.student s
+            JOIN FETCH s.account sa
+            JOIN FETCH s.major sm
+            LEFT JOIN FETCH t.lecturer l
+            LEFT JOIN FETCH l.account la
+            LEFT JOIN FETCH l.academicTitle
+            LEFT JOIN FETCH t.coLecturer cl
+            LEFT JOIN FETCH cl.account cla
+            LEFT JOIN FETCH cl.academicTitle
+            LEFT JOIN FETCH t.advisorRegistration ar
+            WHERE t.semester.id = :semesterId
+            """)
+    List<ThesisTopic> findAllWithDetailsBySemesterId(@Param("semesterId") Long semesterId);
+
+    Optional<ThesisTopic> findBySemesterIdAndStudentId(Long semesterId, Long studentId);
+
+    List<ThesisTopic> findAllBySemesterIdAndStudentIdIn(Long semesterId, Collection<Long> studentIds);
 }

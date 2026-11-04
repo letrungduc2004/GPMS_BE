@@ -100,12 +100,13 @@ public class AdvisorController {
      */
     @GetMapping("/semesters/{semesterId}/advisor-quotas")
     public APIResponse<List<AdvisorTitleQuotaDTO>> getAdvisorTitleQuotas(
-            @PathVariable("semesterId") String semesterId
+            @PathVariable("semesterId") String semesterId,
+            @RequestParam(name = "majorId", required = false) String majorId
     ) {
         return APIResponse.<List<AdvisorTitleQuotaDTO>>builder()
                 .code(1000)
                 .message("Lấy thiết lập hạn mức theo chức danh thành công")
-                .data(advisorService.getAdvisorTitleQuotas(semesterId))
+                .data(advisorService.getAdvisorTitleQuotas(semesterId, majorId))
                 .build();
     }
 
@@ -113,16 +114,18 @@ public class AdvisorController {
      * API lưu/cập nhật cấu hình hạn mức hướng dẫn theo chức danh khoa học của kỳ.
      *
      * @param semesterId ID học kỳ
+     * @param majorId    ID/publicId ngành (tùy chọn; nếu không truyền BE tự nhận diện theo quyền TBM)
      * @param payload    Dữ liệu định mức gửi lên (mảng DTO chức danh hoặc object bọc)
      * @return Danh sách DTO {@link AdvisorTitleQuotaDTO} sau khi lưu
      */
     @PutMapping("/semesters/{semesterId}/advisor-quotas")
     public APIResponse<List<AdvisorTitleQuotaDTO>> saveAdvisorTitleQuotas(
             @PathVariable("semesterId") String semesterId,
+            @RequestParam(name = "majorId", required = false) String majorId,
             @RequestBody(required = false) Object payload
     ) {
         List<AdvisorTitleQuotaDTO> list = AdvisorPayloadParser.extractAdvisorTitleQuotaList(payload);
-        List<AdvisorTitleQuotaDTO> saved = advisorService.saveAdvisorTitleQuotas(semesterId, list);
+        List<AdvisorTitleQuotaDTO> saved = advisorService.saveAdvisorTitleQuotas(semesterId, majorId, list);
         return APIResponse.<List<AdvisorTitleQuotaDTO>>builder()
                 .code(1000)
                 .message("Lưu thiết lập hạn mức theo chức danh thành công")

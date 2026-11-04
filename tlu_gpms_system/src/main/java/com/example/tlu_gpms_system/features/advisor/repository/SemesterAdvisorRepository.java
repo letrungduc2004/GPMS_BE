@@ -25,4 +25,25 @@ public interface SemesterAdvisorRepository extends JpaRepository<SemesterAdvisor
     );
 
     List<SemesterAdvisor> findAllBySemesterId(Long semesterId);
+
+    @Query("""
+            SELECT sa FROM SemesterAdvisor sa
+            JOIN FETCH sa.teacher t
+            JOIN FETCH t.account ta
+            LEFT JOIN FETCH t.major tm
+            LEFT JOIN FETCH t.academicTitle
+            WHERE sa.semester.id = :semesterId AND sa.status = 'ACTIVE'
+            """)
+    List<SemesterAdvisor> findAllActiveWithTeacherDetailsBySemesterId(@Param("semesterId") Long semesterId);
+
+    @Query("""
+            SELECT sa FROM SemesterAdvisor sa
+            JOIN FETCH sa.teacher t
+            JOIN FETCH t.account ta
+            WHERE sa.semester.id = :semesterId AND sa.teacher.publicId = :teacherPublicId
+            """)
+    Optional<SemesterAdvisor> findBySemesterIdAndTeacherPublicId(
+            @Param("semesterId") Long semesterId,
+            @Param("teacherPublicId") UUID teacherPublicId
+    );
 }

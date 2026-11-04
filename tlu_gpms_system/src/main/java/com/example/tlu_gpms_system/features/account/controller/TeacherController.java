@@ -51,6 +51,23 @@ public class TeacherController {
     }
 
     /**
+     * Lấy toàn bộ danh sách giáo viên hệ thống không phân trang (có tìm kiếm, lọc theo ngành, lọc đơn vị trong/ngoài trường).
+     */
+    @GetMapping("/teacher/all")
+    public APIResponse<List<TeacherResponse>> getAllTeachersList(
+            @RequestParam(name = "semesterId", required = false) UUID semesterId,
+            @RequestParam(name = "keyword", required = false) String keyword,
+            @RequestParam(name = "majorId", required = false) UUID majorId,
+            @RequestParam(name = "unitType", required = false) String unitType,
+            @RequestParam(name = "isAssigned", required = false) Boolean isAssigned) {
+        return APIResponse.<List<TeacherResponse>>builder()
+                .code(1000)
+                .message("Lấy toàn bộ danh sách giảng viên thành công")
+                .data(teacherService.getAllTeachersList(semesterId, keyword, majorId, unitType, isAssigned))
+                .build();
+    }
+
+    /**
      * Thêm mới 1 giáo viên thủ công.
      */
     @PostMapping("/teacher")

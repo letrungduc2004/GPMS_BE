@@ -66,6 +66,8 @@ public interface AdvisorMapping {
      * @return DTO định mức
      */
     @Mapping(target = "academicTitleId", source = "academicTitleRef.id")
+    @Mapping(target = "majorId", source = "major.id")
+    @Mapping(target = "majorName", source = "major.name")
     AdvisorTitleQuotaDTO toQuotaDTO(AdvisorTitleQuota quota);
 
     /**
@@ -84,6 +86,7 @@ public interface AdvisorMapping {
      */
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "semester", ignore = true)
+    @Mapping(target = "major", ignore = true)
     @Mapping(target = "academicTitleRef", ignore = true)
     AdvisorTitleQuota toQuotaEntity(AdvisorTitleQuotaDTO dto);
 
@@ -95,6 +98,7 @@ public interface AdvisorMapping {
      */
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "semester", ignore = true)
+    @Mapping(target = "major", ignore = true)
     @Mapping(target = "academicTitleRef", ignore = true)
     void updateQuotaEntity(@MappingTarget AdvisorTitleQuota entity, AdvisorTitleQuotaDTO dto);
 

@@ -47,5 +47,9 @@ public interface SemesterService {
      * Học kỳ hiện tại (chứa ngày hôm nay, hoặc đang ONGOING). Chỉ đọc, không tự đồng bộ như getCurrentSemester()
      */
     Optional<Semester> findCurrentSemesterEntity();
+
+    Semester resolveSemesterEntity(String semesterIdStr);
+
+    Semester saveSemesterEntity(Semester semester);
 }
 

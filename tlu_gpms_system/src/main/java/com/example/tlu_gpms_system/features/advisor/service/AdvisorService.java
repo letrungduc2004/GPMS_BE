@@ -4,9 +4,12 @@ import com.example.tlu_gpms_system.features.advisor.dto.request.AdvisorTitleQuot
 import com.example.tlu_gpms_system.features.advisor.dto.request.AssignAdvisorsRequest;
 import com.example.tlu_gpms_system.features.advisor.dto.response.SemesterAdvisorResponse;
 import com.example.tlu_gpms_system.features.advisor.dto.response.TeacherImportResponse;
+import com.example.tlu_gpms_system.features.advisor.entity.SemesterAdvisor;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Service xử lý các nghiệp vụ liên quan đến Giảng viên hướng dẫn (Advisor) trong học kỳ:
@@ -56,6 +59,8 @@ public interface AdvisorService {
      */
     List<AdvisorTitleQuotaDTO> getAdvisorTitleQuotas(String semesterId);
 
+    List<AdvisorTitleQuotaDTO> getAdvisorTitleQuotas(String semesterId, String majorId);
+
     /**
      * Lưu/Cập nhật cấu hình hạn mức hướng dẫn theo học hàm / học vị cho học kỳ,
      * đồng thời tự động đồng bộ lại hạn mức cho các giảng viên đã được phân công trong kỳ đó.
@@ -66,6 +71,8 @@ public interface AdvisorService {
      */
     List<AdvisorTitleQuotaDTO> saveAdvisorTitleQuotas(String semesterId, List<AdvisorTitleQuotaDTO> quotas);
 
+    List<AdvisorTitleQuotaDTO> saveAdvisorTitleQuotas(String semesterId, String majorId, List<AdvisorTitleQuotaDTO> quotas);
+
     /**
      * Cập nhật hạn mức số sinh viên hướng dẫn tối đa cho một giảng viên cụ thể trong học kỳ.
      *
@@ -75,4 +82,10 @@ public interface AdvisorService {
      * @return Thông tin phân công sau khi cập nhật (SemesterAdvisorResponse)
      */
     SemesterAdvisorResponse updateAdvisorQuota(String semesterId, String teacherOrAdvisorId, Integer maxStudents);
+
+    List<SemesterAdvisor> getActiveSemesterAdvisors(Long semesterId);
+
+    Optional<SemesterAdvisor> findSemesterAdvisorByTeacherPublicId(Long semesterId, UUID teacherPublicId);
+
+    SemesterAdvisor ensureSemesterAdvisor(Long semesterId, UUID teacherPublicId);
 }

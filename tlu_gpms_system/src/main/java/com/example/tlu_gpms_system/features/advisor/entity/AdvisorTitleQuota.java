@@ -1,6 +1,7 @@
 package com.example.tlu_gpms_system.features.advisor.entity;
 
 import com.example.tlu_gpms_system.features.account.entity.AcademicTitle;
+import com.example.tlu_gpms_system.features.faculty.entity.Major;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import jakarta.persistence.*;
 import lombok.*;
@@ -49,4 +50,9 @@ public class AdvisorTitleQuota {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "semester_id")
     Semester semester;
+
+    // Cấu hình theo ngành (null nếu là cấu hình chung)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "major_id")
+    Major major;
 }

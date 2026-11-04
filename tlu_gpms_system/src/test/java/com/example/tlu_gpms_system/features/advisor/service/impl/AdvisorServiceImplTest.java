@@ -24,7 +24,10 @@ import com.example.tlu_gpms_system.features.advisor.entity.AdvisorTitleQuota;
 import com.example.tlu_gpms_system.features.advisor.dto.request.AdvisorTitleQuotaDTO;
 import com.example.tlu_gpms_system.features.advisor.repository.AdvisorTitleQuotaRepository;
 import com.example.tlu_gpms_system.features.advisor.repository.SemesterAdvisorRepository;
+import com.example.tlu_gpms_system.features.faculty.entity.Major;
 import com.example.tlu_gpms_system.features.faculty.repository.MajorRepository;
+import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScope;
+import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.repository.SemesterRepository;
@@ -88,6 +91,9 @@ class AdvisorServiceImplTest {
     @Mock
     private MajorRepository majorRepository;
 
+    @Mock
+    private MajorScopeResolver majorScopeResolver;
+
     @Spy
     private AdvisorMapping advisorMapping = Mappers.getMapper(AdvisorMapping.class);
 
@@ -126,6 +132,7 @@ class AdvisorServiceImplTest {
                 .build();
 
         lenient().when(authenticationService.getAccountInfo()).thenReturn(currentAccount);
+        lenient().when(majorScopeResolver.current()).thenReturn(MajorScope.allMajors());
         lenient().when(roleRepository.findById("SUPERVISOR")).thenReturn(Optional.of(supervisorRole));
         lenient().when(teacherRepository.findByEmail("admin@tlu.edu.vn")).thenReturn(Optional.empty());
     }
@@ -738,5 +745,107 @@ class AdvisorServiceImplTest {
         assertThat(result.getMaxStudents()).isEqualTo(12);
         assertThat(sa.getMaxStudents()).isEqualTo(12);
         verify(semesterAdvisorRepository).save(sa);
+    }
+
+    // =========================================================================
+    // 20. saveAdvisorTitleQuotas_hodScope_syncsOnlyAdvisorsOfThatMajor
+    // =========================================================================
+
+    @Test
+    @UnitTestCase(id = "UTC020", method = "saveAdvisorTitleQuotas", type = Type.NORMAL,
+            precondition = "TBM nganh 1 luu han muc chuc danh, trong ky co GV nganh 1 va GV nganh 2",
+            input = "TBM scope nganh 1, quotas = [TS. internal=10]",
+            returns = "Chi dong bo han muc cho GV thuoc nganh 1, GV nganh 2 khong doi")
+    void saveAdvisorTitleQuotas_hodScope_syncsOnlyAdvisorsOfThatMajor() {
+        Major major1 = Major.builder().id(1L).code("KTPM").name("Kỹ thuật phần mềm").build();
+        Major major2 = Major.builder().id(2L).code("HTTT").name("Hệ thống thông tin").build();
+
+        AcademicTitle tsTitle = AcademicTitle.builder().id(2L).code("DOCTOR").name("Tiến sĩ").abbreviation("TS.").build();
+
+        Teacher teacher1 = createTeacher(21L, "gv1@tlu.edu.vn", "GV21", true);
+        teacher1.setMajor(major1);
+        teacher1.setAcademicTitle(tsTitle);
+
+        Teacher teacher2 = createTeacher(22L, "gv2@tlu.edu.vn", "GV22", true);
+        teacher2.setMajor(major2);
+        teacher2.setAcademicTitle(tsTitle);
+
+        SemesterAdvisor sa1 = SemesterAdvisor.builder()
+                .id(101L)
+                .semester(ongoingSemester)
+                .teacher(teacher1)
+                .maxStudents(5)
+                .build();
+
+        SemesterAdvisor sa2 = SemesterAdvisor.builder()
+                .id(102L)
+                .semester(ongoingSemester)
+                .teacher(teacher2)
+                .maxStudents(5)
+                .build();
+
+        when(majorScopeResolver.current()).thenReturn(MajorScope.of(Set.of(1L)));
+        when(majorRepository.findById(1L)).thenReturn(Optional.of(major1));
+        when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
+        when(semesterAdvisorRepository.findAllBySemesterId(1L)).thenReturn(List.of(sa1, sa2));
+        when(academicTitleRepository.findAll()).thenReturn(List.of(tsTitle));
+        when(advisorTitleQuotaRepository.findBySemesterIdAndMajorId(1L, 1L)).thenReturn(Collections.emptyList());
+
+        List<AdvisorTitleQuotaDTO> input = List.of(
+                AdvisorTitleQuotaDTO.builder()
+                        .academicTitleId(2L)
+                        .titleCode("DOCTOR")
+                        .titleName("Tiến sĩ")
+                        .academicTitle("TS.")
+                        .internalQuota(10)
+                        .externalQuota(5)
+                        .build()
+        );
+
+        List<AdvisorTitleQuotaDTO> result = advisorService.saveAdvisorTitleQuotas("1", input);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getInternalQuota()).isEqualTo(10);
+
+        ArgumentCaptor<List<SemesterAdvisor>> captor = ArgumentCaptor.forClass(List.class);
+        verify(semesterAdvisorRepository).saveAll(captor.capture());
+        List<SemesterAdvisor> synced = captor.getValue();
+        // Chỉ đồng bộ cho giáo viên thuộc ngành 1 (sa1)
+        assertThat(synced).hasSize(1);
+        assertThat(synced.get(0).getId()).isEqualTo(101L);
+        assertThat(synced.get(0).getMaxStudents()).isEqualTo(10);
+        // Giáo viên ngành 2 (sa2) giữ nguyên
+        assertThat(sa2.getMaxStudents()).isEqualTo(5);
+    }
+
+    // =========================================================================
+    // 21. updateAdvisorQuota_otherMajorTeacher_throwsMajorNotInScope
+    // =========================================================================
+
+    @Test
+    @UnitTestCase(id = "UTC021", method = "updateAdvisorQuota", type = Type.ABNORMAL,
+            precondition = "TBM nganh 1 sua han muc cho GV thuoc nganh 2",
+            input = "TBM scope nganh 1, teacher thuoc nganh 2",
+            returns = "Nem loi TEACHER_MANAGED_BY_OTHER_MAJOR")
+    void updateAdvisorQuota_otherMajorTeacher_throwsMajorNotInScope() {
+        Major major2 = Major.builder().id(2L).code("HTTT").name("Hệ thống thông tin").build();
+        Teacher teacher2 = createTeacher(30L, "other@tlu.edu.vn", "GV30", true);
+        teacher2.setMajor(major2);
+
+        SemesterAdvisor sa2 = SemesterAdvisor.builder()
+                .id(200L)
+                .semester(ongoingSemester)
+                .teacher(teacher2)
+                .maxStudents(5)
+                .build();
+
+        when(majorScopeResolver.current()).thenReturn(MajorScope.of(Set.of(1L)));
+        when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
+        when(semesterAdvisorRepository.findById(30L)).thenReturn(Optional.empty());
+        when(semesterAdvisorRepository.findBySemesterIdAndTeacherId(1L, 30L)).thenReturn(Optional.of(sa2));
+
+        assertThatThrownBy(() -> advisorService.updateAdvisorQuota("1", "30", 15))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.TEACHER_MANAGED_BY_OTHER_MAJOR);
     }
 }

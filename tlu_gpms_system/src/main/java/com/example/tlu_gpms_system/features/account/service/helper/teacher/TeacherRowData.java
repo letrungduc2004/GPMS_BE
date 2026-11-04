@@ -12,8 +12,7 @@ public class TeacherRowData {
             "PGS.TS.", "PGS.TS", "GS.TS.", "GS.TS",
             "PGS.", "PGS", "GS.", "GS",
             "TS.", "TS", "ThS.", "ThS", "Ths.", "Ths",
-            "CN.", "CN", "KS.", "KS"
-    );
+            "CN.", "CN", "KS.", "KS");
 
     private final int rowNumber;
     private final String firstName;
@@ -26,17 +25,17 @@ public class TeacherRowData {
     private final Long academicTitleId;
 
     public TeacherRowData(int rowNumber, String firstName, String lastName, String email,
-                          String phone, String organization, String major) {
+            String phone, String organization, String major) {
         this(rowNumber, firstName, lastName, email, phone, organization, major, null, null);
     }
 
     public TeacherRowData(int rowNumber, String firstName, String lastName, String email,
-                          String phone, String organization, String major, String academicTitle) {
+            String phone, String organization, String major, String academicTitle) {
         this(rowNumber, firstName, lastName, email, phone, organization, major, academicTitle, null);
     }
 
     public TeacherRowData(int rowNumber, String firstName, String lastName, String email,
-                          String phone, String organization, String major, String academicTitle, Long academicTitleId) {
+            String phone, String organization, String major, String academicTitle, Long academicTitleId) {
         this.rowNumber = rowNumber;
         String normalizedFirstName = TextNormalizer.normalize(firstName);
         String resolvedTitle = academicTitle != null && !academicTitle.isBlank()
@@ -68,8 +67,7 @@ public class TeacherRowData {
                 cells.get(TeacherColumn.EMAIL.ordinal()),
                 cells.get(TeacherColumn.PHONE.ordinal()),
                 cells.get(TeacherColumn.ORGANIZATION.ordinal()),
-                cells.get(TeacherColumn.MAJOR.ordinal())
-        );
+                cells.get(TeacherColumn.MAJOR.ordinal()));
     }
 
     // Dùng chung pipeline cho thêm thủ công (coi như dòng số 1)
@@ -83,16 +81,17 @@ public class TeacherRowData {
                 nullToEmpty(request.getOrganization()),
                 nullToEmpty(request.getMajor()),
                 request.getAcademicTitle(),
-                request.getAcademicTitleId()
-        );
+                request.getAcademicTitleId());
     }
 
     public TeacherRowData withMajor(String newMajor) {
-        return new TeacherRowData(rowNumber, firstName, lastName, email, phone, organization, newMajor, academicTitle, academicTitleId);
+        return new TeacherRowData(rowNumber, firstName, lastName, email, phone, organization, newMajor, academicTitle,
+                academicTitleId);
     }
 
     public TeacherRowData withOrganization(String newOrg) {
-        return new TeacherRowData(rowNumber, firstName, lastName, email, phone, newOrg, major, academicTitle, academicTitleId);
+        return new TeacherRowData(rowNumber, firstName, lastName, email, phone, newOrg, major, academicTitle,
+                academicTitleId);
     }
 
     private static String nullToEmpty(String s) {
@@ -104,16 +103,20 @@ public class TeacherRowData {
             return null;
         }
         String t = rawTitle.trim();
-        if (t.equalsIgnoreCase("ThS") || t.equalsIgnoreCase("ThS.") || t.equalsIgnoreCase("Thạc sĩ") || t.equalsIgnoreCase("Thạc sỹ")) {
+        if (t.equalsIgnoreCase("ThS") || t.equalsIgnoreCase("ThS.") || t.equalsIgnoreCase("Thạc sĩ")
+                || t.equalsIgnoreCase("Thạc sỹ")) {
             return "ThS.";
         }
-        if (t.equalsIgnoreCase("TS") || t.equalsIgnoreCase("TS.") || t.equalsIgnoreCase("Tiến sĩ") || t.equalsIgnoreCase("Tiến sỹ")) {
+        if (t.equalsIgnoreCase("TS") || t.equalsIgnoreCase("TS.") || t.equalsIgnoreCase("Tiến sĩ")
+                || t.equalsIgnoreCase("Tiến sỹ")) {
             return "TS.";
         }
-        if (t.equalsIgnoreCase("PGS.TS") || t.equalsIgnoreCase("PGS.TS.") || t.equalsIgnoreCase("PGS") || t.equalsIgnoreCase("Phó Giáo sư")) {
+        if (t.equalsIgnoreCase("PGS.TS") || t.equalsIgnoreCase("PGS.TS.") || t.equalsIgnoreCase("PGS")
+                || t.equalsIgnoreCase("Phó Giáo sư")) {
             return "PGS.TS.";
         }
-        if (t.equalsIgnoreCase("GS.TS") || t.equalsIgnoreCase("GS.TS.") || t.equalsIgnoreCase("GS") || t.equalsIgnoreCase("Giáo sư")) {
+        if (t.equalsIgnoreCase("GS.TS") || t.equalsIgnoreCase("GS.TS.") || t.equalsIgnoreCase("GS")
+                || t.equalsIgnoreCase("Giáo sư")) {
             return "GS.TS.";
         }
         return t;
@@ -133,7 +136,8 @@ public class TeacherRowData {
     }
 
     private static String removeAcademicTitlePrefix(String text, String title) {
-        if (text == null) return "";
+        if (text == null)
+            return "";
         String trimmed = text.trim();
         for (String t : ACADEMIC_TITLES) {
             if (trimmed.regionMatches(true, 0, t, 0, t.length())) {
@@ -145,7 +149,7 @@ public class TeacherRowData {
 
     public static String[] splitName(String name) {
         if (name == null || name.isBlank()) {
-            return new String[]{"", "", ""};
+            return new String[] { "", "", "" };
         }
         String trimmed = name.trim();
         String title = extractAcademicTitle(trimmed);
@@ -154,11 +158,11 @@ public class TeacherRowData {
         }
         String[] parts = trimmed.trim().split("\\s+");
         if (parts.length == 1) {
-            return new String[]{"", parts[0], title != null ? title : ""};
+            return new String[] { "", parts[0], title != null ? title : "" };
         }
         String lastName = parts[parts.length - 1];
         String firstName = String.join(" ", java.util.Arrays.copyOfRange(parts, 0, parts.length - 1));
-        return new String[]{firstName, lastName, title != null ? title : ""};
+        return new String[] { firstName, lastName, title != null ? title : "" };
     }
 
     public int getRowNumber() {

@@ -12,4 +12,12 @@ public interface AdvisorTitleQuotaRepository extends JpaRepository<AdvisorTitleQ
     List<AdvisorTitleQuota> findBySemesterId(Long semesterId);
 
     List<AdvisorTitleQuota> findBySemesterIsNull();
+
+    List<AdvisorTitleQuota> findBySemesterIdAndMajorId(Long semesterId, Long majorId);
+
+    List<AdvisorTitleQuota> findBySemesterIsNullAndMajorId(Long majorId);
+
+    List<AdvisorTitleQuota> findBySemesterIdAndMajorIsNull(Long semesterId);
+
+    List<AdvisorTitleQuota> findBySemesterIsNullAndMajorIsNull();
 }

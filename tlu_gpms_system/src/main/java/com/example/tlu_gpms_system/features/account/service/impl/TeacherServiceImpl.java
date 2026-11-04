@@ -80,6 +80,22 @@ public class TeacherServiceImpl implements TeacherService {
 
     @Override
     @Transactional(readOnly = true)
+    public Teacher getTeacherEntity(UUID publicId) {
+        if (publicId == null) {
+            throw new AppException(ErrorCode.TEACHER_NOT_FOUND);
+        }
+        return teacherRepository.findByPublicId(publicId)
+                .orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Teacher> getAllActiveTeacherEntities() {
+        return teacherRepository.findAllActiveTeachers();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     @PreAuthorize("hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
     public MajorResponse getManagedMajor() {
         MajorScope scope = currentWriteScope();
@@ -151,6 +167,102 @@ public class TeacherServiceImpl implements TeacherService {
         }
 
         return page.map(t -> TeacherResponse.fromEntity(t, assignedTeacherIds.contains(t.getId())));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('VIEW_TEACHER') or hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
+    public List<TeacherResponse> getAllTeachersList(
+            UUID semesterId,
+            String keyword,
+            UUID majorId,
+            String unitType,
+            Boolean isAssigned
+    ) {
+        Long targetSemesterId = null;
+        if (semesterId != null) {
+            targetSemesterId = semesterService.getSemesterEntity(semesterId).getId();
+        } else {
+            Optional<Semester> currentOpt = semesterService.findCurrentSemesterEntity();
+            if (currentOpt.isPresent()) {
+                targetSemesterId = currentOpt.get().getId();
+            }
+        }
+
+        String normalizedUnitType = null;
+        if (unitType != null && !unitType.isBlank()) {
+            String u = unitType.trim();
+            if ("INTERNAL".equalsIgnoreCase(u) || "Trong trường".equalsIgnoreCase(u) || "TRONG_TRUONG".equalsIgnoreCase(u)) {
+                normalizedUnitType = "INTERNAL";
+            } else if ("EXTERNAL".equalsIgnoreCase(u) || "Ngoài trường".equalsIgnoreCase(u) || "NGOAI_TRUONG".equalsIgnoreCase(u)) {
+                normalizedUnitType = "EXTERNAL";
+            }
+        }
+
+        final Set<Long> assignedTeacherIds;
+        if (targetSemesterId != null) {
+            assignedTeacherIds = semesterAdvisorRepository.findAllBySemesterId(targetSemesterId).stream()
+                    .filter(sa -> sa.getStatus() == null || sa.getStatus() == ActiveStatus.ACTIVE)
+                    .map(sa -> sa.getTeacher().getId())
+                    .collect(Collectors.toSet());
+        } else {
+            assignedTeacherIds = Collections.emptySet();
+        }
+
+        List<Teacher> allTeachers = teacherRepository.findAllActiveTeachers();
+        String kw = (keyword != null && !keyword.isBlank()) ? keyword.trim().toLowerCase() : null;
+        final String finalNormalizedUnitType = normalizedUnitType;
+
+        return allTeachers.stream()
+                .filter(t -> {
+                    // Lọc theo keyword
+                    if (kw != null) {
+                        String tc = t.getTeacherCode() != null ? t.getTeacherCode().toLowerCase() : "";
+                        String name = "";
+                        if (t.getAccount() != null) {
+                            String fn = t.getAccount().getFirstName() != null ? t.getAccount().getFirstName() : "";
+                            String ln = t.getAccount().getLastName() != null ? t.getAccount().getLastName() : "";
+                            name = (fn + " " + ln).trim().toLowerCase();
+                        }
+                        String email = t.getAccount() != null && t.getAccount().getEmail() != null ? t.getAccount().getEmail().toLowerCase() : "";
+                        String phone = t.getAccount() != null && t.getAccount().getPhone() != null ? t.getAccount().getPhone().toLowerCase() : "";
+                        String org = t.getOrganization() != null ? t.getOrganization().toLowerCase() : "";
+                        String major = t.getMajor() != null && t.getMajor().getName() != null ? t.getMajor().getName().toLowerCase() : "";
+                        if (!tc.contains(kw) && !name.contains(kw) && !email.contains(kw) && !phone.contains(kw) && !org.contains(kw) && !major.contains(kw)) {
+                            return false;
+                        }
+                    }
+
+                    // Lọc theo ngành (majorId)
+                    if (majorId != null) {
+                        if (t.getMajor() == null || !majorId.equals(t.getMajor().getPublicId())) {
+                            return false;
+                        }
+                    }
+
+                    // Lọc theo đơn vị trong trường / ngoài trường
+                    if (finalNormalizedUnitType != null) {
+                        boolean isInternal = "Trường Đại học Thủy lợi".equalsIgnoreCase(t.getOrganization())
+                                || (t.getAccount() != null && t.getAccount().getEmail() != null && t.getAccount().getEmail().toLowerCase().endsWith("@tlu.edu.vn"));
+                        if ("INTERNAL".equalsIgnoreCase(finalNormalizedUnitType) && !isInternal) {
+                            return false;
+                        }
+                        if ("EXTERNAL".equalsIgnoreCase(finalNormalizedUnitType) && isInternal) {
+                            return false;
+                        }
+                    }
+
+                    // Lọc theo trạng thái phân công
+                    if (isAssigned != null) {
+                        boolean assigned = assignedTeacherIds.contains(t.getId());
+                        if (isAssigned && !assigned) return false;
+                        if (!isAssigned && assigned) return false;
+                    }
+
+                    return true;
+                })
+                .map(t -> TeacherResponse.fromEntity(t, assignedTeacherIds.contains(t.getId())))
+                .toList();
     }
 
     // ================================= IMPORT EXCEL =================================

@@ -17,4 +17,6 @@ public class AdvisorTitleQuotaDTO {
     String academicTitle;  // "ThS.", "TS.", "PGS.TS.", "GS.TS."
     Integer internalQuota; // Trong trường (SV)
     Integer externalQuota; // Ngoài trường (SV)
+    Long majorId;
+    String majorName;
 }

@@ -183,6 +183,16 @@ public enum ErrorCode {
     TEACHER_MANAGED_BY_OTHER_MAJOR(3019, "Giáo viên thuộc ngành khác, bạn không có quyền cập nhật", HttpStatus.FORBIDDEN),
     MAJOR_CODE_EXIST(3021, "Mã ngành đã tồn tại trong hệ thống", HttpStatus.CONFLICT),
 
+    // ADVISOR ASSIGNMENT
+    REGISTRATION_NOT_FOUND(3022, "Không tìm thấy đơn đăng ký giáo viên hướng dẫn", HttpStatus.NOT_FOUND),
+    REGISTRATION_STATUS_INVALID(4000, "Trạng thái đơn đăng ký không hợp lệ để thực hiện thao tác này", HttpStatus.BAD_REQUEST),
+    ASSIGNMENT_ALREADY_LOCKED(4000, "Danh sách phân công GVHD đã bị khóa, không thể chỉnh sửa", HttpStatus.BAD_REQUEST),
+    ADVISOR_QUOTA_EXCEEDED(4000, "Vượt quá chỉ tiêu hướng dẫn tối đa của giảng viên trong học kỳ", HttpStatus.BAD_REQUEST),
+    CO_SUPERVISOR_SAME_AS_MAIN(4000, "Giảng viên hướng dẫn 2 không được trùng với giảng viên hướng dẫn chính", HttpStatus.BAD_REQUEST),
+    REGISTRATION_LIST_EMPTY(4000, "Danh sách đơn đăng ký không được để trống", HttpStatus.BAD_REQUEST),
+    STUDENT_LIST_EMPTY(4000, "Danh sách sinh viên không được để trống", HttpStatus.BAD_REQUEST),
+    TEACHER_NOT_ASSIGNED_IN_SEMESTER(4000, "Giảng viên chưa được phân công làm GVHD trong học kỳ này", HttpStatus.BAD_REQUEST),
+
     ;
     private int code;
     private String message;

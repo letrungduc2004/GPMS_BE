@@ -36,7 +36,7 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
               AND (:unitType IS NULL
                    OR (:unitType = 'INTERNAL' AND (t.organization = 'Trường Đại học Thủy lợi' OR a.email LIKE '%@tlu.edu.vn'))
                    OR (:unitType = 'EXTERNAL' AND (t.organization <> 'Trường Đại học Thủy lợi' AND a.email NOT LIKE '%@tlu.edu.vn')))
-              AND (:allMajors = true OR (m.id IS NOT NULL AND m.id IN :majorIds))
+              AND (:allMajors = true OR (m.id IS NOT NULL AND m.id IN :majorIds) OR (t.organization <> 'Trường Đại học Thủy lợi' AND a.email NOT LIKE '%@tlu.edu.vn'))
               AND (:targetSemesterId IS NULL OR :isAssigned IS NULL
                    OR (:isAssigned = true AND EXISTS (
                        SELECT 1 FROM SemesterAdvisor sa
@@ -101,6 +101,7 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
         SELECT t FROM Teacher t
         JOIN FETCH t.account a
         LEFT JOIN FETCH t.major m
+        LEFT JOIN FETCH t.academicTitle
         WHERE a.status = true
         ORDER BY a.firstName ASC, a.lastName ASC
     """)
@@ -110,6 +111,7 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
         SELECT t FROM Teacher t
         JOIN FETCH t.account a
         LEFT JOIN FETCH t.major m
+        LEFT JOIN FETCH t.academicTitle
         WHERE a.status = true
           AND NOT EXISTS (
               SELECT 1 FROM SemesterAdvisor sa

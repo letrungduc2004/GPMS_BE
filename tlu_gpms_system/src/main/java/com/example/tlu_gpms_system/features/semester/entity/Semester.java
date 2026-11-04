@@ -1,6 +1,7 @@
 package com.example.tlu_gpms_system.features.semester.entity;
 
 import com.example.tlu_gpms_system.common.enums.SemesterStatus;
+import com.example.tlu_gpms_system.features.account.entity.Account;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
 import lombok.*;
@@ -50,6 +51,17 @@ public class Semester {
     @Column(name = "status")
     SemesterStatus status;
 
+    @Builder.Default
+    @Column(name = "is_advisor_assignment_locked", nullable = false)
+    Boolean isAdvisorAssignmentLocked = false;
+
+    @Column(name = "advisor_assignment_locked_at")
+    LocalDateTime advisorAssignmentLockedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "advisor_assignment_locked_by")
+    Account advisorAssignmentLockedBy;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     LocalDateTime createdAt;
 
@@ -67,6 +79,9 @@ public class Semester {
         }
         if (this.status == null) {
             this.status = calculateStatus();
+        }
+        if (this.isAdvisorAssignmentLocked == null) {
+            this.isAdvisorAssignmentLocked = false;
         }
     }
 

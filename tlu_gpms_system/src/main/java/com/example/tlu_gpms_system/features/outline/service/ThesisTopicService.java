@@ -5,6 +5,7 @@ import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 // Feature khác (account) truy cập thesis_topic qua service này, không inject ThesisTopicRepository.
 // Không gắn quyền: method gọi tới đã kiểm tra quyền
@@ -21,4 +22,12 @@ public interface ThesisTopicService {
 
     // Xóa đề tài của sinh viên trong 1 học kỳ (TBM xóa sinh viên thêm nhầm)
     void delete(ThesisTopic topic);
+
+    List<ThesisTopic> getTopicsInSemesterWithDetails(Long semesterId);
+
+    Optional<ThesisTopic> getTopicBySemesterAndStudent(Long semesterId, Long studentId);
+
+    List<ThesisTopic> getTopicsBySemesterAndStudentIds(Long semesterId, Collection<Long> studentIds);
+
+    void save(ThesisTopic topic);
 }

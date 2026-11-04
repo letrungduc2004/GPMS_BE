@@ -72,6 +72,33 @@ public class SemesterServiceImpl implements SemesterService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Semester resolveSemesterEntity(String semesterIdStr) {
+        if (semesterIdStr == null || semesterIdStr.isBlank() || "current".equalsIgnoreCase(semesterIdStr)) {
+            return findCurrentSemesterEntity()
+                    .orElseThrow(() -> new AppException(ErrorCode.CURRENT_SEMESTER_NOT_FOUND));
+        }
+        try {
+            Long id = Long.parseLong(semesterIdStr);
+            return semesterRepository.findById(id)
+                    .orElseThrow(() -> new AppException(ErrorCode.SEMESTER_NOT_FOUND));
+        } catch (NumberFormatException ignored) {
+        }
+        try {
+            UUID publicId = UUID.fromString(semesterIdStr);
+            return getSemesterEntity(publicId);
+        } catch (IllegalArgumentException ignored) {
+        }
+        throw new AppException(ErrorCode.SEMESTER_NOT_FOUND);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Semester saveSemesterEntity(Semester semester) {
+        return semesterRepository.save(semester);
+    }
+
+    @Override
     @Transactional
     public SemesterResponse getCurrentSemester() {
         LocalDate today = LocalDate.now();
