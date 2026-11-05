@@ -17,6 +17,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -46,6 +47,24 @@ public class GlobalException {
                 .build();
         return ResponseEntity
                 .status(errorCode.getHttpStatus())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(response);
+    }
+
+    // Bắt các lỗi có HTTP status được chỉ định bằng ResponseStatusException
+    @ExceptionHandler(value = ResponseStatusException.class)
+    public ResponseEntity<APIResponse> responseStatusException(
+            ResponseStatusException exception
+    ) {
+        int statusCode = exception.getStatusCode().value();
+
+        APIResponse response = APIResponse.builder()
+                .code(statusCode)
+                .message(exception.getReason())
+                .build();
+
+        return ResponseEntity
+                .status(exception.getStatusCode())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(response);
     }

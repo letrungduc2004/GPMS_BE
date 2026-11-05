@@ -70,10 +70,6 @@ public class AdvisorRegistration {
     @Column(name = "topic_name", length = 500)
     String topicName;
 
-    // Mô tả sơ lược ý tưởng đề tài / mục tiêu dự kiến
-    @Column(name = "description", columnDefinition = "TEXT")
-    String description;
-
     // Thời gian sinh viên nộp đơn đăng ký
     @Column(name = "submitted_at")
     LocalDateTime submittedAt;

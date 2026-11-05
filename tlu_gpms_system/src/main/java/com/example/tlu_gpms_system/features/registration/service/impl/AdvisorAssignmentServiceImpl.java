@@ -382,9 +382,9 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
             if (topic.getName() == null || topic.getName().isBlank()) {
                 topic.setName(reg.getTopicName());
             }
-            if (topic.getDescription() == null || topic.getDescription().isBlank()) {
-                topic.setDescription(reg.getDescription());
-            }
+//            if (topic.getDescription() == null || topic.getDescription().isBlank()) {
+//                topic.setDescription(reg.getDescription());
+//            }
             thesisTopicService.save(topic);
         }
 
@@ -480,7 +480,7 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
                     .lecturer(teacher)
                     .semester(semester)
                     .topicName(topic.getName())
-                    .description(topic.getDescription())
+                    //.description(topic.getDescription())
                     .status(RegistrationStatus.ASSIGNED_BY_HOD)
                     .submittedAt(LocalDateTime.now())
                     .processedAt(LocalDateTime.now())
@@ -558,7 +558,7 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
                 .lecturer(newTeacher)
                 .semester(semester)
                 .topicName(topic.getName())
-                .description(topic.getDescription())
+                //.description(topic.getDescription())
                 .status(RegistrationStatus.ASSIGNED_BY_HOD)
                 .submittedAt(LocalDateTime.now())
                 .processedAt(LocalDateTime.now())

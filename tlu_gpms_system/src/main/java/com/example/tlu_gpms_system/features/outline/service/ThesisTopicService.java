@@ -1,3 +1,4 @@
+
 package com.example.tlu_gpms_system.features.outline.service;
 
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
@@ -11,7 +12,8 @@ import java.util.Optional;
 // Không gắn quyền: method gọi tới đã kiểm tra quyền
 public interface ThesisTopicService {
 
-    // Toàn bộ đề tài (mọi học kỳ) của các sinh viên, key là id sinh viên. Sinh viên chưa có đề tài thì không có key
+    // Toàn bộ đề tài (mọi học kỳ) của các sinh viên,
+    // key là id sinh viên. Sinh viên chưa có đề tài thì không có key
     Map<Long, List<ThesisTopic>> getTopicsByStudentIds(Collection<Long> studentIds);
 
     // Lưu đề tài mới (sinh viên được thêm vào học kỳ) và đề tài được khôi phục
@@ -23,11 +25,18 @@ public interface ThesisTopicService {
     // Xóa đề tài của sinh viên trong 1 học kỳ (TBM xóa sinh viên thêm nhầm)
     void delete(ThesisTopic topic);
 
+    // Lấy danh sách đề tài trong học kỳ kèm thông tin chi tiết
     List<ThesisTopic> getTopicsInSemesterWithDetails(Long semesterId);
 
+    // Tìm đề tài theo học kỳ và sinh viên (phiên bản GitHub)
     Optional<ThesisTopic> getTopicBySemesterAndStudent(Long semesterId, Long studentId);
 
+    // Lấy danh sách đề tài theo học kỳ và danh sách sinh viên
     List<ThesisTopic> getTopicsBySemesterAndStudentIds(Long semesterId, Collection<Long> studentIds);
 
+    // Lưu một đề tài
     void save(ThesisTopic topic);
+
+    // Tìm đề tài theo sinh viên và học kỳ (phiên bản local)
+    Optional<ThesisTopic> getTopicByStudentIdAndSemesterId(Long studentId, Long semesterId);
 }

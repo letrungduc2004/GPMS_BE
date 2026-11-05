@@ -1,3 +1,4 @@
+
 package com.example.tlu_gpms_system.features.registration.repository;
 
 import com.example.tlu_gpms_system.features.registration.entity.AdvisorRegistration;
@@ -19,6 +20,7 @@ public interface AdvisorRegistrationRepository extends JpaRepository<AdvisorRegi
 
     List<AdvisorRegistration> findAllByPublicIdIn(Collection<UUID> publicIds);
 
+    // Lấy tất cả đơn đăng ký trong học kỳ kèm thông tin chi tiết
     @Query("""
             SELECT ar FROM AdvisorRegistration ar
             JOIN FETCH ar.student s
@@ -28,8 +30,11 @@ public interface AdvisorRegistrationRepository extends JpaRepository<AdvisorRegi
             LEFT JOIN FETCH l.academicTitle
             WHERE ar.semester.id = :semesterId
             """)
-    List<AdvisorRegistration> findAllWithDetailsBySemesterId(@Param("semesterId") Long semesterId);
+    List<AdvisorRegistration> findAllWithDetailsBySemesterId(
+            @Param("semesterId") Long semesterId
+    );
 
+    // Lấy đơn đăng ký trong học kỳ theo trạng thái
     @Query("""
             SELECT ar FROM AdvisorRegistration ar
             JOIN FETCH ar.student s
@@ -44,6 +49,7 @@ public interface AdvisorRegistrationRepository extends JpaRepository<AdvisorRegi
             @Param("status") RegistrationStatus status
     );
 
+    // Lấy danh sách đơn theo publicId kèm thông tin chi tiết
     @Query("""
             SELECT ar FROM AdvisorRegistration ar
             JOIN FETCH ar.student s
@@ -53,8 +59,11 @@ public interface AdvisorRegistrationRepository extends JpaRepository<AdvisorRegi
             LEFT JOIN FETCH l.academicTitle
             WHERE ar.publicId IN :publicIds
             """)
-    List<AdvisorRegistration> findAllWithDetailsByPublicIdIn(@Param("publicIds") Collection<UUID> publicIds);
+    List<AdvisorRegistration> findAllWithDetailsByPublicIdIn(
+            @Param("publicIds") Collection<UUID> publicIds
+    );
 
+    // Lấy danh sách đơn theo học kỳ và sinh viên
     @Query("""
             SELECT ar FROM AdvisorRegistration ar
             WHERE ar.semester.id = :semesterId AND ar.student.id = :studentId
@@ -64,6 +73,7 @@ public interface AdvisorRegistrationRepository extends JpaRepository<AdvisorRegi
             @Param("studentId") Long studentId
     );
 
+    // Thống kê số đơn theo từng giảng viên
     @Query("""
             SELECT ar.lecturer.id, COUNT(ar)
             FROM AdvisorRegistration ar
@@ -77,6 +87,7 @@ public interface AdvisorRegistrationRepository extends JpaRepository<AdvisorRegi
             @Param("statuses") Collection<RegistrationStatus> statuses
     );
 
+    // Đếm số đơn đang chiếm chỉ tiêu của một giảng viên
     @Query("""
             SELECT COUNT(ar)
             FROM AdvisorRegistration ar
@@ -88,5 +99,126 @@ public interface AdvisorRegistrationRepository extends JpaRepository<AdvisorRegi
             @Param("semesterId") Long semesterId,
             @Param("lecturerId") Long lecturerId,
             @Param("statuses") Collection<RegistrationStatus> statuses
+    );
+
+    // Lấy lịch sử đăng ký của sinh viên trong một học kỳ.
+    // Đơn mới nhất nằm ở vị trí đầu tiên.
+    @Query("""
+            SELECT ar FROM AdvisorRegistration ar
+            JOIN FETCH ar.student s
+            JOIN FETCH s.account
+            LEFT JOIN FETCH ar.lecturer t
+            LEFT JOIN FETCH t.account
+            JOIN FETCH ar.semester sem
+            LEFT JOIN FETCH ar.deadline
+            WHERE s.id = :studentId
+            AND sem.id = :semesterId
+            ORDER BY ar.createdAt DESC, ar.id DESC
+            """)
+    List<AdvisorRegistration> findHistoryForStudentAndSemester(
+            @Param("studentId") Long studentId,
+            @Param("semesterId") Long semesterId
+    );
+
+    // Đếm số đơn đang chiếm chỉ tiêu của giảng viên.
+    @Query("""
+            SELECT COUNT(ar) FROM AdvisorRegistration ar
+            WHERE ar.semester.id = :semesterId
+            AND ar.lecturer.id = :teacherId
+            AND ar.status IN :statuses
+            """)
+    long countOccupiedSlots(
+            @Param("semesterId") Long semesterId,
+            @Param("teacherId") Long teacherId,
+            @Param("statuses") Collection<RegistrationStatus> statuses
+    );
+
+    // Đếm số đơn đang chiếm chỉ tiêu, loại trừ đơn đang cập nhật.
+    @Query("""
+            SELECT COUNT(ar) FROM AdvisorRegistration ar
+            WHERE ar.semester.id = :semesterId
+            AND ar.lecturer.id = :teacherId
+            AND ar.status IN :statuses
+            AND ar.id <> :excludedId
+            """)
+    long countOccupiedSlotsExcludingRegistration(
+            @Param("semesterId") Long semesterId,
+            @Param("teacherId") Long teacherId,
+            @Param("statuses") Collection<RegistrationStatus> statuses,
+            @Param("excludedId") Long excludedId
+    );
+
+    // Lấy danh sách đơn đăng ký được gửi đến giảng viên.
+    // Sắp xếp đơn mới nhất lên đầu.
+    @Query("""
+            SELECT ar FROM AdvisorRegistration ar
+            JOIN FETCH ar.student s
+            JOIN FETCH s.account
+            LEFT JOIN FETCH s.major
+            JOIN FETCH ar.semester sem
+            WHERE ar.lecturer.id = :teacherId
+            ORDER BY ar.submittedAt DESC, ar.id DESC
+            """)
+    List<AdvisorRegistration> findAllByLecturerId(
+            @Param("teacherId") Long teacherId
+    );
+
+    // Lấy chi tiết đơn đăng ký theo publicId.
+    // Đồng thời kiểm tra đơn phải thuộc giảng viên đang đăng nhập.
+    @Query("""
+            SELECT ar FROM AdvisorRegistration ar
+            JOIN FETCH ar.student s
+            JOIN FETCH s.account
+            LEFT JOIN FETCH s.major
+            JOIN FETCH ar.semester sem
+            LEFT JOIN FETCH ar.deadline
+            WHERE ar.publicId = :publicId
+            AND ar.lecturer.id = :teacherId
+            """)
+    Optional<AdvisorRegistration> findByPublicIdAndLecturerId(
+            @Param("publicId") UUID publicId,
+            @Param("teacherId") Long teacherId
+    );
+
+    // Tìm kiếm và lọc đơn theo giảng viên, học kỳ, trạng thái và từ khóa.
+    @Query("""
+            SELECT ar FROM AdvisorRegistration ar
+            JOIN FETCH ar.student s
+            JOIN FETCH s.account a
+            LEFT JOIN FETCH s.major
+            LEFT JOIN FETCH ar.lecturer t
+            LEFT JOIN FETCH t.account
+            JOIN FETCH ar.semester sem
+            LEFT JOIN FETCH ar.deadline
+            WHERE ar.lecturer.id = :teacherId
+              AND sem.publicId = :semesterPublicId
+              AND (:status IS NULL OR ar.status = :status)
+              AND (
+                  :keyword IS NULL
+                  OR TRIM(:keyword) = ''
+                  OR LOWER(s.studentCode) LIKE LOWER(CONCAT('%', TRIM(:keyword), '%'))
+                  OR LOWER(CONCAT(a.firstName, ' ', a.lastName))
+                        LIKE LOWER(CONCAT('%', TRIM(:keyword), '%'))
+              )
+            ORDER BY ar.submittedAt DESC, ar.id DESC
+            """)
+    List<AdvisorRegistration> findByTeacherAndSemesterAndStatus(
+            @Param("teacherId") Long teacherId,
+            @Param("semesterPublicId") UUID semesterPublicId,
+            @Param("status") RegistrationStatus status,
+            @Param("keyword") String keyword
+    );
+
+    // Đếm tổng số đơn theo giảng viên và học kỳ.
+    long countByLecturer_IdAndSemester_PublicId(
+            Long teacherId,
+            UUID semesterPublicId
+    );
+
+    // Đếm số đơn theo trạng thái.
+    long countByLecturer_IdAndSemester_PublicIdAndStatus(
+            Long teacherId,
+            UUID semesterPublicId,
+            RegistrationStatus status
     );
 }

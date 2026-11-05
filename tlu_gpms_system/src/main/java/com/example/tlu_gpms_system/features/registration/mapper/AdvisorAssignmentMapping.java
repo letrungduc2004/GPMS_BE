@@ -88,10 +88,10 @@ public interface AdvisorAssignmentMapping {
             topicName = registration.getTopicName();
         }
 
-        String topicDesc = topic.getDescription();
-        if ((topicDesc == null || topicDesc.isBlank()) && registration != null) {
-            topicDesc = registration.getDescription();
-        }
+//        String topicDesc = topic.getDescription();
+//        if ((topicDesc == null || topicDesc.isBlank()) && registration != null) {
+//            topicDesc = registration.getDescription();
+//        }
 
         return StudentAssignmentItemResponse.builder()
                 .studentPublicId(s.getPublicId())
@@ -103,7 +103,7 @@ public interface AdvisorAssignmentMapping {
                 .batch(s.getBatch())
                 .majorName(s.getMajor() != null ? s.getMajor().getName() : null)
                 .topicName(topicName)
-                .topicDescription(topicDesc)
+                //.topicDescription(topicDesc)
                 .status(displayStatus)
                 .supervisor(toAdvisorSimpleWithScope(sup, scope))
                 .coSupervisor(toAdvisorSimpleWithScope(coSup, scope))

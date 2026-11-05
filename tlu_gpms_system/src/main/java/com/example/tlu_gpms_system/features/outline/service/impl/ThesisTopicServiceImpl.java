@@ -1,3 +1,4 @@
+
 package com.example.tlu_gpms_system.features.outline.service.impl;
 
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
@@ -22,9 +23,10 @@ public class ThesisTopicServiceImpl implements ThesisTopicService {
     @Override
     @Transactional(readOnly = true)
     public Map<Long, List<ThesisTopic>> getTopicsByStudentIds(Collection<Long> studentIds) {
-        if (studentIds.isEmpty()) {
+        if (studentIds == null || studentIds.isEmpty()) {
             return Map.of();
         }
+
         return thesisTopicRepository.findAllByStudentIdIn(studentIds).stream()
                 .collect(Collectors.groupingBy(topic -> topic.getStudent().getId()));
     }
@@ -32,7 +34,7 @@ public class ThesisTopicServiceImpl implements ThesisTopicService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void saveAll(Collection<ThesisTopic> topics) {
-        if (!topics.isEmpty()) {
+        if (topics != null && !topics.isEmpty()) {
             thesisTopicRepository.saveAll(topics);
         }
     }
@@ -49,30 +51,42 @@ public class ThesisTopicServiceImpl implements ThesisTopicService {
         thesisTopicRepository.delete(topic);
     }
 
+    // Lấy danh sách đề tài trong học kỳ kèm thông tin chi tiết
     @Override
     @Transactional(readOnly = true)
     public List<ThesisTopic> getTopicsInSemesterWithDetails(Long semesterId) {
         return thesisTopicRepository.findAllWithDetailsBySemesterId(semesterId);
     }
 
+    // Tìm đề tài theo học kỳ và sinh viên (phiên bản GitHub)
     @Override
     @Transactional(readOnly = true)
     public Optional<ThesisTopic> getTopicBySemesterAndStudent(Long semesterId, Long studentId) {
         return thesisTopicRepository.findBySemesterIdAndStudentId(semesterId, studentId);
     }
 
+    // Lấy danh sách đề tài theo học kỳ và danh sách sinh viên
     @Override
     @Transactional(readOnly = true)
     public List<ThesisTopic> getTopicsBySemesterAndStudentIds(Long semesterId, Collection<Long> studentIds) {
         if (studentIds == null || studentIds.isEmpty()) {
             return List.of();
         }
+
         return thesisTopicRepository.findAllBySemesterIdAndStudentIdIn(semesterId, studentIds);
     }
 
+    // Lưu một đề tài
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void save(ThesisTopic topic) {
         thesisTopicRepository.save(topic);
+    }
+
+    // Tìm đề tài theo sinh viên và học kỳ (phiên bản local)
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<ThesisTopic> getTopicByStudentIdAndSemesterId(Long studentId, Long semesterId) {
+        return thesisTopicRepository.findByStudentIdAndSemesterId(studentId, semesterId);
     }
 }
