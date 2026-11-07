@@ -49,7 +49,7 @@ public class Deadline {
     @Column(name = "name", nullable = false)
     String name;
 
-    // Loại hạn chót theo giai đoạn đồ án (ADVISOR_REGISTRATION, OUTLINE_SUBMISSION...)
+    // Loại hạn chót theo giai đoạn đồ án (ADVISOR_REGISTRATION, TOPIC_CONFIRMATION, OUTLINE_SUBMISSION...)
     @Enumerated(EnumType.STRING)
     @Column(name = "type", nullable = false)
     DeadlineType type;
@@ -65,6 +65,13 @@ public class Deadline {
     // Thời điểm kết thúc / Hạn chót (Deadline - sau thời điểm này hệ thống khóa nộp)
     @Column(name = "end_date", nullable = false)
     LocalDateTime endDate;
+
+    // Hạn GV xác nhận tên / chấm bài (GĐ 2, 3, 4), phải >= endDate.
+    // Từ endDate đến gradingEndDate là thời gian chấm: sinh viên không được nộp lại,
+    // GV chỉ chấm ĐẠT hoặc KHÔNG ĐẠT. TBM gia hạn chấm bằng cách lùi mốc này, không lùi endDate.
+    // Null thì coi như bằng endDate (ví dụ hạn ADVISOR_REGISTRATION không có thời gian chấm).
+    @Column(name = "grading_end_date")
+    LocalDateTime gradingEndDate;
 
     // Trạng thái kích hoạt của hạn chót
     @Builder.Default
@@ -129,5 +136,46 @@ public class Deadline {
             dateTime = LocalDateTime.now();
         }
         return endDate != null && dateTime.isAfter(endDate);
+    }
+
+    /**
+     * Hạn chấm thực tế: gradingEndDate nếu có, không thì bằng endDate.
+     */
+    public LocalDateTime getEffectiveGradingEndDate() {
+        return gradingEndDate != null ? gradingEndDate : endDate;
+    }
+
+    /**
+     * GV còn được xác nhận / chấm hay không (now <= hạn chấm).
+     * Bao gồm cả thời gian nộp và thời gian chấm.
+     */
+    public boolean isGradingOpen() {
+        return isGradingOpen(LocalDateTime.now());
+    }
+
+    public boolean isGradingOpen(LocalDateTime dateTime) {
+        if (!Boolean.TRUE.equals(this.isActive)) {
+            return false;
+        }
+        if (dateTime == null) {
+            dateTime = LocalDateTime.now();
+        }
+        LocalDateTime gradingEnd = getEffectiveGradingEndDate();
+        return gradingEnd == null || !dateTime.isAfter(gradingEnd);
+    }
+
+    /**
+     * Đang trong thời gian chấm (endDate < now <= hạn chấm): sinh viên không được nộp lại,
+     * GV chỉ được chọn ĐẠT (APPROVED) hoặc KHÔNG ĐẠT (REJECTED).
+     */
+    public boolean isInGradingPeriod() {
+        return isInGradingPeriod(LocalDateTime.now());
+    }
+
+    public boolean isInGradingPeriod(LocalDateTime dateTime) {
+        if (dateTime == null) {
+            dateTime = LocalDateTime.now();
+        }
+        return isExpired(dateTime) && isGradingOpen(dateTime);
     }
 }

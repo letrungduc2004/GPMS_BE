@@ -96,8 +96,8 @@ public interface <Entity>Service {
 - Chỉ inject Repository của **chính feature này**. Cần dữ liệu/nghiệp vụ của feature khác thì inject `Service` interface của feature đó (xem mục "Quy tắc độc lập giữa các feature" trong CLAUDE.md / GEMINI.md).
 - `@PreAuthorize` / `@PostAuthorize` đặt trên từng method ở đây.
 - `<AUTH_EXPR>` là biểu thức phân quyền đã hỏi user, ví dụ:
-  + `hasRole('HEAD_OF_DEPARTMENT')`
-  + `hasAnyRole('ADMIN', 'HEAD_OF_DEPARTMENT')`
+  + `hasRole('HEAD_OF_MAJOR')`
+  + `hasAnyRole('ADMIN', 'HEAD_OF_MAJOR')`
   + `hasAuthority('<PERMISSION_NAME>')`
   (tên role không có tiền tố `ROLE_`, đúng tên trong `Role.java`)
 

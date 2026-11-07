@@ -155,8 +155,8 @@ Trước khi viết hàm tiện ích mới, kiểm tra `common/` đã có chưa:
 - `@PreAuthorize` và `@PostAuthorize` **LUÔN đặt ở tầng Service Implementation**, trên từng method public. **KHÔNG BAO GIỜ đặt ở Controller.**
 - `@EnableMethodSecurity` đã bật trong `SecurityConfiguration`.
 - Authority trong JWT (claim `authorities`) gồm `ROLE_<ROLE>` và tên permission, nên:
-  + Theo role: `@PreAuthorize("hasRole('HEAD_OF_DEPARTMENT')")` — viết tên role **không có** tiền tố `ROLE_`
-  + Nhiều role: `@PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OF_DEPARTMENT')")`
+  + Theo role: `@PreAuthorize("hasRole('HEAD_OF_MAJOR')")` — viết tên role **không có** tiền tố `ROLE_`
+  + Nhiều role: `@PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OF_MAJOR')")`
   + Theo permission: `@PreAuthorize("hasAuthority('<PERMISSION_NAME>')")`
 - Tên role PHẢI lấy từ `common/enums/Role.java` (xem mục Roles bên dưới), KHÔNG tự đặt tên khác.
 - `@PostAuthorize`: dùng khi cần kiểm tra trên **đối tượng trả về**, ví dụ chỉ chủ sở hữu hoặc ADMIN được xem:
@@ -216,7 +216,7 @@ Trước khi viết hàm tiện ích mới, kiểm tra `common/` đã có chưa:
 Nguồn chuẩn duy nhất: `src/main/java/com/example/tlu_gpms_system/common/enums/Role.java`
 ```
 ADMIN                  — Quản trị viên hệ thống
-HEAD_OF_DEPARTMENT     — Trưởng bộ môn (TBM)
+HEAD_OF_MAJOR          — Trưởng bộ môn (TBM). Role.java ghi chú "Trưởng ngành", ngành phụ trách lưu ở major.head_account_id
 SECRETARY              — Thư ký hội đồng
 CHAIRPERSON            — Chủ tịch hội đồng
 COUNCIL_MEMBER         — Ủy viên hội đồng
@@ -226,6 +226,7 @@ COMMENTING_LECTURER    — Giáo viên nhận xét (GVNX)
 STUDENT                — Sinh viên
 ```
 - KHÔNG có role `TEACHER` / `LECTURER` / `ADVISOR` / `OPPONENT` / `COUNCIL_CHAIR`... Không dùng các tên này trong `@PreAuthorize`.
+- KHÔNG có role `HEAD_OF_DEPARTMENT` (tên cũ, đã đổi thành `HEAD_OF_MAJOR`). Code cũ còn `hasRole('HEAD_OF_DEPARTMENT')` là điều kiện thừa, không bao giờ đúng; code mới không dùng tên này.
 - Hiện tại khi TBM thêm giáo viên, hệ thống gán role `SUPERVISOR`.
 - Cần role mới → hỏi user, rồi thêm vào `Role.java` và `DB_UPDATE/DATA_ROLE_PERMISSION.txt`.
 

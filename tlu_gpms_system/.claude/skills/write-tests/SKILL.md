@@ -76,9 +76,9 @@ class <Entity>ControllerIntegrationTest {
     @Transactional
     @DisplayName("Trả về 200 khi có quyền lấy danh sách")
     void getAll_success() throws Exception {
-        Account headOfDepartment = /* account test có role HEAD_OF_DEPARTMENT */;
+        Account headOfMajor = /* account test có role HEAD_OF_MAJOR */;
 
-        mockMvc.perform(get("/<endpoint>").cookie(loginAs(headOfDepartment)))
+        mockMvc.perform(get("/<endpoint>").cookie(loginAs(headOfMajor)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1000))
                 .andExpect(jsonPath("$.data").exists());
@@ -108,7 +108,7 @@ class <Entity>ControllerIntegrationTest {
 
 ### Cách 2 (chỉ khi user đồng ý thêm dependency): `@WithMockUser`
 - Hỏi user trước khi thêm `org.springframework.security:spring-security-test` (scope `test`) vào `pom.xml`.
-- Sau đó có thể dùng `@WithMockUser(roles = "HEAD_OF_DEPARTMENT")`. Lưu ý: service gọi `getAccountInfo()` sẽ parse `authentication.getName()` thành `Long`, nên cần `@WithMockUser(username = "<accountId>", roles = "...")` với account id có thật trong DB.
+- Sau đó có thể dùng `@WithMockUser(roles = "HEAD_OF_MAJOR")`. Lưu ý: service gọi `getAccountInfo()` sẽ parse `authentication.getName()` thành `Long`, nên cần `@WithMockUser(username = "<accountId>", roles = "...")` với account id có thật trong DB.
 
 ### Quy tắc Integration Test
 1. Dùng `@SpringBootTest` + `@AutoConfigureMockMvc`

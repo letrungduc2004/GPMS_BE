@@ -11,14 +11,14 @@ import lombok.RequiredArgsConstructor;
 public enum OutlineStatus {
 
     /**
-     * Bản nháp: Sinh viên đang soạn thảo, chưa nộp chính thức.
+     * Sinh viên đã nộp đề cương, chờ giáo viên nhận xét. Trước khi nộp, đề cương chưa có trạng thái (null).
      */
-    DRAFT("Bản nháp"),
+    PENDING("Đã nộp, chờ nhận xét"),
 
     /**
-     * Đã nộp: Sinh viên đã nộp đề cương.
+     * Đề cương chưa đạt: giáo viên nhận xét yêu cầu sinh viên chỉnh sửa, được nộp lại nếu còn hạn.
      */
-    SUBMITTED("Đã nộp"),
+    REQUEST_CHANGES("Yêu cầu chỉnh sửa"),
 
     /**
      * Đã duyệt (Approved): Đề cương đã đạt yêu cầu và được thông qua.
@@ -26,9 +26,9 @@ public enum OutlineStatus {
     APPROVED("Đã duyệt"),
 
     /**
-     * Từ chối (Rejected): Đề cương bị từ chối / không đạt yêu cầu.
+     * Hết hạn nộp mà sinh viên không nộp lại bản sửa sau khi bị yêu cầu chỉnh sửa, hệ thống tự động chuyển.
      */
-    REJECTED("Từ chối");
+    REJECTED("Không đạt");
 
     private final String description;
 }

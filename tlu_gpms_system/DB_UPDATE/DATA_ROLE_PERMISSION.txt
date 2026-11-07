@@ -55,7 +55,7 @@ INSERT INTO permission (name, description) VALUES
 ('IMPORT_STUDENT', 'Import Excel / thêm thủ công sinh viên'),
 ('EXPORT_STUDENT', 'Xuất danh sách sinh viên'),
 ('IMPORT_TEACHER', 'Import Excel / thêm thủ công giáo viên (trong và ngoài trường)'),
-('EXPORT_TEACHER', 'Xuất danh sách giáo viên');
+('EXPORT_TEACHER', 'Xuất danh sách giáo viên'),
 
 -- Sinh viên
 ('VIEW_ADVISOR', 'Xem và tìm kiếm danh sách giáo viên hướng dẫn'),
@@ -319,7 +319,7 @@ INSERT IGNORE INTO permission (name, description) VALUES
 ('IMPORT_STUDENT', 'Import Excel / thêm thủ công sinh viên'),
 ('EXPORT_STUDENT', 'Xuất danh sách sinh viên'),
 ('IMPORT_TEACHER', 'Import Excel / thêm thủ công giáo viên (trong và ngoài trường)'),
-('EXPORT_TEACHER', 'Xuất danh sách giáo viên'),
+('EXPORT_TEACHER', 'Xuất danh sách giáo viên');
 
 -- 4.2 Role mới
 INSERT IGNORE INTO role (name, description) VALUES

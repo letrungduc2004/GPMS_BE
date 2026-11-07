@@ -1,4 +1,4 @@
-package com.example.tlu_gpms_system.features.registration.service.impl;
+package com.example.tlu_gpms_system.features.registration.service.Impl;
 
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
@@ -379,9 +379,7 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
 
             topic.setLecturer(reg.getLecturer());
             topic.setAdvisorRegistration(reg);
-            if (topic.getName() == null || topic.getName().isBlank()) {
-                topic.setName(reg.getTopicName());
-            }
+            // Không gán thesis_topic.name ở GĐ1: tên chính thức chỉ được gán ở GĐ2 (chốt tên đề tài)
 //            if (topic.getDescription() == null || topic.getDescription().isBlank()) {
 //                topic.setDescription(reg.getDescription());
 //            }

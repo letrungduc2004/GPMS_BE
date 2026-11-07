@@ -54,10 +54,6 @@ public class ThesisTopic {
     @Column(name = "public_id", nullable = false, unique = true, updatable = false)
     UUID publicId = UuidCreator.getTimeOrderedEpoch();
 
-    // Mã đề tài (ví dụ: "DT-2024-001")
-    @Column(name = "topic_code", unique = true)
-    String topicCode;
-
     // Tên đề tài chính thức bằng tiếng Việt (NULL khi mới import từ Excel, được chốt ở Giai đoạn 2)
     @Column(name = "name", length = 500)
     String name;

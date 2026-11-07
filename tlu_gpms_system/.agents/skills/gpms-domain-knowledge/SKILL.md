@@ -39,9 +39,9 @@ description: >-
 
 ### 4. Quản lý Đề cương (`outline`)
 - Sinh viên nộp đề cương cho đề tài đã đăng ký
-- **Giáo viên nhận xét (`COMMENTING_LECTURER`)** duyệt / từ chối đề cương (từ chối bắt buộc ghi nhận xét)
+- **Giáo viên nhận xét (`COMMENTING_LECTURER`)** duyệt / yêu cầu chỉnh sửa đề cương (yêu cầu chỉnh sửa bắt buộc ghi nhận xét)
 - GVHD xem đề cương của sinh viên mình hướng dẫn
-- Trạng thái dự kiến: `DRAFT → SUBMITTED → (APPROVED | REVISION_REQUIRED)`, `REVISION_REQUIRED` quay lại `SUBMITTED` khi SV nộp lại — **(chưa chốt)**
+- Trạng thái: chưa có trạng thái (`null`) → `PENDING` → (`APPROVED` | `REQUEST_CHANGES`), `REQUEST_CHANGES` quay lại `PENDING` khi SV nộp lại nếu còn hạn; hết hạn mà không nộp lại thì tự động chuyển `REJECTED`
 
 ### 5. Quản lý Báo cáo (`report`)
 - Sinh viên nộp báo cáo cuối (final report)
@@ -56,7 +56,7 @@ description: >-
 
 ### 7. Quản lý Hội đồng bảo vệ (`defense_council`)
 - Hội đồng gồm **đúng 5 thành viên**: 1 Chủ tịch (`CHAIRPERSON`), 1 Thư ký (`SECRETARY`), 3 Ủy viên (`COUNCIL_MEMBER`)
-- Trưởng bộ môn (`HEAD_OF_DEPARTMENT`) tạo hội đồng, cập nhật, phân công sinh viên vào hội đồng
+- Trưởng bộ môn (`HEAD_OF_MAJOR`) tạo hội đồng, cập nhật, phân công sinh viên vào hội đồng
 - Role hội đồng được gán khi TBM tạo hội đồng
 
 ### 8. Quản lý Lịch bảo vệ (`defense_schedule`)
@@ -93,7 +93,7 @@ Nguồn chuẩn: `common/enums/Role.java`. Không có role nền `TEACHER`/`LECT
 | Role (enum) | Tên tiếng Việt | Cách có được role |
 |---|---|---|
 | `ADMIN` | Quản trị viên | Do hệ thống cấp |
-| `HEAD_OF_DEPARTMENT` | Trưởng bộ môn (TBM) | Gán cho giáo viên giữ chức Trưởng bộ môn |
+| `HEAD_OF_MAJOR` | Trưởng bộ môn (TBM), Role.java ghi chú "Trưởng ngành" | Gán cho giáo viên phụ trách ngành (lưu ở `major.head_account_id`) |
 | `STUDENT` | Sinh viên | Tự động khi TBM thêm sinh viên vào danh sách làm đồ án của kỳ |
 | `SUPERVISOR` | Giáo viên hướng dẫn (GVHD) | Hiện tại: tự động khi TBM thêm giáo viên của kỳ |
 | `COMMENTING_LECTURER` | Giáo viên nhận xét (GVNX) | TBM phân công |
@@ -115,7 +115,7 @@ ADMIN
   ├── Quản lý học kỳ: xem, thêm, sửa
   └── Quản lý ngành: xem, thêm, xóa (khoa là dữ liệu seed sẵn)
 
-HEAD_OF_DEPARTMENT (Trưởng bộ môn)
+HEAD_OF_MAJOR (Trưởng bộ môn)
   ├── Quản lý sinh viên làm đồ án: thêm, xem, xuất danh sách
   ├── Quản lý giáo viên của kỳ: thêm, xóa, cài đặt số lượng sinh viên mỗi GVHD
   ├── Quản lý lịch trình đồ án: thêm, sửa, xóa
@@ -138,7 +138,7 @@ SUPERVISOR (Giáo viên hướng dẫn)
 
 COMMENTING_LECTURER (Giáo viên nhận xét)
   ├── Xem sinh viên nhận xét và đề cương của họ
-  └── Duyệt / từ chối đề cương (từ chối bắt buộc ghi nhận xét)
+  └── Duyệt / yêu cầu chỉnh sửa đề cương (yêu cầu chỉnh sửa bắt buộc ghi nhận xét)
 
 EXAMINER (Giáo viên phản biện)  ← 2 trong 5 thành viên hội đồng, không phải GVHD của sinh viên đó
   ├── Xem sinh viên phản biện

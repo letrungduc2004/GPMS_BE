@@ -17,6 +17,11 @@ public enum DeadlineType {
     ADVISOR_REGISTRATION("Đăng ký GVHD"),
 
     /**
+     * Hạn chót sinh viên chốt tên đề tài chính thức (GVHD xác nhận), kết thúc trước hạn nộp đề cương.
+     */
+    TOPIC_CONFIRMATION("Chốt tên đề tài"),
+
+    /**
      * Hạn chót sinh viên nộp đề cương đồ án tốt nghiệp.
      */
     OUTLINE_SUBMISSION("Nộp đề cương"),

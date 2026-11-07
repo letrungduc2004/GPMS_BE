@@ -107,4 +107,4 @@ if (!owner.getId().equals(authenticationService.getAccountInfo().getId())) {
 .\mvnw.cmd test
 ```
 - SQL log đã bật sẵn (`logging.level.org.hibernate.SQL=DEBUG`). Mức `TRACE` cho `org.hibernate.orm.jdbc.bind` in ra **giá trị tham số** (email, số điện thoại...) → chỉ bật tạm khi debug local, không commit và không dán log đó vào báo cáo.
-- KHÔNG in hay trích dẫn giá trị cấu hình trong `application.properties` khi báo cáo lỗi.
+- KHÔNG in hay trích dẫn giá trị cấu hình trong `application.properties` hay nội dung `oauth2GpmsConfig.json` khi báo cáo lỗi.

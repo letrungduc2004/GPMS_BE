@@ -3,7 +3,7 @@
 Dùng template này để gửi yêu cầu cho AI Agent. Bạn chỉ cần copy mẫu, điền các thông tin và dán vào chat.
 
 > Lưu ý chung:
-> - Role PHẢI lấy đúng tên trong `common/enums/Role.java`: `ADMIN`, `HEAD_OF_DEPARTMENT`, `SECRETARY`, `CHAIRPERSON`, `COUNCIL_MEMBER`, `SUPERVISOR`, `EXAMINER`, `COMMENTING_LECTURER`, `STUDENT`.
+> - Role PHẢI lấy đúng tên trong `common/enums/Role.java`: `ADMIN`, `HEAD_OF_MAJOR`, `SECRETARY`, `CHAIRPERSON`, `COUNCIL_MEMBER`, `SUPERVISOR`, `EXAMINER`, `COMMENTING_LECTURER`, `STUDENT`.
 > - Phân quyền (`@PreAuthorize` / `@PostAuthorize`) luôn đặt ở **ServiceImpl**, không đặt ở Controller.
 > - Endpoint dùng danh từ số ít theo code hiện có (`/student`, `/teacher`, `/topic`...).
 > - Trạng thái nghiệp vụ nào chưa chốt thì ghi "chưa chốt" để Agent hỏi lại, không để Agent tự bịa.
@@ -18,7 +18,7 @@ Dùng template này để gửi yêu cầu cho AI Agent. Bạn chỉ cần copy 
 - Chức năng: [Mô tả ngắn, ví dụ: Lấy danh sách đề tài theo học kỳ / Xóa đề tài]
 - Endpoint: [GET / POST / PUT / DELETE] [URL, ví dụ: GET /topic?semesterId=...]
 - Phân quyền:
-  + Theo role: [Tên role trong Role.java, ví dụ: HEAD_OF_DEPARTMENT]
+  + Theo role: [Tên role trong Role.java, ví dụ: HEAD_OF_MAJOR]
   + Hoặc theo permission: [Tên permission, ví dụ: TOPIC_VIEW — nhớ thêm vào DATA_ROLE_PERMISSION.txt]
   + Kiểm tra sở hữu (nếu có): [Ví dụ: SUPERVISOR chỉ thấy SV mình hướng dẫn]
 - Request:
@@ -52,7 +52,7 @@ Dùng template này để gửi yêu cầu cho AI Agent. Bạn chỉ cần copy 
 3. Nghiệp vụ & Điều kiện kiểm tra (Business Logic):
    - Bước 1: Kiểm tra đề cương có tồn tại không -> Nếu không: ném OUTLINE_NOT_FOUND
    - Bước 2: Kiểm tra người gọi API có đúng là GVNX được phân công cho đề tài này không -> Nếu không: ném FORBIDDEN
-   - Bước 3: Kiểm tra trạng thái hiện tại của đề cương (chỉ được duyệt khi đang ở trạng thái SUBMITTED) -> Nếu sai: ném INVALID_OUTLINE_STATUS
+   - Bước 3: Kiểm tra trạng thái hiện tại của đề cương (chỉ được duyệt khi đang ở trạng thái PENDING) -> Nếu sai: ném INVALID_OUTLINE_STATUS
    - Bước 4: Cập nhật trạng thái đề cương và lưu feedback
 
 4. Dữ liệu trả về (Response):
@@ -121,7 +121,7 @@ Dùng template này để gửi yêu cầu cho AI Agent. Bạn chỉ cần copy 
 1. Định danh & Phân quyền:
    - Module: features/topic
    - Endpoint: GET /topic
-   - Phân quyền (ServiceImpl): hasAnyRole('STUDENT', 'SUPERVISOR', 'HEAD_OF_DEPARTMENT')
+   - Phân quyền (ServiceImpl): hasAnyRole('STUDENT', 'SUPERVISOR', 'HEAD_OF_MAJOR')
 
 2. Dữ liệu đầu vào:
    - Param: semesterId (UUID, tùy chọn), keyword (tìm theo tên, tùy chọn), page, size, sort

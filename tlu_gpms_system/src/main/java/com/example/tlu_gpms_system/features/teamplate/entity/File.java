@@ -1,4 +1,4 @@
-package com.example.tlu_gpms_system.common.entity;
+package com.example.tlu_gpms_system.features.teamplate.entity;
 
 import com.example.tlu_gpms_system.common.enums.FileType;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -50,17 +50,13 @@ public class File {
     @Column(name = "public_value")
     String publicValue;
 
-    // Phần mở rộng định dạng file (ví dụ: "pdf", "docx", "zip")
+    //  định dạng file (ví dụ: "pdf", "docx", "zip")
     @Column(name = "file_extension", length = 50)
     String fileExtension;
 
     // Kích thước tệp (bytes)
     @Column(name = "file_size")
     Long fileSize;
-
-    // MIME type của tệp (ví dụ: "application/pdf")
-    @Column(name = "content_type", length = 100)
-    String contentType;
 
     // Phân loại tệp tài liệu dùng chung: OUTLINE, PROGRESS_REPORT, FINAL_REPORT, DEFENSE_PRESENTATION...
     @Enumerated(EnumType.STRING)

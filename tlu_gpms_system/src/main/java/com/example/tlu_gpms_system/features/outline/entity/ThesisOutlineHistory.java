@@ -1,6 +1,4 @@
 package com.example.tlu_gpms_system.features.outline.entity;
-
-import com.example.tlu_gpms_system.common.entity.File;
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
@@ -11,17 +9,13 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
- * Entity bảng "thesis_outline_history" lưu trữ lịch sử các lần nộp và nhận xét đề cương đồ án.
- * Nghiệp vụ: Sinh viên có thể nộp đề cương nhiều lần nếu còn hạn (version 1, 2, 3...),
+ * Entity bảng "thesis_outline_history" lưu trữ lịch sử các lần nộp đề cương
+ * Nghiệp vụ: Sinh viên có thể nộp đề cương nhiều lần nếu còn hạn,
  * lưu lại file của từng lần nộp và ý kiến nhận xét của GV ở từng lần nộp.
  */
-@Table(
-    name = "thesis_outline_history",
-    indexes = {
-        @Index(name = "idx_outline_history_outline", columnList = "thesis_outline_id"),
-        @Index(name = "idx_outline_history_version", columnList = "thesis_outline_id, version")
-    }
-)
+@Table(name = "thesis_outline_history", indexes = {
+        @Index(name = "idx_outline_history_outline", columnList = "thesis_outline_id")
+})
 @Entity
 @Getter
 @Setter
@@ -45,14 +39,9 @@ public class ThesisOutlineHistory {
     @JoinColumn(name = "thesis_outline_id", nullable = false)
     ThesisOutline thesisOutline;
 
-    // Số thứ tự phiên bản nộp (1, 2, 3...)
-    @Column(name = "version", nullable = false)
-    Integer version;
-
     // File tài liệu nộp tại phiên bản này
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "file_id", nullable = false)
-    File file;
+    @Column(name = "outline_history_file", nullable = false)
+    String outlineHistoryFile;
 
     // Ghi chú của sinh viên khi nộp lần này
     @Column(name = "submission_note", columnDefinition = "TEXT")
@@ -62,22 +51,21 @@ public class ThesisOutlineHistory {
     @Column(name = "submitted_at", nullable = false)
     LocalDateTime submittedAt;
 
-    // Trạng thái của lần nộp này: SUBMITTED, UNDER_REVIEW, REQUEST_CHANGES, APPROVED, REJECTED
+    // Trạng thái của lần nộp này: PENDING, REQUEST_CHANGES, APPROVED
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false)
-    @Builder.Default
-    OutlineStatus status = OutlineStatus.SUBMITTED;
+    @Column(name = "status")
+    OutlineStatus status ;
 
-    // Giảng viên nhận xét ở lần nộp này
+    // Thông tin người tạo
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reviewer_id")
     Teacher reviewer;
 
-    // Ý kiến nhận xét / phản hồi của giảng viên ở lần nộp này
+    // Ý kiến nhận xét của GV ở lần nộp này
     @Column(name = "review_feedback", columnDefinition = "TEXT")
     String reviewFeedback;
 
-    // Thời điểm giảng viên hoàn thành nhận xét ở lần nộp này
+    // Thời điểm GV nhận xét lần nộp này
     @Column(name = "reviewed_at")
     LocalDateTime reviewedAt;
 
@@ -86,9 +74,5 @@ public class ThesisOutlineHistory {
         if (this.publicId == null) {
             this.publicId = UuidCreator.getTimeOrderedEpoch();
         }
-        if (this.status == null) {
-            this.status = OutlineStatus.SUBMITTED;
-        }
     }
 }
-
