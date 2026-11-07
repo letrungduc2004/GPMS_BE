@@ -172,7 +172,7 @@ Mục tiêu chính của Giai đoạn 1:
 ### Bước 2: Sinh viên nộp đơn đăng ký GVHD & Đề tài sơ bộ
 1. Sinh viên đăng nhập vào hệ thống trong thời gian mở đăng ký của `deadline`.
 2. Hệ thống kiểm tra: Sinh viên có bản ghi `thesis_topic` với `current_stage = STAGE_1_REGISTERING_ADVISOR` $\rightarrow$ Mở quyền nộp đơn.
-3. Sinh viên chọn 1 Giảng viên hướng dẫn trong danh sách và nhập tên đề tài dự kiến (`topic_name`), mô tả ý tưởng (`description`).
+3. Sinh viên chọn 1 Giảng viên hướng dẫn trong danh sách (bắt buộc). Tên đề tài dự kiến (`topic_name`) và mô tả ý tưởng (`description`) **không bắt buộc**: sinh viên có thể điền hoặc để trống.
 4. Sinh viên bấm nộp đơn $\rightarrow$ Hệ thống kiểm tra hạn mức `max_students` của GV được chọn; nếu GV đã đủ chỉ tiêu thì báo lỗi và chặn nộp đơn. Nếu còn chỉ tiêu, hệ thống tạo 1 bản ghi trong bảng **`advisor_registration`** với trạng thái **`PENDING`** và `submitted_at = now()`.
 5. *(Tùy chọn)* Trong khi đơn vẫn đang ở trạng thái `PENDING` và chưa được GV xử lý:
    - Sinh viên có thể cập nhật lại tên đề tài sơ bộ / mô tả.
