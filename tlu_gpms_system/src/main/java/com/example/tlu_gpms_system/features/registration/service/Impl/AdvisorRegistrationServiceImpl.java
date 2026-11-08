@@ -127,6 +127,7 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
                                 "JOIN FETCH sa.teacher t " +
                                 "JOIN FETCH t.account a " +
                                 "LEFT JOIN FETCH t.academicTitle " +
+                                "LEFT JOIN FETCH t.major " +
                                 "WHERE sa.semester.id = :semesterId " +
                                 "AND sa.status = :active " +
                                 "AND a.status = true " +
@@ -754,5 +755,20 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
             );
         }
         return normalizedTopicName;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countActiveRegistrationsByLecturer(Long semesterId, Long lecturerId) {
+        if (semesterId == null || lecturerId == null) {
+            return 0;
+        }
+        List<com.example.tlu_gpms_system.features.registration.entity.RegistrationStatus> activeStatuses = List.of(
+                com.example.tlu_gpms_system.features.registration.entity.RegistrationStatus.PENDING,
+                com.example.tlu_gpms_system.features.registration.entity.RegistrationStatus.TEACHER_APPROVED,
+                com.example.tlu_gpms_system.features.registration.entity.RegistrationStatus.HOD_APPROVED,
+                com.example.tlu_gpms_system.features.registration.entity.RegistrationStatus.ASSIGNED_BY_HOD
+        );
+        return registrationRepository.countAssignedByLecturer(semesterId, lecturerId, activeStatuses);
     }
 }

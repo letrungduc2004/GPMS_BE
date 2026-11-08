@@ -58,9 +58,8 @@ public class ThesisFinalReport {
     String plagiarismFile;
 
     // File nhận xét / phiếu chấm của GVHD
-//    @ManyToOne(fetch = FetchType.LAZY)
-//    @JoinColumn(name = "feedback_file_id")
-//    File feedbackFile;
+    @Column(name = "feedback_file_url", length = 500)
+    String feedbackFileUrl;
 
     // Ý kiến nhận xét của GVHD
     @Column(name = "supervisor_feedback", columnDefinition = "TEXT")

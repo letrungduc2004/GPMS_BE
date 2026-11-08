@@ -49,6 +49,7 @@ public final class TeacherExcelReader {
             int colLastNamePrefix = -1;
             int colFirstName = -1;
             int colFullName = -1;
+            int colAcademicTitle = -1;
 
             for (int c = 0; c < lastCellNum; c++) {
                 Cell cell = headerRow.getCell(c);
@@ -69,6 +70,8 @@ public final class TeacherExcelReader {
                     colOrg = c;
                 } else if (key.contains("ngành") || key.contains("bộ môn") || key.contains("khoa") || key.contains("major")) {
                     colMajor = c;
+                } else if (key.contains("học hàm") || key.contains("học vị") || key.contains("chức danh") || key.equals("title") || key.contains("academic title")) {
+                    colAcademicTitle = c;
                 } else if (key.contains("họ và tên đệm") || key.contains("họ và đệm") || key.contains("họ đệm")
                         || key.equals("họ") || key.equals("họ tên đệm") || key.contains("last name")) {
                     colLastNamePrefix = c;
@@ -109,6 +112,7 @@ public final class TeacherExcelReader {
                 colPhone = TeacherColumn.PHONE.ordinal();
                 colOrg = TeacherColumn.ORGANIZATION.ordinal();
                 colMajor = TeacherColumn.MAJOR.ordinal();
+                colAcademicTitle = TeacherColumn.ACADEMIC_TITLE.ordinal();
             }
 
             int requiredCols = Math.max(lastCellNum, 6);
@@ -135,7 +139,7 @@ public final class TeacherExcelReader {
 
                 String firstName;
                 String lastName;
-                String title = null;
+                String title = (colAcademicTitle >= 0 && colAcademicTitle < cells.size()) ? cells.get(colAcademicTitle).trim() : null;
 
                 if (colLastNamePrefix >= 0 && colFirstName >= 0) {
                     firstName = (colLastNamePrefix < cells.size()) ? cells.get(colLastNamePrefix).trim() : "";
@@ -145,7 +149,7 @@ public final class TeacherExcelReader {
                     String[] nameParts = TeacherRowData.splitName(rawFullName);
                     firstName = nameParts[0];
                     lastName = nameParts[1];
-                    if (nameParts.length > 2 && !nameParts[2].isBlank()) {
+                    if ((title == null || title.isBlank()) && nameParts.length > 2 && !nameParts[2].isBlank()) {
                         title = nameParts[2];
                     }
                 } else {

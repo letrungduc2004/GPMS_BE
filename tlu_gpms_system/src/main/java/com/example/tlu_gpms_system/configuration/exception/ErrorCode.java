@@ -53,6 +53,8 @@ public enum ErrorCode {
     ORGANIZATION_EMPTY(4000, "Đơn vị công tác không được để trống", HttpStatus.BAD_REQUEST),
     AMOUNT_NULL(4000, "Số lượng sinh viên hướng dẫn không được để trống", HttpStatus.BAD_REQUEST),
     AMOUNT_INVALID(4000, "Số lượng sinh viên hướng dẫn phải là số nguyên không âm", HttpStatus.BAD_REQUEST),
+    ACADEMIC_TITLE_EMPTY(4000, "Vui lòng chọn học hàm / học vị", HttpStatus.BAD_REQUEST),
+    ACADEMIC_TITLE_INVALID(4000, "Học hàm, học vị không hợp lệ", HttpStatus.BAD_REQUEST),
 
     // BUSINESS LOGIC
     EMAIL_EXIST(3001, "Email đã tồn tại trong hệ thống", HttpStatus.CONFLICT),
@@ -157,6 +159,7 @@ public enum ErrorCode {
     TEACHER_ACCOUNT_INACTIVE(4004, "Tài khoản giảng viên đang bị khóa hoặc ngưng hoạt động", HttpStatus.BAD_REQUEST),
     INVALID_EXCEL_FORMAT(4005, "Định dạng file tải lên không hợp lệ, yêu cầu file .xlsx", HttpStatus.BAD_REQUEST),
     ADVISOR_NOT_FOUND(4006, "Giảng viên chưa được phân công làm giáo viên hướng dẫn trong kỳ này", HttpStatus.NOT_FOUND),
+    ADVISOR_HAS_STUDENTS(4007, "Không thể loại bỏ giảng viên khỏi học kỳ vì đã có sinh viên đăng ký hoặc phân công hướng dẫn", HttpStatus.BAD_REQUEST),
 
 
 
@@ -192,6 +195,10 @@ public enum ErrorCode {
     REGISTRATION_LIST_EMPTY(4000, "Danh sách đơn đăng ký không được để trống", HttpStatus.BAD_REQUEST),
     STUDENT_LIST_EMPTY(4000, "Danh sách sinh viên không được để trống", HttpStatus.BAD_REQUEST),
     TEACHER_NOT_ASSIGNED_IN_SEMESTER(4000, "Giảng viên chưa được phân công làm GVHD trong học kỳ này", HttpStatus.BAD_REQUEST),
+    ADVISOR_REGISTRATION_PERIOD_ACTIVE(4000, "Thời hạn đăng ký GVHD của sinh viên chưa kết thúc, không thể thực hiện thao tác này", HttpStatus.BAD_REQUEST),
+    PENDING_REGISTRATIONS_REMAIN(4000, "Vẫn còn đơn đăng ký chưa được xử lý (trạng thái chờ duyệt), không thể chốt danh sách", HttpStatus.BAD_REQUEST),
+    UNASSIGNED_STUDENTS_REMAIN(4000, "Vẫn còn sinh viên chưa có giảng viên hướng dẫn, không thể chốt danh sách", HttpStatus.BAD_REQUEST),
+    CO_SUPERVISOR_REQUIRES_MAIN_SUPERVISOR(4000, "Sinh viên phải có giảng viên hướng dẫn chính trước khi phân công giảng viên phụ", HttpStatus.BAD_REQUEST),
 
     ;
     private int code;

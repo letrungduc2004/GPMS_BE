@@ -155,4 +155,37 @@ public class AdvisorController {
                 .data(response)
                 .build();
     }
+
+    /**
+     * API loại bỏ giảng viên khỏi danh sách GVHD của học kỳ.
+     * Ràng buộc: Giảng viên chưa có sinh viên đăng ký hoặc phân công hướng dẫn trong kỳ.
+     *
+     * @param semesterId ID học kỳ
+     * @param teacherId  ID giảng viên hoặc ID phân công
+     */
+    @DeleteMapping("/semesters/{semesterId}/advisors/{teacherId}")
+    public APIResponse<Void> removeAdvisor(
+            @PathVariable("semesterId") String semesterId,
+            @PathVariable("teacherId") String teacherId
+    ) {
+        advisorService.removeAdvisor(semesterId, teacherId);
+        return APIResponse.<Void>builder()
+                .code(1000)
+                .message("Loại bỏ giảng viên hướng dẫn khỏi học kỳ thành công")
+                .build();
+    }
+
+    /**
+     * Alias API loại bỏ giảng viên theo ID phân công (advisorId).
+     */
+    @DeleteMapping("/semesters/advisors/{advisorId}")
+    public APIResponse<Void> removeAdvisorById(
+            @PathVariable("advisorId") String advisorId
+    ) {
+        advisorService.removeAdvisor(null, advisorId);
+        return APIResponse.<Void>builder()
+                .code(1000)
+                .message("Loại bỏ giảng viên hướng dẫn khỏi học kỳ thành công")
+                .build();
+    }
 }

@@ -11,7 +11,8 @@ public enum TeacherColumn {
     EMAIL("Email", Set.of("email")),
     PHONE("Số điện thoại", Set.of("số điện thoại")),
     ORGANIZATION("Đơn vị công tác", Set.of("đơn vị công tác")),
-    MAJOR("Ngành", Set.of("ngành"));
+    MAJOR("Ngành", Set.of("ngành")),
+    ACADEMIC_TITLE("Học hàm / Học vị", Set.of("học hàm / học vị", "học hàm", "học vị", "học hàm học vị", "chức danh", "học vị / học hàm", "academic title", "title"));
 
     // Tên trường hiển thị trong message lỗi
     private final String label;

@@ -29,6 +29,14 @@ public final class TeacherRowValidator {
 
     // Trả về lỗi theo từng cột, mỗi cột tối đa 1 lỗi, giữ đúng thứ tự cột
     public static Map<TeacherColumn, ErrorCode> validate(TeacherRowData row, Map<String, Major> majorMap) {
+        return validate(row, majorMap, null);
+    }
+
+    public static Map<TeacherColumn, ErrorCode> validate(
+            TeacherRowData row,
+            Map<String, Major> majorMap,
+            Map<String, ?> titleByText
+    ) {
         Map<TeacherColumn, ErrorCode> errors = new EnumMap<>(TeacherColumn.class);
 
         check(errors, TeacherColumn.FIRST_NAME, row.getFirstName(), FIRST_NAME,
@@ -74,6 +82,30 @@ public final class TeacherRowValidator {
                 errors.put(TeacherColumn.MAJOR, ErrorCode.MAJOR_EMPTY);
             } else if (!majorMap.containsKey(TextNormalizer.toLowerKey(row.getMajor()))) {
                 errors.put(TeacherColumn.MAJOR, ErrorCode.MAJOR_INVALID);
+            }
+        }
+
+        // Kiểm tra Học hàm / Học vị: bắt buộc không được để trống hoặc sai danh mục
+        String rawTitle = row.getAcademicTitle();
+        if ((rawTitle == null || rawTitle.isBlank()) && row.getAcademicTitleId() == null) {
+            errors.put(TeacherColumn.ACADEMIC_TITLE, ErrorCode.ACADEMIC_TITLE_EMPTY);
+        } else if (row.getAcademicTitleId() == null) {
+            String key = TextNormalizer.toLowerKey(rawTitle.trim());
+            boolean matchesTitle = false;
+            if (titleByText != null && !titleByText.isEmpty()) {
+                matchesTitle = titleByText.containsKey(key)
+                        || key.contains("ths") || key.contains("thac si") || key.contains("thac sy")
+                        || key.contains("ts") || key.contains("tien si") || key.contains("tien sy")
+                        || key.contains("pgs") || key.contains("pho giao su")
+                        || key.contains("gs") || key.contains("giao su");
+            } else {
+                matchesTitle = key.contains("ths") || key.contains("thac si") || key.contains("thac sy")
+                        || key.contains("ts") || key.contains("tien si") || key.contains("tien sy")
+                        || key.contains("pgs") || key.contains("pho giao su")
+                        || key.contains("gs") || key.contains("giao su");
+            }
+            if (!matchesTitle) {
+                errors.put(TeacherColumn.ACADEMIC_TITLE, ErrorCode.ACADEMIC_TITLE_INVALID);
             }
         }
 

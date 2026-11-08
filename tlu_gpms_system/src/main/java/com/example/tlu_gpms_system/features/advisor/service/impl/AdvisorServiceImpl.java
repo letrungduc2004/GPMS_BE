@@ -33,6 +33,9 @@ import com.example.tlu_gpms_system.features.faculty.repository.MajorRepository;
 import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScope;
 import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
+import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
+import com.example.tlu_gpms_system.features.outline.service.ThesisTopicService;
+import com.example.tlu_gpms_system.features.registration.service.AdvisorRegistrationService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.repository.SemesterRepository;
 import lombok.RequiredArgsConstructor;
@@ -79,6 +82,8 @@ public class AdvisorServiceImpl implements AdvisorService {
     private final AdvisorMapping advisorMapping;
     private final MajorRepository majorRepository;
     private final MajorScopeResolver majorScopeResolver;
+    private final ThesisTopicService thesisTopicService;
+    private final AdvisorRegistrationService advisorRegistrationService;
 
     /**
      * Phân công danh sách giảng viên làm Giảng viên hướng dẫn (GVHD) cho một học
@@ -124,16 +129,7 @@ public class AdvisorServiceImpl implements AdvisorService {
             }
         }
 
-        MajorScope scope = majorScopeResolver.current();
-        if (!scope.all()) {
-            for (Teacher teacher : teachers) {
-                if (TeacherOrganization.isTluName(teacher.getOrganization())) {
-                    if (teacher.getMajor() == null || !scope.allowsMajorId(teacher.getMajor().getId())) {
-                        throw new AppException(ErrorCode.TEACHER_MANAGED_BY_OTHER_MAJOR);
-                    }
-                }
-            }
-        }
+        // Cho phép phân công cả giảng viên khác ngành/liên ngành vào danh sách GVHD của học kỳ
 
         Integer requestedMax = (request.getMaxStudentsPerTeacher() != null && request.getMaxStudentsPerTeacher() > 0)
                 ? request.getMaxStudentsPerTeacher()
@@ -431,15 +427,45 @@ public class AdvisorServiceImpl implements AdvisorService {
      */
     @Override
     @Transactional(readOnly = true)
-    @PreAuthorize("hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR') or hasAuthority('VIEW_TEACHER')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR') or hasAuthority('VIEW_TEACHER') or hasRole('STUDENT')")
     public List<SemesterAdvisorResponse> getAssignedAdvisors(String semesterId, String keyword) {
         Semester semester = findSemester(semesterId);
-        List<SemesterAdvisor> advisors = semesterAdvisorRepository.findAllBySemesterId(semester.getId());
+        List<SemesterAdvisor> advisors = semesterAdvisorRepository
+                .findAllActiveWithTeacherDetailsBySemesterId(semester.getId());
+        if (advisors.isEmpty()) {
+            advisors = semesterAdvisorRepository.findAllBySemesterId(semester.getId());
+        }
         String kw = keyword != null ? keyword.trim().toLowerCase() : null;
+        List<ThesisTopic> topics = thesisTopicService.getTopicsInSemesterWithDetails(semester.getId());
+        Map<Long, Long> assignedTopicCounts = new HashMap<>();
+        for (ThesisTopic t : topics) {
+            if (t.getStudent() != null && t.getLecturer() != null && t.getLecturer().getId() != null) {
+                assignedTopicCounts.merge(t.getLecturer().getId(), 1L, Long::sum);
+            }
+        }
+
         return advisors.stream()
                 .filter(sa -> matchesTeacherKeyword(sa.getTeacher(), kw))
-                .map(advisorMapping::toResponse)
+                .map(sa -> {
+                    SemesterAdvisorResponse resp = advisorMapping.toResponse(sa);
+                    Long teacherId = sa.getTeacher() != null ? sa.getTeacher().getId() : null;
+                    resp.setCurrentStudents(getCurrentStudentCount(semester, teacherId, assignedTopicCounts));
+                    return resp;
+                })
                 .toList();
+    }
+
+    /**
+     * Tính số lượng sinh viên đang được giảng viên hướng dẫn trong học kỳ
+     * (lấy giá trị lớn nhất giữa số đề tài đã phân công và số đơn đăng ký hợp lệ).
+     */
+    private int getCurrentStudentCount(Semester semester, Long teacherId, Map<Long, Long> assignedTopicCounts) {
+        if (semester == null || teacherId == null) {
+            return 0;
+        }
+        long activeRegs = advisorRegistrationService.countActiveRegistrationsByLecturer(semester.getId(), teacherId);
+        long topicCount = assignedTopicCounts != null ? assignedTopicCounts.getOrDefault(teacherId, 0L) : 0L;
+        return (int) Math.max(activeRegs, topicCount);
     }
 
     private Major findMajor(String majorIdStr) {
@@ -556,7 +582,8 @@ public class AdvisorServiceImpl implements AdvisorService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @PreAuthorize("hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
-    public List<AdvisorTitleQuotaDTO> saveAdvisorTitleQuotas(String semesterId, String majorIdParam, List<AdvisorTitleQuotaDTO> dtoList) {
+    public List<AdvisorTitleQuotaDTO> saveAdvisorTitleQuotas(String semesterId, String majorIdParam,
+            List<AdvisorTitleQuotaDTO> dtoList) {
         if (dtoList == null || dtoList.isEmpty()) {
             return getAdvisorTitleQuotas(semesterId, majorIdParam);
         }
@@ -680,6 +707,11 @@ public class AdvisorServiceImpl implements AdvisorService {
      * Tự động đồng bộ lại hạn mức mới cho các giảng viên đã được phân công trong
      * học kỳ.
      */
+    /**
+     * Tự động đồng bộ lại hạn mức mới cho các giảng viên đã được phân công trong học kỳ,
+     * áp dụng cho cả giảng viên trong ngành, liên ngành và ngoài ngành.
+     * Ràng buộc: Không giảm hạn mức xuống dưới số lượng sinh viên thực tế đang hướng dẫn.
+     */
     private void syncAdvisorsQuota(Semester semester, List<AdvisorTitleQuotaDTO> savedDtos, Long targetMajorId) {
         Semester targetSemester = semester != null
                 ? semester
@@ -694,21 +726,36 @@ public class AdvisorServiceImpl implements AdvisorService {
             return;
         }
 
+        List<ThesisTopic> topics = thesisTopicService.getTopicsInSemesterWithDetails(targetSemester.getId());
+        Map<Long, Long> assignedTopicCounts = new HashMap<>();
+        for (ThesisTopic t : topics) {
+            if (t.getStudent() != null && t.getLecturer() != null && t.getLecturer().getId() != null) {
+                assignedTopicCounts.merge(t.getLecturer().getId(), 1L, Long::sum);
+            }
+        }
+
         List<SemesterAdvisor> toUpdate = new ArrayList<>();
         for (SemesterAdvisor sa : advisors) {
             Teacher teacher = sa.getTeacher();
-            if (teacher == null) continue;
-
-            // Nếu đồng bộ theo ngành (TBM): chỉ cập nhật giáo viên thuộc đúng ngành đó
-            if (targetMajorId != null) {
-                if (teacher.getMajor() == null || !targetMajorId.equals(teacher.getMajor().getId())) {
-                    continue;
-                }
-            }
+            if (teacher == null)
+                continue;
 
             try {
                 Integer newQuota = resolveQuotaWithQuotas(teacher, savedDtos, null);
-                sa.setMaxStudents(newQuota != null ? newQuota : 0);
+                if (newQuota == null) {
+                    newQuota = 0;
+                }
+
+                int currentStudents = getCurrentStudentCount(targetSemester, teacher.getId(), assignedTopicCounts);
+
+                // Logic ràng buộc: Nếu newQuota < currentStudents thì chặn không giảm hạn mức của GV đó
+                if (newQuota < currentStudents) {
+                    log.warn("Giảng viên {} hiện đang hướng dẫn {} sinh viên (vượt hạn mức mới {}), giữ nguyên hạn mức cũ {}",
+                            advisorMapping.mapTeacherFullNameWithTitle(teacher), currentStudents, newQuota, sa.getMaxStudents());
+                    continue;
+                }
+
+                sa.setMaxStudents(newQuota);
                 toUpdate.add(sa);
             } catch (Exception e) {
                 log.warn("Lỗi khi đồng bộ quota cho GVHD {}: {}", sa.getId(), e.getMessage());
@@ -716,8 +763,8 @@ public class AdvisorServiceImpl implements AdvisorService {
         }
         if (!toUpdate.isEmpty()) {
             semesterAdvisorRepository.saveAll(toUpdate);
-            log.info("Đã đồng bộ hạn mức mới cho {} GVHD thuộc ngành {} trong kỳ {}",
-                    toUpdate.size(), targetMajorId != null ? targetMajorId : "ALL", targetSemester.getName());
+            log.info("Đã đồng bộ hạn mức mới cho {} GVHD trong kỳ {}",
+                    toUpdate.size(), targetSemester.getName());
         }
     }
 
@@ -966,21 +1013,28 @@ public class AdvisorServiceImpl implements AdvisorService {
             throw new AppException(ErrorCode.ADVISOR_NOT_FOUND);
         }
 
-        // TBM ngành nào chỉ set được hạn mức cho giáo viên ngành đó
-        MajorScope scope = majorScopeResolver.current();
-        if (!scope.all()) {
-            Teacher teacher = advisor.getTeacher();
-            if (teacher != null && TeacherOrganization.isTluName(teacher.getOrganization())) {
-                if (teacher.getMajor() == null || !scope.allowsMajorId(teacher.getMajor().getId())) {
-                    throw new AppException(ErrorCode.TEACHER_MANAGED_BY_OTHER_MAJOR);
-                }
-            }
-        }
-
         if (semester == null) {
             semester = advisor.getSemester();
         }
         validateSemesterEditable(semester);
+
+        // Kiểm tra ràng buộc số lượng SV: Không thể giảm hạn mức xuống dưới số lượng SV thực tế đang nhận
+        Teacher teacher = advisor.getTeacher();
+        if (teacher != null && maxStudents != null && semester != null) {
+            List<ThesisTopic> topics = thesisTopicService.getTopicsInSemesterWithDetails(semester.getId());
+            Map<Long, Long> assignedTopicCounts = new HashMap<>();
+            for (ThesisTopic t : topics) {
+                if (t.getStudent() != null && t.getLecturer() != null && t.getLecturer().getId() != null) {
+                    assignedTopicCounts.merge(t.getLecturer().getId(), 1L, Long::sum);
+                }
+            }
+            int currentStudents = getCurrentStudentCount(semester, teacher.getId(), assignedTopicCounts);
+            if (maxStudents < currentStudents) {
+                throw new AppException(ErrorCode.ADVISOR_QUOTA_EXCEEDED,
+                        String.format("Không thể giảm hạn mức xuống %d vì giảng viên %s hiện đang hướng dẫn %d sinh viên",
+                                maxStudents, advisorMapping.mapTeacherFullNameWithTitle(teacher), currentStudents));
+            }
+        }
 
         advisor.setMaxStudents(maxStudents);
         advisor.setAssignedBy(currentAccount);
@@ -1091,7 +1145,8 @@ public class AdvisorServiceImpl implements AdvisorService {
         if (semesterId == null || teacherPublicId == null) {
             throw new AppException(ErrorCode.INVALID_REQUEST);
         }
-        Optional<SemesterAdvisor> saOpt = semesterAdvisorRepository.findBySemesterIdAndTeacherPublicId(semesterId, teacherPublicId);
+        Optional<SemesterAdvisor> saOpt = semesterAdvisorRepository.findBySemesterIdAndTeacherPublicId(semesterId,
+                teacherPublicId);
         if (saOpt.isPresent()) {
             SemesterAdvisor sa = saOpt.get();
             if (sa.getStatus() == ActiveStatus.INACTIVE) {
@@ -1118,5 +1173,70 @@ public class AdvisorServiceImpl implements AdvisorService {
                 .build();
 
         return semesterAdvisorRepository.save(newSa);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @PreAuthorize("hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
+    public void removeAdvisor(String semesterId, String teacherOrAdvisorId) {
+        Account currentAccount = authenticationService.getAccountInfo();
+        if (teacherOrAdvisorId == null || teacherOrAdvisorId.isBlank()) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+
+        Semester semester = findSemesterSafely(semesterId);
+        SemesterAdvisor advisor = findSemesterAdvisor(semester != null ? semester.getId() : null,
+                teacherOrAdvisorId.trim());
+        if (advisor == null) {
+            throw new AppException(ErrorCode.ADVISOR_NOT_FOUND);
+        }
+
+        if (semester == null) {
+            semester = advisor.getSemester();
+        }
+        if (semester == null) {
+            throw new AppException(ErrorCode.SEMESTER_NOT_FOUND);
+        }
+
+        if (Boolean.TRUE.equals(semester.getIsAdvisorAssignmentLocked())) {
+            throw new AppException(ErrorCode.ASSIGNMENT_ALREADY_LOCKED);
+        }
+        validateSemesterEditable(semester);
+
+        Teacher teacher = advisor.getTeacher();
+        Long teacherId = teacher != null ? teacher.getId() : null;
+
+        if (teacherId != null) {
+            // 1. Kiểm tra trong thesis_topic: GV có đang được phân công đề tài nào trong kỳ
+            // không
+            List<ThesisTopic> topics = thesisTopicService.getTopicsInSemesterWithDetails(semester.getId());
+            boolean hasTopic = topics.stream()
+                    .anyMatch(t -> (t.getLecturer() != null && t.getLecturer().getId().equals(teacherId))
+                            || (t.getCoLecturer() != null && t.getCoLecturer().getId().equals(teacherId)));
+            if (hasTopic) {
+                throw new AppException(ErrorCode.ADVISOR_HAS_STUDENTS,
+                        String.format(
+                                "Không thể loại bỏ giảng viên %s khỏi học kỳ vì đã có sinh viên được phân công hướng dẫn",
+                                advisorMapping.mapTeacherFullNameWithTitle(teacher)));
+            }
+
+            // 2. Kiểm tra trong advisor_registration: GV có đơn đăng ký nào của sinh viên
+            // chưa bị từ chối không
+            long activeRegs = advisorRegistrationService.countActiveRegistrationsByLecturer(semester.getId(),
+                    teacherId);
+            if (activeRegs > 0) {
+                throw new AppException(ErrorCode.ADVISOR_HAS_STUDENTS,
+                        String.format("Không thể loại bỏ giảng viên %s khỏi học kỳ vì đang có %d sinh viên đăng ký",
+                                advisorMapping.mapTeacherFullNameWithTitle(teacher), activeRegs));
+            }
+        }
+
+        semesterAdvisorRepository.delete(advisor);
+
+        log.info("Người dùng {} ({}) đã loại bỏ GVHD {} (id={}) khỏi học kỳ {} (id={})",
+                currentAccount.getEmail(), currentAccount.getId(),
+                teacher != null ? teacher.getTeacherCode() : "N/A",
+                teacherId,
+                semester.getName(), semester.getId());
     }
 }

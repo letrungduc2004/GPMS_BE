@@ -130,6 +130,12 @@ public class AdvisorRegistrationMapper {
                         teacher == null ? null : teacher.getOrganization()
                 )
 
+                .majorName(
+                        teacher == null || teacher.getMajor() == null
+                                ? null
+                                : teacher.getMajor().getName()
+                )
+
                 .maxStudents(max)
                 .occupiedStudents(occupied)
                 .remainingSlots(remaining)

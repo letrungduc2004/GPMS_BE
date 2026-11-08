@@ -375,9 +375,25 @@ public class TeacherServiceImpl implements TeacherService {
             }
         }
 
+
+
+        List<AcademicTitle> allAcademicTitles = academicTitleRepository.findAll();
+        Map<Long, AcademicTitle> titleById = allAcademicTitles.stream()
+                .filter(t -> t.getId() != null)
+                .collect(Collectors.toMap(AcademicTitle::getId, Function.identity(), (a, b) -> a));
+        Map<String, AcademicTitle> titleByText = new HashMap<>();
+        for (AcademicTitle t : allAcademicTitles) {
+            if (t.getCode() != null) titleByText.put(TextNormalizer.toLowerKey(t.getCode()), t);
+            if (t.getAbbreviation() != null) {
+                titleByText.put(TextNormalizer.toLowerKey(t.getAbbreviation()), t);
+                titleByText.put(TextNormalizer.toLowerKey(t.getAbbreviation().replace(".", "")), t);
+            }
+            if (t.getName() != null) titleByText.put(TextNormalizer.toLowerKey(t.getName()), t);
+        }
+
         // Bước 1: Trống -> Định dạng/Danh mục
         List<Map<TeacherColumn, ErrorCode>> rowErrors = rows.stream()
-                .map(row -> TeacherRowValidator.validate(row, majorMap))
+                .map(row -> TeacherRowValidator.validate(row, majorMap, titleByText))
                 .toList();
 
         // Bước 1b: Kiểm tra quyền TBM (phạm vi ngành): TBM chỉ được import GV thuộc ngành của mình!
@@ -432,19 +448,7 @@ public class TeacherServiceImpl implements TeacherService {
                     .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_EXIST));
         }
 
-        List<AcademicTitle> allAcademicTitles = academicTitleRepository.findAll();
-        Map<Long, AcademicTitle> titleById = allAcademicTitles.stream()
-                .filter(t -> t.getId() != null)
-                .collect(Collectors.toMap(AcademicTitle::getId, Function.identity(), (a, b) -> a));
-        Map<String, AcademicTitle> titleByText = new HashMap<>();
-        for (AcademicTitle t : allAcademicTitles) {
-            if (t.getCode() != null) titleByText.put(TextNormalizer.toLowerKey(t.getCode()), t);
-            if (t.getAbbreviation() != null) {
-                titleByText.put(TextNormalizer.toLowerKey(t.getAbbreviation()), t);
-                titleByText.put(TextNormalizer.toLowerKey(t.getAbbreviation().replace(".", "")), t);
-            }
-            if (t.getName() != null) titleByText.put(TextNormalizer.toLowerKey(t.getName()), t);
-        }
+
 
         PendingTeacherSaves pending = new PendingTeacherSaves(new ArrayList<>(), new ArrayList<>());
         List<RowOutcome> outcomes = new ArrayList<>(rows.size());

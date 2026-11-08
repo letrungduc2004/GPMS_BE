@@ -60,6 +60,9 @@ public class TeacherRowData {
 
     // Đọc từ Excel: cells theo đúng thứ tự cột TeacherColumn
     public static TeacherRowData fromCells(int rowNumber, List<String> cells) {
+        String academicTitle = cells.size() > TeacherColumn.ACADEMIC_TITLE.ordinal()
+                ? cells.get(TeacherColumn.ACADEMIC_TITLE.ordinal())
+                : null;
         return new TeacherRowData(
                 rowNumber,
                 cells.get(TeacherColumn.FIRST_NAME.ordinal()),
@@ -67,7 +70,8 @@ public class TeacherRowData {
                 cells.get(TeacherColumn.EMAIL.ordinal()),
                 cells.get(TeacherColumn.PHONE.ordinal()),
                 cells.get(TeacherColumn.ORGANIZATION.ordinal()),
-                cells.get(TeacherColumn.MAJOR.ordinal()));
+                cells.get(TeacherColumn.MAJOR.ordinal()),
+                academicTitle);
     }
 
     // Dùng chung pipeline cho thêm thủ công (coi như dòng số 1)
