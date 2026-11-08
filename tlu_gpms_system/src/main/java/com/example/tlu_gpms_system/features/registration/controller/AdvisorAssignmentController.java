@@ -28,7 +28,7 @@ public class AdvisorAssignmentController {
      * Hỗ trợ lọc danh sách giảng viên theo ngành, đơn vị trong/ngoài trường, danh mục (trong/ngoài bộ môn), từ khóa.
      */
     @GetMapping
-    @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
+    @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
     public APIResponse<AdvisorAssignmentWorkspaceResponse> getWorkspace(
             @PathVariable("semesterId") String semesterId,
             @RequestParam(name = "majorId", required = false) String majorId,
@@ -47,7 +47,7 @@ public class AdvisorAssignmentController {
      * Lấy danh sách giảng viên phân công trong học kỳ (có lọc theo ngành, trong trường / ngoài trường, danh mục, từ khóa).
      */
     @GetMapping("/lecturers")
-    @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
+    @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
     public APIResponse<List<LecturerAssignmentItemResponse>> getLecturers(
             @PathVariable("semesterId") String semesterId,
             @RequestParam(name = "majorId", required = false) String majorId,
@@ -63,10 +63,10 @@ public class AdvisorAssignmentController {
     }
 
     /**
-     * TBM phê duyệt lại các giảng viên đã nhận sinh viên (tab Đã nhận GV: TEACHER_APPROVED -> HOD_APPROVED).
+     * TBM phê duyệt lại các giảng viên đã nhận sinh viên (chuyển sang chốt hàng loạt khi bấm Khóa/Chốt danh sách).
      */
     @PutMapping("/approve")
-    @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
+    @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
     public APIResponse<Void> approveRegistrations(
             @PathVariable("semesterId") String semesterId,
             @RequestBody @Valid ApproveRegistrationsRequest request
@@ -82,7 +82,7 @@ public class AdvisorAssignmentController {
      * TBM từ chối giảng viên nhận sinh viên (tab Đã nhận GV -> chuyển sang REJECTED, đưa về Chưa nhận GV).
      */
     @PutMapping("/reject")
-    @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
+    @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
     public APIResponse<Void> rejectRegistrations(
             @PathVariable("semesterId") String semesterId,
             @RequestBody @Valid RejectRegistrationsRequest request
@@ -98,7 +98,7 @@ public class AdvisorAssignmentController {
      * TBM trực tiếp chỉ định/gán GVHD cho các sinh viên chưa có GV nhận hoặc bị reject (ASSIGNED_BY_HOD).
      */
     @PostMapping("/assign")
-    @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
+    @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
     public APIResponse<Void> assignAdvisor(
             @PathVariable("semesterId") String semesterId,
             @RequestBody @Valid AssignAdvisorRequest request
@@ -114,7 +114,7 @@ public class AdvisorAssignmentController {
      * TBM thay đổi GVHD 1 (chính) cho sinh viên trong nhóm đã phân công.
      */
     @PutMapping("/students/{studentPublicId}/supervisor")
-    @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
+    @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
     public APIResponse<Void> changeSupervisor(
             @PathVariable("semesterId") String semesterId,
             @PathVariable("studentPublicId") UUID studentPublicId,
@@ -131,7 +131,7 @@ public class AdvisorAssignmentController {
      * TBM thêm, thay đổi hoặc gỡ bỏ GVHD 2 (đồng hướng dẫn) cho sinh viên.
      */
     @PutMapping("/students/{studentPublicId}/co-supervisor")
-    @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
+    @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
     public APIResponse<Void> changeCoSupervisor(
             @PathVariable("semesterId") String semesterId,
             @PathVariable("studentPublicId") UUID studentPublicId,
@@ -150,7 +150,7 @@ public class AdvisorAssignmentController {
      * TBM khóa hoặc mở khóa danh sách phân công GVHD trong học kỳ.
      */
     @PutMapping("/lock-status")
-    @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
+    @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
     public APIResponse<Void> toggleLockAssignment(
             @PathVariable("semesterId") String semesterId,
             @RequestBody @Valid ToggleLockAssignmentRequest request
@@ -164,4 +164,3 @@ public class AdvisorAssignmentController {
                 .build();
     }
 }
-

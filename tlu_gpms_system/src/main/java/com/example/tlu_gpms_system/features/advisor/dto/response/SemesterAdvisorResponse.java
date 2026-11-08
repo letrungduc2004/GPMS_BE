@@ -32,6 +32,7 @@ public class SemesterAdvisorResponse {
     Boolean isInternal;         // true: trong trường, false: ngoài trường
     String unitType;            // "INTERNAL" | "EXTERNAL"
     Integer maxStudents;        // Hạn mức SV tối đa nhận hướng dẫn kỳ này
+    Integer currentStudents;    // Số lượng sinh viên đã đăng ký / đang được hướng dẫn trong kỳ
     String status;              // Trạng thái phân công: ACTIVE
     String assignedByName;      // Người thực hiện phân công
     LocalDateTime createdAt;    // Thời điểm phân công

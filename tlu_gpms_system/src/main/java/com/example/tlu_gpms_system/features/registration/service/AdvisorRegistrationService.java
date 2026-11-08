@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.registration.service;
 
+import com.example.tlu_gpms_system.features.registration.dto.response.AdvisorRegistrationDeadlineResponse;
 import com.example.tlu_gpms_system.features.registration.dto.response.RegistrationOverviewResponse;
 import com.example.tlu_gpms_system.features.registration.dto.request.SubmitAdvisorRegistrationRequest;
 import com.example.tlu_gpms_system.features.registration.dto.request.UpdateAdvisorRegistrationRequest;
@@ -15,5 +16,6 @@ public interface AdvisorRegistrationService {
     AdvisorRegistrationResponse submit(SubmitAdvisorRegistrationRequest request);
     AdvisorRegistrationResponse update(UpdateAdvisorRegistrationRequest request);
     RegistrationOverviewResponse getRegistrationOverview(UUID semesterPublicId);
+    long countActiveRegistrationsByLecturer(Long semesterId, Long lecturerId);
 }
 

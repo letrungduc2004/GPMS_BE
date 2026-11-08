@@ -53,6 +53,8 @@ public enum ErrorCode {
     ORGANIZATION_EMPTY(4000, "Đơn vị công tác không được để trống", HttpStatus.BAD_REQUEST),
     AMOUNT_NULL(4000, "Số lượng sinh viên hướng dẫn không được để trống", HttpStatus.BAD_REQUEST),
     AMOUNT_INVALID(4000, "Số lượng sinh viên hướng dẫn phải là số nguyên không âm", HttpStatus.BAD_REQUEST),
+    ACADEMIC_TITLE_EMPTY(4000, "Vui lòng chọn học hàm / học vị", HttpStatus.BAD_REQUEST),
+    ACADEMIC_TITLE_INVALID(4000, "Học hàm, học vị không hợp lệ", HttpStatus.BAD_REQUEST),
 
     // BUSINESS LOGIC
     EMAIL_EXIST(3001, "Email đã tồn tại trong hệ thống", HttpStatus.CONFLICT),
@@ -157,6 +159,7 @@ public enum ErrorCode {
     TEACHER_ACCOUNT_INACTIVE(4004, "Tài khoản giảng viên đang bị khóa hoặc ngưng hoạt động", HttpStatus.BAD_REQUEST),
     INVALID_EXCEL_FORMAT(4005, "Định dạng file tải lên không hợp lệ, yêu cầu file .xlsx", HttpStatus.BAD_REQUEST),
     ADVISOR_NOT_FOUND(4006, "Giảng viên chưa được phân công làm giáo viên hướng dẫn trong kỳ này", HttpStatus.NOT_FOUND),
+    ADVISOR_HAS_STUDENTS(4007, "Không thể loại bỏ giảng viên khỏi học kỳ vì đã có sinh viên đăng ký hoặc phân công hướng dẫn", HttpStatus.BAD_REQUEST),
 
 
 
@@ -192,6 +195,100 @@ public enum ErrorCode {
     REGISTRATION_LIST_EMPTY(4000, "Danh sách đơn đăng ký không được để trống", HttpStatus.BAD_REQUEST),
     STUDENT_LIST_EMPTY(4000, "Danh sách sinh viên không được để trống", HttpStatus.BAD_REQUEST),
     TEACHER_NOT_ASSIGNED_IN_SEMESTER(4000, "Giảng viên chưa được phân công làm GVHD trong học kỳ này", HttpStatus.BAD_REQUEST),
+    ADVISOR_REGISTRATION_PERIOD_ACTIVE(4000, "Thời hạn đăng ký GVHD của sinh viên chưa kết thúc, không thể thực hiện thao tác này", HttpStatus.BAD_REQUEST),
+    PENDING_REGISTRATIONS_REMAIN(4000, "Vẫn còn đơn đăng ký chưa được xử lý (trạng thái chờ duyệt), không thể chốt danh sách", HttpStatus.BAD_REQUEST),
+    UNASSIGNED_STUDENTS_REMAIN(4000, "Vẫn còn sinh viên chưa có giảng viên hướng dẫn, không thể chốt danh sách", HttpStatus.BAD_REQUEST),
+    CO_SUPERVISOR_REQUIRES_MAIN_SUPERVISOR(4000, "Sinh viên phải có giảng viên hướng dẫn chính trước khi phân công giảng viên phụ", HttpStatus.BAD_REQUEST),
+
+    // ADVISOR REGISTRATION
+    MULTIPLE_ONGOING_SEMESTERS(
+            3034,
+            "Có nhiều hơn một học kỳ đang diễn ra",
+            HttpStatus.CONFLICT
+    ),
+
+    ADVISOR_REGISTRATION_DEADLINE_NOT_FOUND(
+            3035,
+            "Chưa cấu hình thời hạn đăng ký GVHD cho học kỳ này",
+            HttpStatus.NOT_FOUND
+    ),
+
+    ADVISOR_REGISTRATION_DEADLINE_CLOSED(
+            3036,
+            "Đợt đăng ký GVHD chưa mở hoặc đã hết hạn",
+            HttpStatus.FORBIDDEN
+    ),
+
+    MULTIPLE_ADVISOR_REGISTRATION_DEADLINES(
+            3037,
+            "Có nhiều Deadline đăng ký GVHD đang mở trong học kỳ này",
+            HttpStatus.CONFLICT
+    ),
+
+    ADVISOR_REGISTRATION_NOT_PENDING(
+            3038,
+            "Chỉ được cập nhật đơn khi trạng thái là Chờ duyệt",
+            HttpStatus.CONFLICT
+    ),
+
+    ADVISOR_QUOTA_NOT_CONFIGURED(
+            3039,
+            "Quota hướng dẫn của giảng viên chưa được cấu hình hợp lệ",
+            HttpStatus.CONFLICT
+    ),
+
+    ADVISOR_QUOTA_INACTIVE(
+            3040,
+            "Quota hướng dẫn của giảng viên hiện không hoạt động",
+            HttpStatus.CONFLICT
+    ),
+
+    ADVISOR_QUOTA_FULL(
+            3041,
+            "Giảng viên đã đủ chỉ tiêu hướng dẫn trong học kỳ này",
+            HttpStatus.CONFLICT
+    ),
+
+    ADVISOR_REGISTRATION_ALREADY_EXISTS(
+            3042,
+            "Bạn đã có đơn đăng ký GVHD chưa bị từ chối, không thể tạo đơn mới",
+            HttpStatus.CONFLICT
+    ),
+
+    ADVISOR_NOT_ACTIVE(
+            3043,
+            "Giảng viên hiện không được phép nhận đăng ký trong học kỳ này",
+            HttpStatus.BAD_REQUEST
+    ),
+
+    STUDENT_ACCOUNT_INACTIVE(
+            3044,
+            "Tài khoản sinh viên đang bị khóa hoặc không hoạt động",
+            HttpStatus.FORBIDDEN
+    ),
+
+    STUDENT_NOTIFICATION_ACCOUNT_NOT_FOUND(
+            3045,
+            "Không tìm thấy tài khoản sinh viên để gửi thông báo",
+            HttpStatus.CONFLICT
+    ),
+    TEACHER_PUBLIC_ID_REQUIRED(
+            3046,
+            "Vui lòng chọn giảng viên hướng dẫn",
+            HttpStatus.BAD_REQUEST
+    ),
+
+    SEMESTER_PUBLIC_ID_REQUIRED(
+            3047,
+            "Vui lòng chọn học kỳ",
+            HttpStatus.BAD_REQUEST
+    ),
+
+    ADVISOR_TOPIC_NAME_TOO_LONG(
+            3048,
+            "Tên đề tài không được vượt quá 500 ký tự",
+            HttpStatus.BAD_REQUEST
+    ),
 
     ;
     private int code;

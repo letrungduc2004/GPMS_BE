@@ -37,7 +37,7 @@ public class MajorServiceImpl implements MajorService {
 
     @Override
     @Transactional(readOnly = true)
-    @PreAuthorize("hasAuthority('VIEW_MAJOR')")
+    @PreAuthorize("hasAuthority('VIEW_MAJOR') or hasRole('STUDENT') or hasRole('SUPERVISOR') or hasRole('HEAD_OF_MAJOR') or hasRole('ADMIN')")
     public List<MajorResponse> getAllMajors() {
         return majorRepository.findAllMajors();
     }

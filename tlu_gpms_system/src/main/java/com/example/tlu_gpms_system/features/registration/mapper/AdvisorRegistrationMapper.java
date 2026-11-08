@@ -1,3 +1,4 @@
+
 package com.example.tlu_gpms_system.features.registration.mapper;
 
 import com.example.tlu_gpms_system.features.account.entity.Student;
@@ -91,7 +92,8 @@ public class AdvisorRegistrationMapper {
     // để hiển thị danh sách giảng viên còn chỉ tiêu.
     public AvailableAdvisorResponse toAvailableAdvisorResponse(
             SemesterAdvisor sa,
-            long occupied) {
+            long occupied,
+            long pendingCount) {
 
         Teacher teacher = sa.getTeacher();
         Integer max = sa.getMaxStudents();
@@ -130,9 +132,19 @@ public class AdvisorRegistrationMapper {
                         teacher == null ? null : teacher.getOrganization()
                 )
 
+                .majorName(
+                        teacher == null || teacher.getMajor() == null
+                                ? null
+                                : teacher.getMajor().getName()
+                )
+
                 .maxStudents(max)
                 .occupiedStudents(occupied)
                 .remainingSlots(remaining)
+
+                // Số đơn đăng ký đang chờ duyệt.
+                .pendingCount(pendingCount)
+
                 .build();
     }
 

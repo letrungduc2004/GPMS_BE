@@ -88,4 +88,13 @@ public interface AdvisorService {
     Optional<SemesterAdvisor> findSemesterAdvisorByTeacherPublicId(Long semesterId, UUID teacherPublicId);
 
     SemesterAdvisor ensureSemesterAdvisor(Long semesterId, UUID teacherPublicId);
+
+    /**
+     * Loại bỏ giảng viên khỏi danh sách GVHD của học kỳ.
+     * Ràng buộc: Giảng viên chưa có sinh viên đăng ký hoặc được phân công hướng dẫn trong kỳ.
+     *
+     * @param semesterId         ID học kỳ (hoặc null nếu tìm theo advisorId)
+     * @param teacherOrAdvisorId ID giảng viên hoặc ID phân công
+     */
+    void removeAdvisor(String semesterId, String teacherOrAdvisorId);
 }

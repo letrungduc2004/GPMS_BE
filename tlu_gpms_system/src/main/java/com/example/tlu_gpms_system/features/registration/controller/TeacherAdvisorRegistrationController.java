@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.registration.controller;
 
+import com.example.tlu_gpms_system.features.registration.dto.response.AdvisorRegistrationDeadlineResponse;
 import com.example.tlu_gpms_system.features.registration.dto.response.AdvisorRegistrationResponse;
 import com.example.tlu_gpms_system.features.registration.dto.response.TeacherAdvisorRegistrationListResponse;
 import com.example.tlu_gpms_system.features.registration.entity.RegistrationStatus;
@@ -59,5 +60,14 @@ public class TeacherAdvisorRegistrationController {
             @PathVariable UUID publicId
     ) {
         return registrationService.rejectRegistration(publicId);
+    }
+
+    // Lấy deadline đăng ký GVHD theo học kỳ
+    @GetMapping("/deadline")
+    @ResponseStatus(HttpStatus.OK)
+    public AdvisorRegistrationDeadlineResponse getRegistrationDeadline(
+            @RequestParam UUID semesterPublicId
+    ) {
+        return registrationService.getRegistrationDeadline(semesterPublicId);
     }
 }

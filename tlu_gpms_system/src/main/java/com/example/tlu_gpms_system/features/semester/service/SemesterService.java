@@ -8,6 +8,7 @@ import com.example.tlu_gpms_system.features.semester.dto.response.SemesterConfig
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import org.springframework.data.domain.Pageable;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -51,5 +52,7 @@ public interface SemesterService {
     Semester resolveSemesterEntity(String semesterIdStr);
 
     Semester saveSemesterEntity(Semester semester);
+
+    List<Semester> findOngoingSemesterEntities();
 }
 
