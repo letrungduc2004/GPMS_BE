@@ -209,7 +209,7 @@ STUDENT                — Sinh viên
 - Naming method unit test: `UTC004_<method>_<tình huống>_<kết quả>` (ví dụ `UTC012_createTeachers_emailExist_throwAppException`)
 - Test fail là kết quả hợp lệ cho báo cáo: KHÔNG sửa assertion, thêm `@Disabled` hay sửa code production để test xanh khi user chưa đồng ý
 - Chạy test: `.\mvnw.cmd test "-Dtest=<ClassName>" "-Dutc.round=1" "-Dutc.tester=<Tên>" "-Dutc.outDir=doc/test_report/Unit_Test_Report"`
-- Thư mục file Excel báo cáo test (`doc/test_report/`, đã `.gitignore`, mỗi máy một bản, KHÔNG commit):
+- Thư mục file Excel báo cáo test (`doc/test_report/`; 3 thư mục con được giữ trên git bằng `.gitkeep`, còn file bên trong đã `.gitignore`, mỗi máy một bản, KHÔNG commit):
   + 5.1 Unit Test: `Unit_Test_Report/` (mặc định trong `UtcReportExtension`, không cần truyền `-Dutc.outDir`)
   + 5.2 Integration Test (kể cả sheet SecurityTest): `Integration_Test_Report/` (TSV + xlsx)
   + 5.3 System Test: `System_Test_Report/` (TSV + xlsx)

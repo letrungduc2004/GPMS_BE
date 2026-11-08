@@ -75,7 +75,7 @@ Cột, giữ đúng thứ tự:
 - **SecurityTest (A–J):** Test Case ID | Scenario Name | Role / Session | Coverage Technique | Given | When | Then (Expected: HTTP Status / Visibility) | Status | Defect ID | Notes.
 
 Cách tạo file:
-1. Ghi file TSV UTF-8 vào đúng thư mục (đường dẫn tính từ `tlu_gpms_system/`; thư mục đã `.gitignore`, không commit), tên file không dấu (vd `QuanLySinhVien.tsv`, `SecurityTest.tsv`):
+1. Ghi file TSV UTF-8 vào đúng thư mục (đường dẫn tính từ `tlu_gpms_system/`; file trong thư mục đã `.gitignore`, không commit), tên file không dấu (vd `QuanLySinhVien.tsv`, `SecurityTest.tsv`):
    - 5.2 Integration Test (kể cả `SecurityTest`): `doc/test_report/Integration_Test_Report/`
    - 5.3 System Test: `doc/test_report/System_Test_Report/`
    - Dòng 1: `#sheet: <Tên Feature/Workflow>` (tiếng Việt có dấu được, tối đa 31 ký tự).

@@ -41,5 +41,7 @@ build/
 # Google OAuth2 client secret - never commit
 oauth2GpmsConfig.json
 
-# Báo cáo test sinh ra khi chạy test, mỗi máy một bản -> không đẩy lên git
-doc/test_report/
+# Báo cáo test: giữ 3 thư mục Integration/System/Unit_Test_Report trên git (nhờ .gitkeep),
+# còn mọi file và thư mục con bên trong thì không đẩy lên (mỗi máy một bản)
+doc/test_report/*/*
+!doc/test_report/*/.gitkeep
