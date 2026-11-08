@@ -221,4 +221,18 @@ public interface AdvisorRegistrationRepository extends JpaRepository<AdvisorRegi
             UUID semesterPublicId,
             RegistrationStatus status
     );
+
+    // Thống kê số đơn PENDING theo từng giảng viên trong học kỳ
+    @Query("""
+        SELECT ar.lecturer.id, COUNT(ar)
+        FROM AdvisorRegistration ar
+        WHERE ar.semester.id = :semesterId
+          AND ar.status = :status
+          AND ar.lecturer IS NOT NULL
+        GROUP BY ar.lecturer.id
+        """)
+    List<Object[]> countRegistrationsGroupedByLecturerAndStatus(
+            @Param("semesterId") Long semesterId,
+            @Param("status") RegistrationStatus status
+    );
 }

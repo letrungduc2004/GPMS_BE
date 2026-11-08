@@ -17,12 +17,12 @@ import java.util.UUID;
  * GVHD tải về và nộp lại file nhận xét / chấm điểm.
  */
 @Table(
-    name = "final_reports",
-    indexes = {
-        @Index(name = "idx_final_report_topic", columnList = "topic_id"),
-        @Index(name = "idx_final_report_student", columnList = "student_id"),
-        @Index(name = "idx_final_report_status", columnList = "status")
-    }
+        name = "final_reports",
+        indexes = {
+                @Index(name = "idx_final_report_topic", columnList = "topic_id"),
+                @Index(name = "idx_final_report_student", columnList = "student_id"),
+                @Index(name = "idx_final_report_status", columnList = "status")
+        }
 )
 @Entity
 @Getter
@@ -79,7 +79,7 @@ public class FinalReport {
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "status", length = 50)
     @Builder.Default
-    FinalReportStatus status = FinalReportStatus.SUBMITTED;
+    FinalReportStatus status = FinalReportStatus.PENDING;
 
     @PrePersist
     protected void onCreate() {
@@ -90,7 +90,7 @@ public class FinalReport {
             this.submittedAt = LocalDateTime.now();
         }
         if (this.status == null) {
-            this.status = FinalReportStatus.SUBMITTED;
+            this.status = FinalReportStatus.PENDING;
         }
     }
 }

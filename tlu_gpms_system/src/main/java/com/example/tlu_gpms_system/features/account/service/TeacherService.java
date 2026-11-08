@@ -12,6 +12,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface TeacherService {
@@ -68,4 +69,7 @@ public interface TeacherService {
 
     // Lấy thông tin ngành mà người dùng hiện tại (Trưởng bộ môn) đang phụ trách quản lý
     MajorResponse getManagedMajor();
+
+    //Lấy thông tin gv theo email
+    Optional<Teacher> findTeacherByEmail(String email);
 }

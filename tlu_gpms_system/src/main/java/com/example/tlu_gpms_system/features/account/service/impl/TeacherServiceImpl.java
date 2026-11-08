@@ -90,6 +90,12 @@ public class TeacherServiceImpl implements TeacherService {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<Teacher> findTeacherByEmail(String email) {
+        return teacherRepository.findByEmail(email);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Teacher> getAllActiveTeacherEntities() {
         return teacherRepository.findAllActiveTeachers();
     }

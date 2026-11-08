@@ -17,4 +17,7 @@ public class AvailableAdvisorResponse {
     private Integer maxStudents;
     private Long occupiedStudents;
     private Long remainingSlots;
+
+    // Số đơn đăng ký đang chờ giảng viên duyệt
+    private Long pendingCount;
 }

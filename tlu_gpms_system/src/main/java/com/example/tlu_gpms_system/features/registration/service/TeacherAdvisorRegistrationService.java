@@ -1,10 +1,9 @@
 package com.example.tlu_gpms_system.features.registration.service;
 
+import com.example.tlu_gpms_system.features.registration.dto.response.AdvisorRegistrationDeadlineResponse;
 import com.example.tlu_gpms_system.features.registration.dto.response.AdvisorRegistrationResponse;
 import com.example.tlu_gpms_system.features.registration.dto.response.TeacherAdvisorRegistrationListResponse;
 import com.example.tlu_gpms_system.features.registration.entity.RegistrationStatus;
-
-import java.util.List;
 import java.util.UUID;
 
 public interface TeacherAdvisorRegistrationService {
@@ -24,4 +23,7 @@ public interface TeacherAdvisorRegistrationService {
 
     // Từ chối đơn đăng ký
     AdvisorRegistrationResponse rejectRegistration(UUID publicId);
+
+    //Lấy hạn dki
+    AdvisorRegistrationDeadlineResponse getRegistrationDeadline(UUID semesterPublicId);
 }

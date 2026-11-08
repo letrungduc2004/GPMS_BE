@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -394,6 +395,14 @@ public class SemesterServiceImpl implements SemesterService {
                         config.getTerm2StartDay(), config.getTerm2StartMonth(),
                         config.getTerm2EndDay(), config.getTerm2EndMonth()))
                 .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Semester> findOngoingSemesterEntities() {
+        return semesterRepository.findAll().stream()
+                .filter(s -> s.getStatus() == SemesterStatus.ONGOING)
+                .toList();
     }
 }
 
