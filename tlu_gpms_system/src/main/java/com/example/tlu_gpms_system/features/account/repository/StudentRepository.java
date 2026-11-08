@@ -4,8 +4,8 @@ import com.example.tlu_gpms_system.features.account.dto.response.StudentAccountR
 import com.example.tlu_gpms_system.features.account.dto.response.StudentDetailResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentResponse;
 import com.example.tlu_gpms_system.features.account.entity.Student;
-import com.example.tlu_gpms_system.features.outline.entity.ThesisStage;
-import com.example.tlu_gpms_system.features.outline.entity.TopicStatus;
+import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
+import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -42,8 +42,8 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
             WHERE se.publicId = :semesterId
               AND (:stage IS NULL
                    OR (t.currentStage = :stage
-                       AND t.status NOT IN (com.example.tlu_gpms_system.features.outline.entity.TopicStatus.DISQUALIFIED,
-                                            com.example.tlu_gpms_system.features.outline.entity.TopicStatus.CANCELLED)))
+                       AND t.status NOT IN (com.example.tlu_gpms_system.features.outline.enums.TopicStatus.DISQUALIFIED,
+                                            com.example.tlu_gpms_system.features.outline.enums.TopicStatus.CANCELLED)))
               AND (:topicStatus IS NULL OR t.status = :topicStatus)
               AND (:keyword IS NULL
                    OR LOWER(s.studentCode) LIKE LOWER(CONCAT('%', :keyword, '%'))

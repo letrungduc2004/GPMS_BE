@@ -11,7 +11,7 @@ description: >-
 # Tạo Feature Module Mới cho TLU GPMS
 
 ## Trước khi code (BẮT BUỘC)
-- Đọc skill `gpms-domain-knowledge` và `readme.md/Project_Context.md` để hiểu nghiệp vụ.
+- Đọc skill `gpms-domain-knowledge` và `doc/Project_Context.md` để hiểu nghiệp vụ.
 - Hỏi user nếu chưa rõ: các field + ràng buộc, quan hệ với entity khác, role/permission được thao tác (tên role lấy từ `common/enums/Role.java`), danh sách trạng thái (enum) nếu có.
 - KHÔNG tự bịa enum trạng thái hay luồng duyệt khi chưa được chốt.
 
@@ -170,7 +170,7 @@ public interface <EntityName>Mapping {
 - Integration test (khi cần kiểm tra phân quyền/endpoint): `src/test/java/.../features/<feature_name>/controller/<EntityName>ControllerIntegrationTest.java`
 
 ### Bước 9: Tài liệu
-- Tính năng có luồng nghiệp vụ mới → tạo/cập nhật `readme.md/case_execution/<tinh_nang>.md` (mô tả endpoint, phân quyền, luồng xử lý, ErrorCode)
+- Tính năng có luồng nghiệp vụ mới → tạo/cập nhật `doc/case_execution/<tinh_nang>.md` (mô tả endpoint, phân quyền, luồng xử lý, ErrorCode)
 
 ## Checklist trước khi hoàn thành
 - [ ] Entity có `@Builder.Default` trên `publicId` (UUID), có `createdAt` + `updatedAt`, `@PrePersist` không gán lại `publicId`

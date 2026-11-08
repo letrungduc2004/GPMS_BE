@@ -10,11 +10,10 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
- * Tiêu chí chấm chi tiết trong nhóm, kèm 5 mức mô tả chuẩn TLU.
+ * Tiêu chí chấm chi tiết trong nhóm (không có xếp mức Yếu / Trung bình / Khá / Giỏi / Xuất sắc).
  *
  * - Giảng viên chấm mỗi tiêu chí trên thang 0 - 10 (xem EvaluationDetail.score).
- * - Điểm tối đa hiển thị = weight * template.totalMaxScore / 100 (VD: 15% -> 1.5 điểm), không lưu vào DB.
- * - Ranh giới 5 mức (0-39%, 40-54%, 55-69%, 70-84%, 85-100%) là hằng số chung trong code.
+ * - Điểm tối đa hiển thị = weight * 10 / 100 (VD: 15% -> 1.5 điểm), không lưu vào DB.
  */
 @Table(
     name = "evaluation_criteria",
@@ -59,26 +58,6 @@ public class EvaluationCriteria {
     // Trọng số phần trăm (VD: 15.00 tương ứng 15%), phải > 0
     @Column(name = "weight", nullable = false, precision = 5, scale = 2)
     BigDecimal weight;
-
-    // Mô tả mức Yếu (0% - 39%)
-    @Column(name = "poor_description", columnDefinition = "TEXT")
-    String poorDescription;
-
-    // Mô tả mức Trung bình (40% - 54%)
-    @Column(name = "fair_description", columnDefinition = "TEXT")
-    String fairDescription;
-
-    // Mô tả mức Khá (55% - 69%)
-    @Column(name = "good_description", columnDefinition = "TEXT")
-    String goodDescription;
-
-    // Mô tả mức Giỏi (70% - 84%)
-    @Column(name = "very_good_description", columnDefinition = "TEXT")
-    String veryGoodDescription;
-
-    // Mô tả mức Xuất sắc (85% - 100%)
-    @Column(name = "excellent_description", columnDefinition = "TEXT")
-    String excellentDescription;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     LocalDateTime createdAt;

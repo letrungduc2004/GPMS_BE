@@ -26,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Tuỳ chọn (system property hoặc biến môi trường):
  *   utc.round  / UTC_ROUND   : vòng test 1, 2 hoặc 3 (mặc định 1)
  *   utc.tester / UTC_TESTER  : tên người test (mặc định để trống)
- *   utc.outDir / UTC_OUT_DIR : thư mục xuất file (mặc định ../readme.md/test_report/Unit_Test_Report,
+ *   utc.outDir / UTC_OUT_DIR : thư mục xuất file (mặc định doc/test_report/Unit_Test_Report,
  *                              tính từ thư mục tlu_gpms_system khi chạy mvnw)
  *
  * Dùng: @ExtendWith({MockitoExtension.class, UtcReportExtension.class}) trên test class.
@@ -38,8 +38,8 @@ public class UtcReportExtension implements TestWatcher, AfterAllCallback {
             "Round 1", "Test date", "Tester", "Round 2", "Test date", "Tester",
             "Round 3", "Test date", "Tester", "Defect IDs", "Note"};
 
-    // Thư mục báo cáo 5.1 chung của dự án (readme.md/test_report/Unit_Test_Report ở git root)
-    static final String DEFAULT_OUT_DIR = "../readme.md/test_report/Unit_Test_Report";
+    // Thư mục báo cáo 5.1 chung của dự án (tlu_gpms_system/doc/test_report/Unit_Test_Report)
+    static final String DEFAULT_OUT_DIR = "doc/test_report/Unit_Test_Report";
 
     private static final Map<String, List<Row>> RESULTS = new ConcurrentHashMap<>();
 

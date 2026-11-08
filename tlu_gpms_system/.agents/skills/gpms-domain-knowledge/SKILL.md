@@ -8,8 +8,8 @@ description: >-
 
 # Domain Knowledge - Hệ thống Quản lý Đồ án TLU
 
-> Nguồn chi tiết và cập nhật nhất: `readme.md/Project_Context.md`, `readme.md/work_flow/`, `readme.md/case_execution/`.
-> Nếu skill này mâu thuẫn với tài liệu trong `readme.md` hoặc với code → tin code và `readme.md`, rồi báo user.
+> Nguồn chi tiết và cập nhật nhất: `doc/Project_Context.md`, `doc/work_flow/`, `doc/case_execution/`.
+> Nếu skill này mâu thuẫn với tài liệu trong `doc/` hoặc với code → tin code và `doc/`, rồi báo user.
 > Mục nào ghi **(chưa chốt)** → PHẢI hỏi user trước khi code, không tự quyết định.
 
 ## Tổng quan hệ thống
@@ -28,7 +28,7 @@ description: >-
 - Giáo viên: có đơn vị công tác (`organization`), thuộc một Ngành, có giới hạn số SV hướng dẫn (`amount`)
 - Cả hai liên kết với `Account` qua `@OneToOne`
 - TBM thêm giáo viên → hệ thống gán role `SUPERVISOR`
-- Luồng chi tiết: `readme.md/case_execution/addStudent_TBM.md`, `readme.md/case_execution/addLecturer_TBM.md`
+- Luồng chi tiết: `doc/case_execution/addStudent_TBM.md`, `doc/case_execution/addLecturer_TBM.md`
 
 ### 3. Quản lý Đề tài (`topic`)
 - Sinh viên đăng ký GVHD (`SUPERVISOR`), đăng ký đề tài kèm theo hoặc sau
@@ -72,12 +72,12 @@ description: >-
 - Thang điểm: 0–10 hoặc theo bảng tiêu chí rubric **(chưa chốt)**
 
 ### 10. Thông báo (`notification`) ✅ Đã có
-- Real-time qua SSE (Server-Sent Events), luồng chi tiết: `readme.md/case_execution/notification.md`
+- Real-time qua SSE (Server-Sent Events), luồng chi tiết: `doc/case_execution/notification.md`
 - Thông báo do hệ thống tự động gửi khi: duyệt đề tài, phân công phản biện, lịch bảo vệ, kết quả điểm, v.v.
 
 ### 11. Quản lý Học kỳ (`semester`) ⚠️ Mới có entity khung
 - Entity `Semester` hiện chỉ có `id` và `publicId`
-- Mỗi đợt đồ án gắn với một học kỳ; các field (tên, năm học, ngày bắt đầu/kết thúc, trạng thái) **(chưa chốt)** — xem `readme.md/work_flow/01_KhoiTaoDotDoAn.md` và hỏi user
+- Mỗi đợt đồ án gắn với một học kỳ; các field (tên, năm học, ngày bắt đầu/kết thúc, trạng thái) **(chưa chốt)** — xem `doc/work_flow/Tong_Quan_3GDoan.md` (Phần 1: Khởi tạo đợt đồ án) và hỏi user
 
 ### 12. AI Service - Hỗ trợ soát kết quả kiểm tra trùng lặp
 - **Luồng**: Sinh viên nộp final report → GVHD dùng hệ thống bên ngoài kiểm tra trùng lặp → GVHD upload báo cáo phân tích → AI đọc và tóm tắt báo cáo trùng lặp

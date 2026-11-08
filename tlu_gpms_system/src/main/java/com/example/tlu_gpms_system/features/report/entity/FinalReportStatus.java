@@ -3,25 +3,21 @@ package com.example.tlu_gpms_system.features.report.entity;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
-/**
- * Trạng thái của báo cáo tốt nghiệp cuối kỳ (Final Report).
- */
 @Getter
 @RequiredArgsConstructor
 public enum FinalReportStatus {
 
     /**
-     * Sinh viên đã nộp báo cáo cuối kỳ
+     * Enum "FinalReportStatus" lưu trạng thái của báo cáo tốt nghiệp cuối kỳ (Final Report).
      */
-    PENDING("chờ duyệt"),
 
     /**
-     * GVHD đã tải về báo cáo để xem xét
+     * Sinh viên đã nộp báo cáo cuối kỳ, chờ GVHD nhận xét
      */
-    UNDER_REVIEW("GVHD đang xem xét"),
+    PENDING("Đã nộp, chờ nhận xét"),
 
     /**
-     * GVHD yêu cầu sinh viên chỉnh sửa, bổ sung
+     * Báo cáo chưa đạt: GVHD yêu cầu sinh viên chỉnh sửa, được nộp lại nếu còn hạn
      */
     REQUEST_CHANGES("Yêu cầu chỉnh sửa"),
 
@@ -31,10 +27,9 @@ public enum FinalReportStatus {
     APPROVED("Đã duyệt đạt"),
 
     /**
-     * Không đạt yêu cầu
+     * Hết hạn nộp mà sinh viên không nộp lại bản sửa sau khi bị yêu cầu chỉnh sửa, hệ thống tự động chuyển
      */
     REJECTED("Không đạt");
 
     private final String description;
 }
-

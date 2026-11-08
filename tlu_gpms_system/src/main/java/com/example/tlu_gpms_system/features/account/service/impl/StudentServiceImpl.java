@@ -39,7 +39,7 @@ import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScope;
 import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
-import com.example.tlu_gpms_system.features.outline.entity.TopicStatus;
+import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
 import com.example.tlu_gpms_system.features.outline.service.ThesisTopicService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;

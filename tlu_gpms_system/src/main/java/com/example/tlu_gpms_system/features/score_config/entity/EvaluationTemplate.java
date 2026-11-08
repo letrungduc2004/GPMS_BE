@@ -9,7 +9,6 @@ import lombok.experimental.FieldDefaults;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -69,11 +68,6 @@ public class EvaluationTemplate {
     @Column(name = "is_active", nullable = false)
     Boolean isActive = false;
 
-    // Thang điểm tối đa của biểu mẫu
-    @Builder.Default
-    @Column(name = "total_max_score", nullable = false, precision = 3, scale = 1)
-    BigDecimal totalMaxScore = BigDecimal.TEN.setScale(1);
-
     // Trưởng ngành tạo biểu mẫu
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by", nullable = false)
@@ -95,9 +89,6 @@ public class EvaluationTemplate {
         this.createdAt = LocalDateTime.now();
         if (this.isActive == null) {
             this.isActive = false;
-        }
-        if (this.totalMaxScore == null) {
-            this.totalMaxScore = BigDecimal.TEN.setScale(1);
         }
     }
 

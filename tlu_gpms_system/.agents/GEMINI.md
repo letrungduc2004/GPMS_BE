@@ -5,7 +5,7 @@
 - **Tech Stack**: Spring Boot 3.3.3, Java 17, MySQL (JPA, `ddl-auto=update`, `open-in-view=false`), Spring Security (OAuth2 Resource Server, JWT), Spring AI (starter `spring-ai-starter-model-openai`), Cloudinary, Spring Mail, OpenFeign, Apache POI (đọc Excel), MapStruct, Lombok, uuid-creator
 - **Package gốc**: `com.example.tlu_gpms_system`
 - **Base URL API**: Chưa có prefix chung, endpoint đặt trực tiếp (ví dụ: `/student`, `/login`)
-- **Tài liệu nghiệp vụ chi tiết**: `readme.md/Project_Context.md`, `readme.md/work_flow/`, `readme.md/case_execution/`
+- **Tài liệu nghiệp vụ chi tiết**: `doc/Project_Context.md`, `doc/work_flow/`, `doc/case_execution/`
 
 ## Quy tắc làm việc của Agent (BẮT BUỘC)
 - Luôn trả lời user bằng **tiếng Việt**.
@@ -13,7 +13,7 @@
 - Đọc code hiện có của feature liên quan trước khi viết code mới, và viết theo đúng style đang dùng.
 - Build và test bằng Maven Wrapper: `.\mvnw.cmd clean compile`, `.\mvnw.cmd test` (Windows) hoặc `./mvnw ...`.
 - Khi thêm permission/role mới → cập nhật thêm `DB_UPDATE/DATA_ROLE_PERMISSION.txt`.
-- Khi xong một tính năng → cập nhật tài liệu trong `readme.md/case_execution/<tinh_nang>.md` (nếu user yêu cầu hoặc tính năng có luồng nghiệp vụ mới).
+- Khi xong một tính năng → cập nhật tài liệu trong `doc/case_execution/<tinh_nang>.md` (nếu user yêu cầu hoặc tính năng có luồng nghiệp vụ mới).
 - KHÔNG tự `git commit` / `git push` khi user chưa yêu cầu.
 
 ## An toàn (BẮT BUỘC)
@@ -208,8 +208,8 @@ STUDENT                — Sinh viên
 - Naming class: `<ClassName>Test.java` cho unit test, `<ClassName>IntegrationTest.java` cho integration test
 - Naming method unit test: `UTC004_<method>_<tình huống>_<kết quả>` (ví dụ `UTC012_createTeachers_emailExist_throwAppException`)
 - Test fail là kết quả hợp lệ cho báo cáo: KHÔNG sửa assertion, thêm `@Disabled` hay sửa code production để test xanh khi user chưa đồng ý
-- Chạy test: `.\mvnw.cmd test "-Dtest=<ClassName>" "-Dutc.round=1" "-Dutc.tester=<Tên>" "-Dutc.outDir=../readme.md/test_report/Unit_Test_Report"`
-- Thư mục file Excel báo cáo test (ở git root `readme.md/test_report/`, từ `tlu_gpms_system/` là `../readme.md/test_report/`, có commit):
+- Chạy test: `.\mvnw.cmd test "-Dtest=<ClassName>" "-Dutc.round=1" "-Dutc.tester=<Tên>" "-Dutc.outDir=doc/test_report/Unit_Test_Report"`
+- Thư mục file Excel báo cáo test (`doc/test_report/`, đã `.gitignore`, mỗi máy một bản, KHÔNG commit):
   + 5.1 Unit Test: `Unit_Test_Report/` (mặc định trong `UtcReportExtension`, không cần truyền `-Dutc.outDir`)
   + 5.2 Integration Test (kể cả sheet SecurityTest): `Integration_Test_Report/` (TSV + xlsx)
   + 5.3 System Test: `System_Test_Report/` (TSV + xlsx)

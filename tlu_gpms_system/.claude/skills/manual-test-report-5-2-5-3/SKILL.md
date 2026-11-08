@@ -28,7 +28,7 @@ Agent soạn test case để user tự thao tác trên FE (React, repo riêng, `
 | Mã case | ITC001… | STC001… | TC-SEC-001… |
 | Phạm vi 1 case | 1 chức năng chạy qua FE → BE → DB, thường 1 role | Trọn 1 luồng nghiệp vụ, thường qua nhiều role | Xác thực, phân quyền, lộ dữ liệu |
 
-Mã case tiếp nối số lớn nhất đã dùng trong `../readme.md/test_report/` (Grep `ITC[0-9]+`, `STC[0-9]+`, `TC-SEC-[0-9]+`), không trùng.
+Mã case tiếp nối số lớn nhất đã dùng trong `doc/test_report/` (Grep `ITC[0-9]+`, `STC[0-9]+`, `TC-SEC-[0-9]+`), không trùng.
 
 ## Nguồn cần đọc (GPMS)
 
@@ -36,8 +36,8 @@ Mã case tiếp nối số lớn nhất đã dùng trong `../readme.md/test_repo
 - DTO request: ràng buộc `@NotBlank`, `@Size`, `@Email`... → message là KEY của `ErrorCode`, tra `configuration/exception/ErrorCode.java` để lấy câu tiếng Việt và HTTP status.
 - ServiceImpl: quy tắc nghiệp vụ, `AppException(ErrorCode.X)`, và `@PreAuthorize` (role nào được gọi — phân quyền chỉ đặt ở ServiceImpl).
 - `configuration/security/SecurityConfiguration.java`: endpoint public (`/login`, `/login-postman`, `/refresh-token`, `/log-out`), còn lại đều cần đăng nhập.
-- Nghiệp vụ: `../readme.md/` (Project_Context, work_flow, case_execution) và skill `gpms-domain-knowledge`.
-- Dữ liệu mẫu: `DB_UPDATE/DATA_ROLE_PERMISSION.txt` (role/permission), `../readme.md/test_data/` (file mẫu test tay).
+- Nghiệp vụ: `doc/` (Project_Context, work_flow, case_execution) và skill `gpms-domain-knowledge`.
+- Dữ liệu mẫu: `DB_UPDATE/DATA_ROLE_PERMISSION.txt` (role/permission), `doc/test_data/` (file mẫu test tay).
 - Mã FR cho 5.3: tài liệu hiện **chưa có mã FR** → hỏi user, chưa có thì ghi `[cần xác nhận]` ở cột Note.
 
 ## Thiết kế case
@@ -75,15 +75,15 @@ Cột, giữ đúng thứ tự:
 - **SecurityTest (A–J):** Test Case ID | Scenario Name | Role / Session | Coverage Technique | Given | When | Then (Expected: HTTP Status / Visibility) | Status | Defect ID | Notes.
 
 Cách tạo file:
-1. Ghi file TSV UTF-8 vào đúng thư mục (đường dẫn tính từ `tlu_gpms_system/`; ở git root là `readme.md/test_report/...`; có commit vào git), tên file không dấu (vd `QuanLySinhVien.tsv`, `SecurityTest.tsv`):
-   - 5.2 Integration Test (kể cả `SecurityTest`): `../readme.md/test_report/Integration_Test_Report/`
-   - 5.3 System Test: `../readme.md/test_report/System_Test_Report/`
+1. Ghi file TSV UTF-8 vào đúng thư mục (đường dẫn tính từ `tlu_gpms_system/`; thư mục đã `.gitignore`, không commit), tên file không dấu (vd `QuanLySinhVien.tsv`, `SecurityTest.tsv`):
+   - 5.2 Integration Test (kể cả `SecurityTest`): `doc/test_report/Integration_Test_Report/`
+   - 5.3 System Test: `doc/test_report/System_Test_Report/`
    - Dòng 1: `#sheet: <Tên Feature/Workflow>` (tiếng Việt có dấu được, tối đa 31 ký tự).
    - Dòng 2: tiêu đề cột như trên.
    - Mỗi dòng sau là 1 hàng, các ô cách nhau bằng TAB, ô trống vẫn giữ TAB. Xuống dòng trong ô viết `\n`, dấu `\` viết `\\`.
 2. Chuyển sang xlsx bằng `ReportXlsx.java` có sẵn (JDK 17 chạy thẳng file nguồn, không cần build):
    ```powershell
-   java src/test/java/com/example/tlu_gpms_system/testreport/ReportXlsx.java ../readme.md/test_report/Integration_Test_Report/QuanLySinhVien.tsv ../readme.md/test_report/Integration_Test_Report/QuanLySinhVien.xlsx
+   java src/test/java/com/example/tlu_gpms_system/testreport/ReportXlsx.java doc/test_report/Integration_Test_Report/QuanLySinhVien.tsv doc/test_report/Integration_Test_Report/QuanLySinhVien.xlsx
    ```
    File xlsx luôn đặt cùng thư mục với file TSV (5.3 thì thay bằng `System_Test_Report`).
    Thấy dòng `Wrote N rows -> ...` là xong. KHÔNG sửa `ReportXlsx.java` (dùng chung với skill `unit-test-report-5-1`).

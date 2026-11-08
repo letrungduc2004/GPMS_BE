@@ -9,7 +9,8 @@ import com.example.tlu_gpms_system.features.account.dto.response.UserInfoRespons
 import com.example.tlu_gpms_system.features.account.entity.Account;
 
 public interface AuthenticationService {
-    LoginResponse login(String code);
+    // redirectUri: URL FE đã gửi Google; null/rỗng thì dùng URL mặc định (đầu danh sách cho phép)
+    LoginResponse login(String code, String redirectUri);
     String createToken(Account account);
     IntrospectResponse refreshToken(IntrospectRequest request);
     void logout(IntrospectRequest request);

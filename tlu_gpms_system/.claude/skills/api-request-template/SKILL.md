@@ -94,7 +94,7 @@ description: >-
    - Integration test (nếu cần kiểm tra phân quyền): [Ví dụ: STUDENT gọi -> 403, code 2001]
 
 8. Tài liệu:
-   - [Có/Không] cập nhật ../readme.md/case_execution/<tinh_nang>.md
+   - [Có/Không] cập nhật doc/case_execution/<tinh_nang>.md
 ```
 
 ---

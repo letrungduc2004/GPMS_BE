@@ -36,7 +36,7 @@ public class AuthenticationController {
     @PostMapping("/login")
     public APIResponse<LoginResponse> login(@RequestBody @Valid LoginRequest request,
             HttpServletResponse servletResponse) {
-        LoginResponse loginResponse = authenticationService.login(request.getCode());
+        LoginResponse loginResponse = authenticationService.login(request.getCode(), request.getRedirectUri());
 
         // Tạo HttpOnly Cookie chứa access_token
         ResponseCookie cookie = createAccessTokenCookie(loginResponse.getToken(), getCookieDuration());

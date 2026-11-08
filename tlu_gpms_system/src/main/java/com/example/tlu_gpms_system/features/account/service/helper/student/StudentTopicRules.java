@@ -1,9 +1,9 @@
 package com.example.tlu_gpms_system.features.account.service.helper.student;
 
 import com.example.tlu_gpms_system.features.account.entity.Student;
-import com.example.tlu_gpms_system.features.outline.entity.ThesisStage;
+import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
-import com.example.tlu_gpms_system.features.outline.entity.TopicStatus;
+import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 
 import java.util.List;

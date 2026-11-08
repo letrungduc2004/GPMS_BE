@@ -1,9 +1,7 @@
-package com.example.tlu_gpms_system.features.outline.entity;
-import com.example.tlu_gpms_system.features.account.entity.Teacher;
+package com.example.tlu_gpms_system.features.report.entity;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
 import lombok.*;
-import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDateTime;
 import java.util.UUID;

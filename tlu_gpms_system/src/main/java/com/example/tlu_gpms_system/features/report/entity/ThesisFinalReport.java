@@ -1,11 +1,11 @@
-package com.example.tlu_gpms_system.features.outline.entity;
+package com.example.tlu_gpms_system.features.report.entity;
 
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
+import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.semester.entity.Deadline;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
 import lombok.*;
-import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;

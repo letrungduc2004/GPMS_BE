@@ -1,7 +1,7 @@
 package com.example.tlu_gpms_system.features.account.dto.response;
 
-import com.example.tlu_gpms_system.features.outline.entity.ThesisStage;
-import com.example.tlu_gpms_system.features.outline.entity.TopicStatus;
+import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
+import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 

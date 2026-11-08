@@ -11,13 +11,13 @@ description: >-
 
 Mọi unit test trong dự án viết theo chuẩn này: mỗi `@Test` gắn `@UnitTestCase` (thông tin cột A–E), extension `UtcReportExtension` lấy kết quả Passed/Failed **thật** từ JUnit và ghi file mapping `.xlsx` sau khi test class chạy xong. Người dùng tự dán vào báo cáo. **Không bao giờ sửa trực tiếp file báo cáo Excel của người dùng.**
 
-> Mẫu tham khảo: `src/test/java/com/example/tlu_gpms_system/features/account/service/impl/UserServiceImplTest.java`
+> Mẫu tham khảo: `src/test/java/com/example/tlu_gpms_system/features/account/service/impl/StudentServiceImplTest.java`
 > Integration test (MockMvc) KHÔNG thuộc skill này → xem skill `write-tests`.
 
 ## Nguyên tắc bắt buộc
 
 1. **Kết quả chỉ lấy từ lần chạy thật.** Không tự viết "Passed"/"Failed", không báo test đạt khi chưa chạy.
-2. **Expected lấy từ nghiệp vụ, không chép lại từ code đang chạy.** Nguồn: `readme.md/` (Project_Context, work_flow, case_execution), mô tả của user, skill `gpms-domain-knowledge`, annotation validation trên DTO (`@NotBlank`, `@Size`...), `ErrorCode`. Quy tắc nào chưa rõ → liệt kê giả định và HỎI user trước khi viết test.
+2. **Expected lấy từ nghiệp vụ, không chép lại từ code đang chạy.** Nguồn: `doc/` (Project_Context, work_flow, case_execution), mô tả của user, skill `gpms-domain-knowledge`, annotation validation trên DTO (`@NotBlank`, `@Size`...), `ErrorCode`. Quy tắc nào chưa rõ → liệt kê giả định và HỎI user trước khi viết test.
 3. **Test fail là kết quả hợp lệ của báo cáo.** Không sửa expected/assertion, không thêm `@Disabled`, không sửa code production để test xanh, trừ khi user đồng ý. Báo lại case fail kèm phân tích nguyên nhân.
 4. **Annotation là đặc tả.** Assertion phải kiểm tra đúng những gì ghi trong `returns` / `exception` / `log`. Sửa bên này thì sửa luôn bên kia.
 5. **Đúng phạm vi unit test:** `<X>ServiceImpl`, helper (`service/helper`), util (`common/utils`), validator. Mọi dependency đều mock. Không dùng `@SpringBootTest`, `@WebMvcTest`, `@DataJpaTest`, không chạm DB/mạng. Controller, phân quyền `@PreAuthorize` và query Repository thuộc báo cáo 5.2 (skill `manual-test-report-5-2-5-3` / `write-tests`).
@@ -26,7 +26,7 @@ Mọi unit test trong dự án viết theo chuẩn này: mỗi `@Test` gắn `@U
 
 3 file trong `src/test/java/com/example/tlu_gpms_system/testreport/`:
 - `UnitTestCase.java` — annotation (id, method, type, precondition, input, returns, exception, log).
-- `UtcReportExtension.java` — ghi `<Module>_round<N>.xlsx` vào `../readme.md/test_report/Unit_Test_Report/` (mặc định trong code, tức `readme.md/test_report/Unit_Test_Report/` ở git root; đổi tạm bằng `-Dutc.outDir`).
+- `UtcReportExtension.java` — ghi `<Module>_round<N>.xlsx` vào `doc/test_report/Unit_Test_Report/` (mặc định trong code; đổi tạm bằng `-Dutc.outDir`).
 - `ReportXlsx.java` — ghi xlsx không cần thư viện ngoài; cũng chạy được từ dòng lệnh để đổi TSV → xlsx (skill 5.2/5.3 dùng lại).
 
 KHÔNG sửa 3 file này trừ khi user yêu cầu. Không thêm thư viện test nào ngoài `spring-boot-starter-test`.
@@ -64,7 +64,7 @@ Quy ước:
   - Side effect: `verify(repo).save(...)`, `ArgumentCaptor`, và `verify(repo, never()).save(any())` cho nhánh lỗi.
   - Service gọi `authenticationService.getAccountInfo()` → mock `AuthenticationService`, stub trả `Account` test.
   - `@PreAuthorize` KHÔNG chạy trong unit test → không viết case phân quyền ở đây.
-  - Test import Excel: tạo file bằng `XSSFWorkbook` bọc trong `MockMultipartFile` (xem helper `buildExcel` trong `UserServiceImplTest`).
+  - Test import Excel: tạo file bằng `XSSFWorkbook` bọc trong `MockMultipartFile` (xem helper `buildStudentExcel` / `toFile` trong `StudentServiceImplTest`).
   - Helper/util static: gọi trực tiếp, không cần Mockito, nhưng class vẫn gắn `@ExtendWith(UtcReportExtension.class)`.
 
 Mẫu (tên lớp, method, ErrorCode chỉ là ví dụ — phải dùng đúng tên có trong project):
@@ -100,12 +100,12 @@ Hỏi user một lần: vòng test (1/2/3, mặc định 1) và tên người te
 
 PowerShell (mỗi tham số `-D...` phải nằm trong nháy kép):
 ```powershell
-.\mvnw.cmd test "-Dtest=TopicServiceImplTest" "-Dutc.round=1" "-Dutc.tester=HanhNH" "-Dutc.outDir=../readme.md/test_report/Unit_Test_Report"
+.\mvnw.cmd test "-Dtest=TopicServiceImplTest" "-Dutc.round=1" "-Dutc.tester=HanhNH" "-Dutc.outDir=doc/test_report/Unit_Test_Report"
 ```
-Bash: `./mvnw test -Dtest=TopicServiceImplTest -Dutc.round=1 -Dutc.tester=HanhNH -Dutc.outDir=../readme.md/test_report/Unit_Test_Report`. Nhiều class: `-Dtest=AServiceImplTest,BServiceImplTest`.
+Bash: `./mvnw test -Dtest=TopicServiceImplTest -Dutc.round=1 -Dutc.tester=HanhNH -Dutc.outDir=doc/test_report/Unit_Test_Report`. Nhiều class: `-Dtest=AServiceImplTest,BServiceImplTest`.
 
 Sau khi chạy:
-- Tìm dòng `[UTC-REPORT] <Module> | round N | x Passed, y Failed, z Pending | <đường dẫn>`. File mapping: `../readme.md/test_report/Unit_Test_Report/<Module>_round<N>.xlsx` (có commit). Đây là mặc định trong code nên không truyền `-Dutc.outDir` vẫn ghi đúng chỗ; tham số trong lệnh chỉ để ghi rõ đường dẫn.
+- Tìm dòng `[UTC-REPORT] <Module> | round N | x Passed, y Failed, z Pending | <đường dẫn>`. File mapping: `doc/test_report/Unit_Test_Report/<Module>_round<N>.xlsx` (thư mục đã `.gitignore`, không commit). Đây là mặc định trong code nên không truyền `-Dutc.outDir` vẫn ghi đúng chỗ; tham số trong lệnh chỉ để ghi rõ đường dẫn.
 - `BUILD FAILURE` vì có test fail là bình thường, file mapping vẫn được ghi. Lỗi biên dịch → sửa code test (không sửa code production) rồi chạy lại.
 - Cột Note có `[CẢNH BÁO]` (thiếu annotation, trùng mã, mã không bắt đầu bằng UTC) → sửa test và chạy lại trước khi báo user.
 

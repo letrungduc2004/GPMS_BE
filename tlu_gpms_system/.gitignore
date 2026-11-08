@@ -40,3 +40,6 @@ build/
 
 # Google OAuth2 client secret - never commit
 oauth2GpmsConfig.json
+
+# Báo cáo test sinh ra khi chạy test, mỗi máy một bản -> không đẩy lên git
+doc/test_report/

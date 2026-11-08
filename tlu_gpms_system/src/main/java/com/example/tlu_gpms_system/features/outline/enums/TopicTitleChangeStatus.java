@@ -1,4 +1,4 @@
-package com.example.tlu_gpms_system.features.outline.entity;
+package com.example.tlu_gpms_system.features.outline.enums;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

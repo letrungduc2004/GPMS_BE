@@ -38,38 +38,36 @@ Bạn là một frontend developer giỏi. Hãy viết **bản demo giao diện 
 | `Badge` | Các biến thể: `draft` "Nháp" (amber), `active` "Đang áp dụng" (green), `closed` "Đã kết thúc" (slate), `submitted` "Đã nộp" (blue), `disqualified` "Không đạt phản biện" (red). Nền nhạt + chữ đậm cùng tông. |
 | `Button` | Biến thể `primary` (nền blue-600, chữ trắng; **tối đa 1 nút primary mỗi màn**), `secondary` (viền), `ghost`, `danger` (chữ đỏ). |
 | `ConfirmDialog` | Hộp thoại xác nhận có lớp phủ mờ, **tự xử lý**: khóa focus trong hộp, phím `Esc` để đóng, `role="dialog"`, `aria-modal="true"`, trả focus về nút đã mở khi đóng. |
-| `SidePanel` | Panel trượt từ bên phải (rộng ~420px), dùng để xem rộng / sửa một mô tả mức quá dài. Đóng bằng `Esc` hoặc nút X. |
 | `ReadonlyBanner` | Dải thông báo ngang (amber hoặc slate) có icon `info` hoặc `lock` và nội dung lý do. |
 | `WeightBar` | Thanh tiến độ tổng trọng số: xanh khi = 100%, amber khi < 100%, đỏ khi > 100%. |
 | `Toast` | Thông báo góc dưới phải ("Đã lưu thay đổi", lỗi...), tự ẩn sau 3 giây, có thể kèm 1 nút hành động. |
 | `Breadcrumb` | Đường dẫn dạng "Cấu hình phiếu chấm › HK1 2026-2027 › Phiếu hướng dẫn", các cấp trước là link. |
 | `StickyActionBar` | Thanh dính đáy màn chi tiết, nền trắng viền trên: bên trái là thông tin tóm tắt, bên phải là các nút chính. |
-| `Tabs` | Tab gạch chân, có thể hiện chấm đỏ báo lỗi trên nhãn tab. Điều khiển được bằng phím mũi tên, `role="tablist"`. |
+| `Tabs` | Tab gạch chân, điều khiển được bằng phím mũi tên, `role="tablist"`. Dùng cho tab loại phiếu ở màn chấm điểm. |
 | `DropdownMenu` | Menu `⋯` cho các thao tác phụ (Nhân bản, Xóa). Đóng khi bấm ra ngoài hoặc `Esc`. |
-| `RubricMatrix` | **Component quan trọng nhất**, dùng chung cho màn Cấu hình (chế độ sửa / chỉ xem) và màn Phiếu chấm (chế độ chấm). Mô tả chi tiết ở mục 3.1. |
+| `RubricTable` | **Component quan trọng nhất**, dùng chung cho màn Cấu hình (chế độ sửa / chỉ xem) và màn Phiếu chấm (chế độ chấm). Mô tả chi tiết ở mục 3.1. |
 
-### 3.1. `RubricMatrix` – Bảng ma trận tiêu chí đánh giá
+### 3.1. `RubricTable` – Bảng tiêu chí đánh giá
 
-Phải hiển thị **giống mẫu phiếu chấm giấy của trường**: một bảng kẻ ô đầy đủ, tiêu đề "Tiêu chí đánh giá:" phía trên.
+Phải hiển thị **giống mẫu phiếu chấm giấy của trường**: một bảng kẻ ô đầy đủ, tiêu đề "Tiêu chí đánh giá:" phía trên. **Không có xếp mức** (không có cột Yếu / Trung bình / Khá / Giỏi / Xuất sắc, không có thang đo, không có badge mức).
 
 **Các cột (theo đúng thứ tự):**
 
-| Tiêu chí đánh giá | Yếu (0 - 39%) | Trung bình (40 - 54%) | Khá (55 - 69%) | Giỏi (70 - 84%) | Xuất sắc (85 - 100%) | Trọng số | Điểm tối đa | Điểm đánh giá |
-| :--- | :--- | :--- | :--- | :--- | :--- | :---: | :---: | :---: |
+| Tiêu chí đánh giá | Trọng số | Điểm tối đa | Điểm đánh giá |
+| :--- | :---: | :---: | :---: |
 
-* Tên và khoảng % của 5 cột mức **lấy từ cấu hình thang đo của biểu mẫu** (mục 6), không viết cứng. Tiêu đề cột 2 dòng: tên mức + khoảng %.
-* **Dòng nhóm (tiêu chí lớn):** VD "**1. Hình thức ĐATN**". Ô tên in đậm, 5 ô mức để trống, ô Trọng số = tổng trọng số các tiêu chí con (VD **20%**), ô Điểm tối đa = tổng điểm tối đa (VD **2,0**), cả hai in đậm, tự tính. Nền xám rất nhạt.
-* **Dòng tiêu chí (tiêu chí nhỏ):** ô tên dạng "**1.1** Thực hiện đúng theo quy định về cấu trúc, cách trình bày, định dạng, tham khảo" (số thứ tự in đậm, tự đánh theo vị trí). 5 ô mức chứa **mô tả của tiêu chí ở từng mức** (chữ nhỏ, cho xuống dòng, hỗ trợ xuống dòng / gạch đầu dòng trong mô tả). Trọng số (VD 5%), Điểm tối đa (VD 0,5).
+* **Dòng nhóm (tiêu chí lớn):** VD "**1. Chuyên cần, ý thức và thái độ**". Ô tên in đậm, ô Trọng số = tổng trọng số các tiêu chí con (VD **20%**), ô Điểm tối đa = tổng điểm tối đa (VD **2,0**), cả hai in đậm, tự tính. Nền xám rất nhạt.
+* **Dòng tiêu chí (tiêu chí nhỏ):** ô tên dạng "**1.1** Tham gia đầy đủ các buổi hướng dẫn theo quy định" (số thứ tự in đậm, tự đánh theo vị trí). Trọng số (VD 10%), Điểm tối đa (VD 1,0).
 * **Dòng tổng cuối bảng:** "TỔNG", Trọng số **100%**, Điểm tối đa **10,0** (tự tính; nếu khác 100% thì tô đỏ).
-* Độ rộng cột gợi ý: tên tiêu chí ~16%, mỗi cột mức ~14%, 3 cột số ~5–6% mỗi cột. Bảng có thể rộng hơn màn hình thì cho cuộn ngang bên trong khung bảng; giữ cố định (sticky) cột tên tiêu chí và hàng tiêu đề.
+* Độ rộng cột gợi ý: tên tiêu chí ~64%, 3 cột số ~12% mỗi cột.
 
-**3 chế độ của `RubricMatrix`:**
+**3 chế độ của `RubricTable`:**
 
 | Chế độ | Dùng ở | Hành vi |
 | :--- | :--- | :--- |
-| `edit` | Biểu mẫu nháp | Mọi ô (tên nhóm, tên tiêu chí, 5 mô tả mức, trọng số, điểm tối đa) **sửa trực tiếp ngay trong ô** (textarea tự giãn chiều cao, viền chỉ hiện khi hover/focus). Cột "Điểm đánh giá" ẩn đi, thay bằng cột thao tác (kéo, xóa). |
+| `edit` | Biểu mẫu nháp | Tên nhóm, tên tiêu chí, trọng số, điểm tối đa **sửa trực tiếp ngay trong ô** (textarea tự giãn chiều cao, viền chỉ hiện khi hover/focus). Cột "Điểm đánh giá" ẩn đi, thay bằng cột thao tác (kéo, xóa). |
 | `view` | Biểu mẫu active / đã kết thúc | Giống `edit` nhưng chỉ đọc, cột "Điểm đánh giá" để trống. |
-| `grade` | Phiếu chấm của giảng viên | Mô tả chỉ đọc; cột "Điểm đánh giá" là ô nhập điểm. Khi nhập điểm, **ô mô tả của mức tương ứng được tô sáng** (nền màu nhạt theo mức + viền) để giảng viên thấy ngay mình đang chấm ở mức nào. Bấm vào một ô mô tả mức thì điền sẵn điểm gợi ý (cận dưới của mức đó, VD Giỏi 70% → 7,0) vào ô điểm và focus ô đó để giảng viên chỉnh lại. |
+| `grade` | Phiếu chấm của giảng viên | Tên, trọng số, điểm tối đa chỉ đọc; cột "Điểm đánh giá" là ô nhập điểm (thang 10). |
 
 ---
 
@@ -84,32 +82,23 @@ Phải hiển thị **giống mẫu phiếu chấm giấy của trường**: m�
   * HK2 2025-2026: 1 biểu mẫu `ADVISOR` active.
   * HK1 2026-2027: biểu mẫu `ADVISOR` "Rubric HD v1" **active** (đã có 2 phiếu `SUBMITTED`), biểu mẫu `ADVISOR` "Rubric HD v2" nháp; 1 biểu mẫu `EXAMINER` active (chỉ có phiếu nháp); `COUNCIL` chưa có biểu mẫu.
   * HK2 2026-2027: 1 biểu mẫu `ADVISOR` nháp.
-* **Nội dung biểu mẫu hướng dẫn chuẩn TLU** (dùng cho các biểu mẫu `ADVISOR`; các loại khác có thể rút gọn 2–3 nhóm):
+* **Nội dung biểu mẫu hướng dẫn** (dùng cho các biểu mẫu `ADVISOR`), lấy đúng theo mẫu "Rubric đánh giá đồ án tốt nghiệp dành cho cán bộ hướng dẫn" của trường:
 
 | Nhóm | Tiêu chí | Trọng số |
 | :--- | :--- | :---: |
 | 1. Chuyên cần, ý thức và thái độ | 1.1 Tham gia đầy đủ các buổi hướng dẫn theo quy định | 10 |
 | | 1.2 Nghiêm túc, tích cực tham gia trao đổi, thảo luận | 10 |
-| 2. Tiến độ thực hiện | 2.1 Thực hiện các nội dung theo đúng đề cương và yêu cầu của GVHD | 15 |
+| 2. Tiến độ thực hiện | 2.1 Thực hiện các nội dung theo đúng đề cương và yêu cầu của giáo viên hướng dẫn | 15 |
 | | 2.2 Nộp tiến độ đồ án đúng hạn | 15 |
-| 3. Đánh giá kết quả thực hiện | 3.1 Hoàn thành và đảm bảo đầy đủ nội dung theo yêu cầu học phần ĐATN | 25 |
+| 3. Đánh giá kết quả thực hiện | 3.1 Hoàn thành và đảm bảo đầy đủ nội dung theo yêu cầu học phần Đồ án tốt nghiệp | 25 |
 | | 3.2 Đảm bảo yêu cầu về hình thức trình bày, bản vẽ, tham khảo | 15 |
 | 4. Tính khoa học và ứng dụng thực tiễn | 4.1 Tính mới, tính sáng tạo | 3 |
 | | 4.2 Phạm vi và mức độ ứng dụng | 4 |
 | | 4.3 Triển vọng của đề tài | 3 |
 
-  Mỗi tiêu chí có 5 mô tả mức: Yếu, Trung bình, Khá, Giỏi, Xuất sắc (tự viết nội dung ngắn hợp lý, ví dụ cho 1.1: "Tham gia dưới 39% số buổi...", "Tham gia 40% - 54% số buổi..."...).
-
   Biểu mẫu nháp "Rubric HD v2" cố tình **sai**: nhóm 4 chưa có tiêu chí nào và tổng trọng số = 90%, để demo lỗi validate.
-* **Nội dung biểu mẫu phản biện** (`EXAMINER`), nhóm 1 lấy đúng theo mẫu của trường (các nhóm sau tự bổ sung hợp lý sao cho tổng = 100%):
-
-| Nhóm / Tiêu chí | Yếu | Trung bình | Khá | Giỏi | Xuất sắc | Trọng số |
-| :--- | :--- | :--- | :--- | :--- | :--- | :---: |
-| **1. Hình thức ĐATN** | | | | | | **20%** |
-| 1.1 Thực hiện đúng theo quy định về cấu trúc, cách trình bày, định dạng, tham khảo | Thực hiện dưới 39% các nội dung đúng theo quy định của Trường về cấu trúc, cách trình bày, định dạng<br>- Không trích dẫn tham khảo với các nội dung tham khảo | Thực hiện các nội dung (40-54%) đúng theo quy định của Trường về cấu trúc, cách trình bày, định dạng<br>- Còn rất nhiều nội dung tham khảo chưa trích dẫn | Thực hiện các nội dung (55-69%) đúng theo quy định của Trường về cấu trúc, cách trình bày, định dạng<br>- Còn nhiều nội dung tham khảo chưa trích dẫn | Thực hiện các nội dung (70-84%) đúng theo quy định của Trường về cấu trúc, cách trình bày, định dạng<br>- Còn một số nội dung tham khảo chưa trích dẫn | Thực hiện các nội dung (>84%) đúng theo quy định của Trường về cấu trúc, cách trình bày, định dạng<br>- Các nội dung tham khảo được trích dẫn hết | 5% |
-| 1.2 Văn phong khoa học, lỗi chính tả, lỗi đánh máy | Còn rất nhiều lỗi chính tả, lỗi đánh máy. Văn phong không phù hợp với nghiên cứu khoa học. | Còn nhiều lỗi chính tả, lỗi đánh máy. Văn phong không hoàn toàn phù hợp với nghiên cứu khoa học. | Còn một số lỗi chính tả, đánh máy. Văn phong sử dụng trong một số trường hợp chưa hoàn toàn phù hợp với nghiên cứu khoa học | Còn rất ít lỗi chính tả, đánh máy. Văn phong sử dụng hầu hết phù hợp với nghiên cứu khoa học | Không có lỗi chính tả, lỗi đánh máy. Văn phong sử dụng phù hợp với nghiên cứu khoa học, chính xác, mạch lạc, rõ ràng và ngắn gọn. | 5% |
-| 1.3, 1.4 | (tự bổ sung, VD: chất lượng hình vẽ/bảng biểu; tóm tắt và kết luận) | | | | | 5% mỗi tiêu chí |
-* **Giảng viên, sinh viên:** khoảng 10 sinh viên giả (họ tên, mã SV, lớp, ngành, tên đề tài) chia cho các tab ở mục 7.1, 5 thành viên hội đồng (Chủ tịch, Thư ký, 3 Ủy viên).
+* **Nội dung biểu mẫu phản biện** (`EXAMINER`): tự đặt 4 nhóm hợp lý, cùng cấu trúc (nhóm, tiêu chí, trọng số), tổng = 100%. VD nhóm "1. Hình thức ĐATN" (20%) gồm "1.1 Thực hiện đúng theo quy định về cấu trúc, cách trình bày, định dạng, tham khảo" (5%), "1.2 Văn phong khoa học, lỗi chính tả, lỗi đánh máy" (5%), "1.3 Chất lượng hình vẽ, bảng biểu" (5%), "1.4 Tóm tắt và kết luận" (5%).
+* **Giảng viên, sinh viên:** khoảng 10 sinh viên giả (họ tên, mã SV, lớp, ngành, tên đề tài) chia cho các tab ở mục 7.1, 5 thành viên hội đồng (Chủ tịch, Thư ký, 3 Ủy viên). Giảng viên đang đăng nhập có họ tên và đơn vị công tác (VD "TS. Nguyễn Văn A – Khoa Công nghệ thông tin").
 
 ---
 
@@ -122,9 +111,8 @@ Phải hiển thị **giống mẫu phiếu chấm giấy của trường**: m�
 * Điểm hội đồng = làm tròn 1 chữ số của trung bình các phiếu hội đồng **đã nộp** (cần ít nhất 3).
 * Điểm tổng kết = làm tròn 1 chữ số của (HD + PB + HĐ) / 3, tính từ 3 điểm **đã làm tròn**.
 * Làm tròn kiểu **HALF_UP** (4,95 → 5,0). **Tránh lỗi số thực của JS**: quy điểm về số nguyên (điểm × 10, trọng số × 100) rồi mới cộng, hoặc tự viết hàm `roundHalfUp(value, digits)` dùng `Number.EPSILON`. Ví dụ kiểm tra: điểm 8,6 / 9,1 / 9,3 / 8,4 / 9,8 với trọng số 20 / 30 / 25 / 15 / 10 → tổng phiếu **9,015** → làm tròn **9,0**.
-* Mức đánh giá suy ra từ điểm tiêu chí (điểm × 10 = %) theo **thang đo của biểu mẫu** (mục 6). Mặc định: Yếu 0–39%, Trung bình 40–54%, Khá 55–69%, Giỏi 70–84%, Xuất sắc 85–100%. Hàm `getLevel(score, scale)` nhận thang đo làm tham số, không dùng hằng số viết cứng.
 * **Trọng số và Điểm tối đa luôn đồng bộ:** Điểm tối đa = Trọng số × 10 / 100 (VD 5% ↔ 0,5; 15% ↔ 1,5). Trưởng ngành sửa ô nào thì ô kia tự cập nhật theo. Điểm tối đa của nhóm và của toàn biểu mẫu là tổng các tiêu chí con.
-* Ô "Điểm đánh giá" giảng viên nhập trên **thang 10** của từng tiêu chí (tiêu đề cột ghi rõ "Điểm đánh giá (thang 10)"); dưới ô hiện chữ nhỏ phần đóng góp, VD "→ 0,43 / 0,5".
+* Ô "Điểm đánh giá" giảng viên nhập trên **thang 10** của từng tiêu chí (tiêu đề cột ghi rõ "Điểm đánh giá (thang 10)"), **không** nhập theo điểm tối đa; dưới ô hiện chữ nhỏ phần đóng góp, VD "→ 0,85 / 1,0".
 * Giá trị chưa có hiển thị **"Chưa có điểm"**, không để trống, không hiện 0.
 
 ---
@@ -148,12 +136,9 @@ Phải hiển thị **giống mẫu phiếu chấm giấy của trường**: m�
 * Dòng 2: tên biểu mẫu (input không viền khi nháp, chữ thường khi chỉ đọc) + badge trạng thái + chấm cam "Chưa lưu" nếu có thay đổi · `WeightBar` thu nhỏ (rộng ~200px, VD "90% / 100%") · chữ xám "Sửa gần nhất: {tên} lúc {giờ}" · menu `⋯` (Nhân bản, Xóa biểu mẫu).
 * `ReadonlyBanner` ngay dưới khi chỉ đọc (xem bảng trạng thái bên dưới).
 
-**2 tab** (`Tabs`), mỗi lúc chỉ hiện một phần:
-* **Tiêu chí đánh giá** (mặc định): `RubricMatrix` chiếm toàn bộ chiều rộng.
-* **Thang đo đánh giá**: thẻ cấu hình 5 mức (mục (b) bên dưới).
-* Tab đang có lỗi hiện chấm đỏ trên nhãn.
+**Nội dung chính:** `RubricTable` chiếm toàn bộ chiều rộng. Không có tab.
 
-**`StickyActionBar`** (chỉ khi được sửa): bên trái "{k} lỗi cần sửa" (link đỏ, bấm thì chuyển tab và cuộn tới lỗi đầu tiên) hoặc "Sẵn sàng kích hoạt" (xanh); bên phải nút **Lưu thay đổi** (secondary) và **Kích hoạt** (primary).
+**`StickyActionBar`** (chỉ khi được sửa): bên trái "{k} lỗi cần sửa" (link đỏ, bấm thì cuộn tới lỗi đầu tiên) hoặc "Sẵn sàng kích hoạt" (xanh); bên phải nút **Lưu thay đổi** (secondary) và **Kích hoạt** (primary).
 
 ### Trạng thái hiển thị và quyền thao tác
 
@@ -164,31 +149,20 @@ Phải hiển thị **giống mẫu phiếu chấm giấy của trường**: m�
 | true | ONGOING | Đang áp dụng | **Chỉ xem** (mọi ô nhập chuyển thành chữ). Banner: "Biểu mẫu đang áp dụng nên không sửa được. Hãy nhân bản để sửa." + nút **Nhân bản để sửa**. |
 | bất kỳ | COMPLETED | Đã kết thúc | Chỉ xem, không có nút thao tác nào. |
 
-### Nội dung các tab
-
-**(b) Tab "Thang đo đánh giá"** (cấu hình 5 mức của biểu mẫu):
-* Một hàng 5 ô, mỗi ô gồm: **tên mức** (input, VD "Yếu"), **từ %** và **đến %** (2 input số), một chấm màu của mức.
-* Có thanh trực quan 0 → 100% chia 5 đoạn màu theo khoảng đã nhập.
-* Nút "Khôi phục thang đo mặc định TLU".
-* Validate ngay khi gõ: mức đầu bắt đầu từ 0, mức cuối kết thúc ở 100, các khoảng **liền nhau, không chồng, không hở** (mức sau bắt đầu = mức trước kết thúc + 1, VD 0–39, 40–54...). Sai thì viền đỏ ô lỗi + dòng lỗi.
-* Số mức cố định là 5 (không thêm/bớt). Đổi tên hoặc khoảng % thì tiêu đề 5 cột trong `RubricMatrix` cập nhật ngay.
-
-**(c) Tab "Tiêu chí đánh giá" – `RubricMatrix` ở chế độ `edit`** (chế độ `view` khi chỉ đọc):
-* Sửa trực tiếp trong ô: tên nhóm, tên tiêu chí, 5 mô tả mức, trọng số, điểm tối đa (2 ô này đồng bộ với nhau như mục 5).
+### Sửa tiêu chí – `RubricTable` ở chế độ `edit` (chế độ `view` khi chỉ đọc)
+* Sửa trực tiếp trong ô: tên nhóm, tên tiêu chí, trọng số, điểm tối đa (2 ô này đồng bộ với nhau như mục 5).
 * Dòng nhóm có: icon kéo (`grip-vertical`), nút **+ Thêm tiêu chí** vào nhóm, nút xóa nhóm. Trọng số / điểm tối đa của nhóm tự tính, chỉ đọc.
 * Dòng tiêu chí có: icon kéo, nút xóa. Số thứ tự (1.1, 1.2...) tự đánh lại khi thêm/xóa/kéo.
-* Ô mô tả mức còn trống thì hiện placeholder xám "Nhập mô tả mức {tên mức}" và viền vàng nhạt để nhắc.
 * Nhóm rỗng hiện một dòng lỗi đỏ ngay dưới dòng nhóm: "Nhóm cần ít nhất 1 tiêu chí".
 * Dưới bảng có nút **+ Thêm tiêu chí lớn (nhóm)**.
 * Kéo thả đổi thứ tự nhóm và tiêu chí (trong cùng nhóm) bằng HTML5 Drag and Drop; nếu phức tạp thì dùng 2 nút mũi tên lên/xuống.
-* Không cần `SidePanel` để sửa mô tả nữa (sửa thẳng trong ô); `SidePanel` chỉ dùng để xem rộng khi mô tả quá dài (nút phóng to nhỏ ở góc ô).
 
 ### Lưu
 * Sửa trên màn hình rồi bấm **Lưu thay đổi** một lần. Khi có thay đổi chưa lưu: hiện chấm "Chưa lưu" cạnh tên biểu mẫu, cảnh báo `beforeunload` khi đóng tab; quay lại danh sách hoặc đổi vai trò thì hỏi "Bỏ thay đổi chưa lưu?".
 * Lưu xong: toast "Đã lưu thay đổi", cập nhật "Sửa gần nhất".
 
 ### Kích hoạt
-* Nút luôn bấm được (trừ kỳ UPCOMING / COMPLETED). Nếu biểu mẫu chưa hợp lệ (tổng trọng số ≠ 100%, có nhóm rỗng, hoặc thang đo sai) thì **chuyển sang tab có lỗi, cuộn tới lỗi đầu tiên** và toast lý do, không mở hộp xác nhận.
+* Nút luôn bấm được (trừ kỳ UPCOMING / COMPLETED). Nếu biểu mẫu chưa hợp lệ (tổng trọng số ≠ 100% hoặc có nhóm rỗng) thì **cuộn tới lỗi đầu tiên** và toast lý do, không mở hộp xác nhận.
 * Còn thay đổi chưa lưu thì hỏi "Lưu rồi kích hoạt?".
 * Nếu biểu mẫu active hiện tại đã có phiếu `SUBMITTED`: toast/hộp thông báo "Đã có phiếu chấm được nộp bằng biểu mẫu đang áp dụng nên không thể đổi biểu mẫu."
 * Ngược lại mở `ConfirmDialog`: "Biểu mẫu **{X}** đang áp dụng sẽ bị tắt. **{N}** phiếu nháp sẽ chuyển sang biểu mẫu mới và **mất điểm đã nhập**." Xác nhận thì đổi trạng thái 2 biểu mẫu.
@@ -216,16 +190,14 @@ Phải hiển thị **giống mẫu phiếu chấm giấy của trường**: m�
 ### 7.2. Màn Phiếu chấm của một sinh viên (`#/grading/{sheetId}`)
 * **Đầu phiếu (gọn, 2 dòng):**
   * Dòng 1: nút ← + `Breadcrumb` "Chấm điểm › Phiếu hướng dẫn › {Họ tên}"; bên phải 2 nút **‹ Sinh viên trước** / **Sinh viên tiếp ›** (theo thứ tự danh sách đang lọc, hết thì disable).
-  * Dòng 2: **{Họ tên}** · {Mã SV} · {Lớp} · tên đề tài · badge trạng thái · "Đã chấm x/9 tiêu chí". Nút nhỏ "Chi tiết" mở ra thêm ngành, GVHD, hạn chấm.
-* Bảng chấm là **`RubricMatrix` ở chế độ `grade`** (mục 3.1), hiển thị đầy đủ như phiếu giấy: tên tiêu chí, 5 cột mô tả mức, Trọng số, Điểm tối đa, **Điểm đánh giá (thang 10)**.
-  * Nhập điểm thì ô mô tả của mức tương ứng được tô sáng theo màu mức (Yếu đỏ, Trung bình cam, Khá vàng, Giỏi xanh dương, Xuất sắc xanh lá, nền rất nhạt + viền đậm hơn).
-  * Bấm vào một ô mô tả mức thì điền điểm gợi ý (cận dưới của mức) vào ô điểm và focus ô đó.
-  * Dưới ô điểm hiện phần đóng góp, VD "→ 0,43 / 0,5".
+  * Dòng 2: **{Họ tên}** · {Mã SV} · {Lớp} · tên đề tài · badge trạng thái · "Đã chấm x/9 tiêu chí". Nút nhỏ "Chi tiết" mở ra thêm ngành, cán bộ chấm + đơn vị công tác, hạn chấm.
+* **Tiêu đề phiếu** ngay trên bảng, căn giữa, chữ hoa: phiếu hướng dẫn "RUBRIC ĐÁNH GIÁ ĐỒ ÁN TỐT NGHIỆP DÀNH CHO CÁN BỘ HƯỚNG DẪN"; phiếu phản biện / hội đồng đặt tên tương tự.
+* Bảng chấm là **`RubricTable` ở chế độ `grade`** (mục 3.1), 4 cột như phiếu giấy: Tiêu chí đánh giá · Trọng số · Điểm tối đa · **Điểm đánh giá (thang 10)**.
+  * Dưới ô điểm hiện phần đóng góp, VD "→ 0,85 / 1,0".
   * Dòng nhóm hiện tổng đóng góp tạm tính của nhóm ở cột Điểm đánh giá (VD "1,72 / 2,0").
-  * Icon ghi chú ở cột Điểm đánh giá: bấm thì mở một dòng textarea ghi chú ngay dưới tiêu chí (trải hết chiều ngang bảng).
 * Phím `Tab` và `Enter` nhảy sang ô điểm tiếp theo.
 * Ô điểm sai (ngoài 0–10 hoặc quá 1 chữ số thập phân) thì viền đỏ + dòng lỗi "Điểm từ 0 đến 10, tối đa 1 chữ số thập phân".
-* Ô **Nhận xét chung** (textarea) ở cuối bảng, placeholder "Ưu, nhược điểm và nội dung cần chỉnh sửa".
+* Ô **Nhận xét** (textarea) ở cuối bảng, placeholder "Nêu rõ ưu, nhược điểm và những nội dung cần chỉnh sửa trong đồ án, câu hỏi (nếu có)."
 * **`StickyActionBar`:** bên trái "Tổng phiếu (tạm tính): 7,24" + chữ xám "Đã lưu lúc HH:mm"; bên phải nút **Lưu nháp** (secondary), nút **Nộp phiếu** (primary).
 * **Lưu nháp:** chỉ lưu khi bấm nút hoặc `Ctrl+S`. Có thay đổi chưa lưu mà bấm ←, Sinh viên trước/tiếp hoặc đổi vai trò thì hỏi 3 lựa chọn: **Lưu nháp** / **Bỏ thay đổi** / **Ở lại**.
 * **Nộp phiếu:**

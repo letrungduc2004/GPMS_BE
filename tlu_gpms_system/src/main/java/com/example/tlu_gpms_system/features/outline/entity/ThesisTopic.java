@@ -2,6 +2,8 @@ package com.example.tlu_gpms_system.features.outline.entity;
 
 import com.example.tlu_gpms_system.features.account.entity.Student;
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
+import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
+import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
 import com.example.tlu_gpms_system.features.registration.entity.AdvisorRegistration;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.github.f4b6a3.uuid.UuidCreator;

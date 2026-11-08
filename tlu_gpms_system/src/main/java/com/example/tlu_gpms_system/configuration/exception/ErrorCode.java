@@ -22,6 +22,9 @@ public enum ErrorCode {
     FORBIDDEN(2001, "Bạn không có quyền truy cập (access denied)", HttpStatus.FORBIDDEN),
     TOKEN_EXPIRED(2002, "Token đã hết hạn", HttpStatus.UNAUTHORIZED),
     INVALID_TOKEN(2003, "Token không đúng định dạng. Đăng nhập lại", HttpStatus.UNAUTHORIZED),
+    // Đăng nhập Google OAuth2
+    INVALID_REDIRECT_URI(2008, "Địa chỉ chuyển hướng đăng nhập không hợp lệ", HttpStatus.BAD_REQUEST),
+    GOOGLE_LOGIN_FAILED(2009, "Đăng nhập Google thất bại, vui lòng thử lại", HttpStatus.BAD_REQUEST),
 
     // ROLE_PERMISSION
     PERMISSION_EXIST(2004, "Permession đã tồn tại", HttpStatus.BAD_REQUEST),

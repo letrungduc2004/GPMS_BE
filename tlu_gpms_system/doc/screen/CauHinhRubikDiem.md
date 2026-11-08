@@ -13,15 +13,14 @@ Hệ thống gồm 2 tầng tách biệt:
 ```mermaid
 graph TD
     A["Học kỳ (Semester)"] --> B["Biểu mẫu Rubric (EvaluationTemplate)<br/>• 1 mẫu active / (kỳ, loại phiếu)<br/>• Dùng chung mọi ngành"]
-    B --> L["Thang đo (EvaluationTemplateLevel)<br/>• 5 mức: tên + khoảng %<br/>• Cấu hình theo biểu mẫu"]
     B --> G1["Nhóm tiêu chí (EvaluationCriteriaGroup)"]
-    G1 --> C["Tiêu chí (EvaluationCriteria)<br/>• Trọng số %<br/>• 5 mô tả ứng với 5 mức của thang đo"]
+    G1 --> C["Tiêu chí (EvaluationCriteria)<br/>• Tên tiêu chí<br/>• Trọng số %"]
 
     D["Sinh viên / Đề tài (ThesisTopic)"] --> E["Phiếu chấm cá nhân (EvaluationSheet)"]
     B -. Áp dụng biểu mẫu .-> E
     F["Giảng viên chấm (Evaluator)"] --> E
 
-    E --> G["Chi tiết điểm từng tiêu chí (EvaluationDetail)<br/>• Điểm 0 – 10, tối đa 1 chữ số thập phân<br/>• Ghi chú riêng cho tiêu chí"]
+    E --> G["Chi tiết điểm từng tiêu chí (EvaluationDetail)<br/>• Điểm 0 – 10, tối đa 1 chữ số thập phân"]
     D --> S["Điểm tổng kết (ThesisScore)<br/>• Điểm HD, PB, HĐ, tổng kết"]
     E -. Cập nhật khi nộp phiếu .-> S
 ```
@@ -62,8 +61,7 @@ Trong đó:
 > [!NOTE]
 > * Thang điểm 10. Làm tròn kiểu **HALF_UP** (VD: 4.95 → 5.0).
 > * Cột "Điểm tối đa" của tiêu chí trên biểu mẫu chỉ để hiển thị phần đóng góp tối đa ($\text{Trọng số \%} \times 10$), **không** phải giới hạn khi chấm. Mọi tiêu chí đều chấm trên thang 0 – 10.
-> * Mức đánh giá được suy ra từ điểm tiêu chí trên thang 10 (điểm × 10 = %) theo **thang đo của biểu mẫu** mà phiếu đang dùng, và **chỉ để hiển thị**, không lưu vào `EvaluationDetail`. VD với thang đo mặc định TLU: 8.4 điểm = 84% → **Giỏi**.
-> * Thang đo chỉ ảnh hưởng tới **mức hiển thị**, không ảnh hưởng tới công thức tính điểm.
+> * Biểu mẫu **không có xếp mức** (Yếu / Trung bình / Khá / Giỏi / Xuất sắc): không cấu hình thang đo, không mô tả mức, không hiển thị mức theo điểm. Giảng viên chỉ nhập điểm số.
 
 **Ví dụ:** Phiếu hướng dẫn có 5 tiêu chí với trọng số 20% / 30% / 25% / 15% / 10%, giảng viên chấm 8.6 / 9.1 / 9.3 / 8.4 / 9.8:
 
@@ -112,36 +110,14 @@ Biểu mẫu có 2 trạng thái, suy ra từ cột `is_active`:
 * Chỉ được kích hoạt khi:
   * Tổng trọng số các tiêu chí của biểu mẫu đúng **100%**.
   * Mỗi nhóm tiêu chí có **ít nhất 1** tiêu chí.
-  * Thang đo hợp lệ (xem mục 6a).
-
-### 6a. Thang đo đánh giá (5 mức) của biểu mẫu
-* Mỗi biểu mẫu có **thang đo riêng gồm đúng 5 mức** (không thêm, không bớt). Trưởng ngành cấu hình được **tên mức** và **khoảng %** của từng mức khi biểu mẫu còn nháp.
-* Biểu mẫu mới tạo được gán sẵn **thang đo mặc định TLU**:
-
-| Thứ tự | Tên mức | Từ % | Đến % |
-| :---: | :--- | :---: | :---: |
-| 1 | Yếu | 0 | 39 |
-| 2 | Trung bình | 40 | 54 |
-| 3 | Khá | 55 | 69 |
-| 4 | Giỏi | 70 | 84 |
-| 5 | Xuất sắc | 85 | 100 |
-
-* **Ràng buộc hợp lệ** (service kiểm tra khi lưu và khi kích hoạt):
-  * Có đúng 5 mức, thứ tự 1 → 5, tên không rỗng và không trùng nhau.
-  * Mức 1 bắt đầu từ **0**, mức 5 kết thúc ở **100**.
-  * Các khoảng **liền nhau, không chồng, không hở**: `min_percent` của mức sau = `max_percent` của mức trước + 1; `min_percent ≤ max_percent`.
-  * Khoảng % là số nguyên. Vì điểm tiêu chí có 1 chữ số thập phân nên % luôn là số nguyên (8.4 → 84%), không có giá trị rơi vào khe giữa 2 mức.
-* Mô tả mức thứ *i* của mỗi tiêu chí (`level1_description` … `level5_description`) ứng với mức thứ *i* của thang đo. Đổi tên hay khoảng % của mức thì **giữ nguyên** mô tả đã nhập.
-* Thang đo bị khóa cùng biểu mẫu: biểu mẫu active hoặc thuộc kỳ `COMPLETED` thì không sửa được thang đo.
-* Nhân bản biểu mẫu thì sao chép luôn thang đo.
-* **Trọng số và Điểm tối đa:** chỉ lưu `weight`. Điểm tối đa = `weight × total_max_score / 100`, tính ra khi hiển thị. Trên giao diện Trưởng ngành sửa ô nào thì ô kia tự cập nhật theo, nhưng gửi về BE chỉ có `weight`.
+* **Trọng số và Điểm tối đa:** chỉ lưu `weight`. Điểm tối đa = `weight × 10 / 100` (tổng biểu mẫu luôn là 10, không lưu cột thang điểm), tính ra khi hiển thị. Trên giao diện Trưởng ngành sửa ô nào thì ô kia tự cập nhật theo, nhưng gửi về BE chỉ có `weight`.
 * Kích hoạt một biểu mẫu thì hệ thống tự tắt biểu mẫu đang active cùng (học kỳ, loại phiếu), trong cùng 1 transaction. Biểu mẫu bị tắt quay về trạng thái nháp.
 * Muốn sửa tiêu chí của biểu mẫu đang active thì phải **nhân bản** nó ra bản nháp, sửa bản nháp, rồi kích hoạt bản nháp đó.
 * Khi đã có phiếu `SUBMITTED` dùng biểu mẫu đang active: **cấm** đổi biểu mẫu active của (học kỳ, loại phiếu) đó.
 * Khi đổi biểu mẫu active mà chỉ mới có phiếu `DRAFT`: các phiếu nháp chuyển sang biểu mẫu mới và **xóa điểm đã nhập**.
 * Xóa biểu mẫu nháp thì xóa theo toàn bộ nhóm tiêu chí và tiêu chí của nó. Không xóa được nếu còn phiếu chấm trỏ tới biểu mẫu (trường hợp này không xảy ra nếu tuân thủ các rule trên, nhưng service vẫn kiểm tra).
-* Hỗ trợ **nhân bản** biểu mẫu từ học kỳ trước sang học kỳ hiện tại (cùng loại phiếu), sao chép cả thang đo, nhóm tiêu chí và tiêu chí. Biểu mẫu nhân bản mặc định chưa active.
-* Mỗi loại phiếu có **bộ tiêu chí riêng** (tên và nội dung khác nhau) nhưng **cùng cấu trúc**: thang đo 5 mức, nhóm tiêu chí, tiêu chí, trọng số, điểm tối đa (hiển thị), điểm đánh giá.
+* Hỗ trợ **nhân bản** biểu mẫu từ học kỳ trước sang học kỳ hiện tại (cùng loại phiếu), sao chép cả nhóm tiêu chí và tiêu chí. Biểu mẫu nhân bản mặc định chưa active.
+* Mỗi loại phiếu có **bộ tiêu chí riêng** (tên và nội dung khác nhau) nhưng **cùng cấu trúc**: nhóm tiêu chí, tiêu chí, trọng số, điểm tối đa (hiển thị), điểm đánh giá.
 
 ### 7. Vòng đời phiếu chấm (EvaluationSheet)
 * Phiếu được tạo khi giảng viên **mở màn hình chấm lần đầu**. Lúc đó hệ thống kiểm tra:
@@ -183,28 +159,10 @@ Biểu mẫu có 2 trạng thái, suy ra từ cột `is_active`:
 | `name` | `String (255)` | Not Null | Tên biểu mẫu (VD: *"Rubric đánh giá ĐATN - Cán bộ hướng dẫn"*) |
 | `type` | `EvaluationType` | `@Enumerated(STRING)`, Not Null | Loại phiếu: `ADVISOR`, `EXAMINER`, `COUNCIL` |
 | `is_active` | `Boolean` | Not Null, Default `false` | Biểu mẫu đang được dùng để chấm trong kỳ |
-| `total_max_score` | `BigDecimal` (`DECIMAL(3,1)`) | Not Null, Default `10.0` | Thang điểm tối đa của biểu mẫu |
 | `created_by` | `Account` | `@ManyToOne`, Not Null | Trưởng ngành tạo biểu mẫu |
 | `updated_by` | `Account` | `@ManyToOne`, Nullable | Trưởng ngành sửa gần nhất |
 | `created_at` | `LocalDateTime` | Not Null | Thời điểm tạo |
 | `updated_at` | `LocalDateTime` | Nullable | Thời điểm sửa gần nhất |
-
----
-
-### 2a. Entity `EvaluationTemplateLevel` (Thang đo – 5 mức đánh giá của biểu mẫu)
-* **Bảng Database:** `evaluation_template_level`
-* **Mục đích:** Lưu tên và khoảng % của 5 mức đánh giá cho từng biểu mẫu (xem mục II.6a).
-* **Ràng buộc duy nhất:** `@UniqueConstraint(columnNames = {"template_id", "level_order"})`. Mỗi biểu mẫu có đúng 5 bản ghi, `level_order` từ 1 đến 5 (service kiểm tra).
-* Không cần `public_id`: API xác định mức bằng `public_id` của biểu mẫu và `level_order`.
-
-| Tên trường (Field) | Kiểu dữ liệu | Ràng buộc | Diễn giải nghiệp vụ |
-| :--- | :--- | :--- | :--- |
-| `id` | `Long` | PK, Auto Increment | Khóa chính nội bộ |
-| `template` | `EvaluationTemplate` | `@ManyToOne`, Not Null | Thuộc biểu mẫu nào |
-| `level_order` | `Integer` | Not Null, 1 – 5 | Thứ tự mức (1 = thấp nhất). Ứng với cột `level{n}_description` của tiêu chí |
-| `name` | `String (50)` | Not Null | Tên mức (VD: *"Giỏi"*) |
-| `min_percent` | `Integer` | Not Null, 0 – 100 | Cận dưới khoảng % (bao gồm) |
-| `max_percent` | `Integer` | Not Null, 0 – 100 | Cận trên khoảng % (bao gồm) |
 
 ---
 
@@ -224,12 +182,10 @@ Biểu mẫu có 2 trạng thái, suy ra từ cột `is_active`:
 
 ---
 
-### 4. Entity `EvaluationCriteria` (Tiêu chí chấm chi tiết & 5 mức Rubric)
+### 4. Entity `EvaluationCriteria` (Tiêu chí chấm chi tiết)
 * **Bảng Database:** `evaluation_criteria`
-* **Mục đích:** Lưu từng tiêu chí đánh giá trong nhóm, kèm 5 cột mô tả ứng với 5 mức của thang đo.
+* **Mục đích:** Lưu từng tiêu chí đánh giá trong nhóm: tên và trọng số. Không có mô tả theo mức.
 * **Điểm tối đa hiển thị** = $\text{weight} \times \text{total\_max\_score} / 100$ (VD: 15% → 1.5 điểm), **không lưu** vào DB.
-* Tên và khoảng % của 5 mức lấy từ `EvaluationTemplateLevel` của biểu mẫu, **không** lưu theo từng tiêu chí và **không** viết cứng trong code (code chỉ giữ thang đo mặc định TLU để gán cho biểu mẫu mới).
-* Đặt tên cột theo thứ tự mức (`level1` … `level5`) thay vì theo tên mức (`poor`, `fair`...), vì tên mức đổi được.
 
 | Tên trường (Field) | Kiểu dữ liệu | Ràng buộc | Diễn giải nghiệp vụ |
 | :--- | :--- | :--- | :--- |
@@ -239,11 +195,6 @@ Biểu mẫu có 2 trạng thái, suy ra từ cột `is_active`:
 | `display_order` | `Integer` | Not Null | Thứ tự tiêu chí trong nhóm (VD: 2.1 → `1`, 2.2 → `2`) |
 | `name` | `String (500)` | Not Null | Tên tiêu chí (VD: *"Thực hiện các nội dung theo đúng đề cương"*) |
 | `weight` | `BigDecimal` (`DECIMAL(5,2)`) | Not Null, `> 0` | Trọng số phần trăm (VD: `15.00` tương ứng 15%) |
-| `level1_description` | `String (TEXT)` | Nullable | Mô tả ứng với mức 1 của thang đo (mặc định **Yếu**, 0% - 39%) |
-| `level2_description` | `String (TEXT)` | Nullable | Mô tả ứng với mức 2 (mặc định **Trung bình**, 40% - 54%) |
-| `level3_description` | `String (TEXT)` | Nullable | Mô tả ứng với mức 3 (mặc định **Khá**, 55% - 69%) |
-| `level4_description` | `String (TEXT)` | Nullable | Mô tả ứng với mức 4 (mặc định **Giỏi**, 70% - 84%) |
-| `level5_description` | `String (TEXT)` | Nullable | Mô tả ứng với mức 5 (mặc định **Xuất sắc**, 85% - 100%) |
 | `created_at` | `LocalDateTime` | Not Null | Thời điểm tạo |
 | `updated_at` | `LocalDateTime` | Nullable | Thời điểm sửa gần nhất |
 
@@ -288,7 +239,6 @@ Biểu mẫu có 2 trạng thái, suy ra từ cột `is_active`:
 | `evaluation_sheet` | `EvaluationSheet` | `@ManyToOne`, Not Null | Thuộc về phiếu chấm nào |
 | `criteria` | `EvaluationCriteria` | `@ManyToOne`, Not Null | Tiêu chí được chấm điểm |
 | `score` | `BigDecimal` (`DECIMAL(3,1)`) | Not Null | Điểm đánh giá trên **thang 10**: $0 \le \text{score} \le 10$, tối đa 1 chữ số thập phân |
-| `note` | `String (TEXT)` | Nullable | Ghi chú hoặc giải trình riêng cho tiêu chí này |
 
 ---
 
@@ -314,7 +264,8 @@ Biểu mẫu có 2 trạng thái, suy ra từ cột `is_active`:
 
 ## IV. MẪU PHIẾU THAM CHIẾU
 
-* Mẫu phiếu chấm **Hướng dẫn** chuẩn TLU: xem [`TeamplatePhieuCham.md`](TeamplatePhieuCham.md) (4 nhóm 20% / 30% / 40% / 10%, 9 tiêu chí, kèm mô tả 5 mức).
+* Mẫu phiếu chấm **Hướng dẫn** (Rubric đánh giá ĐATN dành cho cán bộ hướng dẫn): xem [`TeamplatePhieuCham.md`](TeamplatePhieuCham.md). Gồm 4 nhóm 20% / 30% / 40% / 10%, 9 tiêu chí, cột Trọng số · Điểm tối đa · Điểm đánh giá và ô Nhận xét.
+* **Cả 3 loại phiếu đều không có xếp mức** (Yếu / Trung bình / Khá / Giỏi / Xuất sắc). Bảng tiêu chí luôn có 4 cột: Tiêu chí đánh giá · Trọng số · Điểm tối đa · Điểm đánh giá.
 * Mẫu phiếu **Phản biện** và **Hội đồng** có tên và nội dung tiêu chí riêng nhưng **cùng cấu trúc** (nhóm tiêu chí, tiêu chí, trọng số, điểm tối đa hiển thị, điểm đánh giá).
 
 ---
@@ -368,27 +319,24 @@ Biểu mẫu có 2 trạng thái, suy ra từ cột `is_active`:
 * Tạo hoặc nhân bản xong thì **chuyển thẳng sang màn chi tiết** của biểu mẫu mới.
 
 #### 3b. Màn Chi tiết biểu mẫu
-* **API:** `GET /templates/{publicId}` trả cả cây (thang đo, nhóm, tiêu chí) và các cờ ở mục 1.
+* **API:** `GET /templates/{publicId}` trả cả cây (nhóm, tiêu chí) và các cờ ở mục 1.
 * **Đầu trang (gọn, 2 dòng):**
   * Dòng 1: `Breadcrumb` "Cấu hình phiếu chấm › HK1 2026-2027 › Phiếu hướng dẫn", nút ← quay lại.
   * Dòng 2: tên biểu mẫu (sửa được khi nháp) + badge trạng thái + chấm "Chưa lưu" nếu có thay đổi · `WeightBar` thu nhỏ (VD `90% / 100%`) · "Sửa gần nhất: {updated_by} lúc {updated_at}" · menu `⋯` (Nhân bản, Xóa).
   * `ReadonlyBanner` (nếu chỉ đọc) nằm ngay dưới, kèm nút **Nhân bản để sửa** với biểu mẫu active.
-* **2 tab** để mỗi lúc chỉ thấy một phần:
-  * **Tab "Tiêu chí đánh giá"** (mặc định): bảng ma trận Rubric chiếm toàn bộ chiều rộng (mô tả bên dưới).
-  * **Tab "Thang đo đánh giá"**: 5 ô, mỗi ô gồm tên mức, từ %, đến %. Có thanh trực quan 0 → 100% chia 5 đoạn màu và nút "Khôi phục thang đo mặc định TLU". Lỗi khoảng chồng / hở hiện ngay khi gõ.
-  * Tab đang có lỗi hiện chấm đỏ trên nhãn tab.
+* **Nội dung chính:** bảng tiêu chí đánh giá chiếm toàn bộ chiều rộng (mô tả bên dưới). Không có tab.
 * **Thanh thao tác dính đáy** (`StickyActionBar`): tóm tắt lỗi ("2 lỗi cần sửa", bấm thì nhảy tới lỗi đầu tiên) · nút **Lưu thay đổi** · nút **Kích hoạt**. Biểu mẫu chỉ đọc thì không hiện thanh này.
-* **Bảng ma trận Rubric** giống phiếu giấy của trường. Cột: Tiêu chí đánh giá · 5 cột mức (tiêu đề = tên mức + khoảng %, lấy từ thang đo) · Trọng số · Điểm tối đa · Điểm đánh giá.
+* **Bảng tiêu chí đánh giá** giống phiếu giấy của trường, 4 cột: Tiêu chí đánh giá · Trọng số · Điểm tối đa · Điểm đánh giá.
     * Dòng nhóm (tiêu chí lớn): tên nhóm, tổng trọng số và tổng điểm tối đa của nhóm (tính ra). Dòng cuối "TỔNG": 100% · 10,0.
-    * Dòng tiêu chí (tiêu chí nhỏ, đánh số 1.1, 1.2... tự động): tên, 5 ô mô tả mức, trọng số, điểm tối đa.
+    * Dòng tiêu chí (tiêu chí nhỏ, đánh số 1.1, 1.2... tự động): tên, trọng số, điểm tối đa.
     * Ở biểu mẫu nháp, mọi ô **sửa trực tiếp trong bảng**. Trọng số và điểm tối đa đồng bộ hai chiều (sửa 5% thì điểm tối đa thành 0,5 và ngược lại). Cột "Điểm đánh giá" được thay bằng cột thao tác (kéo thả `display_order`, xóa).
-    * Ô mô tả còn trống có placeholder và viền nhắc. Nhóm chưa có tiêu chí hiện lỗi ngay tại chỗ: "Nhóm cần ít nhất 1 tiêu chí".
+    * Nhóm chưa có tiêu chí hiện lỗi ngay tại chỗ: "Nhóm cần ít nhất 1 tiêu chí".
 * **Lưu:** sửa trên màn hình rồi bấm **Lưu thay đổi** một lần.
   * FE giữ cả cây biểu mẫu trong state, có cờ chưa lưu và cảnh báo khi rời trang (`beforeunload` + chặn chuyển route).
   * BE nhận cả cây qua `PUT /templates/{id}` và validate trong 1 transaction.
   * Dùng optimistic lock (`@Version`): khi 2 Trưởng ngành sửa cùng lúc, BE trả `409` → FE báo "Biểu mẫu vừa được người khác sửa. Tải lại để xem bản mới".
 * **Kích hoạt:**
-  * Nút luôn bấm được (trừ kỳ `UPCOMING`/`COMPLETED`). Nếu chưa hợp lệ thì chuyển sang tab chứa lỗi và cuộn tới chỗ lỗi đầu tiên.
+  * Nút luôn bấm được (trừ kỳ `UPCOMING`/`COMPLETED`). Nếu chưa hợp lệ thì cuộn tới chỗ lỗi đầu tiên.
   * Còn thay đổi chưa lưu thì hỏi "Lưu rồi kích hoạt?" (kích hoạt luôn áp dụng bản đã lưu).
   * Hộp xác nhận nêu rõ: "Biểu mẫu {X} đang áp dụng sẽ bị tắt. {N} phiếu nháp sẽ chuyển sang biểu mẫu mới và mất điểm đã nhập". BE cung cấp số `N` trước khi xác nhận.
   * Nếu đã có phiếu `SUBMITTED` thì hiện lý do không đổi được biểu mẫu.
@@ -408,15 +356,13 @@ Biểu mẫu có 2 trạng thái, suy ra từ cột `is_active`:
 #### 4b. Màn Phiếu chấm của một sinh viên
 * **Đầu phiếu (gọn):**
   * Dòng 1: `Breadcrumb` "Chấm điểm › Phiếu hướng dẫn › {Họ tên}", nút ← quay lại danh sách, nút **‹ Sinh viên trước** / **Sinh viên tiếp ›** (theo thứ tự trong danh sách đang lọc) để chấm liên tục không phải quay ra.
-  * Dòng 2: họ tên, mã SV, lớp · tên đề tài · badge trạng thái · tiến độ "Đã chấm x/9 tiêu chí". Thông tin phụ (ngành, hạn chấm) để trong nút "Chi tiết" mở ra khi cần.
-* **Bảng ma trận Rubric** giống phiếu giấy (cùng component với màn cấu hình, ở chế độ chấm): Tiêu chí · 5 cột mô tả mức · Trọng số · Điểm tối đa · **Điểm đánh giá (thang 10)**.
+  * Dòng 2: họ tên, mã SV, lớp · tên đề tài · badge trạng thái · tiến độ "Đã chấm x/9 tiêu chí". Thông tin phụ (ngành, cán bộ chấm và đơn vị công tác lấy từ tài khoản, hạn chấm) để trong nút "Chi tiết" mở ra khi cần.
+* **Tiêu đề phiếu** theo loại, VD phiếu hướng dẫn: "Rubric đánh giá đồ án tốt nghiệp dành cho cán bộ hướng dẫn".
+* **Bảng tiêu chí đánh giá** giống phiếu giấy (cùng component với màn cấu hình, ở chế độ chấm), 4 cột: Tiêu chí đánh giá · Trọng số · Điểm tối đa · **Điểm đánh giá (thang 10)**.
   * Phím `Tab` / `Enter` nhảy sang ô điểm tiếp theo.
   * Ô điểm kiểm tra ngay khi gõ: 0–10, tối đa 1 chữ số thập phân. BE vẫn validate lại.
-  * Nhập điểm thì **ô mô tả của mức tương ứng được tô sáng**. Mức suy ra theo thang đo của biểu mẫu (BE trả kèm phiếu) để FE và BE không lệch nhau.
-  * Bấm vào ô mô tả một mức thì điền điểm gợi ý (cận dưới của mức, VD Giỏi 70% → 7,0) và focus ô điểm.
   * Dưới ô điểm hiện phần đóng góp (VD "→ 0,43 / 0,5"); dòng nhóm hiện tổng đóng góp tạm tính của nhóm.
-  * Mỗi tiêu chí có ô ghi chú riêng (thu gọn, bấm mới mở).
-* **Nhận xét chung** ở cuối bảng.
+* **Nhận xét** (`general_comment`) ở cuối bảng, placeholder "Nêu rõ ưu, nhược điểm và những nội dung cần chỉnh sửa trong đồ án, câu hỏi (nếu có)."
 * **Thanh thao tác dính đáy** (`StickyActionBar`): "Tổng phiếu (tạm tính)" chỉ để tham khảo (con số chính thức lấy từ response của server sau khi nộp) · "Đã lưu lúc …" · nút **Lưu nháp** · nút **Nộp phiếu**.
 * **Lưu nháp:** **chỉ lưu khi bấm nút** "Lưu nháp" (hỗ trợ `Ctrl+S`). Rời màn (quay lại, sang sinh viên khác) mà chưa lưu thì hỏi "Lưu nháp / Bỏ thay đổi / Ở lại".
 * **Nộp phiếu:**

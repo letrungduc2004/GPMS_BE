@@ -17,7 +17,7 @@ description: >-
 | Test case thủ công cho báo cáo 5.2 / SecurityTest / 5.3 | **`manual-test-report-5-2-5-3`** |
 
 > Mẫu tham khảo trong dự án:
-> - Unit test: `src/test/java/.../features/account/service/impl/UserServiceImplTest.java`
+> - Unit test: `src/test/java/.../features/account/service/impl/StudentServiceImplTest.java`
 > - Integration test: `src/test/java/.../AuthenticationFlowTest.java`
 
 ## Cấu trúc thư mục Test
@@ -124,7 +124,7 @@ class <Entity>ControllerIntegrationTest {
 ## Chạy test
 ```powershell
 # Unit test kèm file mapping báo cáo 5.1 (xem skill unit-test-report-5-1)
-.\mvnw.cmd test "-Dtest=<Entity>ServiceImplTest" "-Dutc.round=1" "-Dutc.tester=<Tên>" "-Dutc.outDir=../readme.md/test_report/Unit_Test_Report"
+.\mvnw.cmd test "-Dtest=<Entity>ServiceImplTest" "-Dutc.round=1" "-Dutc.tester=<Tên>" "-Dutc.outDir=doc/test_report/Unit_Test_Report"
 
 # Một method
 .\mvnw.cmd test "-Dtest=<Entity>ServiceImplTest#UTC001_create_validRequest_saveEntity"

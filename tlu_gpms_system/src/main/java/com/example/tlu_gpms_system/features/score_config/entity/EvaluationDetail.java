@@ -48,8 +48,4 @@ public class EvaluationDetail {
     // Điểm đánh giá trên thang 10 (0 <= score <= 10, 1 chữ số thập phân)
     @Column(name = "score", nullable = false, precision = 3, scale = 1)
     BigDecimal score;
-
-    // Ghi chú hoặc giải trình riêng cho tiêu chí này
-    @Column(name = "note", columnDefinition = "TEXT")
-    String note;
 }

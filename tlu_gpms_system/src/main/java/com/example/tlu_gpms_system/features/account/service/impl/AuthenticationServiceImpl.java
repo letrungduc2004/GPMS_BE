@@ -11,6 +11,7 @@ import com.example.tlu_gpms_system.features.account.repository.AccountRepository
 import com.example.tlu_gpms_system.features.account.repository.httpclient.OutBoundIdentityClient;
 import com.example.tlu_gpms_system.features.account.repository.httpclient.OutBoundUserClient;
 import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
+import feign.FeignException;
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.crypto.MACVerifier;
@@ -57,17 +58,21 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     @Value("${oauth2.client_secret}")
     private String CLIENT_SECRET;
 
-    @Value("${oauth2.redirect_url}")
-    private String RIDERECT_URL;
+    // Danh sách redirect URI được phép (mỗi app FE một URL), phân tách bằng dấu phẩy.
+    // Phần tử đầu tiên là URL mặc định khi request không gửi redirectUri
+    @Value("${oauth2.allowed-redirect-urls}")
+    private List<String> allowedRedirectUrls;
 
     @Value("${oauth2.grant_type}")
     private String GRANT_TYPE;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public LoginResponse login(String code) {
+    public LoginResponse login(String code, String redirectUri) {
+        // Kiểm tra redirectUri trước khi gọi Google
+        String resolvedRedirectUri = resolveRedirectUri(redirectUri);
         // Google Oauth2
-        OutBoundUserResponse userInfo = outBoundUserResponse(code);
+        OutBoundUserResponse userInfo = outBoundUserResponse(code, resolvedRedirectUri);
         // Kiểm tra tai_khoan
         Account account = accountRepository.findByEmailAndStatus(userInfo.getEmail())
                 .orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_INVALID));
@@ -239,20 +244,39 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         }
     }
 
-    public OutBoundUserResponse outBoundUserResponse(String code) {
+    // Chọn redirect URI dùng khi đổi code lấy token với Google.
+    // Google yêu cầu redirect_uri ở bước đổi token trùng khớp tuyệt đối với URL FE đã gửi ở bước lấy code
+    private String resolveRedirectUri(String requested) {
+        if (requested == null || requested.isBlank()) {
+            // Tương thích FE cũ chưa gửi redirectUri
+            return allowedRedirectUrls.get(0);
+        }
+        // So khớp chính xác, không dùng startsWith/contains trên chuỗi để chặn URL lạ
+        if (!allowedRedirectUrls.contains(requested)) {
+            throw new AppException(ErrorCode.INVALID_REDIRECT_URI);
+        }
+        return requested;
+    }
+
+    public OutBoundUserResponse outBoundUserResponse(String code, String redirectUri) {
         ExchangeTokenRequest re = ExchangeTokenRequest.builder()
                 .code(code)
                 .clientId(CLIENT_ID)
                 .clientSecret(CLIENT_SECRET)
-                .redirectUri(RIDERECT_URL)
+                .redirectUri(redirectUri)
                 .grantType(GRANT_TYPE)
                 .build();
-        // Tạo token mới từ google
-        ExchangeTokenResponse response = outBoundIdentityClient.exchangeToken(re);
+        try {
+            // Tạo token mới từ google
+            ExchangeTokenResponse response = outBoundIdentityClient.exchangeToken(re);
 
-        // Dùng token mới để lấy các thông tin
-        OutBoundUserResponse userInfo = outBoundUserClient.getUserInfo("json", response.getAccessToken());
-        return userInfo;
+            // Dùng token mới để lấy các thông tin
+            return outBoundUserClient.getUserInfo("json", response.getAccessToken());
+        } catch (FeignException e) {
+            // Google từ chối (redirect_uri_mismatch, code hết hạn/đã dùng...). Không log code/token
+            log.warn("Google OAuth2 từ chối yêu cầu đăng nhập, HTTP status: {}", e.status());
+            throw new AppException(ErrorCode.GOOGLE_LOGIN_FAILED);
+        }
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.outline.entity;
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
+import com.example.tlu_gpms_system.features.outline.enums.OutlineStatus;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
 import lombok.*;
