@@ -58,10 +58,6 @@ public class ThesisTopic {
     @Column(name = "name", length = 500)
     String name;
 
-    // Mô tả chi tiết nội dung đề tài
-    @Column(name = "description", columnDefinition = "TEXT")
-    String description;
-
     // Sinh viên thực hiện đề tài (1 sinh viên 1 đề tài tốt nghiệp trong kỳ)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "student_id", nullable = false)
