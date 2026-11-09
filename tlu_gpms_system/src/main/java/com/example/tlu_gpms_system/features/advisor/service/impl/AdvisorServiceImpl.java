@@ -144,8 +144,6 @@ public class AdvisorServiceImpl implements AdvisorService {
         List<SemesterAdvisor> toSave = new ArrayList<>();
         for (Teacher teacher : teachers) {
             Integer maxStudents = resolveQuota(teacher, semester, requestedMax);
-            if (maxStudents == null)
-                maxStudents = 0;
             SemesterAdvisor advisor = existingMap.get(teacher.getId());
             if (advisor != null) {
                 advisor.setMaxStudents(maxStudents);
@@ -222,9 +220,6 @@ public class AdvisorServiceImpl implements AdvisorService {
                 }
 
                 Integer quota = resolveQuota(teacher, semester, row.getMaxStudents());
-                if (quota == null) {
-                    quota = 0;
-                }
                 SemesterAdvisor advisor = SemesterAdvisor.builder()
                         .semester(semester)
                         .teacher(teacher)
@@ -456,16 +451,19 @@ public class AdvisorServiceImpl implements AdvisorService {
     }
 
     /**
-     * Tính số lượng sinh viên đang được giảng viên hướng dẫn trong học kỳ
-     * (lấy giá trị lớn nhất giữa số đề tài đã phân công và số đơn đăng ký hợp lệ).
+     * Tính số lượng sinh viên đang được giảng viên hướng dẫn trong học kỳ theo công thức đồng nhất:
+     * Suất đã dùng = (Số đơn TEACHER_APPROVED + HOD_APPROVED + ASSIGNED_BY_HOD) + (Số đề tài làm GV phụ co_lecturer_id).
      */
     private int getCurrentStudentCount(Semester semester, Long teacherId, Map<Long, Long> assignedTopicCounts) {
         if (semester == null || teacherId == null) {
             return 0;
         }
-        long activeRegs = advisorRegistrationService.countActiveRegistrationsByLecturer(semester.getId(), teacherId);
-        long topicCount = assignedTopicCounts != null ? assignedTopicCounts.getOrDefault(teacherId, 0L) : 0L;
-        return (int) Math.max(activeRegs, topicCount);
+        long mainCount = advisorRegistrationService.countUsedQuotaByLecturer(semester.getId(), teacherId);
+        List<ThesisTopic> topics = thesisTopicService.getTopicsInSemesterWithDetails(semester.getId());
+        long coCount = (topics != null) ? topics.stream()
+                .filter(t -> t.getCoLecturer() != null && teacherId.equals(t.getCoLecturer().getId()))
+                .count() : 0L;
+        return (int) (mainCount + coCount);
     }
 
     private Major findMajor(String majorIdStr) {
@@ -740,6 +738,12 @@ public class AdvisorServiceImpl implements AdvisorService {
             if (teacher == null)
                 continue;
 
+            if (targetMajorId != null) {
+                if (teacher.getMajor() == null || !targetMajorId.equals(teacher.getMajor().getId())) {
+                    continue;
+                }
+            }
+
             try {
                 Integer newQuota = resolveQuotaWithQuotas(teacher, savedDtos, null);
                 if (newQuota == null) {
@@ -811,8 +815,7 @@ public class AdvisorServiceImpl implements AdvisorService {
         List<AdvisorTitleQuotaDTO> quotas = getAdvisorTitleQuotas(
                 semester != null ? String.valueOf(semester.getId()) : null,
                 majorIdParam);
-        Integer quota = resolveQuotaWithQuotas(teacher, quotas, requestedQuota);
-        return quota != null ? quota : 0;
+        return resolveQuotaWithQuotas(teacher, quotas, requestedQuota);
     }
 
     /**
@@ -823,8 +826,8 @@ public class AdvisorServiceImpl implements AdvisorService {
         if (requestedQuota != null && requestedQuota >= 0) {
             return requestedQuota;
         }
-        if (quotas == null || quotas.isEmpty()) {
-            return 0;
+        if (quotas == null || quotas.isEmpty() || teacher == null) {
+            return null;
         }
 
         boolean isInternal = AdvisorTitleHelper.isInternalTeacher(teacher);
@@ -834,7 +837,7 @@ public class AdvisorServiceImpl implements AdvisorService {
             for (AdvisorTitleQuotaDTO q : quotas) {
                 if (titleId.equals(q.getAcademicTitleId())) {
                     Integer qVal = isInternal ? q.getInternalQuota() : q.getExternalQuota();
-                    return qVal != null ? qVal : 0;
+                    return qVal;
                 }
             }
         }
@@ -856,12 +859,12 @@ public class AdvisorServiceImpl implements AdvisorService {
                         .normalizeTitleCategory(q.getAcademicTitle() != null ? q.getAcademicTitle() : q.getTitleCode());
                 if (Objects.equals(qCategory, category)) {
                     Integer qVal = isInternal ? q.getInternalQuota() : q.getExternalQuota();
-                    return qVal != null ? qVal : 0;
+                    return qVal;
                 }
             }
         }
 
-        return 0;
+        return null;
     }
 
     /**

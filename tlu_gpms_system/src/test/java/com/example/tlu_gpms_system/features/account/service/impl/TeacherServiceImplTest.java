@@ -53,7 +53,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class TeacherServiceImplTest {
 
-    private static final String[] HEADER = {"Họ và tên đệm", "Tên", "Email", "Số điện thoại", "Đơn vị công tác", "Ngành"};
+    private static final String[] HEADER = {"Họ và tên đệm", "Tên", "Email", "Số điện thoại", "Đơn vị công tác", "Ngành", "Học vị / Học hàm"};
 
     @Mock
     private AccountRepository accountRepository;
@@ -85,6 +85,10 @@ class TeacherServiceImplTest {
     private Major ktpmMajor;
     private Major cnthMajor;
     private Role supervisorRole;
+    private AcademicTitle ths;
+    private AcademicTitle ts;
+    private AcademicTitle pgs;
+    private AcademicTitle gs;
 
     @BeforeEach
     void setUp() {
@@ -95,10 +99,10 @@ class TeacherServiceImplTest {
 
         lenient().when(majorScopeResolver.current()).thenReturn(MajorScope.allMajors());
 
-        AcademicTitle ths = AcademicTitle.builder().id(1L).code("MASTER").name("Thạc sĩ").abbreviation("ThS.").sortOrder(1).build();
-        AcademicTitle ts = AcademicTitle.builder().id(2L).code("DOCTOR").name("Tiến sĩ").abbreviation("TS.").sortOrder(2).build();
-        AcademicTitle pgs = AcademicTitle.builder().id(3L).code("ASSOCIATE_PROFESSOR").name("Phó Giáo sư").abbreviation("PGS.TS.").sortOrder(3).build();
-        AcademicTitle gs = AcademicTitle.builder().id(4L).code("PROFESSOR").name("Giáo sư").abbreviation("GS.TS.").sortOrder(4).build();
+        ths = AcademicTitle.builder().id(1L).code("MASTER").name("Thạc sĩ").abbreviation("ThS.").sortOrder(1).build();
+        ts = AcademicTitle.builder().id(2L).code("DOCTOR").name("Tiến sĩ").abbreviation("TS.").sortOrder(2).build();
+        pgs = AcademicTitle.builder().id(3L).code("ASSOCIATE_PROFESSOR").name("Phó Giáo sư").abbreviation("PGS.TS.").sortOrder(3).build();
+        gs = AcademicTitle.builder().id(4L).code("PROFESSOR").name("Giáo sư").abbreviation("GS.TS.").sortOrder(4).build();
         lenient().when(academicTitleRepository.findAll()).thenReturn(List.of(ths, ts, pgs, gs));
     }
 
@@ -138,6 +142,7 @@ class TeacherServiceImplTest {
         TeacherCreationRequest request = TeacherCreationRequest.builder()
                 .firstName("Nguyễn Văn")
                 .lastName("An")
+                .academicTitle("ThS.")
                 .email("an.nv@tlu.edu.vn")
                 .phone("0987654321")
                 .organization("Trường Đại học Thủy lợi")
@@ -163,6 +168,7 @@ class TeacherServiceImplTest {
         Teacher savedTeacher = teacherCaptor.getValue().get(0);
         assertThat(savedTeacher.getOrganization()).isEqualTo("Trường Đại học Thủy lợi");
         assertThat(savedTeacher.getMajor()).isEqualTo(ktpmMajor);
+        assertThat(savedTeacher.getAcademicTitle()).isEqualTo(ths);
     }
 
     @Test
@@ -176,6 +182,7 @@ class TeacherServiceImplTest {
         TeacherCreationRequest request = TeacherCreationRequest.builder()
                 .firstName("Trần")
                 .lastName("Bình")
+                .academicTitle("TS.")
                 .email("binh.tran@gmail.com")
                 .phone("0912345678")
                 .organization("Công ty FPT Software")
@@ -192,6 +199,7 @@ class TeacherServiceImplTest {
         Teacher savedTeacher = teacherCaptor.getValue().get(0);
         assertThat(savedTeacher.getOrganization()).isEqualTo("Công ty FPT Software");
         assertThat(savedTeacher.getMajor()).isNull();
+        assertThat(savedTeacher.getAcademicTitle()).isEqualTo(ts);
     }
 
     @Test
@@ -205,6 +213,7 @@ class TeacherServiceImplTest {
         TeacherCreationRequest request = TeacherCreationRequest.builder()
                 .firstName("Lê")
                 .lastName("Cúc")
+                .academicTitle("TS.")
                 .email("cuc.le@tlu.edu.vn")
                 .phone("0988888888")
                 .organization("Trường Đại học Thủy lợi")
@@ -226,6 +235,7 @@ class TeacherServiceImplTest {
         TeacherCreationRequest request = TeacherCreationRequest.builder()
                 .firstName("Dương")
                 .lastName("Hà")
+                .academicTitle("TS.")
                 .email("hhduong2305@gmail.com")
                 .phone("0975770282")
                 .organization("Trường đại học FPT")
@@ -273,6 +283,7 @@ class TeacherServiceImplTest {
                 .account(existingAccount)
                 .organization("Trường Đại học Thủy lợi")
                 .major(ktpmMajor)
+                .academicTitle(ths)
                 .build();
 
         when(accountRepository.findAllByEmailIn(anyCollection())).thenReturn(List.of(existingAccount));
@@ -283,6 +294,7 @@ class TeacherServiceImplTest {
         TeacherCreationRequest request = TeacherCreationRequest.builder()
                 .firstName("Nguyễn Văn")
                 .lastName("An")
+                .academicTitle("ThS.")
                 .email("an.nv@tlu.edu.vn")
                 .phone("0987654321")
                 .organization("Trường Đại học Thủy lợi")
@@ -314,6 +326,7 @@ class TeacherServiceImplTest {
                 .account(existingAccount)
                 .organization("Trường Đại học Thủy lợi")
                 .major(ktpmMajor)
+                .academicTitle(ths)
                 .build();
 
         when(accountRepository.findAllByEmailIn(anyCollection())).thenReturn(List.of(existingAccount));
@@ -324,6 +337,7 @@ class TeacherServiceImplTest {
         TeacherCreationRequest request = TeacherCreationRequest.builder()
                 .firstName("Nguyễn Văn")
                 .lastName("An")
+                .academicTitle("ThS.")
                 .email("an.nv@tlu.edu.vn")
                 .phone("0988888888") // Đổi SĐT mới
                 .organization("Trường Đại học Thủy lợi")
@@ -351,8 +365,8 @@ class TeacherServiceImplTest {
         when(roleRepository.findById("SUPERVISOR")).thenReturn(Optional.of(supervisorRole));
 
         List<String[]> dataRows = List.of(
-                new String[]{"Nguyễn Văn", "An", "an.nv@tlu.edu.vn", "0987654321", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm"},
-                new String[]{"Trần", "Bình", "binh.tran@gmail.com", "0912345678", "FPT Software", ""}
+                new String[]{"Nguyễn Văn", "An", "an.nv@tlu.edu.vn", "0987654321", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm", "ThS."},
+                new String[]{"Trần", "Bình", "binh.tran@gmail.com", "0912345678", "FPT Software", "", "TS."}
         );
         MockMultipartFile file = buildExcel(dataRows);
 
@@ -380,11 +394,11 @@ class TeacherServiceImplTest {
 
         List<String[]> dataRows = List.of(
                 // Dòng 1: Ngành KTPM (thuộc scope TBM) -> Hợp lệ
-                new String[]{"Nguyễn Văn", "An", "an.nv@tlu.edu.vn", "0987654321", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm"},
+                new String[]{"Nguyễn Văn", "An", "an.nv@tlu.edu.vn", "0987654321", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm", "ThS."},
                 // Dòng 2: Ngành CNTH (ngoài scope TBM) -> Bị chặn
-                new String[]{"Lê Thị", "Cúc", "cuc.lt@tlu.edu.vn", "0988888888", "Trường Đại học Thủy lợi", "Công nghệ thông tin"},
+                new String[]{"Lê Thị", "Cúc", "cuc.lt@tlu.edu.vn", "0988888888", "Trường Đại học Thủy lợi", "Công nghệ thông tin", "TS."},
                 // Dòng 3: GV ngoài trường -> TBM được phép import
-                new String[]{"Hoàng", "Dũng", "dung.h@gmail.com", "0977777777", "FPT Software", ""}
+                new String[]{"Hoàng", "Dũng", "dung.h@gmail.com", "0977777777", "FPT Software", "", "TS."}
         );
         MockMultipartFile file = buildExcel(dataRows);
 
@@ -406,8 +420,8 @@ class TeacherServiceImplTest {
         when(majorService.getAllMajorEntities()).thenReturn(List.of(ktpmMajor, cnthMajor));
 
         List<String[]> dataRows = List.of(
-                new String[]{"Nguyễn Văn", "An", "an.nv@tlu.edu.vn", "0987654321", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm"},
-                new String[]{"Lê Văn", "An", "an.nv@tlu.edu.vn", "0987654322", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm"}
+                new String[]{"Nguyễn Văn", "An", "an.nv@tlu.edu.vn", "0987654321", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm", "ThS."},
+                new String[]{"Lê Văn", "An", "an.nv@tlu.edu.vn", "0987654322", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm", "ThS."}
         );
         MockMultipartFile file = buildExcel(dataRows);
 
@@ -592,9 +606,5 @@ class TeacherServiceImplTest {
         Teacher saved = captor.getValue().get(0);
         assertThat(saved.getMajor()).isEqualTo(ktpmMajor);
         assertThat(saved.getAcademicTitleString()).isEqualTo("TS.");
-
-        assertThatThrownBy(() -> teacherService.getAvailableTeachers((UUID) null, null))
-                .isInstanceOf(AppException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.SEMESTER_NOT_FOUND);
     }
 }

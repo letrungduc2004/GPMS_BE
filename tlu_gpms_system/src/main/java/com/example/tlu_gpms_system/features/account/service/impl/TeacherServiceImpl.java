@@ -561,6 +561,21 @@ public class TeacherServiceImpl implements TeacherService {
             teacher.setAcademicTitle(resolvedTitle);
             changedFields.add("Học hàm, học vị");
         }
+        if (row.getMaxStudents() != null) {
+            Optional<Semester> currentSem = semesterService.findCurrentSemesterEntity();
+            if (currentSem.isPresent()) {
+                Optional<com.example.tlu_gpms_system.features.advisor.entity.SemesterAdvisor> saOpt =
+                        semesterAdvisorRepository.findBySemesterIdAndTeacherId(currentSem.get().getId(), teacher.getId());
+                if (saOpt.isPresent()) {
+                    com.example.tlu_gpms_system.features.advisor.entity.SemesterAdvisor sa = saOpt.get();
+                    if (!Objects.equals(sa.getMaxStudents(), row.getMaxStudents())) {
+                        sa.setMaxStudents(row.getMaxStudents());
+                        semesterAdvisorRepository.save(sa);
+                        changedFields.add("Hạn mức");
+                    }
+                }
+            }
+        }
 
         pending.accounts().add(account);
         pending.teachers().add(teacher);
@@ -652,6 +667,9 @@ public class TeacherServiceImpl implements TeacherService {
     }
 
     private static RowOutcome rowError(Map<TeacherColumn, ErrorCode> errors, Function<TeacherColumn, String> labelExtractor) {
+        if (errors.containsValue(ErrorCode.MAJOR_NOT_IN_SCOPE)) {
+            return new RowOutcome(RowImportStatus.ERROR, ErrorCode.MAJOR_NOT_IN_SCOPE, List.of(), null);
+        }
         if (errors.size() == 1) {
             return new RowOutcome(RowImportStatus.ERROR, errors.values().iterator().next(), List.of(), null);
         }

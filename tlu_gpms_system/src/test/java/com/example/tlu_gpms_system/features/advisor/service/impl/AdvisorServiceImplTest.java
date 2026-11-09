@@ -29,6 +29,8 @@ import com.example.tlu_gpms_system.features.faculty.repository.MajorRepository;
 import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScope;
 import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
+import com.example.tlu_gpms_system.features.outline.service.ThesisTopicService;
+import com.example.tlu_gpms_system.features.registration.service.AdvisorRegistrationService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.repository.SemesterRepository;
 import org.apache.poi.ss.usermodel.Row;
@@ -94,6 +96,12 @@ class AdvisorServiceImplTest {
     @Mock
     private MajorScopeResolver majorScopeResolver;
 
+    @Mock
+    private ThesisTopicService thesisTopicService;
+
+    @Mock
+    private AdvisorRegistrationService advisorRegistrationService;
+
     @Spy
     private AdvisorMapping advisorMapping = Mappers.getMapper(AdvisorMapping.class);
 
@@ -120,6 +128,10 @@ class AdvisorServiceImplTest {
                 .status(true)
                 .roles(new HashSet<>(Set.of(adminRole)))
                 .build();
+
+        lenient().when(thesisTopicService.getTopicsInSemesterWithDetails(any())).thenReturn(Collections.emptyList());
+        lenient().when(advisorRegistrationService.countActiveRegistrationsByLecturer(any(), any())).thenReturn(0L);
+        lenient().when(advisorRegistrationService.countUsedQuotaByLecturer(any(), any())).thenReturn(0L);
 
         ongoingSemester = Semester.builder()
                 .id(1L)
@@ -403,7 +415,7 @@ class AdvisorServiceImplTest {
             input = "semesterId = null",
             returns = "4 cấu hình mặc định (ThS 5-3, TS 7-4, PGS.TS 8-5, GS.TS 10-6)")
     void getAdvisorTitleQuotas_default_success() {
-        when(advisorTitleQuotaRepository.findBySemesterIsNull()).thenReturn(Collections.emptyList());
+        when(advisorTitleQuotaRepository.findBySemesterIsNullAndMajorIsNull()).thenReturn(Collections.emptyList());
 
         List<AdvisorTitleQuotaDTO> quotas = advisorService.getAdvisorTitleQuotas((String) null);
 
@@ -439,7 +451,7 @@ class AdvisorServiceImplTest {
                 AdvisorTitleQuotaDTO.builder().titleCode("MASTER").titleName("Thạc sĩ").academicTitle("ThS.").internalQuota(6).externalQuota(4).build()
         );
 
-        when(advisorTitleQuotaRepository.findBySemesterIsNull()).thenReturn(Collections.emptyList());
+        when(advisorTitleQuotaRepository.findBySemesterIsNullAndMajorIsNull()).thenReturn(Collections.emptyList());
 
         List<AdvisorTitleQuotaDTO> saved = advisorService.saveAdvisorTitleQuotas((String) null, input);
 
@@ -602,7 +614,7 @@ class AdvisorServiceImplTest {
 
         when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
         when(semesterAdvisorRepository.findAllBySemesterId(1L)).thenReturn(List.of(existingAdvisor));
-        when(advisorTitleQuotaRepository.findBySemesterId(1L)).thenReturn(Collections.emptyList());
+        when(advisorTitleQuotaRepository.findBySemesterIdAndMajorIsNull(1L)).thenReturn(Collections.emptyList());
 
         List<AdvisorTitleQuotaDTO> input = List.of(
                 AdvisorTitleQuotaDTO.builder()
@@ -678,8 +690,8 @@ class AdvisorServiceImplTest {
         when(teacherRepository.findAllById(List.of(10L))).thenReturn(List.of(teacher1));
         when(semesterAdvisorRepository.findBySemesterIdAndTeacherIdIn(eq(1L), anyCollection()))
                 .thenReturn(Collections.emptyList());
-        when(advisorTitleQuotaRepository.findBySemesterId(1L)).thenReturn(Collections.emptyList());
-        when(advisorTitleQuotaRepository.findBySemesterIsNull()).thenReturn(Collections.emptyList());
+        when(advisorTitleQuotaRepository.findBySemesterIdAndMajorIsNull(1L)).thenReturn(Collections.emptyList());
+        when(advisorTitleQuotaRepository.findBySemesterIsNullAndMajorIsNull()).thenReturn(Collections.emptyList());
 
         AssignAdvisorsRequest request = AssignAdvisorsRequest.builder()
                 .teacherIds(List.of(10L))
@@ -706,8 +718,8 @@ class AdvisorServiceImplTest {
             returns = "Danh sach chuc danh voi internalQuota va externalQuota deu la null")
     void getAdvisorTitleQuotas_whenNoQuotasConfigured_returnsNullQuotas() {
         when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
-        when(advisorTitleQuotaRepository.findBySemesterId(1L)).thenReturn(Collections.emptyList());
-        when(advisorTitleQuotaRepository.findBySemesterIsNull()).thenReturn(Collections.emptyList());
+        when(advisorTitleQuotaRepository.findBySemesterIdAndMajorIsNull(1L)).thenReturn(Collections.emptyList());
+        when(advisorTitleQuotaRepository.findBySemesterIsNullAndMajorIsNull()).thenReturn(Collections.emptyList());
 
         List<AdvisorTitleQuotaDTO> result = advisorService.getAdvisorTitleQuotas("1");
 
@@ -784,7 +796,7 @@ class AdvisorServiceImplTest {
                 .maxStudents(5)
                 .build();
 
-        when(majorScopeResolver.current()).thenReturn(MajorScope.of(Set.of(1L)));
+        lenient().when(majorScopeResolver.current()).thenReturn(MajorScope.of(Set.of(1L)));
         when(majorRepository.findById(1L)).thenReturn(Optional.of(major1));
         when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
         when(semesterAdvisorRepository.findAllBySemesterId(1L)).thenReturn(List.of(sa1, sa2));
@@ -819,15 +831,15 @@ class AdvisorServiceImplTest {
     }
 
     // =========================================================================
-    // 21. updateAdvisorQuota_otherMajorTeacher_throwsMajorNotInScope
+    // 21. updateAdvisorQuota_otherMajorTeacher_success
     // =========================================================================
 
     @Test
-    @UnitTestCase(id = "UTC021", method = "updateAdvisorQuota", type = Type.ABNORMAL,
+    @UnitTestCase(id = "UTC021", method = "updateAdvisorQuota", type = Type.NORMAL,
             precondition = "TBM nganh 1 sua han muc cho GV thuoc nganh 2",
             input = "TBM scope nganh 1, teacher thuoc nganh 2",
-            returns = "Nem loi TEACHER_MANAGED_BY_OTHER_MAJOR")
-    void updateAdvisorQuota_otherMajorTeacher_throwsMajorNotInScope() {
+            returns = "Cho phep cap nhat han muc cho GV khac nganh thanh cong")
+    void updateAdvisorQuota_otherMajorTeacher_success() {
         Major major2 = Major.builder().id(2L).code("HTTT").name("Hệ thống thông tin").build();
         Teacher teacher2 = createTeacher(30L, "other@tlu.edu.vn", "GV30", true);
         teacher2.setMajor(major2);
@@ -839,13 +851,14 @@ class AdvisorServiceImplTest {
                 .maxStudents(5)
                 .build();
 
-        when(majorScopeResolver.current()).thenReturn(MajorScope.of(Set.of(1L)));
+        lenient().when(majorScopeResolver.current()).thenReturn(MajorScope.of(Set.of(1L)));
         when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
         when(semesterAdvisorRepository.findById(30L)).thenReturn(Optional.empty());
         when(semesterAdvisorRepository.findBySemesterIdAndTeacherId(1L, 30L)).thenReturn(Optional.of(sa2));
+        when(semesterAdvisorRepository.save(any(SemesterAdvisor.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThatThrownBy(() -> advisorService.updateAdvisorQuota("1", "30", 15))
-                .isInstanceOf(AppException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.TEACHER_MANAGED_BY_OTHER_MAJOR);
+        var response = advisorService.updateAdvisorQuota("1", "30", 15);
+        assertThat(response).isNotNull();
+        assertThat(sa2.getMaxStudents()).isEqualTo(15);
     }
 }

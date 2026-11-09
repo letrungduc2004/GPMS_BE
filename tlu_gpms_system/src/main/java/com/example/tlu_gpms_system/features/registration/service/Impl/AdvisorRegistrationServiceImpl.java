@@ -860,4 +860,18 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
         );
         return registrationRepository.countAssignedByLecturer(semesterId, lecturerId, activeStatuses);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countUsedQuotaByLecturer(Long semesterId, Long lecturerId) {
+        if (semesterId == null || lecturerId == null) {
+            return 0;
+        }
+        List<com.example.tlu_gpms_system.features.registration.entity.RegistrationStatus> statuses = List.of(
+                com.example.tlu_gpms_system.features.registration.entity.RegistrationStatus.TEACHER_APPROVED,
+                com.example.tlu_gpms_system.features.registration.entity.RegistrationStatus.HOD_APPROVED,
+                com.example.tlu_gpms_system.features.registration.entity.RegistrationStatus.ASSIGNED_BY_HOD
+        );
+        return registrationRepository.countAssignedByLecturer(semesterId, lecturerId, statuses);
+    }
 }

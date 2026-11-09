@@ -23,19 +23,25 @@ public class TeacherRowData {
     private final String major;
     private final String academicTitle;
     private final Long academicTitleId;
+    private final Integer maxStudents;
 
     public TeacherRowData(int rowNumber, String firstName, String lastName, String email,
             String phone, String organization, String major) {
-        this(rowNumber, firstName, lastName, email, phone, organization, major, null, null);
+        this(rowNumber, firstName, lastName, email, phone, organization, major, null, null, null);
     }
 
     public TeacherRowData(int rowNumber, String firstName, String lastName, String email,
             String phone, String organization, String major, String academicTitle) {
-        this(rowNumber, firstName, lastName, email, phone, organization, major, academicTitle, null);
+        this(rowNumber, firstName, lastName, email, phone, organization, major, academicTitle, null, null);
     }
 
     public TeacherRowData(int rowNumber, String firstName, String lastName, String email,
             String phone, String organization, String major, String academicTitle, Long academicTitleId) {
+        this(rowNumber, firstName, lastName, email, phone, organization, major, academicTitle, academicTitleId, null);
+    }
+
+    public TeacherRowData(int rowNumber, String firstName, String lastName, String email,
+            String phone, String organization, String major, String academicTitle, Long academicTitleId, Integer maxStudents) {
         this.rowNumber = rowNumber;
         String normalizedFirstName = TextNormalizer.normalize(firstName);
         String resolvedTitle = academicTitle != null && !academicTitle.isBlank()
@@ -56,6 +62,7 @@ public class TeacherRowData {
         this.major = TextNormalizer.normalize(major);
         this.academicTitle = resolvedTitle;
         this.academicTitleId = academicTitleId;
+        this.maxStudents = maxStudents;
     }
 
     // Đọc từ Excel: cells theo đúng thứ tự cột TeacherColumn
@@ -84,18 +91,19 @@ public class TeacherRowData {
                 nullToEmpty(request.getPhone()),
                 nullToEmpty(request.getOrganization()),
                 nullToEmpty(request.getMajor()),
-                request.getAcademicTitle(),
-                request.getAcademicTitleId());
+                request.getEffectiveAcademicTitle(),
+                request.getAcademicTitleId(),
+                request.getMaxStudents());
     }
 
     public TeacherRowData withMajor(String newMajor) {
         return new TeacherRowData(rowNumber, firstName, lastName, email, phone, organization, newMajor, academicTitle,
-                academicTitleId);
+                academicTitleId, maxStudents);
     }
 
     public TeacherRowData withOrganization(String newOrg) {
         return new TeacherRowData(rowNumber, firstName, lastName, email, phone, newOrg, major, academicTitle,
-                academicTitleId);
+                academicTitleId, maxStudents);
     }
 
     private static String nullToEmpty(String s) {
@@ -203,5 +211,9 @@ public class TeacherRowData {
 
     public Long getAcademicTitleId() {
         return academicTitleId;
+    }
+
+    public Integer getMaxStudents() {
+        return maxStudents;
     }
 }
