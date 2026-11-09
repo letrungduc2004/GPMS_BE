@@ -74,4 +74,55 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
             @Param("studentId") Long studentId,
             @Param("semesterId") Long semesterId
     );
+
+    // Tìm đề tài theo publicId kèm thông tin sinh viên, giảng viên và đơn đăng ký
+    @Query("""
+            SELECT t FROM ThesisTopic t
+            JOIN FETCH t.student s
+            JOIN FETCH s.account sa
+            LEFT JOIN FETCH s.major sm
+            JOIN FETCH t.semester se
+            LEFT JOIN FETCH t.lecturer l
+            LEFT JOIN FETCH l.account la
+            LEFT JOIN FETCH l.academicTitle lat
+            LEFT JOIN FETCH t.coLecturer cl
+            LEFT JOIN FETCH cl.account cla
+            LEFT JOIN FETCH cl.academicTitle clat
+            LEFT JOIN FETCH t.advisorRegistration ar
+            WHERE t.publicId = :publicId
+            """)
+    Optional<ThesisTopic> findByPublicId(@Param("publicId") java.util.UUID publicId);
+
+    // Tìm đề tài của sinh viên theo accountId của sinh viên và semesterId
+    @Query("""
+            SELECT t FROM ThesisTopic t
+            JOIN FETCH t.student s
+            JOIN FETCH s.account sa
+            JOIN FETCH t.semester se
+            LEFT JOIN FETCH t.lecturer l
+            LEFT JOIN FETCH l.account la
+            LEFT JOIN FETCH l.academicTitle lat
+            LEFT JOIN FETCH t.coLecturer cl
+            LEFT JOIN FETCH cl.account cla
+            LEFT JOIN FETCH cl.academicTitle clat
+            LEFT JOIN FETCH t.advisorRegistration ar
+            WHERE sa.id = :accountId AND se.id = :semesterId
+            """)
+    Optional<ThesisTopic> findByStudentAccountIdAndSemesterId(
+            @Param("accountId") Long accountId,
+            @Param("semesterId") Long semesterId
+    );
+
+    // Tìm các đề tài đang ở GĐ1 (đã gán GVHD) và IN_PROGRESS trong học kỳ (dùng cho Job quét deadline chốt tên)
+    @Query("""
+            SELECT t FROM ThesisTopic t
+            JOIN FETCH t.student s
+            JOIN FETCH s.account sa
+            JOIN FETCH t.semester se
+            LEFT JOIN FETCH t.advisorRegistration ar
+            WHERE se.id = :semesterId
+              AND t.currentStage = com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_1_ADVISOR_ASSIGNED
+              AND t.status = com.example.tlu_gpms_system.features.outline.enums.TopicStatus.IN_PROGRESS
+            """)
+    List<ThesisTopic> findStage1TopicsForConfirmationScan(@Param("semesterId") Long semesterId);
 }

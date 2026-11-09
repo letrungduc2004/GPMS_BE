@@ -293,6 +293,21 @@ public enum ErrorCode {
             HttpStatus.BAD_REQUEST
     ),
 
+    // TOPIC TITLE CONFIRMATION & CHANGE (PHASE 3 / STAGE 2)
+    TOPIC_NAME_EMPTY(4000, "Tên đề tài không được để trống", HttpStatus.BAD_REQUEST),
+    TOPIC_TITLE_DECISION_NULL(4000, "Vui lòng chọn quyết định phê duyệt hoặc từ chối", HttpStatus.BAD_REQUEST),
+    TOPIC_TITLE_DECISION_INVALID(4000, "Quyết định chỉ được nhận giá trị APPROVED hoặc REJECTED", HttpStatus.BAD_REQUEST),
+
+    THESIS_TOPIC_NOT_FOUND(3049, "Không tìm thấy đề tài đồ án", HttpStatus.NOT_FOUND),
+    TOPIC_TITLE_HISTORY_NOT_FOUND(3050, "Không tìm thấy yêu cầu chốt/đổi tên đề tài", HttpStatus.NOT_FOUND),
+    TOPIC_TITLE_PENDING_EXISTS(3051, "Đề tài đang có yêu cầu chờ giảng viên hướng dẫn xác nhận", HttpStatus.CONFLICT),
+    TOPIC_TITLE_NOT_PENDING(3052, "Yêu cầu này đã được xử lý trước đó", HttpStatus.CONFLICT),
+    TOPIC_CONFIRMATION_DEADLINE_NOT_FOUND(3053, "Chưa cấu hình thời hạn chốt tên đề tài cho học kỳ này", HttpStatus.NOT_FOUND),
+    TOPIC_CONFIRMATION_DEADLINE_CLOSED(3054, "Thời hạn gửi tên đề tài đã kết thúc hoặc chưa mở", HttpStatus.FORBIDDEN),
+    TOPIC_CONFIRMATION_GRADING_CLOSED(3055, "Đã quá thời hạn giảng viên xác nhận tên đề tài, vui lòng liên hệ Trưởng bộ môn gia hạn chấm", HttpStatus.FORBIDDEN),
+    TOPIC_STAGE_INVALID_FOR_TITLE(3056, "Đề tài không ở giai đoạn hợp lệ để thực hiện thao tác này", HttpStatus.CONFLICT),
+    TOPIC_NOT_IN_PROGRESS(3057, "Đề tài không ở trạng thái đang thực hiện", HttpStatus.CONFLICT),
+    TOPIC_NEW_NAME_UNCHANGED(3058, "Tên đề tài mới trùng với tên đề tài hiện tại", HttpStatus.BAD_REQUEST),
     ;
     private int code;
     private String message;
