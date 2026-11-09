@@ -67,10 +67,6 @@ public class TopicTitleHistory {
     @JoinColumn(name = "reviewer_id")
     Teacher reviewer;
 
-    // Ý kiến nhận xét / lý do từ chối của GVHD
-    @Column(name = "decision_note", columnDefinition = "TEXT")
-    String decisionNote;
-
     // Thời điểm GVHD duyệt hoặc từ chối
     @Column(name = "reviewed_at")
     LocalDateTime reviewedAt;

@@ -80,11 +80,10 @@
   * Đề tài chưa có tên chính thức (`thesis_topic.name == null`).
   * Kiểm tra không có yêu cầu nào khác của đề tài này đang ở trạng thái `PENDING` trong `topic_title_history` (chống gửi trùng lặp).
 * **Quy trình:**
-  1. Sinh viên nhập tên đề tài chính thức và mô tả trước hạn chốt tên (Deadline `TOPIC_CONFIRMATION`, `now <= deadline.endDate`). Tên chờ xác nhận được lưu vào `topic_title_history`, `thesis_topic.name` chưa đổi:
+  1. Sinh viên chỉ nhập tên đề tài chính thức (không nhập mô tả, vì `thesis_topic` không còn field `description`) trước hạn chốt tên (Deadline `TOPIC_CONFIRMATION`, `now <= deadline.endDate`). Tên chờ xác nhận được lưu vào `topic_title_history`, `thesis_topic.name` chưa đổi:
      * `old_name`: `thesis_topic.name` (`null` vì đề tài chưa có tên chính thức).
      * `new_name`: Tên sinh viên nhập.
      * `status`: `PENDING`, `requested_at` = `LocalDateTime.now()`.
-     * Mô tả lưu thẳng vào `thesis_topic.description`.
   2. GVHD của đề tài xác nhận hoặc từ chối giống Pha 2 ở mục 2 bên dưới, nhưng phải trong hạn chấm (`now <= deadline.gradingEndDate`). Chỉ sau khi GVHD xác nhận, tên đề tài mới được chốt.
      * Từ chối trong thời gian nộp (`now <= deadline.endDate`): sinh viên nhập lại tên khác.
      * Từ chối trong thời gian chấm (`endDate < now <= gradingEndDate`): sinh viên không được gửi lại, hệ thống áp dụng ngay quy tắc "không có tên được xác nhận" ở mục hết hạn bên dưới.
@@ -119,13 +118,11 @@
        * `status = APPROVED`.
        * `reviewed_at = LocalDateTime.now()`.
        * `reviewer_id = teacher.id`.
-       * `decision_note` (lời dặn / ghi chú của GVHD nếu có).
      * **Cập nhật đề tài chính thức:**
        * `thesis_topic.name = history.getNewName()`.
   3. **Trường hợp Từ chối (`REJECTED`):**
      * Cập nhật bản ghi `topic_title_history`:
        * `status = REJECTED`.
-       * `decision_note`: Nhập bắt buộc lý do từ chối.
        * `reviewed_at = LocalDateTime.now()`.
        * `reviewer_id = teacher.id`.
      * `thesis_topic.name` **giữ nguyên không đổi**.

@@ -115,9 +115,8 @@
 
 #### 1. Chốt tên đề tài chính thức (Lần đầu)
 * **Điều kiện tiên quyết:** `thesis_topic.status == IN_PROGRESS`, `current_stage == STAGE_1_ADVISOR_ASSIGNED`, đề tài chưa có tên chính thức (`thesis_topic.name == null`), và **không có yêu cầu nào khác của đề tài đang ở trạng thái `PENDING`** trong `topic_title_history` (chống gửi trùng lặp).
-* **Thao tác:** Sinh viên nhập tên đề tài và mô tả chi tiết trước hạn chốt tên (hạn `TOPIC_CONFIRMATION`), tên chờ xác nhận lưu ở `topic_title_history` (`status = PENDING`), GVHD xác nhận hoặc từ chối trước `grading_end_date`. Từ chối trong thời gian nộp thì sinh viên gửi tên khác; từ chối trong thời gian chấm thì áp dụng ngay quy tắc "không có tên được xác nhận" bên dưới.
+* **Thao tác:** Sinh viên nhập tên đề tài trước hạn chốt tên (hạn `TOPIC_CONFIRMATION`), tên chờ xác nhận lưu ở `topic_title_history` (`status = PENDING`), GVHD xác nhận hoặc từ chối trước `grading_end_date`. Từ chối trong thời gian nộp thì sinh viên gửi tên khác; từ chối trong thời gian chấm thì áp dụng ngay quy tắc "không có tên được xác nhận" bên dưới.
 * **Biến động dữ liệu:**
-  * Mô tả lưu vào `thesis_topic.description` khi sinh viên gửi.
   * Khi GVHD xác nhận: `topic_title_history.status = APPROVED`, cập nhật `thesis_topic.name` = "Tên đề tài chính thức".
   * 👉 **Chuyển mốc tiến trình:** `thesis_topic.current_stage` chuyển từ `STAGE_1_ADVISOR_ASSIGNED` $\rightarrow$ **`STAGE_2_TOPIC_CONFIRMED`** (Hoàn thành Giai đoạn 2, mở quyền nộp đề cương ở GĐ 3).
 * **Khi hết hạn chốt tên (hết `end_date` của `TOPIC_CONFIRMATION`):**
@@ -132,7 +131,7 @@
   * Sinh viên gửi yêu cầu xin đổi tên tạo bản ghi `topic_title_history` (`status = PENDING`). Tên đề tài chính thức trong `thesis_topic` vẫn giữ nguyên tên cũ trong thời gian chờ duyệt.
   * GVHD xem xét yêu cầu:
     * **Đồng ý (`APPROVED`):** `topic_title_history.status = APPROVED`, hệ thống tự động cập nhật tên mới vào `thesis_topic.name`.
-    * **Từ chối (`REJECTED`):** `topic_title_history.status = REJECTED` kèm lý do từ chối, `thesis_topic.name` giữ nguyên.
+    * **Từ chối (`REJECTED`):** `topic_title_history.status = REJECTED`, `thesis_topic.name` giữ nguyên.
 *(Chi tiết các bước code Service xem tại `GD2_LamDoAn.md`).*
 
 ---
