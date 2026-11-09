@@ -11,7 +11,8 @@ public interface MajorService {
 
     List<MajorResponse> getAllMajors();
 
-    // Dùng nội bộ cho feature khác (ví dụ account khi import sinh viên/giáo viên cần đối chiếu ngành)
+    // Dùng nội bộ cho feature khác (ví dụ account khi import sinh viên/giáo viên
+    // cần đối chiếu ngành)
     List<Major> getAllMajorEntities();
 
     MajorResponse getById(String id);
@@ -25,4 +26,7 @@ public interface MajorService {
 
     // Gán Trưởng ngành trực tiếp cho thực thể Major (dùng nội bộ khi tạo/sửa ngành)
     void assignHeadToMajor(Major major, Long accountId);
+
+    // Lấy entity Major theo id hoặc publicId (dùng nội bộ giữa các service)
+    Major getMajorEntity(String idStr);
 }

@@ -16,6 +16,8 @@ public class StudentAssignmentItemResponse {
     UUID studentPublicId;
     UUID topicPublicId;
     UUID registrationPublicId; // null nếu chưa có đơn đăng ký
+    String registrationStatus; // "TEACHER_APPROVED" | "HOD_APPROVED" | "ASSIGNED_BY_HOD" | "PENDING" |
+                               // "REJECTED" | null
     String studentCode;
     String fullName;
     String className;
@@ -28,4 +30,3 @@ public class StudentAssignmentItemResponse {
     AdvisorSimpleResponse coSupervisor; // GVHD 2 (Đồng hướng dẫn / Phụ)
     LocalDateTime assignedAt;
 }
-

@@ -26,7 +26,7 @@ public class FacultyController {
 
     private final FacultyService facultyService;
 
-    @GetMapping("/faculty")
+    @GetMapping({"/faculty", "/faculties"})
     public APIResponse<PageResponse<FacultyResponse>> getAll(
             @RequestParam(name = "keyword", required = false) String keyword,
             @RequestParam(name = "status", required = false) String status,
@@ -51,7 +51,7 @@ public class FacultyController {
                 .build();
     }
 
-    @GetMapping("/faculty/head-candidates")
+    @GetMapping({"/faculty/head-candidates", "/faculties/head-candidates"})
     public APIResponse<List<HeadCandidateResponse>> getHeadCandidates() {
         return APIResponse.<List<HeadCandidateResponse>>builder()
                 .code(1000)
@@ -59,7 +59,7 @@ public class FacultyController {
                 .build();
     }
 
-    @GetMapping("/faculty/{id}")
+    @GetMapping({"/faculty/{id}", "/faculties/{id}"})
     public APIResponse<FacultyDetailResponse> getById(@PathVariable("id") String id) {
         return APIResponse.<FacultyDetailResponse>builder()
                 .code(1000)
@@ -67,7 +67,7 @@ public class FacultyController {
                 .build();
     }
 
-    @PostMapping("/faculty")
+    @PostMapping({"/faculty", "/faculties"})
     public APIResponse<Void> create(@RequestBody @Valid FacultyCreationRequest request) {
         facultyService.create(request);
         return APIResponse.<Void>builder()
@@ -76,7 +76,7 @@ public class FacultyController {
                 .build();
     }
 
-    @PutMapping("/faculty/{id}")
+    @PutMapping({"/faculty/{id}", "/faculties/{id}"})
     public APIResponse<Void> update(
             @PathVariable("id") String id,
             @RequestBody @Valid FacultyUpdateRequest request
@@ -88,7 +88,7 @@ public class FacultyController {
                 .build();
     }
 
-    @DeleteMapping("/faculty/{id}")
+    @DeleteMapping({"/faculty/{id}", "/faculties/{id}"})
     public APIResponse<Void> delete(@PathVariable("id") String id) {
         facultyService.delete(id);
         return APIResponse.<Void>builder()
@@ -97,7 +97,7 @@ public class FacultyController {
                 .build();
     }
 
-    @GetMapping("/faculty/{id}/majors")
+    @GetMapping({"/faculty/{id}/majors", "/faculties/{id}/majors"})
     public APIResponse<PageResponse<MajorResponse>> getMajors(
             @PathVariable("id") String id,
             @RequestParam(name = "keyword", required = false) String keyword,
@@ -122,7 +122,7 @@ public class FacultyController {
                 .build();
     }
 
-    @PostMapping("/faculty/{id}/majors")
+    @PostMapping({"/faculty/{id}/majors", "/faculties/{id}/majors"})
     public APIResponse<Void> addMajor(
             @PathVariable("id") String id,
             @RequestBody @Valid MajorCreationRequest request

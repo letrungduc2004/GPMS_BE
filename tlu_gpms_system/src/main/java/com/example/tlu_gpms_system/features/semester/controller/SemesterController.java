@@ -22,7 +22,7 @@ public class SemesterController {
 
     private final SemesterService semesterService;
 
-    @GetMapping("/semester")
+    @GetMapping({"/semester", "/semesters"})
     public APIResponse<PageResponse<SemesterResponse>> getAll(
             @RequestParam(name = "keyword", required = false) String keyword,
             @RequestParam(name = "status", required = false) String status,
@@ -48,7 +48,7 @@ public class SemesterController {
                 .build();
     }
 
-    @GetMapping("/semester/current")
+    @GetMapping({"/semester/current", "/semesters/current"})
     public APIResponse<SemesterResponse> getCurrent() {
         return APIResponse.<SemesterResponse>builder()
                 .code(1000)
@@ -56,7 +56,7 @@ public class SemesterController {
                 .build();
     }
 
-    @GetMapping("/semester/config")
+    @GetMapping({"/semester/config", "/semesters/config"})
     public APIResponse<SemesterConfigResponse> getConfig() {
         return APIResponse.<SemesterConfigResponse>builder()
                 .code(1000)
@@ -64,7 +64,7 @@ public class SemesterController {
                 .build();
     }
 
-    @PutMapping("/semester/config")
+    @PutMapping({"/semester/config", "/semesters/config"})
     public APIResponse<SemesterConfigResponse> updateConfig(
             @RequestBody @Valid SemesterConfigRequest request
     ) {
@@ -75,7 +75,7 @@ public class SemesterController {
                 .build();
     }
 
-    @GetMapping("/semester/{id}")
+    @GetMapping({"/semester/{id}", "/semesters/{id}"})
     public APIResponse<SemesterResponse> getById(@PathVariable("id") UUID id) {
         return APIResponse.<SemesterResponse>builder()
                 .code(1000)
@@ -83,7 +83,7 @@ public class SemesterController {
                 .build();
     }
 
-    @PutMapping("/semester/{id}")
+    @PutMapping({"/semester/{id}", "/semesters/{id}"})
     public APIResponse<Void> update(
             @PathVariable("id") UUID id,
             @RequestBody @Valid SemesterRequest request
@@ -95,7 +95,7 @@ public class SemesterController {
                 .build();
     }
 
-    @PostMapping("/semester/sync")
+    @PostMapping({"/semester/sync", "/semesters/sync"})
     public APIResponse<Void> sync() {
         semesterService.autoSyncSemesters();
         return APIResponse.<Void>builder()

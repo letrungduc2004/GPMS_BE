@@ -33,7 +33,8 @@ public interface AdvisorAssignmentMapping {
     AdvisorSimpleResponse toAdvisorSimple(Teacher teacher);
 
     default AdvisorSimpleResponse toAdvisorSimpleWithScope(Teacher teacher, MajorScope scope) {
-        if (teacher == null) return null;
+        if (teacher == null)
+            return null;
         AdvisorSimpleResponse res = toAdvisorSimple(teacher);
         res.setCategory(resolveCategory(teacher, scope));
         res.setCategoryLabel(resolveCategoryLabel(res.getCategory()));
@@ -41,14 +42,16 @@ public interface AdvisorAssignmentMapping {
     }
 
     default LecturerAssignmentItemResponse toLecturerItem(SemesterAdvisor sa, int assignedCount, MajorScope scope) {
-        if (sa == null || sa.getTeacher() == null) return null;
+        if (sa == null || sa.getTeacher() == null)
+            return null;
         Teacher t = sa.getTeacher();
         int quota = sa.getMaxStudents() != null ? sa.getMaxStudents() : 0;
         return toLecturerItem(t, quota, assignedCount, scope);
     }
 
     default LecturerAssignmentItemResponse toLecturerItem(Teacher t, int quota, int assignedCount, MajorScope scope) {
-        if (t == null) return null;
+        if (t == null)
+            return null;
         String cat = resolveCategory(t, scope);
         return LecturerAssignmentItemResponse.builder()
                 .teacherPublicId(t.getPublicId())
@@ -74,13 +77,14 @@ public interface AdvisorAssignmentMapping {
             ThesisTopic topic,
             AdvisorRegistration registration,
             String displayStatus,
-            MajorScope scope
-    ) {
-        if (topic == null || topic.getStudent() == null) return null;
+            MajorScope scope) {
+        if (topic == null || topic.getStudent() == null)
+            return null;
         Student s = topic.getStudent();
         Account sa = s.getAccount();
-        Teacher sup = topic.getLecturer() != null ? topic.getLecturer()
-                : (registration != null ? registration.getLecturer() : null);
+        Teacher sup = (registration != null && registration.getLecturer() != null)
+                ? registration.getLecturer()
+                : topic.getLecturer();
         Teacher coSup = topic.getCoLecturer();
 
         String topicName = topic.getName();
@@ -88,22 +92,25 @@ public interface AdvisorAssignmentMapping {
             topicName = registration.getTopicName();
         }
 
-//        String topicDesc = topic.getDescription();
-//        if ((topicDesc == null || topicDesc.isBlank()) && registration != null) {
-//            topicDesc = registration.getDescription();
-//        }
+        // String topicDesc = topic.getDescription();
+        // if ((topicDesc == null || topicDesc.isBlank()) && registration != null) {
+        // topicDesc = registration.getDescription();
+        // }
 
         return StudentAssignmentItemResponse.builder()
                 .studentPublicId(s.getPublicId())
                 .topicPublicId(topic.getPublicId())
                 .registrationPublicId(registration != null ? registration.getPublicId() : null)
+                .registrationStatus(
+                        registration != null && registration.getStatus() != null ? registration.getStatus().name()
+                                : null)
                 .studentCode(s.getStudentCode())
                 .fullName(mapAccountName(sa))
                 .className(s.getClassName())
                 .batch(s.getBatch())
                 .majorName(s.getMajor() != null ? s.getMajor().getName() : null)
                 .topicName(topicName)
-                //.topicDescription(topicDesc)
+                // .topicDescription(topicDesc)
                 .status(displayStatus)
                 .supervisor(toAdvisorSimpleWithScope(sup, scope))
                 .coSupervisor(toAdvisorSimpleWithScope(coSup, scope))
@@ -115,7 +122,8 @@ public interface AdvisorAssignmentMapping {
 
     @Named("mapTeacherFullName")
     default String mapTeacherFullName(Teacher teacher) {
-        if (teacher == null) return null;
+        if (teacher == null)
+            return null;
         String title = mapTitle(teacher);
         String name = mapAccountName(teacher.getAccount());
         if (title != null && !title.isBlank() && name != null && !name.isBlank()) {
@@ -126,13 +134,15 @@ public interface AdvisorAssignmentMapping {
 
     @Named("mapTitle")
     default String mapTitle(Teacher teacher) {
-        if (teacher == null || teacher.getAcademicTitle() == null) return null;
+        if (teacher == null || teacher.getAcademicTitle() == null)
+            return null;
         return teacher.getAcademicTitle().getAbbreviation();
     }
 
     @Named("mapAccountName")
     default String mapAccountName(Account account) {
-        if (account == null) return null;
+        if (account == null)
+            return null;
         String first = account.getFirstName() != null ? account.getFirstName().trim() : "";
         String last = account.getLastName() != null ? account.getLastName().trim() : "";
         return (first + " " + last).trim();
@@ -140,7 +150,8 @@ public interface AdvisorAssignmentMapping {
 
     @Named("mapDepartment")
     default String mapDepartment(Teacher teacher) {
-        if (teacher == null) return null;
+        if (teacher == null)
+            return null;
         if (teacher.getMajor() != null && teacher.getMajor().getName() != null) {
             return "Bộ môn " + teacher.getMajor().getName();
         }
@@ -148,7 +159,8 @@ public interface AdvisorAssignmentMapping {
     }
 
     default String resolveCategory(Teacher teacher, MajorScope scope) {
-        if (teacher == null) return "INTERNAL";
+        if (teacher == null)
+            return "INTERNAL";
         String org = teacher.getOrganization() != null ? teacher.getOrganization().trim() : "";
         if (!org.equalsIgnoreCase(TLU_ORG)) {
             return "UNIV_EXT";
@@ -160,7 +172,8 @@ public interface AdvisorAssignmentMapping {
     }
 
     default String resolveCategoryLabel(String category) {
-        if (category == null) return "Trong bộ môn";
+        if (category == null)
+            return "Trong bộ môn";
         return switch (category) {
             case "UNIV_EXT" -> "Ngoài trường";
             case "DEPT_EXT" -> "Ngoài bộ môn";
@@ -168,4 +181,3 @@ public interface AdvisorAssignmentMapping {
         };
     }
 }
-

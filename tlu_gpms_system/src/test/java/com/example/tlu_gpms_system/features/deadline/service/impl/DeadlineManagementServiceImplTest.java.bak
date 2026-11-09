@@ -1,0 +1,396 @@
+package com.example.tlu_gpms_system.features.deadline.service.impl;
+
+import com.example.tlu_gpms_system.configuration.exception.AppException;
+import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
+import com.example.tlu_gpms_system.features.account.entity.Account;
+import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
+import com.example.tlu_gpms_system.features.deadline.dto.request.DeadlineBulkSaveRequest;
+import com.example.tlu_gpms_system.features.deadline.dto.request.DeadlineItemRequest;
+import com.example.tlu_gpms_system.features.deadline.dto.response.DeadlineResponse;
+import com.example.tlu_gpms_system.features.deadline.entity.DeadlineMilestoneTemplate;
+import com.example.tlu_gpms_system.features.deadline.entity.MajorSemesterDeadline;
+import com.example.tlu_gpms_system.features.deadline.entity.MilestonePhase;
+import com.example.tlu_gpms_system.features.deadline.mapper.DeadlineMapping;
+import com.example.tlu_gpms_system.features.deadline.repository.DeadlineMilestoneTemplateRepository;
+import com.example.tlu_gpms_system.features.deadline.repository.MajorSemesterDeadlineRepository;
+import com.example.tlu_gpms_system.features.faculty.entity.Major;
+import com.example.tlu_gpms_system.features.faculty.service.MajorService;
+import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScope;
+import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver;
+import com.example.tlu_gpms_system.features.semester.entity.Semester;
+import com.example.tlu_gpms_system.features.semester.service.SemesterService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mapstruct.factory.Mappers;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDateTime;
+import java.util.*;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class DeadlineManagementServiceImplTest {
+
+    @Mock
+    private DeadlineMilestoneTemplateRepository deadlineMilestoneTemplateRepository;
+
+    @Mock
+    private MajorSemesterDeadlineRepository majorSemesterDeadlineRepository;
+
+    @Mock
+    private SemesterService semesterService;
+
+    @Mock
+    private MajorService majorService;
+
+    @Mock
+    private MajorScopeResolver majorScopeResolver;
+
+    @Mock
+    private AuthenticationService authenticationService;
+
+    @Spy
+    private DeadlineMapping deadlineMapping = Mappers.getMapper(DeadlineMapping.class);
+
+    @InjectMocks
+    private DeadlineManagementServiceImpl deadlineManagementService;
+
+    private Major major;
+    private Semester semester1;
+    private Semester semester2;
+    private Account hodAccount;
+    private List<DeadlineMilestoneTemplate> templates;
+
+    @BeforeEach
+    void setUp() {
+        major = Major.builder()
+                .id(1L)
+                .publicId(UUID.randomUUID())
+                .code("7480103")
+                .name("Kỹ thuật phần mềm")
+                .build();
+
+        semester1 = Semester.builder()
+                .id(1L)
+                .publicId(UUID.randomUUID())
+                .name("Học kỳ 1 năm học 2026-2027")
+                .academicYear("2026-2027")
+                .term("Học kỳ 1")
+                .build();
+
+        semester2 = Semester.builder()
+                .id(2L)
+                .publicId(UUID.randomUUID())
+                .name("Học kỳ 2 năm học 2026-2027")
+                .academicYear("2026-2027")
+                .term("Học kỳ 2")
+                .build();
+
+        hodAccount = Account.builder()
+                .id(99L)
+                .email("hod_se@tlu.edu.vn")
+                .firstName("Trưởng")
+                .lastName("Bộ Môn")
+                .build();
+
+        templates = List.of(
+                DeadlineMilestoneTemplate.builder()
+                        .id(1L)
+                        .code("REGISTER_ADVISOR")
+                        .name("Đăng ký GVHD")
+                        .phase(MilestonePhase.ASSIGNMENT)
+                        .displayOrder(1)
+                        .isActive(true)
+                        .build(),
+                DeadlineMilestoneTemplate.builder()
+                        .id(2L)
+                        .code("SUBMIT_OUTLINE")
+                        .name("Đăng ký đề tài & nộp đề cương")
+                        .phase(MilestonePhase.ASSIGNMENT)
+                        .displayOrder(3)
+                        .isActive(true)
+                        .build(),
+                DeadlineMilestoneTemplate.builder()
+                        .id(3L)
+                        .code("SUBMIT_FINAL_REPORT")
+                        .name("Nộp báo cáo ĐATN & Phiếu theo dõi")
+                        .phase(MilestonePhase.EXECUTION)
+                        .displayOrder(4)
+                        .isActive(true)
+                        .build()
+        );
+
+        lenient().when(majorScopeResolver.current()).thenReturn(MajorScope.of(Set.of(1L)));
+        lenient().when(majorService.resolveMajorEntity("1")).thenReturn(major);
+        lenient().when(semesterService.resolveSemesterEntity("1")).thenReturn(semester1);
+        lenient().when(semesterService.resolveSemesterEntity("2")).thenReturn(semester2);
+        lenient().when(authenticationService.getAccountInfo()).thenReturn(hodAccount);
+    }
+
+    // ================================= 1. TRUY VẤN THỜI HẠN (GET DEADLINES) =================================
+
+    @Test
+    @DisplayName("Lấy thời hạn: Kỳ đã có cấu hình -> trả về danh sách đã lưu với isConfigured = true")
+    void getDeadlines_whenConfigured_returnsSavedDeadlines() {
+        LocalDateTime start = LocalDateTime.of(2026, 9, 1, 8, 0);
+        LocalDateTime end = LocalDateTime.of(2026, 9, 15, 17, 0);
+
+        MajorSemesterDeadline savedDeadline = MajorSemesterDeadline.builder()
+                .id(101L)
+                .publicId(UUID.randomUUID())
+                .major(major)
+                .semester(semester1)
+                .milestoneCode("REGISTER_ADVISOR")
+                .name("Đăng ký GVHD")
+                .phase(MilestonePhase.ASSIGNMENT)
+                .displayOrder(1)
+                .startTime(start)
+                .endTime(end)
+                .build();
+
+        when(majorSemesterDeadlineRepository.findAllByMajorIdAndSemesterIdOrderByPhaseAscDisplayOrderAsc(1L, 1L))
+                .thenReturn(List.of(savedDeadline));
+
+        List<DeadlineResponse> result = deadlineManagementService.getDeadlines("1", "1");
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getMilestoneCode()).isEqualTo("REGISTER_ADVISOR");
+        assertThat(result.get(0).getStartTime()).isEqualTo(start);
+        assertThat(result.get(0).getEndTime()).isEqualTo(end);
+        assertThat(result.get(0).getIsConfigured()).isTrue();
+        assertThat(result.get(0).getPhase()).isEqualTo(MilestonePhase.ASSIGNMENT);
+        assertThat(result.get(0).getPhaseName()).isEqualTo("Giao nhận đồ án");
+    }
+
+    @Test
+    @DisplayName("Lấy thời hạn: Kỳ chưa từng cấu hình -> tự động trả về danh mục Template với thời gian null")
+    void getDeadlines_whenNotConfigured_returnsTemplatesWithNullDates() {
+        when(majorSemesterDeadlineRepository.findAllByMajorIdAndSemesterIdOrderByPhaseAscDisplayOrderAsc(1L, 1L))
+                .thenReturn(Collections.emptyList());
+        when(deadlineMilestoneTemplateRepository.findAllByIsActiveTrueOrderByPhaseAscDisplayOrderAsc())
+                .thenReturn(templates);
+
+        List<DeadlineResponse> result = deadlineManagementService.getDeadlines("1", "1");
+
+        assertThat(result).hasSize(3);
+        assertThat(result.get(0).getMilestoneCode()).isEqualTo("REGISTER_ADVISOR");
+        assertThat(result.get(0).getStartTime()).isNull();
+        assertThat(result.get(0).getEndTime()).isNull();
+        assertThat(result.get(0).getIsConfigured()).isFalse();
+        assertThat(result.get(0).getPublicId()).isNull();
+    }
+
+    @Test
+    @DisplayName("Bảo lưu lịch sử: Lọc kỳ cũ giữ nguyên mốc cũ, chuyển kỳ mới hiển thị mốc mới")
+    void getDeadlines_historicalDataPreserved() {
+        // Dữ liệu kỳ 1
+        MajorSemesterDeadline d1 = MajorSemesterDeadline.builder()
+                .id(101L)
+                .major(major)
+                .semester(semester1)
+                .milestoneCode("REGISTER_ADVISOR")
+                .name("Đăng ký GVHD kỳ 1")
+                .phase(MilestonePhase.ASSIGNMENT)
+                .startTime(LocalDateTime.of(2026, 9, 1, 8, 0))
+                .endTime(LocalDateTime.of(2026, 9, 15, 17, 0))
+                .build();
+
+        // Dữ liệu kỳ 2
+        MajorSemesterDeadline d2 = MajorSemesterDeadline.builder()
+                .id(102L)
+                .major(major)
+                .semester(semester2)
+                .milestoneCode("REGISTER_ADVISOR")
+                .name("Đăng ký GVHD kỳ 2")
+                .phase(MilestonePhase.ASSIGNMENT)
+                .startTime(LocalDateTime.of(2027, 2, 1, 8, 0))
+                .endTime(LocalDateTime.of(2027, 2, 15, 17, 0))
+                .build();
+
+        when(majorSemesterDeadlineRepository.findAllByMajorIdAndSemesterIdOrderByPhaseAscDisplayOrderAsc(1L, 1L))
+                .thenReturn(List.of(d1));
+        when(majorSemesterDeadlineRepository.findAllByMajorIdAndSemesterIdOrderByPhaseAscDisplayOrderAsc(1L, 2L))
+                .thenReturn(List.of(d2));
+
+        // Lấy kỳ 1
+        List<DeadlineResponse> resKỳ1 = deadlineManagementService.getDeadlines("1", "1");
+        assertThat(resKỳ1.get(0).getName()).isEqualTo("Đăng ký GVHD kỳ 1");
+        assertThat(resKỳ1.get(0).getStartTime()).isEqualTo(LocalDateTime.of(2026, 9, 1, 8, 0));
+
+        // Lấy kỳ 2
+        List<DeadlineResponse> resKỳ2 = deadlineManagementService.getDeadlines("2", "1");
+        assertThat(resKỳ2.get(0).getName()).isEqualTo("Đăng ký GVHD kỳ 2");
+        assertThat(resKỳ2.get(0).getStartTime()).isEqualTo(LocalDateTime.of(2027, 2, 1, 8, 0));
+    }
+
+    // ================================= 2. LƯU CẤU HÌNH (BULK SAVE) =================================
+
+    @Test
+    @DisplayName("Lưu cấu hình thành công: Upsert cả mốc đã có (update) và mốc mới (insert)")
+    void bulkSaveDeadlines_success_upsertsAll() {
+        LocalDateTime start = LocalDateTime.of(2026, 9, 1, 8, 0);
+        LocalDateTime end = LocalDateTime.of(2026, 9, 15, 17, 0);
+
+        MajorSemesterDeadline existing = MajorSemesterDeadline.builder()
+                .id(101L)
+                .major(major)
+                .semester(semester1)
+                .milestoneCode("REGISTER_ADVISOR")
+                .name("Đăng ký GVHD")
+                .phase(MilestonePhase.ASSIGNMENT)
+                .displayOrder(1)
+                .startTime(start.minusDays(5))
+                .endTime(end.minusDays(5))
+                .build();
+
+        when(majorSemesterDeadlineRepository.findAllByMajorIdAndSemesterId(1L, 1L))
+                .thenReturn(List.of(existing));
+        when(deadlineMilestoneTemplateRepository.findAllByIsActiveTrueOrderByPhaseAscDisplayOrderAsc())
+                .thenReturn(templates);
+
+        DeadlineBulkSaveRequest request = DeadlineBulkSaveRequest.builder()
+                .semesterId("1")
+                .majorId("1")
+                .items(List.of(
+                        // Mốc 1: Cập nhật mốc cũ
+                        DeadlineItemRequest.builder()
+                                .milestoneCode("REGISTER_ADVISOR")
+                                .name("Đăng ký GVHD")
+                                .phase(MilestonePhase.ASSIGNMENT)
+                                .displayOrder(1)
+                                .startTime(start)
+                                .endTime(end)
+                                .build(),
+                        // Mốc 2: Thêm mới mốc chưa có
+                        DeadlineItemRequest.builder()
+                                .milestoneCode("SUBMIT_OUTLINE")
+                                .name("Đăng ký đề tài & nộp đề cương")
+                                .phase(MilestonePhase.ASSIGNMENT)
+                                .displayOrder(3)
+                                .startTime(LocalDateTime.of(2026, 9, 20, 8, 0))
+                                .endTime(LocalDateTime.of(2026, 10, 5, 17, 0))
+                                .build()
+                ))
+                .build();
+
+        deadlineManagementService.bulkSaveDeadlines(request);
+
+        ArgumentCaptor<List<MajorSemesterDeadline>> captor = ArgumentCaptor.forClass(List.class);
+        verify(majorSemesterDeadlineRepository).saveAll(captor.capture());
+
+        List<MajorSemesterDeadline> savedList = captor.getValue();
+        assertThat(savedList).hasSize(2);
+
+        // Mốc 1 được cập nhật
+        MajorSemesterDeadline updated = savedList.stream()
+                .filter(d -> "REGISTER_ADVISOR".equals(d.getMilestoneCode())).findFirst().orElseThrow();
+        assertThat(updated.getId()).isEqualTo(101L);
+        assertThat(updated.getStartTime()).isEqualTo(start);
+        assertThat(updated.getEndTime()).isEqualTo(end);
+
+        // Mốc 2 được tạo mới
+        MajorSemesterDeadline newlyCreated = savedList.stream()
+                .filter(d -> "SUBMIT_OUTLINE".equals(d.getMilestoneCode())).findFirst().orElseThrow();
+        assertThat(newlyCreated.getId()).isNull();
+        assertThat(newlyCreated.getMajor()).isEqualTo(major);
+        assertThat(newlyCreated.getSemester()).isEqualTo(semester1);
+        assertThat(newlyCreated.getStartTime()).isEqualTo(LocalDateTime.of(2026, 9, 20, 8, 0));
+    }
+
+    @Test
+    @DisplayName("Lưu cấu hình thất bại: startTime > endTime -> ném DEADLINE_TIME_INVALID")
+    void bulkSaveDeadlines_startTimeAfterEndTime_throwsException() {
+        DeadlineBulkSaveRequest request = DeadlineBulkSaveRequest.builder()
+                .semesterId("1")
+                .majorId("1")
+                .items(List.of(
+                        DeadlineItemRequest.builder()
+                                .milestoneCode("REGISTER_ADVISOR")
+                                .name("Đăng ký GVHD")
+                                .phase(MilestonePhase.ASSIGNMENT)
+                                .startTime(LocalDateTime.of(2026, 9, 20, 8, 0))
+                                .endTime(LocalDateTime.of(2026, 9, 10, 8, 0)) // Sai: kết thúc trước bắt đầu
+                                .build()
+                ))
+                .build();
+
+        assertThatThrownBy(() -> deadlineManagementService.bulkSaveDeadlines(request))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.DEADLINE_TIME_INVALID);
+
+        verify(majorSemesterDeadlineRepository, never()).saveAll(any());
+    }
+
+    @Test
+    @DisplayName("Lưu cấu hình thất bại: Danh sách rỗng -> ném DEADLINE_LIST_EMPTY")
+    void bulkSaveDeadlines_emptyItems_throwsException() {
+        DeadlineBulkSaveRequest request = DeadlineBulkSaveRequest.builder()
+                .semesterId("1")
+                .majorId("1")
+                .items(Collections.emptyList())
+                .build();
+
+        assertThatThrownBy(() -> deadlineManagementService.bulkSaveDeadlines(request))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.DEADLINE_LIST_EMPTY);
+    }
+
+    @Test
+    @DisplayName("Phân quyền: TBM thao tác trên ngành ngoài scope của mình -> ném MAJOR_NOT_IN_SCOPE")
+    void resolveTargetMajor_hodOutOfScope_throwsException() {
+        Major otherMajor = Major.builder().id(999L).name("Ngành khác").build();
+        when(majorService.resolveMajorEntity("999")).thenReturn(otherMajor);
+        doThrow(new AppException(ErrorCode.MAJOR_NOT_IN_SCOPE))
+                .when(majorScopeResolver).requireAllows(otherMajor);
+
+        DeadlineBulkSaveRequest request = DeadlineBulkSaveRequest.builder()
+                .semesterId("1")
+                .majorId("999")
+                .items(List.of(
+                        DeadlineItemRequest.builder()
+                                .milestoneCode("REGISTER_ADVISOR")
+                                .startTime(LocalDateTime.now())
+                                .build()
+                ))
+                .build();
+
+        assertThatThrownBy(() -> deadlineManagementService.bulkSaveDeadlines(request))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MAJOR_NOT_IN_SCOPE);
+    }
+
+    // ================================= 3. KHỞI TẠO MỐC MẶC ĐỊNH (SEED 15 TEMPLATES) =================================
+
+    @Test
+    @DisplayName("Khởi tạo danh mục mốc mẫu chuẩn: Đúng 15 mốc thuộc 3 giai đoạn (5 mốc mỗi giai đoạn)")
+    void initDefaultTemplatesIfEmpty_seeds15Milestones() {
+        when(deadlineMilestoneTemplateRepository.count()).thenReturn(0L);
+
+        deadlineManagementService.initDefaultTemplatesIfEmpty();
+
+        ArgumentCaptor<List<DeadlineMilestoneTemplate>> captor = ArgumentCaptor.forClass(List.class);
+        verify(deadlineMilestoneTemplateRepository).saveAll(captor.capture());
+
+        List<DeadlineMilestoneTemplate> seeded = captor.getValue();
+        assertThat(seeded).hasSize(15);
+
+        long countAssignment = seeded.stream().filter(t -> t.getPhase() == MilestonePhase.ASSIGNMENT).count();
+        long countExecution = seeded.stream().filter(t -> t.getPhase() == MilestonePhase.EXECUTION).count();
+        long countEvaluation = seeded.stream().filter(t -> t.getPhase() == MilestonePhase.EVALUATION).count();
+
+        assertThat(countAssignment).isEqualTo(5);
+        assertThat(countExecution).isEqualTo(5);
+        assertThat(countEvaluation).isEqualTo(5);
+    }
+}
+

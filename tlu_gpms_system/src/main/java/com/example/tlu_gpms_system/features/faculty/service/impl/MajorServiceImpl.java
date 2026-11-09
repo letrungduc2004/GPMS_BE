@@ -42,7 +42,8 @@ public class MajorServiceImpl implements MajorService {
         return majorRepository.findAllMajors();
     }
 
-    // Chỉ gọi nội bộ từ Service của feature khác (đã kiểm tra quyền ở đó), nên không đặt @PreAuthorize
+    // Chỉ gọi nội bộ từ Service của feature khác (đã kiểm tra quyền ở đó), nên
+    // không đặt @PreAuthorize
     @Override
     @Transactional(readOnly = true)
     public List<Major> getAllMajorEntities() {
@@ -106,7 +107,8 @@ public class MajorServiceImpl implements MajorService {
     public void delete(String id) {
         Major major = findMajorByIdOrPublicId(id);
 
-        // Ràng buộc: Không thể xóa ngành nếu vẫn còn sinh viên hoặc giảng viên thuộc ngành này
+        // Ràng buộc: Không thể xóa ngành nếu vẫn còn sinh viên hoặc giảng viên thuộc
+        // ngành này
         if (hasDataInMajor(major)) {
             throw new AppException(ErrorCode.MAJOR_CANNOT_BE_DELETED);
         }
@@ -217,6 +219,15 @@ public class MajorServiceImpl implements MajorService {
                 throw new AppException(ErrorCode.MAJOR_NOT_FOUND);
             }
         }
+    }
+
+    /**
+     * Lấy entity Major theo id hoặc publicId (dùng nội bộ cho các feature khác)
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public Major getMajorEntity(String idStr) {
+        return findMajorByIdOrPublicId(idStr);
     }
 
     /**

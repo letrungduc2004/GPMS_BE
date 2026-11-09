@@ -572,7 +572,202 @@ class AdvisorAssignmentServiceImplTest {
         assertThat(workspace.getSemesterName()).isEqualTo(semester.getName());
         assertThat(workspace.getCounts().getApproved()).isEqualTo(1);
         assertThat(workspace.getStudents()).hasSize(1);
+        assertThat(workspace.getStudents().get(0).getStatus()).isEqualTo("APPROVED");
         assertThat(workspace.getLecturers()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("Lấy Workspace: Đơn ở trạng thái TEACHER_APPROVED -> hiển thị ở tab Đã nhận giảng viên (RECEIVED), có supervisor và registrationPublicId")
+    void getWorkspace_teacherApproved_showsInReceivedTab() {
+        when(thesisTopicService.getTopicsInSemesterWithDetails(1L)).thenReturn(List.of(topic1));
+
+        AdvisorRegistration teacherApprovedReg = AdvisorRegistration.builder()
+                .id(702L)
+                .student(student1)
+                .lecturer(teacher1)
+                .semester(semester)
+                .status(RegistrationStatus.TEACHER_APPROVED)
+                .topicName("Hệ thống quản lý điểm danh")
+                .build();
+
+        when(advisorRegistrationRepository.findAllWithDetailsBySemesterId(1L)).thenReturn(List.of(teacherApprovedReg));
+        when(teacherService.getAllActiveTeacherEntities()).thenReturn(List.of(teacher1, teacher2));
+        when(advisorService.getActiveSemesterAdvisors(1L)).thenReturn(List.of(sa1, sa2));
+        when(advisorRegistrationRepository.countAssignedGroupedByLecturer(eq(1L), any())).thenReturn(Collections.emptyList());
+
+        AdvisorAssignmentWorkspaceResponse workspace = advisorAssignmentService.getWorkspace("1", null, null, null, null);
+
+        assertThat(workspace).isNotNull();
+        assertThat(workspace.getCounts().getReceived()).isEqualTo(1);
+        assertThat(workspace.getCounts().getApproved()).isEqualTo(0);
+        assertThat(workspace.getCounts().getUnassigned()).isEqualTo(0);
+        assertThat(workspace.getStudents()).hasSize(1);
+        var studentItem = workspace.getStudents().get(0);
+        assertThat(studentItem.getStatus()).isEqualTo("RECEIVED");
+        assertThat(studentItem.getRegistrationPublicId()).isEqualTo(teacherApprovedReg.getPublicId());
+        assertThat(studentItem.getSupervisor()).isNotNull();
+        assertThat(studentItem.getSupervisor().getFullName()).contains("Nguyễn Văn A");
+    }
+
+    @Test
+    @DisplayName("Lấy Workspace: Đơn bị REJECTED -> hiển thị ở tab Chưa nhận giảng viên (UNASSIGNED), supervisor là null")
+    void getWorkspace_rejected_showsInUnassignedTab() {
+        when(thesisTopicService.getTopicsInSemesterWithDetails(1L)).thenReturn(List.of(topic1));
+
+        AdvisorRegistration rejectedReg = AdvisorRegistration.builder()
+                .id(703L)
+                .student(student1)
+                .lecturer(teacher1)
+                .semester(semester)
+                .status(RegistrationStatus.REJECTED)
+                .topicName("Đề tài bị từ chối")
+                .build();
+
+        when(advisorRegistrationRepository.findAllWithDetailsBySemesterId(1L)).thenReturn(List.of(rejectedReg));
+        when(teacherService.getAllActiveTeacherEntities()).thenReturn(List.of(teacher1, teacher2));
+        when(advisorService.getActiveSemesterAdvisors(1L)).thenReturn(List.of(sa1, sa2));
+        when(advisorRegistrationRepository.countAssignedGroupedByLecturer(eq(1L), any())).thenReturn(Collections.emptyList());
+
+        AdvisorAssignmentWorkspaceResponse workspace = advisorAssignmentService.getWorkspace("1", null, null, null, null);
+
+        assertThat(workspace).isNotNull();
+        assertThat(workspace.getCounts().getUnassigned()).isEqualTo(1);
+        assertThat(workspace.getCounts().getReceived()).isEqualTo(0);
+        assertThat(workspace.getCounts().getApproved()).isEqualTo(0);
+        assertThat(workspace.getStudents()).hasSize(1);
+        var studentItem = workspace.getStudents().get(0);
+        assertThat(studentItem.getStatus()).isEqualTo("UNASSIGNED");
+        assertThat(studentItem.getSupervisor()).isNull();
+    }
+
+    // ================================= 6. TBM PHÊ DUYỆT & TỪ CHỐI (approve / reject) =================================
+
+    @Test
+    @DisplayName("TBM phê duyệt đơn TEACHER_APPROVED thành công: chuyển sang HOD_APPROVED, gán vào thesis_topic và từ chối các đơn PENDING khác")
+    void approveRegistrations_success() {
+        AdvisorRegistration teacherApprovedReg = AdvisorRegistration.builder()
+                .id(801L)
+                .student(student1)
+                .lecturer(teacher1)
+                .semester(semester)
+                .status(RegistrationStatus.TEACHER_APPROVED)
+                .topicName("Đề tài đã GV đồng ý")
+                .build();
+
+        AdvisorRegistration pendingReg = AdvisorRegistration.builder()
+                .id(802L)
+                .student(student1)
+                .lecturer(teacher2)
+                .semester(semester)
+                .status(RegistrationStatus.PENDING)
+                .build();
+
+        when(advisorRegistrationRepository.findAllWithDetailsByPublicIdIn(List.of(teacherApprovedReg.getPublicId())))
+                .thenReturn(List.of(teacherApprovedReg));
+        when(semesterAdvisorRepository.findBySemesterIdAndTeacherId(1L, teacher1.getId()))
+                .thenReturn(Optional.of(sa1));
+        when(thesisTopicService.getTopicBySemesterAndStudent(1L, student1.getId()))
+                .thenReturn(Optional.of(topic1));
+        when(advisorRegistrationRepository.findAllBySemesterIdAndStudentId(1L, student1.getId()))
+                .thenReturn(List.of(teacherApprovedReg, pendingReg));
+
+        ApproveRegistrationsRequest request = ApproveRegistrationsRequest.builder()
+                .registrationPublicIds(List.of(teacherApprovedReg.getPublicId()))
+                .build();
+
+        advisorAssignmentService.approveRegistrations("1", request);
+
+        assertThat(teacherApprovedReg.getStatus()).isEqualTo(RegistrationStatus.HOD_APPROVED);
+        assertThat(teacherApprovedReg.getProcessedAt()).isNotNull();
+        assertThat(pendingReg.getStatus()).isEqualTo(RegistrationStatus.REJECTED);
+        assertThat(topic1.getLecturer()).isEqualTo(teacher1);
+        assertThat(topic1.getAdvisorRegistration()).isEqualTo(teacherApprovedReg);
+        verify(advisorRegistrationRepository, atLeastOnce()).saveAll(any());
+        verify(thesisTopicService).saveAll(any());
+    }
+
+    @Test
+    @DisplayName("TBM phê duyệt thất bại: Đơn ở trạng thái PENDING -> ném REGISTRATION_STATUS_INVALID")
+    void approveRegistrations_invalidStatus_throwsException() {
+        AdvisorRegistration pendingReg = AdvisorRegistration.builder()
+                .id(803L)
+                .student(student1)
+                .lecturer(teacher1)
+                .semester(semester)
+                .status(RegistrationStatus.PENDING)
+                .build();
+
+        when(advisorRegistrationRepository.findAllWithDetailsByPublicIdIn(List.of(pendingReg.getPublicId())))
+                .thenReturn(List.of(pendingReg));
+
+        ApproveRegistrationsRequest request = ApproveRegistrationsRequest.builder()
+                .registrationPublicIds(List.of(pendingReg.getPublicId()))
+                .build();
+
+        assertThatThrownBy(() -> advisorAssignmentService.approveRegistrations("1", request))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.REGISTRATION_STATUS_INVALID);
+    }
+
+    @Test
+    @DisplayName("TBM phê duyệt thất bại: Vượt quá quota của giảng viên -> ném ADVISOR_QUOTA_EXCEEDED")
+    void approveRegistrations_quotaExceeded_throwsException() {
+        sa1.setMaxStudents(1);
+        AdvisorRegistration teacherApprovedReg = AdvisorRegistration.builder()
+                .id(805L)
+                .student(student1)
+                .lecturer(teacher1)
+                .semester(semester)
+                .status(RegistrationStatus.TEACHER_APPROVED)
+                .build();
+
+        when(advisorRegistrationRepository.findAllWithDetailsByPublicIdIn(List.of(teacherApprovedReg.getPublicId())))
+                .thenReturn(List.of(teacherApprovedReg));
+        when(semesterAdvisorRepository.findBySemesterIdAndTeacherId(1L, teacher1.getId()))
+                .thenReturn(Optional.of(sa1));
+        when(advisorRegistrationRepository.countAssignedByLecturer(eq(1L), eq(teacher1.getId()), any()))
+                .thenReturn(1L); // Đã có 1 SV được phê duyệt chính thức
+
+        ApproveRegistrationsRequest request = ApproveRegistrationsRequest.builder()
+                .registrationPublicIds(List.of(teacherApprovedReg.getPublicId()))
+                .build();
+
+        assertThatThrownBy(() -> advisorAssignmentService.approveRegistrations("1", request))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.ADVISOR_QUOTA_EXCEEDED);
+    }
+
+    @Test
+    @DisplayName("TBM từ chối đơn thành công: chuyển sang REJECTED, xóa lecturer khỏi thesis_topic")
+    void rejectRegistrations_success() {
+        AdvisorRegistration teacherApprovedReg = AdvisorRegistration.builder()
+                .id(804L)
+                .student(student1)
+                .lecturer(teacher1)
+                .semester(semester)
+                .status(RegistrationStatus.TEACHER_APPROVED)
+                .build();
+
+        topic1.setLecturer(teacher1);
+        topic1.setAdvisorRegistration(teacherApprovedReg);
+
+        when(advisorRegistrationRepository.findAllWithDetailsByPublicIdIn(List.of(teacherApprovedReg.getPublicId())))
+                .thenReturn(List.of(teacherApprovedReg));
+        when(thesisTopicService.getTopicBySemesterAndStudent(1L, student1.getId()))
+                .thenReturn(Optional.of(topic1));
+
+        RejectRegistrationsRequest request = RejectRegistrationsRequest.builder()
+                .registrationPublicIds(List.of(teacherApprovedReg.getPublicId()))
+                .build();
+
+        advisorAssignmentService.rejectRegistrations("1", request);
+
+        assertThat(teacherApprovedReg.getStatus()).isEqualTo(RegistrationStatus.REJECTED);
+        assertThat(teacherApprovedReg.getProcessedAt()).isNotNull();
+        assertThat(topic1.getLecturer()).isNull();
+        assertThat(topic1.getAdvisorRegistration()).isNull();
+        verify(advisorRegistrationRepository).saveAll(any());
+        verify(thesisTopicService).saveAll(any());
     }
 }
 
