@@ -49,7 +49,7 @@ Mỗi đề tài sinh viên có tối đa **8 phiếu chấm điểm** độc l�
 | **2. Tổng điểm phiếu** | $\sum (\text{Điểm tiêu chí} \times \text{Trọng số \%})$ | **Không làm tròn**, lưu đủ số lẻ. |
 | **3. Điểm Hướng dẫn** | Tổng điểm của 1 phiếu GVHD. | Làm tròn **1 chữ số**. |
 | **3. Điểm Phản biện** | Trung bình tổng điểm của 2 phiếu phản biện. | Làm tròn **1 chữ số**. |
-| **3. Điểm Hội đồng** | Trung bình tổng điểm của các phiếu hội đồng **đã nộp** ($3 \le n \le 5$). | Làm tròn **1 chữ số**. |
+| **3. Điểm Hội đồng** | Trung bình tổng điểm của **đủ 5 phiếu hội đồng đã nộp** (5/5 thành viên). | Làm tròn **1 chữ số**. |
 | **4. Điểm Tổng kết ĐATN** | Tính từ **3 điểm thành phần đã làm tròn**. | Làm tròn **1 chữ số**. |
 
 $$\text{Điểm Tổng kết ĐATN} = \frac{\text{Điểm Hướng dẫn} + \text{Điểm Phản biện} + \text{Điểm Hội đồng}}{3}$$
@@ -57,7 +57,7 @@ $$\text{Điểm Tổng kết ĐATN} = \frac{\text{Điểm Hướng dẫn} + \tex
 Trong đó:
 * $\text{Điểm Hướng dẫn} = \text{round}_1(\text{Tổng điểm phiếu GVHD})$
 * $\text{Điểm Phản biện} = \text{round}_1\left(\frac{\text{Tổng phiếu GVPB 1} + \text{Tổng phiếu GVPB 2}}{2}\right)$
-* $\text{Điểm Hội đồng} = \text{round}_1\left(\frac{\sum_{i=1}^{n} \text{Tổng phiếu TVHĐ}_i}{n}\right) \quad (3 \le n \le 5,\ n = \text{số phiếu đã nộp})$
+* $\text{Điểm Hội đồng} = \text{round}_1\left(\frac{\sum_{i=1}^{5} \text{Tổng phiếu TVHĐ}_i}{5}\right) \quad (\text{chỉ tính khi đủ 5/5 phiếu đã nộp})$
 
 > [!NOTE]
 > * Thang điểm 10. Làm tròn kiểu **HALF_UP** (VD: 4.95 → 5.0).
@@ -78,8 +78,8 @@ Trong đó:
 → Điểm Hướng dẫn = $\text{round}_1(9.015)$ = **9.0**.
 
 ### 3. Điều kiện tính Điểm Tổng kết
-* Chỉ tính Điểm Tổng kết khi đã có đủ phiếu **đã nộp (`SUBMITTED`)**: **1** phiếu hướng dẫn, **2** phiếu phản biện và **ít nhất 3** phiếu hội đồng.
-* Sau khi hết thời gian `DEFENSE_SESSION` mà vẫn thiếu phiếu, đề tài giữ trạng thái **"chưa có điểm"** (`final_score = null`).
+* Chỉ tính Điểm Hội đồng và Điểm Tổng kết khi đã có đủ phiếu **đã nộp (`SUBMITTED`)**: **1** phiếu hướng dẫn, **2** phiếu phản biện và **đủ 5/5** phiếu hội đồng.
+* Khi chưa đủ 5/5 phiếu hội đồng (kể cả sau khi hết thời gian `DEFENSE_SESSION`), `council_score` và `final_score` giữ trạng thái **"chưa có điểm"** (`null`).
 
 ### 4. Điều kiện qua phản biện
 * So sánh trên **Điểm Phản biện đã làm tròn** (VD: trung bình 4.96 → 5.0 → đạt).
@@ -88,7 +88,7 @@ Trong đó:
   * **Điểm Phản biện < 5.0:** **tự động** chuyển `thesis_topic.status = DISQUALIFIED` và ghi `disqualification_reason`.
 
 ### 5. Thời gian chấm điểm
-* Bổ sung 2 loại mốc mới vào `DeadlineType`: một mốc cho **chấm hướng dẫn** và một mốc cho **chấm phản biện**. Trưởng ngành đặt các mốc này như các deadline khác.
+* Dùng 2 loại mốc trong `DeadlineType`: `ADVISOR_GRADING` (**chấm hướng dẫn**) và `EXAMINER_GRADING` (**chấm phản biện**). Trưởng ngành đặt các mốc này như các deadline khác.
 * Phiếu hội đồng chấm trong thời gian của mốc `DEFENSE_SESSION`.
 * Ngoài thời gian chấm của loại phiếu tương ứng, hệ thống không cho tạo, sửa hoặc nộp phiếu.
 * Không cho chấm đề tài có `status` là `DISQUALIFIED` hoặc `CANCELLED`.
@@ -292,8 +292,8 @@ Các quy tắc (service kiểm tra, xét **theo từng loại phiếu**):
 | `advisor_score` | `BigDecimal` (`DECIMAL(3,1)`) | Nullable | Điểm Hướng dẫn (đã làm tròn 1 chữ số) |
 | `examiner_score` | `BigDecimal` (`DECIMAL(3,1)`) | Nullable | Điểm Phản biện (đã làm tròn), chỉ có khi đủ 2 phiếu |
 | `examiner_passed` | `Boolean` | Nullable | `true` nếu Điểm Phản biện ≥ 5.0; `null` khi chưa đủ phiếu |
-| `council_score` | `BigDecimal` (`DECIMAL(3,1)`) | Nullable | Điểm Hội đồng (đã làm tròn), chỉ có khi có ít nhất 3 phiếu |
-| `final_score` | `BigDecimal` (`DECIMAL(3,1)`) | Nullable | Điểm Tổng kết ĐATN; `null` = "chưa có điểm" |
+| `council_score` | `BigDecimal` (`DECIMAL(3,1)`) | Nullable | Điểm Hội đồng (đã làm tròn), chỉ có khi đủ 5/5 phiếu |
+| `final_score` | `BigDecimal` (`DECIMAL(3,1)`) | Nullable | Điểm Tổng kết ĐATN (chỉ có khi đủ 1 HD + 2 PB + 5/5 HĐ); `null` = "chưa có điểm" |
 | `created_at` | `LocalDateTime` | Not Null | Thời điểm tạo |
 | `updated_at` | `LocalDateTime` | Nullable | Thời điểm cập nhật gần nhất |
 
@@ -326,7 +326,7 @@ Các quy tắc (service kiểm tra, xét **theo từng loại phiếu**):
 
 * Module **Hội đồng** (thành lập hội đồng, phân công thành viên, gán sinh viên) chưa được xây dựng.
 * Chức năng **phân công Giảng viên phản biện** chưa được xây dựng.
-* `DeadlineType` chưa có 2 mốc chấm hướng dẫn và chấm phản biện.
+* *(Đã bổ sung `ADVISOR_GRADING` và `EXAMINER_GRADING` vào `DeadlineType`)*
 * $\rightarrow$ Phiếu `ADVISOR` có thể làm trước. Phiếu `EXAMINER` và `COUNCIL` chỉ chấm được sau khi có các module trên, vì cần biết giảng viên nào được phân công chấm.
 
 ---
@@ -432,7 +432,7 @@ Các quy tắc (service kiểm tra, xét **theo từng loại phiếu**):
 * Danh sách sinh viên của buổi bảo vệ, mỗi dòng gồm:
   * Tiến độ nộp: "3/5 thành viên đã nộp".
   * Điểm từng thành viên (**chỉ phiếu đã nộp**; phiếu nháp hiện "Đang chấm").
-  * Điểm Hội đồng tạm tính khi đã có ít nhất 3 phiếu nộp.
+  * Điểm Hội đồng chỉ tính khi đã có **đủ 5/5 phiếu nộp** (chưa đủ 5 phiếu thì hiện *"Chưa có điểm"*); khi đủ 5/5 phiếu và đáp ứng điều kiện bảo vệ, Chủ tịch/Thư ký bấm **Hoàn tất bảo vệ** để chuyển đề tài sang `STAGE_6_DEFENSE_COMPLETED` & `COMPLETED`.
 * Phụ thuộc module Hội đồng (mục V), làm sau phiếu `ADVISOR`.
 
 ### 6. Màn Điểm của Sinh viên

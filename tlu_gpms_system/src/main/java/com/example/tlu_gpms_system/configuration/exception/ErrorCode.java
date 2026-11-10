@@ -362,6 +362,15 @@ public enum ErrorCode {
         DEADLINE_ID_REQUIRED(4000, "Mã mốc thời hạn không được để trống", HttpStatus.BAD_REQUEST),
         START_DATE_REQUIRED(4000, "Thời gian bắt đầu không được để trống", HttpStatus.BAD_REQUEST),
         END_DATE_REQUIRED(4000, "Thời gian kết thúc không được để trống", HttpStatus.BAD_REQUEST),
+
+        // TEMPLATE FILE (tài liệu do Trưởng bộ môn quản lý)
+        TEMPLATE_FILE_NOT_FOUND(3067, "Không tìm thấy tài liệu", HttpStatus.NOT_FOUND),
+        TEMPLATE_FILE_EMPTY(4000, "Vui lòng chọn tài liệu cần tải lên", HttpStatus.BAD_REQUEST),
+        TEMPLATE_FILE_EXTENSION_INVALID(4000,
+                        "Định dạng tài liệu không được hỗ trợ (chỉ nhận PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, TXT, ZIP, RAR)",
+                        HttpStatus.BAD_REQUEST),
+        TEMPLATE_FILE_TYPE_EMPTY(4000, "Loại tài liệu không được để trống", HttpStatus.BAD_REQUEST),
+        TEMPLATE_FILE_NAME_TOO_LONG(4000, "Tên tài liệu không được vượt quá 255 ký tự", HttpStatus.BAD_REQUEST),
         ;
 
         private int code;

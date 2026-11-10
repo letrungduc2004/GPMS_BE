@@ -5,4 +5,10 @@ import org.springframework.web.multipart.MultipartFile;
 public interface CloudinaryFunction {
    String uploadImage(MultipartFile multipartFile);
    boolean deleteImage(String publicId);
+
+   // Upload tài liệu (pdf, docx, xlsx, zip...) dạng resource_type "raw" vào thư mục folder
+   CloudinaryUploadResult uploadFile(MultipartFile multipartFile, String folder);
+
+   // Xóa tài liệu đã upload bằng uploadFile (resource_type "raw")
+   boolean deleteFile(String publicId);
 }

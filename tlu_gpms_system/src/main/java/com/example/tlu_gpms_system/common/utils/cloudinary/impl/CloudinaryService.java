@@ -11,7 +11,10 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.example.tlu_gpms_system.common.utils.cloudinary.CloudinaryUploadResult;
+
 import java.io.IOException;
+import java.text.Normalizer;
 import java.util.Map;
 import java.util.UUID;
 
@@ -47,6 +50,64 @@ public class CloudinaryService implements CloudinaryFunction {
         } catch (IOException e) {
             throw new AppException(ErrorCode.CLOUDINARY_SERVICE_FAIL);
         }
+    }
+
+    /**
+     * Upload tài liệu dạng "raw" để nhận mọi định dạng (docx, xlsx, pptx, zip...);
+     * kiểu "image" mặc định của uploadImage sẽ bị Cloudinary từ chối với các file này.
+     * Với "raw", public_id phải giữ đuôi file để link tải về đúng định dạng.
+     */
+    @Override
+    public CloudinaryUploadResult uploadFile(MultipartFile file, String folder) {
+        if (file.getOriginalFilename() == null) {
+            throw new IllegalArgumentException("File name không được để trống");
+        }
+        String publicValue = generateRawPublicValue(file.getOriginalFilename());
+        try {
+            Map uploadResult = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.asMap(
+                    "public_id", publicValue,
+                    "folder", folder,
+                    "resource_type", "raw"));
+            Object bytes = uploadResult.get("bytes");
+            return new CloudinaryUploadResult(
+                    uploadResult.get("secure_url").toString(),
+                    uploadResult.get("public_id").toString(),
+                    bytes instanceof Number number ? number.longValue() : file.getSize());
+        } catch (Exception e) {
+            // Cloudinary ném RuntimeException khi API trả lỗi (quá dung lượng, sai cấu hình...), IOException khi đọc file
+            log.error("Upload tài liệu lên Cloudinary thất bại: {}", e.getMessage());
+            throw new AppException(ErrorCode.CLOUDINARY_SERVICE_FAIL);
+        }
+    }
+
+    @Override
+    public boolean deleteFile(String publicId) {
+        try {
+            Map result = cloudinary.uploader().destroy(publicId, ObjectUtils.asMap("resource_type", "raw"));
+            return "ok".equals(result.get("result"));
+        } catch (Exception e) {
+            throw new AppException(ErrorCode.CLOUDINARY_SERVICE_FAIL);
+        }
+    }
+
+    // Tạo public_id cho file raw: <uuid>_<tên không dấu>.<đuôi>
+    public String generateRawPublicValue(String originalName) {
+        int dotIndex = originalName.lastIndexOf('.');
+        String baseName = dotIndex > 0 ? originalName.substring(0, dotIndex) : originalName;
+        String extension = dotIndex > 0 ? originalName.substring(dotIndex + 1).toLowerCase() : "";
+
+        String safeName = Normalizer.normalize(baseName, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .replace('đ', 'd').replace('Đ', 'D')
+                .replaceAll("[^A-Za-z0-9_-]+", "_")
+                .replaceAll("^_+|_+$", "");
+        if (safeName.length() > 100) {
+            safeName = safeName.substring(0, 100);
+        }
+        String publicValue = safeName.isEmpty()
+                ? UUID.randomUUID().toString()
+                : StringUtils.join(UUID.randomUUID().toString(), "_", safeName);
+        return extension.isEmpty() ? publicValue : publicValue + "." + extension;
     }
 
     public String generatePublicValue(String originalName) {

@@ -32,7 +32,17 @@ public enum DeadlineType {
     REPORT_SUBMISSION("Nộp báo cáo"),
 
     /**
-     * Thời gian diễn ra các ca bảo vệ trước Hội đồng.
+     * Thời gian mở chấm phiếu điểm hướng dẫn cho GVHD (EvaluationType.ADVISOR).
+     */
+    ADVISOR_GRADING("Chấm hướng dẫn"),
+
+    /**
+     * Thời gian mở chấm phiếu điểm phản biện cho GV phản biện (EvaluationType.EXAMINER).
+     */
+    EXAMINER_GRADING("Chấm phản biện"),
+
+    /**
+     * Thời gian diễn ra các ca bảo vệ và chấm phiếu Hội đồng (EvaluationType.COUNCIL).
      */
     DEFENSE_SESSION("Bảo vệ đồ án");
 

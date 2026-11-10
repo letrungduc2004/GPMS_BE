@@ -1,12 +1,12 @@
 package com.example.tlu_gpms_system.features.teamplate.entity;
 
-import com.example.tlu_gpms_system.common.enums.FileType;
 import com.example.tlu_gpms_system.features.account.entity.Account;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
@@ -50,10 +50,6 @@ public class File {
     @Column(name = "public_value")
     String publicValue;
 
-    //  định dạng file (ví dụ: "pdf", "docx", "zip")
-    @Column(name = "file_extension", length = 50)
-    String fileExtension;
-
     // Kích thước tệp (bytes)
     @Column(name = "file_size")
     Long fileSize;
@@ -68,11 +64,26 @@ public class File {
     @JoinColumn(name = "uploaded_by")
     Account uploadedBy;
 
+    @Column(name = "created_at", updatable = false)
+    LocalDateTime createdAt;
+
+    // Ngày cập nhật gần nhất (đổi tên, đổi loại hoặc thay file mới)
+    @Column(name = "updated_at")
+    LocalDateTime updatedAt;
+
     @PrePersist
     protected void onCreate() {
         if (this.publicId == null) {
             this.publicId = UuidCreator.getTimeOrderedEpoch();
         }
+        LocalDateTime now = LocalDateTime.now();
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
     }
 
     // Helper methods phục vụ truy cập nhanh trường url
