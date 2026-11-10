@@ -1,7 +1,10 @@
-package com.example.tlu_gpms_system.features.score_config.entity;
+package com.example.tlu_gpms_system.features.score_config.entity.evaluate;
 
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
+import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationSheetStatus;
+import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationType;
+import com.example.tlu_gpms_system.features.score_config.entity.rubric.EvaluationTemplate;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
 import lombok.*;
@@ -61,7 +64,7 @@ public class EvaluationSheet {
     @JoinColumn(name = "evaluator_id", nullable = false)
     Teacher evaluator;
 
-    // Biểu mẫu Rubric được áp dụng (biểu mẫu active của học kỳ tại thời điểm tạo phiếu)
+    // Biểu mẫu Rubric được áp dụng, lấy từ khóa ngoại rubric cùng loại của học kỳ khi tạo phiếu
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "template_id", nullable = false)
     EvaluationTemplate template;

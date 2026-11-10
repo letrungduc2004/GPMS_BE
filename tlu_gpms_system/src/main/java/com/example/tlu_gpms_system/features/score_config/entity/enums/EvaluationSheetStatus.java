@@ -1,4 +1,4 @@
-package com.example.tlu_gpms_system.features.score_config.entity;
+package com.example.tlu_gpms_system.features.score_config.entity.enums;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

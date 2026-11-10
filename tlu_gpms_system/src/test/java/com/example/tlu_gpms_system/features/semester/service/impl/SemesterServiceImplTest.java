@@ -3,6 +3,9 @@ package com.example.tlu_gpms_system.features.semester.service.impl;
 import com.example.tlu_gpms_system.common.enums.SemesterStatus;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
+import com.example.tlu_gpms_system.features.score_config.entity.rubric.EvaluationTemplate;
+import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationType;
+import com.example.tlu_gpms_system.features.score_config.service.EvaluationTemplateService;
 import com.example.tlu_gpms_system.features.semester.dto.request.SemesterConfigRequest;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterConfigResponse;
 import com.example.tlu_gpms_system.features.semester.dto.request.SemesterRequest;
@@ -44,6 +47,9 @@ class SemesterServiceImplTest {
 
     @Mock
     private SemesterMapping semesterMapping;
+
+    @Mock
+    private EvaluationTemplateService evaluationTemplateService;
 
     @InjectMocks
     private SemesterServiceImpl semesterService;
@@ -392,5 +398,240 @@ class SemesterServiceImplTest {
         assertThat(config.getTerm1EndMonth()).isEqualTo(1);
         assertThat(config.getTerm1EndDay()).isEqualTo(25);
         verify(semesterConfigRepository).save(config);
+    }
+
+    // =========================================================================
+    // 6. Gán rubric cho học kỳ (autoSyncSemesters, update, reassignEvaluationTemplates)
+    // =========================================================================
+
+    private static EvaluationTemplate template(long id, EvaluationType type, String name) {
+        return EvaluationTemplate.builder().id(id).type(type).name(name).build();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC352", method = "autoSyncSemesters", type = Type.NORMAL,
+            precondition = "Database chưa có học kỳ; mỗi loại phiếu đều có rubric hiệu lực tại start_date",
+            input = "Ngày hiện tại chạy đồng bộ",
+            returns = "void; 2 học kỳ được tạo đều gán đủ 3 rubric ADVISOR / EXAMINER / COUNCIL đúng loại")
+    void UTC352_autoSyncSemesters_rubricAvailable_assignThreeTemplates() {
+        EvaluationTemplate advisor = template(1L, EvaluationType.ADVISOR, "Rubric HD");
+        EvaluationTemplate examiner = template(2L, EvaluationType.EXAMINER, "Rubric PB");
+        EvaluationTemplate council = template(3L, EvaluationType.COUNCIL, "Rubric HĐ");
+        when(semesterRepository.findByName(any())).thenReturn(Optional.empty());
+        when(semesterRepository.findSemesterByDate(any())).thenReturn(Optional.empty());
+        when(semesterRepository.findOverlappingSemesters(any(), any(), any())).thenReturn(List.of());
+        when(semesterRepository.findAll()).thenReturn(List.of());
+        when(evaluationTemplateService.findEffectiveTemplate(any(EvaluationType.class), any(LocalDate.class)))
+                .thenAnswer(inv -> switch ((EvaluationType) inv.getArgument(0)) {
+                    case ADVISOR -> Optional.of(advisor);
+                    case EXAMINER -> Optional.of(examiner);
+                    case COUNCIL -> Optional.of(council);
+                });
+
+        semesterService.autoSyncSemesters();
+
+        ArgumentCaptor<Semester> captor = ArgumentCaptor.forClass(Semester.class);
+        verify(semesterRepository, times(2)).save(captor.capture());
+        for (Semester saved : captor.getAllValues()) {
+            assertThat(saved.getAdvisorTemplate()).isSameAs(advisor);
+            assertThat(saved.getExaminerTemplate()).isSameAs(examiner);
+            assertThat(saved.getCouncilTemplate()).isSameAs(council);
+            verify(evaluationTemplateService).findEffectiveTemplate(EvaluationType.ADVISOR, saved.getStartDate());
+        }
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC353", method = "autoSyncSemesters", type = Type.BOUNDARY,
+            precondition = "Database chưa có học kỳ; chưa có rubric nào được áp dụng",
+            input = "Ngày hiện tại chạy đồng bộ",
+            returns = "void; vẫn tạo đủ 2 học kỳ, cả 3 khóa ngoại rubric để null")
+    void UTC353_autoSyncSemesters_noRubric_createSemesterWithNullTemplates() {
+        when(semesterRepository.findByName(any())).thenReturn(Optional.empty());
+        when(semesterRepository.findSemesterByDate(any())).thenReturn(Optional.empty());
+        when(semesterRepository.findOverlappingSemesters(any(), any(), any())).thenReturn(List.of());
+        when(semesterRepository.findAll()).thenReturn(List.of());
+        when(evaluationTemplateService.findEffectiveTemplate(any(EvaluationType.class), any(LocalDate.class)))
+                .thenReturn(Optional.empty());
+
+        semesterService.autoSyncSemesters();
+
+        ArgumentCaptor<Semester> captor = ArgumentCaptor.forClass(Semester.class);
+        verify(semesterRepository, times(2)).save(captor.capture());
+        for (Semester saved : captor.getAllValues()) {
+            assertThat(saved.getAdvisorTemplate()).isNull();
+            assertThat(saved.getExaminerTemplate()).isNull();
+            assertThat(saved.getCouncilTemplate()).isNull();
+        }
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC354", method = "update", type = Type.NORMAL,
+            precondition = "Học kỳ (start 2027-02-01) đang trỏ rubric cũ, chưa có phiếu chấm loại nào; "
+                    + "evaluationTemplateService.findEffectiveTemplate tại 2027-02-15 trả rubric mới từng loại",
+            input = "publicId = <uuid học kỳ>; request = {startDate: 2027-02-15, endDate: 2027-07-31}",
+            returns = "void; cả 3 rubric của học kỳ đổi sang rubric hiệu lực tại 2027-02-15, gọi semesterRepository.save")
+    void UTC354_update_startDateChangedNoSheets_reassignAllTemplates() {
+        UUID publicId = UUID.randomUUID();
+        Semester existing = Semester.builder()
+                .id(10L).publicId(publicId).name("Học kỳ 2 năm học 2026-2027")
+                .startDate(LocalDate.of(2027, 2, 1)).endDate(LocalDate.of(2027, 7, 31))
+                .advisorTemplate(template(1L, EvaluationType.ADVISOR, "HD cũ"))
+                .examinerTemplate(template(2L, EvaluationType.EXAMINER, "PB cũ"))
+                .councilTemplate(template(3L, EvaluationType.COUNCIL, "HĐ cũ"))
+                .build();
+        EvaluationTemplate newAdvisor = template(11L, EvaluationType.ADVISOR, "HD mới");
+        EvaluationTemplate newExaminer = template(12L, EvaluationType.EXAMINER, "PB mới");
+        EvaluationTemplate newCouncil = template(13L, EvaluationType.COUNCIL, "HĐ mới");
+        LocalDate newStart = LocalDate.of(2027, 2, 15);
+        when(semesterRepository.findByPublicId(publicId)).thenReturn(Optional.of(existing));
+        when(semesterRepository.findOverlappingSemesters(eq(publicId), any(), any())).thenReturn(List.of());
+        when(evaluationTemplateService.findEffectiveTemplate(EvaluationType.ADVISOR, newStart)).thenReturn(Optional.of(newAdvisor));
+        when(evaluationTemplateService.findEffectiveTemplate(EvaluationType.EXAMINER, newStart)).thenReturn(Optional.of(newExaminer));
+        when(evaluationTemplateService.findEffectiveTemplate(EvaluationType.COUNCIL, newStart)).thenReturn(Optional.of(newCouncil));
+
+        semesterService.update(publicId, SemesterRequest.builder()
+                .startDate(newStart).endDate(LocalDate.of(2027, 7, 31)).build());
+
+        assertThat(existing.getAdvisorTemplate()).isSameAs(newAdvisor);
+        assertThat(existing.getExaminerTemplate()).isSameAs(newExaminer);
+        assertThat(existing.getCouncilTemplate()).isSameAs(newCouncil);
+        verify(semesterRepository).save(existing);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC355", method = "update", type = Type.NORMAL,
+            precondition = "Học kỳ (start 2027-02-01) đã có phiếu chấm ADVISOR (hasSheets(10, ADVISOR) = true), "
+                    + "chưa có phiếu EXAMINER / COUNCIL",
+            input = "publicId = <uuid học kỳ>; request = {startDate: 2027-02-15, endDate: 2027-07-31}",
+            returns = "void; rubric ADVISOR giữ nguyên, không tra rubric ADVISOR; rubric EXAMINER và COUNCIL đổi sang rubric hiệu lực tại 2027-02-15")
+    void UTC355_update_advisorHasSheets_keepAdvisorTemplate() {
+        UUID publicId = UUID.randomUUID();
+        EvaluationTemplate oldAdvisor = template(1L, EvaluationType.ADVISOR, "HD cũ");
+        Semester existing = Semester.builder()
+                .id(10L).publicId(publicId).name("Học kỳ 2 năm học 2026-2027")
+                .startDate(LocalDate.of(2027, 2, 1)).endDate(LocalDate.of(2027, 7, 31))
+                .advisorTemplate(oldAdvisor)
+                .examinerTemplate(template(2L, EvaluationType.EXAMINER, "PB cũ"))
+                .councilTemplate(template(3L, EvaluationType.COUNCIL, "HĐ cũ"))
+                .build();
+        EvaluationTemplate newExaminer = template(12L, EvaluationType.EXAMINER, "PB mới");
+        EvaluationTemplate newCouncil = template(13L, EvaluationType.COUNCIL, "HĐ mới");
+        LocalDate newStart = LocalDate.of(2027, 2, 15);
+        when(semesterRepository.findByPublicId(publicId)).thenReturn(Optional.of(existing));
+        when(semesterRepository.findOverlappingSemesters(eq(publicId), any(), any())).thenReturn(List.of());
+        when(evaluationTemplateService.hasSheets(10L, EvaluationType.ADVISOR)).thenReturn(true);
+        when(evaluationTemplateService.findEffectiveTemplate(EvaluationType.EXAMINER, newStart)).thenReturn(Optional.of(newExaminer));
+        when(evaluationTemplateService.findEffectiveTemplate(EvaluationType.COUNCIL, newStart)).thenReturn(Optional.of(newCouncil));
+
+        semesterService.update(publicId, SemesterRequest.builder()
+                .startDate(newStart).endDate(LocalDate.of(2027, 7, 31)).build());
+
+        assertThat(existing.getAdvisorTemplate()).isSameAs(oldAdvisor);
+        assertThat(existing.getExaminerTemplate()).isSameAs(newExaminer);
+        assertThat(existing.getCouncilTemplate()).isSameAs(newCouncil);
+        verify(evaluationTemplateService, never()).findEffectiveTemplate(eq(EvaluationType.ADVISOR), any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC356", method = "update", type = Type.BOUNDARY,
+            precondition = "Học kỳ (start 2027-02-01) đang trỏ rubric cũ",
+            input = "publicId = <uuid học kỳ>; request = {startDate: 2027-02-01 (không đổi), endDate: 2027-07-20}",
+            returns = "void; không gọi evaluationTemplateService, 3 rubric giữ nguyên")
+    void UTC356_update_startDateUnchanged_keepTemplates() {
+        UUID publicId = UUID.randomUUID();
+        EvaluationTemplate oldAdvisor = template(1L, EvaluationType.ADVISOR, "HD cũ");
+        Semester existing = Semester.builder()
+                .id(10L).publicId(publicId).name("Học kỳ 2 năm học 2026-2027")
+                .startDate(LocalDate.of(2027, 2, 1)).endDate(LocalDate.of(2027, 7, 31))
+                .advisorTemplate(oldAdvisor)
+                .build();
+        when(semesterRepository.findByPublicId(publicId)).thenReturn(Optional.of(existing));
+        when(semesterRepository.findOverlappingSemesters(eq(publicId), any(), any())).thenReturn(List.of());
+
+        semesterService.update(publicId, SemesterRequest.builder()
+                .startDate(LocalDate.of(2027, 2, 1)).endDate(LocalDate.of(2027, 7, 20)).build());
+
+        assertThat(existing.getAdvisorTemplate()).isSameAs(oldAdvisor);
+        assertThat(existing.getEndDate()).isEqualTo(LocalDate.of(2027, 7, 20));
+        verifyNoInteractions(evaluationTemplateService);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC357", method = "reassignEvaluationTemplates", type = Type.NORMAL,
+            precondition = "semesterRepository.findByStartDateGreaterThanEqual trả 2 kỳ: kỳ A (start 2027-02-01) đã có phiếu ADVISOR, "
+                    + "kỳ B (start 2027-08-01) chưa có phiếu, đang trỏ rubric cũ; rubric hiệu lực tại 2027-08-01 là rubric mới",
+            input = "type = ADVISOR; fromDate = 2027-02-01",
+            returns = "void; kỳ A giữ rubric cũ và không được lưu; kỳ B đổi sang rubric mới và được lưu")
+    void UTC357_reassignEvaluationTemplates_skipSemesterWithSheets_updateOthers() {
+        EvaluationTemplate oldAdvisor = template(1L, EvaluationType.ADVISOR, "HD cũ");
+        EvaluationTemplate newAdvisor = template(2L, EvaluationType.ADVISOR, "HD mới");
+        Semester withSheets = Semester.builder().id(1L).name("HK A")
+                .startDate(LocalDate.of(2027, 2, 1)).endDate(LocalDate.of(2027, 7, 31))
+                .advisorTemplate(oldAdvisor).build();
+        Semester withoutSheets = Semester.builder().id(2L).name("HK B")
+                .startDate(LocalDate.of(2027, 8, 1)).endDate(LocalDate.of(2028, 1, 31))
+                .advisorTemplate(oldAdvisor).build();
+        when(semesterRepository.findByStartDateGreaterThanEqual(LocalDate.of(2027, 2, 1)))
+                .thenReturn(List.of(withSheets, withoutSheets));
+        when(evaluationTemplateService.hasSheets(1L, EvaluationType.ADVISOR)).thenReturn(true);
+        when(evaluationTemplateService.findEffectiveTemplate(EvaluationType.ADVISOR, LocalDate.of(2027, 8, 1)))
+                .thenReturn(Optional.of(newAdvisor));
+
+        semesterService.reassignEvaluationTemplates(EvaluationType.ADVISOR, LocalDate.of(2027, 2, 1));
+
+        assertThat(withSheets.getAdvisorTemplate()).isSameAs(oldAdvisor);
+        assertThat(withoutSheets.getAdvisorTemplate()).isSameAs(newAdvisor);
+        verify(semesterRepository).save(withoutSheets);
+        verify(semesterRepository, never()).save(withSheets);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC358", method = "reassignEvaluationTemplates", type = Type.NORMAL,
+            precondition = "Kỳ (start 2027-08-01) chưa có phiếu và đang trỏ đúng rubric hiệu lực tại start_date",
+            input = "type = EXAMINER; fromDate = 2027-08-01",
+            returns = "void; rubric giữ nguyên, không gọi semesterRepository.save")
+    void UTC358_reassignEvaluationTemplates_sameTemplate_notSave() {
+        EvaluationTemplate examiner = template(5L, EvaluationType.EXAMINER, "PB");
+        Semester semester = Semester.builder().id(3L).name("HK C")
+                .startDate(LocalDate.of(2027, 8, 1)).endDate(LocalDate.of(2028, 1, 31))
+                .examinerTemplate(examiner).build();
+        when(semesterRepository.findByStartDateGreaterThanEqual(LocalDate.of(2027, 8, 1))).thenReturn(List.of(semester));
+        when(evaluationTemplateService.findEffectiveTemplate(EvaluationType.EXAMINER, LocalDate.of(2027, 8, 1)))
+                .thenReturn(Optional.of(examiner));
+
+        semesterService.reassignEvaluationTemplates(EvaluationType.EXAMINER, LocalDate.of(2027, 8, 1));
+
+        assertThat(semester.getExaminerTemplate()).isSameAs(examiner);
+        verify(semesterRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC359", method = "reassignEvaluationTemplates", type = Type.BOUNDARY,
+            precondition = "Kỳ (start 2027-08-01) chưa có phiếu, đang trỏ rubric COUNCIL vừa bị hủy áp dụng; "
+                    + "không còn rubric COUNCIL nào hiệu lực tại start_date",
+            input = "type = COUNCIL; fromDate = 2027-08-01",
+            returns = "void; khóa ngoại rubric COUNCIL của kỳ về null và được lưu")
+    void UTC359_reassignEvaluationTemplates_noEffectiveRubric_setNull() {
+        Semester semester = Semester.builder().id(4L).name("HK D")
+                .startDate(LocalDate.of(2027, 8, 1)).endDate(LocalDate.of(2028, 1, 31))
+                .councilTemplate(template(7L, EvaluationType.COUNCIL, "HĐ bị hủy")).build();
+        when(semesterRepository.findByStartDateGreaterThanEqual(LocalDate.of(2027, 8, 1))).thenReturn(List.of(semester));
+        when(evaluationTemplateService.findEffectiveTemplate(EvaluationType.COUNCIL, LocalDate.of(2027, 8, 1)))
+                .thenReturn(Optional.empty());
+
+        semesterService.reassignEvaluationTemplates(EvaluationType.COUNCIL, LocalDate.of(2027, 8, 1));
+
+        assertThat(semester.getCouncilTemplate()).isNull();
+        verify(semesterRepository).save(semester);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC360", method = "reassignEvaluationTemplates", type = Type.ABNORMAL,
+            input = "type = null; fromDate = 2027-08-01",
+            returns = "void; không truy vấn học kỳ, không gọi evaluationTemplateService")
+    void UTC360_reassignEvaluationTemplates_nullType_doNothing() {
+        semesterService.reassignEvaluationTemplates(null, LocalDate.of(2027, 8, 1));
+
+        verifyNoInteractions(semesterRepository, evaluationTemplateService);
     }
 }
