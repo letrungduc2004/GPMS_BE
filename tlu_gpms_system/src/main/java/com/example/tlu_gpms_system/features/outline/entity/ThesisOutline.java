@@ -35,12 +35,12 @@ import java.util.UUID;
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class ThesisOutline {
-
+    
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     Long id;
 
-    // publicId dùng để truy xuất thông tin từ bên ngoài qua API
+    // publicId dùng để truy xuất thông tin từ qua API
     @Builder.Default
     @Column(name = "public_id", nullable = false, unique = true, updatable = false)
     UUID publicId = UuidCreator.getTimeOrderedEpoch();
