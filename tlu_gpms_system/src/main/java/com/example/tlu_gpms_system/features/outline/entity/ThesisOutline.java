@@ -1,8 +1,8 @@
 package com.example.tlu_gpms_system.features.outline.entity;
 
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
+import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
 import com.example.tlu_gpms_system.features.outline.enums.OutlineStatus;
-import com.example.tlu_gpms_system.features.semester.entity.Deadline;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
 import lombok.*;
@@ -56,10 +56,10 @@ public class ThesisOutline {
     @JoinColumn(name = "reviewer_id")
     Teacher reviewer;
 
-    // Đợt hạn chót nộp đề cương trong học kỳ
+    // Đợt hạn chót nộp đề cương trong học kỳ (trỏ tới bảng semester_deadlines)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "deadline_id")
-    Deadline deadline;
+    SemesterDeadline deadline;
 
     // File tài liệu đề cương
     @Column(name = "outline_file")
@@ -95,11 +95,4 @@ public class ThesisOutline {
     @Builder.Default
     @OneToMany(mappedBy = "thesisOutline", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     List<ThesisOutlineHistory> histories = new ArrayList<>();
-
-    @PrePersist
-    protected void onCreate() {
-        if (this.publicId == null) {
-            this.publicId = UuidCreator.getTimeOrderedEpoch();
-        }
-    }
 }

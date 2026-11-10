@@ -1,10 +1,7 @@
 package com.example.tlu_gpms_system.features.registration.dto.response;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
 
 import java.util.List;
 
@@ -13,11 +10,12 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE)
 public class TeacherAdvisorRegistrationListResponse {
 
-    private List<AdvisorRegistrationResponse> registrations;
-    private long pendingCount;
-    private long approvedCount;
-    private long rejectedCount;
-    private long totalCount;
+    List<AdvisorRegistrationResponse> registrations;
+    long pendingCount;
+    long approvedCount;
+    long rejectedCount;
+    long totalCount;
 }

@@ -170,20 +170,22 @@ Mục tiêu chính của Giai đoạn 1:
    - `status`: `IN_PROGRESS`
 
 ### Bước 2: Sinh viên nộp đơn đăng ký GVHD & Đề tài sơ bộ
-1. Sinh viên đăng nhập vào hệ thống trong thời gian mở đăng ký của `deadline`.
-2. Hệ thống kiểm tra: Sinh viên có bản ghi `thesis_topic` với `current_stage = STAGE_1_REGISTERING_ADVISOR` $\rightarrow$ Mở quyền nộp đơn.
-3. Sinh viên chọn 1 Giảng viên hướng dẫn trong danh sách (bắt buộc). Tên đề tài dự kiến (`topic_name`)
-4. Sinh viên bấm nộp đơn $\rightarrow$ Hệ thống kiểm tra hạn mức `max_students` của GV được chọn; nếu GV đã đủ chỉ tiêu thì báo lỗi và chặn nộp đơn. Nếu còn chỉ tiêu, hệ thống tạo 1 bản ghi trong bảng **`advisor_registration`** với trạng thái **`PENDING`** và `submitted_at = now()`.
-5. *(Tùy chọn)* Trong khi đơn vẫn đang ở trạng thái `PENDING` và chưa được GV xử lý:
-   - Sinh viên có thể cập nhật lại tên đề tài sơ bộ
+1. Sinh viên đăng nhập vào hệ thống trong thời gian mở đăng ký của mốc `DANG_KY_GVHD` (và danh sách phân công GVHD của học kỳ chưa bị TBM khóa).
+2. Hệ thống kiểm tra: Sinh viên có bản ghi `thesis_topic` với `current_stage = STAGE_1_REGISTERING_ADVISOR` và `status = IN_PROGRESS` $\rightarrow$ Mở quyền nộp đơn.
+3. Sinh viên chọn 1 Giảng viên hướng dẫn trong danh sách (bắt buộc). Tên đề tài dự kiến (`topic_name`) **không bắt buộc** (có thể để trống/null, tối đa 500 ký tự).
+4. Sinh viên bấm nộp đơn $\rightarrow$ Hệ thống kiểm tra hạn mức `max_students` của GV được chọn (bao gồm cả số đề tài đồng hướng dẫn `co_lecturer_id`); nếu GV đã đủ chỉ tiêu thì báo lỗi và chặn nộp đơn. Nếu còn chỉ tiêu, hệ thống tạo 1 bản ghi trong bảng **`advisor_registration`** với trạng thái **`PENDING`** và `submitted_at = now()`.
+5. *(Tùy chọn)* Trong khi đơn vẫn đang ở trạng thái `PENDING`, còn hạn `DANG_KY_GVHD`, học kỳ chưa bị khóa phân công và chưa được GV xử lý:
+   - Sinh viên có thể cập nhật lại tên đề tài sơ bộ (`topic_name`, vẫn không bắt buộc).
    - Sinh viên có thể đổi sang chọn một giảng viên khác (hệ thống kiểm tra chỉ tiêu của GV mới như lúc nộp đơn).
 
 ### Bước 3: Giảng viên tiếp nhận & Phê duyệt cấp 1
 1. Giảng viên đăng nhập, vào danh sách đơn gửi đến mình trong bảng `advisor_registration`.
-2. Giảng viên kiểm tra thông tin sinh viên và ý tưởng đề tài:
-   - **Nếu chấp thuận:** Giảng viên bấm duyệt $\rightarrow$ Hệ thống kiểm tra lại hạn mức `max_students` từ bảng `semester_advisor`. Nếu còn chỉ tiêu, trạng thái đơn chuyển thành **`TEACHER_APPROVED`**. Nếu đã hết chỉ tiêu, hệ thống báo lỗi chặn lại.
-   - **Nếu từ chối:** Giảng viên bấm từ chối (không cần nhập lý do) $\rightarrow$ Trạng thái đơn chuyển thành **`REJECTED`**, ghi nhận `processed_at = now()`.
-3. Trường hợp bị từ chối: Sinh viên nhận được thông báo, xem được lịch sử các lần bị từ chối và được quyền nộp tiếp đơn mới cho GV khác (nếu còn hạn đăng ký).
+2. Giảng viên chỉ được phép duyệt hoặc từ chối đơn trong khoảng thời gian mở của mốc **`DANG_KY_GVHD`** (và danh sách phân công GVHD chưa bị TBM khóa):
+   - **Nếu chấp thuận:** Giảng viên bấm duyệt $\rightarrow$ Hệ thống kiểm tra lại hạn mức `max_students` từ bảng `semester_advisor` (bao gồm cả số đề tài đồng hướng dẫn). Nếu còn chỉ tiêu, trạng thái đơn chuyển thành **`TEACHER_APPROVED`**, ghi nhận `processed_at = now()` (chưa gửi thông báo ở bước này; thông báo chính thức sẽ gửi khi TBM chốt danh sách cuối cùng). Nếu đã hết chỉ tiêu, hệ thống báo lỗi chặn lại.
+     - **Tự động xử lý khi giảng viên vừa đủ chỉ tiêu:** Ngay sau khi giảng viên duyệt xong 1 đơn và tổng số sinh viên hướng dẫn đạt đủ `max_students`, hệ thống **tự động chuyển toàn bộ các đơn `PENDING` còn lại** gửi tới giảng viên đó trong học kỳ sang **`REJECTED`** (`processed_at = now()`) và gửi thông báo tới từng sinh viên bị từ chối để kịp đăng ký giảng viên khác (nếu còn hạn).
+   - **Nếu từ chối:** Giảng viên bấm từ chối (không cần nhập lý do) $\rightarrow$ Trạng thái đơn chuyển thành **`REJECTED`**, ghi nhận `processed_at = now()` và gửi thông báo tới sinh viên.
+3. **Khi hết thời hạn đăng ký GVHD (`now > endDate` của mốc `DANG_KY_GVHD`):** Tác vụ tự động của hệ thống quét các học kỳ đang diễn ra và chuyển toàn bộ các đơn còn ở trạng thái **`PENDING`** sang **`REJECTED`** (`processed_at = now()`), đồng thời gửi thông báo tới từng sinh viên liên quan.
+4. Trường hợp bị từ chối (do giảng viên từ chối thủ công hoặc do tự động chuyển `REJECTED` khi giảng viên đủ chỉ tiêu): Sinh viên nhận được thông báo, xem được lịch sử các lần bị từ chối và được quyền nộp tiếp đơn mới cho GV khác (nếu còn hạn `DANG_KY_GVHD`).
 
 ### Bước 4: Trưởng bộ môn thẩm định, Cân bằng tải & Chốt danh sách (Cấp 2)
 1. Sau khi hết hạn đăng ký (sinh viên không còn tự nộp đơn được, tránh chồng chéo với việc TBM gán), Trưởng bộ môn truy cập bảng tổng hợp phân bổ toàn khoa/bộ môn:

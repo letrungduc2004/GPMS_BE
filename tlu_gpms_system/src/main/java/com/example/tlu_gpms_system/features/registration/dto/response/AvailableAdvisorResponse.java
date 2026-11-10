@@ -1,23 +1,28 @@
 package com.example.tlu_gpms_system.features.registration.dto.response;
 
-import lombok.Builder;
-import lombok.Getter;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
+
 import java.util.UUID;
 
 @Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Builder
+@FieldDefaults(level = AccessLevel.PRIVATE)
 public class AvailableAdvisorResponse {
 
-    private UUID teacherPublicId;
-    private String teacherCode;
-    private String teacherName;
-    private String academicTitle;
-    private String organization;
-    private String majorName;
-    private Integer maxStudents;
-    private Long occupiedStudents;
-    private Long remainingSlots;
+    UUID teacherPublicId;
+    String teacherCode;
+    String teacherName;
+    String academicTitle;
+    String organization;
+    String majorName;
+    Integer maxStudents;
+    Long occupiedStudents;
+    Long remainingSlots;
 
     // Số đơn đăng ký đang chờ giảng viên duyệt
-    private Long pendingCount;
+    Long pendingCount;
 }

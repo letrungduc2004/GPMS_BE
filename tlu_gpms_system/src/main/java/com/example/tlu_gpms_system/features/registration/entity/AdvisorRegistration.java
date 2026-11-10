@@ -2,7 +2,7 @@ package com.example.tlu_gpms_system.features.registration.entity;
 
 import com.example.tlu_gpms_system.features.account.entity.Student;
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
-import com.example.tlu_gpms_system.features.semester.entity.Deadline;
+import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.github.f4b6a3.uuid.UuidCreator;
@@ -61,10 +61,10 @@ public class AdvisorRegistration {
     @JoinColumn(name = "semester_id", nullable = false)
     Semester semester;
 
-    // Đợt hạn chót nộp đơn đăng ký GVHD (khóa ngoại trỏ trực tiếp tới bảng deadline)
+    // Đợt hạn chót nộp đơn đăng ký GVHD (khóa ngoại trỏ trực tiếp tới bảng semester_deadlines)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "deadline_id")
-    Deadline deadline;
+    SemesterDeadline deadline;
 
     // Tên đề tài đăng ký dự kiến / sơ bộ
     @Column(name = "topic_name", length = 500)
@@ -97,9 +97,6 @@ public class AdvisorRegistration {
     @PrePersist
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
-        if (this.publicId == null) {
-            this.publicId = UuidCreator.getTimeOrderedEpoch();
-        }
         if (this.status == null) {
             this.status = RegistrationStatus.PENDING;
         }

@@ -1,31 +1,35 @@
 package com.example.tlu_gpms_system.features.registration.dto.response;
 
-import lombok.Builder;
-import lombok.Getter;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Builder
+@FieldDefaults(level = AccessLevel.PRIVATE)
 public class AdvisorRegistrationResponse {
 
-    private UUID registrationPublicId;
-    private UUID studentPublicId;
-    private UUID semesterPublicId;
-    private UUID teacherPublicId;
+    UUID registrationPublicId;
+    UUID studentPublicId;
+    UUID semesterPublicId;
+    UUID teacherPublicId;
 
-    private String studentCode;
-    private String studentName;
-    private String majorName; // Tên ngành của sinh viên
+    String studentCode;
+    String studentName;
+    String majorName; // Tên ngành của sinh viên
 
-    private String teacherCode;
-    private String teacherName;
-    private String topicName;
+    String teacherCode;
+    String teacherName;
+    String topicName;
 
-    private String status;
-    private String statusDescription;
+    String status;
+    String statusDescription;
 
-    private LocalDateTime submittedAt;
-    private LocalDateTime processedAt;
+    LocalDateTime submittedAt;
+    LocalDateTime processedAt;
 }

@@ -39,6 +39,24 @@ public class CloudinaryService implements CloudinaryFunction {
     }
 
     @Override
+    public String uploadFile(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new AppException(ErrorCode.FILE_EMPTY);
+        }
+        String originalFilename = StringUtils.isBlank(file.getOriginalFilename()) ? "file" : file.getOriginalFilename();
+        String publicValue = generatePublicValue(originalFilename);
+        try {
+            // Dùng resource_type=auto để hỗ trợ upload tài liệu đề cương/báo cáo (PDF, DOCX...) lên Cloudinary
+            Map uploadResult = cloudinary.uploader()
+                    .upload(file.getBytes(), ObjectUtils.asMap("public_id", publicValue, "resource_type", "auto"));
+            return uploadResult.get("secure_url").toString();
+        } catch (IOException | RuntimeException e) {
+            log.error("Upload file lên Cloudinary thất bại: {}", e.getMessage());
+            throw new AppException(ErrorCode.CLOUDINARY_SERVICE_FAIL);
+        }
+    }
+
+    @Override
     public boolean deleteImage(String publicId) {
         try {
             Map result = cloudinary.uploader().destroy(publicId, ObjectUtils.emptyMap());

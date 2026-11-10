@@ -11,7 +11,12 @@ import com.example.tlu_gpms_system.features.account.service.AuthenticationServic
 import com.example.tlu_gpms_system.features.account.service.TeacherService;
 import com.example.tlu_gpms_system.features.advisor.entity.SemesterAdvisor;
 import com.example.tlu_gpms_system.features.advisor.service.AdvisorService;
+import com.example.tlu_gpms_system.features.deadline.constant.DeadlineCodeConstants;
+import com.example.tlu_gpms_system.features.deadline.entity.DeadlineTemplate;
+import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
+import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
+import com.example.tlu_gpms_system.features.outline.service.ThesisTopicService;
 import com.example.tlu_gpms_system.features.registration.dto.response.AdvisorRegistrationDeadlineResponse;
 import com.example.tlu_gpms_system.features.registration.dto.response.AdvisorRegistrationResponse;
 import com.example.tlu_gpms_system.features.registration.dto.response.TeacherAdvisorRegistrationListResponse;
@@ -19,10 +24,7 @@ import com.example.tlu_gpms_system.features.registration.entity.AdvisorRegistrat
 import com.example.tlu_gpms_system.features.registration.entity.RegistrationStatus;
 import com.example.tlu_gpms_system.features.registration.mapper.AdvisorRegistrationMapper;
 import com.example.tlu_gpms_system.features.registration.repository.AdvisorRegistrationRepository;
-import com.example.tlu_gpms_system.features.semester.entity.Deadline;
-import com.example.tlu_gpms_system.features.semester.entity.DeadlineType;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
-import com.example.tlu_gpms_system.features.semester.service.DeadlineService;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import com.example.tlu_gpms_system.testreport.UnitTestCase;
 import com.example.tlu_gpms_system.testreport.UnitTestCase.Type;
@@ -71,10 +73,13 @@ class TeacherAdvisorRegistrationServiceImplTest {
     private NotificationService notificationService;
 
     @Mock
-    private DeadlineService deadlineService;
+    private DeadlineCheckService deadlineCheckService;
 
     @Mock
     private SemesterService semesterService;
+
+    @Mock
+    private ThesisTopicService thesisTopicService;
 
     @InjectMocks
     private TeacherAdvisorRegistrationServiceImpl teacherRegistrationService;
@@ -85,7 +90,7 @@ class TeacherAdvisorRegistrationServiceImplTest {
     private Student student;
     private Semester ongoingSemester;
     private SemesterAdvisor semesterAdvisor;
-    private Deadline openDeadline;
+    private SemesterDeadline openDeadline;
     private AdvisorRegistration pendingRegistration;
 
     @BeforeEach
@@ -135,14 +140,18 @@ class TeacherAdvisorRegistrationServiceImplTest {
                 .status(ActiveStatus.ACTIVE)
                 .build();
 
-        openDeadline = Deadline.builder()
+        DeadlineTemplate template = DeadlineTemplate.builder()
+                .id(1L)
+                .code(DeadlineCodeConstants.DANG_KY_GVHD)
+                .name("Đăng ký GVHD")
+                .build();
+
+        openDeadline = SemesterDeadline.builder()
                 .id(40L)
                 .semester(ongoingSemester)
-                .name("Đăng ký GVHD")
-                .type(DeadlineType.ADVISOR_REGISTRATION)
+                .template(template)
                 .startDate(LocalDateTime.now().minusDays(2))
                 .endDate(LocalDateTime.now().plusDays(5))
-                .isActive(true)
                 .build();
 
         pendingRegistration = AdvisorRegistration.builder()
@@ -301,8 +310,8 @@ class TeacherAdvisorRegistrationServiceImplTest {
         given(registrationRepository.findByPublicIdAndLecturerId(
                 pendingRegistration.getPublicId(), teacher.getId()))
                 .willReturn(Optional.of(pendingRegistration));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.ADVISOR_REGISTRATION))
-                .willReturn(List.of(openDeadline));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
         given(advisorService.findSemesterAdvisorByTeacherPublicId(ongoingSemester.getId(), teacher.getPublicId()))
                 .willReturn(Optional.of(semesterAdvisor));
         given(registrationRepository.countOccupiedSlotsExcludingRegistration(
@@ -330,8 +339,8 @@ class TeacherAdvisorRegistrationServiceImplTest {
         given(registrationRepository.findByPublicIdAndLecturerId(
                 pendingRegistration.getPublicId(), teacher.getId()))
                 .willReturn(Optional.of(pendingRegistration));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.ADVISOR_REGISTRATION))
-                .willReturn(List.of(openDeadline));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
         given(advisorService.findSemesterAdvisorByTeacherPublicId(ongoingSemester.getId(), teacher.getPublicId()))
                 .willReturn(Optional.of(semesterAdvisor));
         given(registrationRepository.countOccupiedSlotsExcludingRegistration(
@@ -397,8 +406,8 @@ class TeacherAdvisorRegistrationServiceImplTest {
         given(registrationRepository.findByPublicIdAndLecturerId(
                 pendingRegistration.getPublicId(), teacher.getId()))
                 .willReturn(Optional.of(pendingRegistration));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.ADVISOR_REGISTRATION))
-                .willReturn(List.of(openDeadline));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
 
         assertThatThrownBy(() -> teacherRegistrationService.approveRegistration(pendingRegistration.getPublicId()))
                 .isInstanceOf(AppException.class)
@@ -417,8 +426,8 @@ class TeacherAdvisorRegistrationServiceImplTest {
         given(registrationRepository.findByPublicIdAndLecturerId(
                 pendingRegistration.getPublicId(), teacher.getId()))
                 .willReturn(Optional.of(pendingRegistration));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.ADVISOR_REGISTRATION))
-                .willReturn(List.of(openDeadline));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
         given(advisorService.findSemesterAdvisorByTeacherPublicId(ongoingSemester.getId(), teacher.getPublicId()))
                 .willReturn(Optional.empty());
 
@@ -440,8 +449,8 @@ class TeacherAdvisorRegistrationServiceImplTest {
         given(registrationRepository.findByPublicIdAndLecturerId(
                 pendingRegistration.getPublicId(), teacher.getId()))
                 .willReturn(Optional.of(pendingRegistration));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.ADVISOR_REGISTRATION))
-                .willReturn(List.of(openDeadline));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
         given(advisorService.findSemesterAdvisorByTeacherPublicId(ongoingSemester.getId(), teacher.getPublicId()))
                 .willReturn(Optional.of(semesterAdvisor));
 
@@ -463,8 +472,8 @@ class TeacherAdvisorRegistrationServiceImplTest {
         given(registrationRepository.findByPublicIdAndLecturerId(
                 pendingRegistration.getPublicId(), teacher.getId()))
                 .willReturn(Optional.of(pendingRegistration));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.ADVISOR_REGISTRATION))
-                .willReturn(List.of(openDeadline));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
         given(advisorService.findSemesterAdvisorByTeacherPublicId(ongoingSemester.getId(), teacher.getPublicId()))
                 .willReturn(Optional.of(semesterAdvisor));
 
@@ -485,8 +494,8 @@ class TeacherAdvisorRegistrationServiceImplTest {
         given(registrationRepository.findByPublicIdAndLecturerId(
                 pendingRegistration.getPublicId(), teacher.getId()))
                 .willReturn(Optional.of(pendingRegistration));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.ADVISOR_REGISTRATION))
-                .willReturn(List.of(openDeadline));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
         given(advisorService.findSemesterAdvisorByTeacherPublicId(ongoingSemester.getId(), teacher.getPublicId()))
                 .willReturn(Optional.of(semesterAdvisor));
         given(registrationRepository.countOccupiedSlotsExcludingRegistration(
@@ -513,8 +522,8 @@ class TeacherAdvisorRegistrationServiceImplTest {
         given(registrationRepository.findByPublicIdAndLecturerId(
                 pendingRegistration.getPublicId(), teacher.getId()))
                 .willReturn(Optional.of(pendingRegistration));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.ADVISOR_REGISTRATION))
-                .willReturn(List.of(openDeadline));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
         given(registrationRepository.save(any(AdvisorRegistration.class)))
                 .willAnswer(invocation -> invocation.getArgument(0));
 
@@ -576,8 +585,8 @@ class TeacherAdvisorRegistrationServiceImplTest {
         given(registrationRepository.findByPublicIdAndLecturerId(
                 pendingRegistration.getPublicId(), teacher.getId()))
                 .willReturn(Optional.of(pendingRegistration));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.ADVISOR_REGISTRATION))
-                .willReturn(List.of(openDeadline));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
 
         assertThatThrownBy(() -> teacherRegistrationService.rejectRegistration(pendingRegistration.getPublicId()))
                 .isInstanceOf(AppException.class)
@@ -597,8 +606,8 @@ class TeacherAdvisorRegistrationServiceImplTest {
         given(registrationRepository.findByPublicIdAndLecturerId(
                 pendingRegistration.getPublicId(), teacher.getId()))
                 .willReturn(Optional.of(pendingRegistration));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.ADVISOR_REGISTRATION))
-                .willReturn(List.of(openDeadline));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
 
         assertThatThrownBy(() -> teacherRegistrationService.rejectRegistration(pendingRegistration.getPublicId()))
                 .isInstanceOf(AppException.class)
@@ -616,8 +625,8 @@ class TeacherAdvisorRegistrationServiceImplTest {
             returns = "AdvisorRegistrationDeadlineResponse với status = \"OPEN\"")
     void UTC314_getRegistrationDeadline_openDeadline_returnOpenStatus() {
         given(semesterService.getSemesterEntity(ongoingSemester.getPublicId())).willReturn(ongoingSemester);
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.ADVISOR_REGISTRATION))
-                .willReturn(List.of(openDeadline));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
 
         AdvisorRegistrationDeadlineResponse response =
                 teacherRegistrationService.getRegistrationDeadline(ongoingSemester.getPublicId());
@@ -633,8 +642,8 @@ class TeacherAdvisorRegistrationServiceImplTest {
             returns = "AdvisorRegistrationDeadlineResponse với status = \"NOT_CONFIGURED\"")
     void UTC315_getRegistrationDeadline_noDeadline_returnNotConfigured() {
         given(semesterService.getSemesterEntity(ongoingSemester.getPublicId())).willReturn(ongoingSemester);
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.ADVISOR_REGISTRATION))
-                .willReturn(Collections.emptyList());
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.empty());
 
         AdvisorRegistrationDeadlineResponse response =
                 teacherRegistrationService.getRegistrationDeadline(ongoingSemester.getPublicId());
@@ -645,14 +654,15 @@ class TeacherAdvisorRegistrationServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC316", method = "getRegistrationDeadline", type = Type.NORMAL,
-            precondition = "Học kỳ có Deadline ADVISOR_REGISTRATION bị vô hiệu hóa (isActive = false)",
+            precondition = "Học kỳ có SemesterDeadline DANG_KY_GVHD chưa điền ngày bắt đầu/kết thúc (startDate = null, endDate = null)",
             input = "semesterPublicId = 22222222-2222-2222-2222-222222222222",
             returns = "AdvisorRegistrationDeadlineResponse với status = \"INACTIVE\"")
     void UTC316_getRegistrationDeadline_inactiveDeadline_returnInactiveStatus() {
-        openDeadline.setIsActive(false);
+        openDeadline.setStartDate(null);
+        openDeadline.setEndDate(null);
         given(semesterService.getSemesterEntity(ongoingSemester.getPublicId())).willReturn(ongoingSemester);
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.ADVISOR_REGISTRATION))
-                .willReturn(List.of(openDeadline));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
 
         AdvisorRegistrationDeadlineResponse response =
                 teacherRegistrationService.getRegistrationDeadline(ongoingSemester.getPublicId());
@@ -661,24 +671,159 @@ class TeacherAdvisorRegistrationServiceImplTest {
     }
 
     @Test
-    @UnitTestCase(id = "UTC317", method = "getRegistrationDeadline", type = Type.ABNORMAL,
-            precondition = "Học kỳ có 2 Deadline ADVISOR_REGISTRATION cùng đang mở",
+    @UnitTestCase(id = "UTC317", method = "getRegistrationDeadline", type = Type.NORMAL,
+            precondition = "Học kỳ có SemesterDeadline DANG_KY_GVHD chưa tới thời gian mở (startDate > now)",
             input = "semesterPublicId = 22222222-2222-2222-2222-222222222222",
-            exception = "AppException: SEMESTER_CONFIG_INVALID (\"Có nhiều Deadline đăng ký GVHD đang mở trong học kỳ này\")")
+            returns = "AdvisorRegistrationDeadlineResponse với status = \"NOT_STARTED\"")
     void UTC317_getRegistrationDeadline_multipleOpenDeadlines_throwAppException() {
-        Deadline secondOpen = Deadline.builder()
-                .id(41L).semester(ongoingSemester).type(DeadlineType.ADVISOR_REGISTRATION)
-                .startDate(LocalDateTime.now().minusDays(1)).endDate(LocalDateTime.now().plusDays(2))
-                .isActive(true).build();
+        openDeadline.setStartDate(LocalDateTime.now().plusDays(1));
+        openDeadline.setEndDate(LocalDateTime.now().plusDays(5));
 
         given(semesterService.getSemesterEntity(ongoingSemester.getPublicId())).willReturn(ongoingSemester);
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.ADVISOR_REGISTRATION))
-                .willReturn(List.of(openDeadline, secondOpen));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
 
-        assertThatThrownBy(() -> teacherRegistrationService.getRegistrationDeadline(ongoingSemester.getPublicId()))
-                .isInstanceOf(AppException.class)
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.SEMESTER_CONFIG_INVALID);
+        AdvisorRegistrationDeadlineResponse response =
+                teacherRegistrationService.getRegistrationDeadline(ongoingSemester.getPublicId());
+
+        assertThat(response.getStatus()).isEqualTo("NOT_STARTED");
+    }
+
+    // ===== auto-reject khi đủ chỉ tiêu & hết hạn DANG_KY_GVHD (UTC352 - UTC355) =====
+
+    @Test
+    @UnitTestCase(id = "UTC352", method = "approveRegistration", type = Type.NORMAL,
+            precondition = "Giảng viên còn đúng 1 suất cuối (occupiedSlots = 4, maxStudents = 5) và còn 2 đơn PENDING khác gửi tới giảng viên này",
+            input = "publicId = 44444444-4444-4444-4444-444444444444",
+            returns = "AdvisorRegistrationResponse với status = TEACHER_APPROVED; 2 đơn PENDING còn lại chuyển sang REJECTED, gọi saveAll và pushNotification tới từng sinh viên đó")
+    void UTC352_approveRegistration_reachesMaxQuota_autoRejectRemainingPendingAndNotify() {
+        Account otherStudentAcc1 = Account.builder().id(101L).email("sv02@gmail.com").status(true).build();
+        Student otherStudent1 = Student.builder().id(11L).studentCode("2251172002").account(otherStudentAcc1).build();
+        AdvisorRegistration otherPending1 = AdvisorRegistration.builder()
+                .id(51L)
+                .publicId(UUID.fromString("55555555-5555-5555-5555-555555555551"))
+                .student(otherStudent1)
+                .lecturer(teacher)
+                .semester(ongoingSemester)
+                .status(RegistrationStatus.PENDING)
+                .build();
+
+        Account otherStudentAcc2 = Account.builder().id(102L).email("sv03@gmail.com").status(true).build();
+        Student otherStudent2 = Student.builder().id(12L).studentCode("2251172003").account(otherStudentAcc2).build();
+        AdvisorRegistration otherPending2 = AdvisorRegistration.builder()
+                .id(52L)
+                .publicId(UUID.fromString("55555555-5555-5555-5555-555555555552"))
+                .student(otherStudent2)
+                .lecturer(teacher)
+                .semester(ongoingSemester)
+                .status(RegistrationStatus.PENDING)
+                .build();
+
+        given(authenticationService.getAccountInfo()).willReturn(teacherAccount);
+        given(teacherService.findTeacherByEmail(teacherAccount.getEmail())).willReturn(Optional.of(teacher));
+        given(registrationRepository.findByPublicIdAndLecturerId(
+                pendingRegistration.getPublicId(), teacher.getId()))
+                .willReturn(Optional.of(pendingRegistration));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
+        given(advisorService.findSemesterAdvisorByTeacherPublicId(ongoingSemester.getId(), teacher.getPublicId()))
+                .willReturn(Optional.of(semesterAdvisor));
+        given(registrationRepository.countOccupiedSlotsExcludingRegistration(
+                eq(ongoingSemester.getId()), eq(teacher.getId()), any(), eq(pendingRegistration.getId())))
+                .willReturn(4L);
+        given(registrationRepository.save(any(AdvisorRegistration.class)))
+                .willAnswer(invocation -> invocation.getArgument(0));
+        given(registrationRepository.findAllWithDetailsBySemesterIdAndLecturerIdAndStatus(
+                ongoingSemester.getId(), teacher.getId(), RegistrationStatus.PENDING))
+                .willReturn(List.of(otherPending1, otherPending2));
+
+        AdvisorRegistrationResponse response =
+                teacherRegistrationService.approveRegistration(pendingRegistration.getPublicId());
+
+        assertThat(response.getStatus()).isEqualTo("TEACHER_APPROVED");
+        assertThat(otherPending1.getStatus()).isEqualTo(RegistrationStatus.REJECTED);
+        assertThat(otherPending1.getProcessedAt()).isNotNull();
+        assertThat(otherPending2.getStatus()).isEqualTo(RegistrationStatus.REJECTED);
+        assertThat(otherPending2.getProcessedAt()).isNotNull();
+        verify(registrationRepository).saveAll(List.of(otherPending1, otherPending2));
+        verify(notificationService).pushNotification(any(), eq(otherStudentAcc1));
+        verify(notificationService).pushNotification(any(), eq(otherStudentAcc2));
+        verify(notificationService, never()).pushNotification(any(), eq(studentAccount));
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC353", method = "processExpiredAdvisorRegistrationDeadlines", type = Type.NORMAL,
+            precondition = "Có học kỳ ONGOING, mốc DANG_KY_GVHD đã hết hạn (endDate < now), còn 2 đơn PENDING trong kỳ",
+            input = "Không có",
+            returns = "void; chuyển 2 đơn PENDING sang REJECTED, gọi saveAll và pushNotification tới từng sinh viên")
+    void UTC353_processExpiredAdvisorRegistrationDeadlines_deadlineExpired_rejectAllPendingAndNotify() {
+        openDeadline.setEndDate(LocalDateTime.now().minusHours(1));
+
+        Account secondStudentAcc = Account.builder().id(103L).email("sv04@gmail.com").status(true).build();
+        Student secondStudent = Student.builder().id(13L).studentCode("2251172004").account(secondStudentAcc).build();
+        AdvisorRegistration secondPending = AdvisorRegistration.builder()
+                .id(53L)
+                .publicId(UUID.fromString("66666666-6666-6666-6666-666666666663"))
+                .student(secondStudent)
+                .lecturer(teacher)
+                .semester(ongoingSemester)
+                .status(RegistrationStatus.PENDING)
+                .build();
+
+        given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
+        given(registrationRepository.findAllWithDetailsBySemesterIdAndStatus(
+                ongoingSemester.getId(), RegistrationStatus.PENDING))
+                .willReturn(List.of(pendingRegistration, secondPending));
+
+        teacherRegistrationService.processExpiredAdvisorRegistrationDeadlines();
+
+        assertThat(pendingRegistration.getStatus()).isEqualTo(RegistrationStatus.REJECTED);
+        assertThat(pendingRegistration.getProcessedAt()).isNotNull();
+        assertThat(secondPending.getStatus()).isEqualTo(RegistrationStatus.REJECTED);
+        assertThat(secondPending.getProcessedAt()).isNotNull();
+        verify(registrationRepository).saveAll(List.of(pendingRegistration, secondPending));
+        verify(notificationService).pushNotification(any(), eq(studentAccount));
+        verify(notificationService).pushNotification(any(), eq(secondStudentAcc));
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC354", method = "processExpiredAdvisorRegistrationDeadlines", type = Type.BOUNDARY,
+            precondition = "Có học kỳ ONGOING nhưng mốc DANG_KY_GVHD vẫn đang mở (endDate > now)",
+            input = "Không có",
+            returns = "void; không truy vấn đơn PENDING, không gọi saveAll hoặc pushNotification")
+    void UTC354_processExpiredAdvisorRegistrationDeadlines_deadlineStillOpen_doNothing() {
+        given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
+
+        teacherRegistrationService.processExpiredAdvisorRegistrationDeadlines();
+
+        verify(registrationRepository, never()).findAllWithDetailsBySemesterIdAndStatus(any(), any());
+        verify(registrationRepository, never()).saveAll(any());
+        verify(notificationService, never()).pushNotification(any(), any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC355", method = "processExpiredAdvisorRegistrationDeadlines", type = Type.BOUNDARY,
+            precondition = "Mốc DANG_KY_GVHD đã hết hạn nhưng không còn đơn PENDING nào trong kỳ",
+            input = "Không có",
+            returns = "void; không gọi saveAll và không gửi thông báo")
+    void UTC355_processExpiredAdvisorRegistrationDeadlines_noPendingRegistrations_noSave() {
+        openDeadline.setEndDate(LocalDateTime.now().minusHours(1));
+
+        given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
+        given(registrationRepository.findAllWithDetailsBySemesterIdAndStatus(
+                ongoingSemester.getId(), RegistrationStatus.PENDING))
+                .willReturn(Collections.emptyList());
+
+        teacherRegistrationService.processExpiredAdvisorRegistrationDeadlines();
+
+        verify(registrationRepository, never()).saveAll(any());
+        verify(notificationService, never()).pushNotification(any(), any());
     }
 }
 

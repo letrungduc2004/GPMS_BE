@@ -1,101 +1,91 @@
 
 package com.example.tlu_gpms_system.features.registration.controller;
 
+import com.example.tlu_gpms_system.common.dto.APIResponse;
 import com.example.tlu_gpms_system.features.registration.dto.response.RegistrationOverviewResponse;
 import com.example.tlu_gpms_system.features.registration.dto.request.SubmitAdvisorRegistrationRequest;
 import com.example.tlu_gpms_system.features.registration.dto.request.UpdateAdvisorRegistrationRequest;
 import com.example.tlu_gpms_system.features.registration.dto.response.AdvisorRegistrationResponse;
 import com.example.tlu_gpms_system.features.registration.dto.response.AvailableAdvisorResponse;
 import com.example.tlu_gpms_system.features.registration.service.AdvisorRegistrationService;
-
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/student/advisor-registrations")
 @RequiredArgsConstructor
 public class AdvisorRegistrationController {
 
     private final AdvisorRegistrationService advisorRegistrationService;
 
-    // =========================================================
-    // 1. LẤY LỊCH SỬ ĐĂNG KÝ GVHD THEO HỌC KỲ
-    // GET /api/student/advisor-registrations?semesterPublicId={uuid}
-    // =========================================================
-
-    @GetMapping
-    @ResponseStatus(HttpStatus.OK)
-    public List<AdvisorRegistrationResponse> getHistory(
+    // 1. Lấy lịch sử đăng ký GVHD theo học kỳ
+    @GetMapping("/api/student/advisor-registrations")
+    public APIResponse<List<AdvisorRegistrationResponse>> getHistory(
             @RequestParam UUID semesterPublicId) {
 
-        return advisorRegistrationService.getRegistrationHistory(
-                semesterPublicId
-        );
+        return APIResponse.<List<AdvisorRegistrationResponse>>builder()
+                .code(1000)
+                .data(advisorRegistrationService.getRegistrationHistory(semesterPublicId))
+                .build();
     }
 
-    // =========================================================
-    // 2. LẤY ĐƠN ĐĂNG KÝ MỚI NHẤT TRONG HỌC KỲ HIỆN TẠI
-    // GET /api/student/advisor-registrations/current
-    // =========================================================
+    // 2. Lấy đơn đăng ký mới nhất trong học kỳ hiện tại
+    @GetMapping("/api/student/advisor-registrations/current")
+    public APIResponse<AdvisorRegistrationResponse> getCurrent() {
 
-    @GetMapping("/current")
-    @ResponseStatus(HttpStatus.OK)
-    public AdvisorRegistrationResponse getCurrent() {
-
-        return advisorRegistrationService.getCurrentRegistration();
+        return APIResponse.<AdvisorRegistrationResponse>builder()
+                .code(1000)
+                .data(advisorRegistrationService.getCurrentRegistration())
+                .build();
     }
 
-    // =========================================================
-    // 3. LẤY DANH SÁCH GIẢNG VIÊN CÓ THỂ ĐĂNG KÝ
-    // GET /api/student/advisor-registrations/advisors?semesterPublicId={uuid}
-    // =========================================================
-
-    @GetMapping("/advisors")
-    @ResponseStatus(HttpStatus.OK)
-    public List<AvailableAdvisorResponse> getAvailableAdvisors(
+    // 3. Lấy danh sách giảng viên có thể đăng ký
+    @GetMapping("/api/student/advisor-registrations/advisors")
+    public APIResponse<List<AvailableAdvisorResponse>> getAvailableAdvisors(
             @RequestParam UUID semesterPublicId) {
 
-        return advisorRegistrationService.getAvailableAdvisors(
-                semesterPublicId
-        );
+        return APIResponse.<List<AvailableAdvisorResponse>>builder()
+                .code(1000)
+                .data(advisorRegistrationService.getAvailableAdvisors(semesterPublicId))
+                .build();
     }
 
-    // =========================================================
-    // 4. TẠO ĐƠN ĐĂNG KÝ GVHD
-    // POST /api/student/advisor-registrations
-    // =========================================================
-
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public AdvisorRegistrationResponse submit(
+    // 4. Tạo đơn đăng ký GVHD
+    @PostMapping("/api/student/advisor-registrations")
+    public APIResponse<AdvisorRegistrationResponse> submit(
             @Valid @RequestBody SubmitAdvisorRegistrationRequest request) {
 
-        return advisorRegistrationService.submit(request);
+        return APIResponse.<AdvisorRegistrationResponse>builder()
+                .code(1000)
+                .message("Đăng ký giảng viên hướng dẫn thành công")
+                .data(advisorRegistrationService.submit(request))
+                .build();
     }
 
-    // =========================================================
-    // 5. CẬP NHẬT ĐƠN ĐĂNG KÝ GVHD
-    // PUT /api/student/advisor-registrations
-    // =========================================================
-
-    @PutMapping
-    @ResponseStatus(HttpStatus.OK)
-    public AdvisorRegistrationResponse update(
+    // 5. Cập nhật đơn đăng ký GVHD
+    @PutMapping("/api/student/advisor-registrations")
+    public APIResponse<AdvisorRegistrationResponse> update(
             @Valid @RequestBody UpdateAdvisorRegistrationRequest request) {
 
-        return advisorRegistrationService.update(request);
+        return APIResponse.<AdvisorRegistrationResponse>builder()
+                .code(1000)
+                .message("Cập nhật đơn đăng ký giảng viên hướng dẫn thành công")
+                .data(advisorRegistrationService.update(request))
+                .build();
     }
 
-    @GetMapping("/overview")
-    public RegistrationOverviewResponse getRegistrationOverview(
+    // 6. Lấy tổng quan đăng ký GVHD
+    @GetMapping("/api/student/advisor-registrations/overview")
+    public APIResponse<RegistrationOverviewResponse> getRegistrationOverview(
             @RequestParam UUID semesterPublicId
     ) {
-        return advisorRegistrationService.getRegistrationOverview(semesterPublicId);
+        return APIResponse.<RegistrationOverviewResponse>builder()
+                .code(1000)
+                .data(advisorRegistrationService.getRegistrationOverview(semesterPublicId))
+                .build();
     }
 }

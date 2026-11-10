@@ -1,11 +1,14 @@
 package com.example.tlu_gpms_system.features.outline.service.impl;
 
+import com.example.tlu_gpms_system.common.enums.SemesterStatus;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
 import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
 import com.example.tlu_gpms_system.features.account.service.TeacherService;
+import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
+import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
 import com.example.tlu_gpms_system.features.outline.dto.request.TopicTitleReviewRequest;
 import com.example.tlu_gpms_system.features.outline.dto.request.TopicTitleSubmitRequest;
@@ -20,10 +23,7 @@ import com.example.tlu_gpms_system.features.outline.mapper.TopicTitleMapping;
 import com.example.tlu_gpms_system.features.outline.repository.ThesisTopicRepository;
 import com.example.tlu_gpms_system.features.outline.repository.TopicTitleHistoryRepository;
 import com.example.tlu_gpms_system.features.outline.service.TopicTitleService;
-import com.example.tlu_gpms_system.features.semester.entity.Deadline;
-import com.example.tlu_gpms_system.features.semester.entity.DeadlineType;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
-import com.example.tlu_gpms_system.features.semester.service.DeadlineService;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -43,7 +43,7 @@ public class TopicTitleServiceImpl implements TopicTitleService {
     private final AuthenticationService authenticationService;
     private final TeacherService teacherService;
     private final SemesterService semesterService;
-    private final DeadlineService deadlineService;
+    private final DeadlineCheckService deadlineCheckService;
     private final NotificationService notificationService;
 
     // =========================================================
@@ -222,12 +222,19 @@ public class TopicTitleServiceImpl implements TopicTitleService {
             );
         }
 
+        if (topic.getSemester() == null || topic.getSemester().getStatus() != SemesterStatus.ONGOING) {
+            throw new AppException(
+                    ErrorCode.FORBIDDEN,
+                    "Học kỳ không còn trong thời gian xử lý tên đề tài"
+            );
+        }
+
         LocalDateTime now = LocalDateTime.now();
 
         // Rẽ nhánh theo mốc giai đoạn
         if (topic.getCurrentStage() == ThesisStage.STAGE_1_ADVISOR_ASSIGNED) {
-            // Chốt tên lần đầu: bắt buộc kiểm tra hạn chấm Deadline TOPIC_CONFIRMATION
-            Deadline deadline = getOpenGradingDeadline(topic.getSemester().getId(), now);
+            // Chốt tên lần đầu: dùng chung endDate của mốc SV_CHINH_SUA_NOP_LAI_DE_CUONG cho cả SV nộp và GV duyệt
+            checkConfirmationDeadlineForTeacherReview(topic.getSemester().getId(), now);
 
             history.setStatus(request.getDecision());
             history.setReviewer(currentTeacher);
@@ -237,16 +244,9 @@ public class TopicTitleServiceImpl implements TopicTitleService {
                 topic.setName(history.getNewName());
                 topic.setCurrentStage(ThesisStage.STAGE_2_TOPIC_CONFIRMED);
                 thesisTopicRepository.save(topic);
-            } else {
-                // Từ chối (REJECTED)
-                if (now.isAfter(deadline.getEndDate())) {
-                    // Trong thời gian chấm (endDate < now <= gradingEndDate): sinh viên không được gửi lại
-                    applyNoConfirmedTitleConsequence(topic);
-                    thesisTopicRepository.save(topic);
-                }
-                // Trong thời gian nộp (now <= endDate): giữ nguyên null để sinh viên gửi lại tên khác
             }
-        } else {
+            // Nếu REJECTED trong thời hạn mở: giữ nguyên tên null ở STAGE_1 để sinh viên gửi lại tên khác
+        } else if (topic.getCurrentStage().getOrder() >= ThesisStage.STAGE_2_TOPIC_CONFIRMED.getOrder()) {
             // Xin đổi tên đề tài: không gắn với Deadline
             history.setStatus(request.getDecision());
             history.setReviewer(currentTeacher);
@@ -257,6 +257,11 @@ public class TopicTitleServiceImpl implements TopicTitleService {
                 thesisTopicRepository.save(topic);
             }
             // Nếu REJECTED: tên đề tài trong topic giữ nguyên
+        } else {
+            throw new AppException(
+                    ErrorCode.TOPIC_STAGE_INVALID_FOR_TITLE,
+                    "Đề tài không ở giai đoạn hợp lệ để thực hiện thao tác này"
+            );
         }
 
         topicTitleHistoryRepository.save(history);
@@ -367,16 +372,15 @@ public class TopicTitleServiceImpl implements TopicTitleService {
         LocalDateTime now = LocalDateTime.now();
 
         for (Semester semester : ongoingSemesters) {
-            List<Deadline> deadlines = deadlineService.getBySemesterIdAndType(
-                    semester.getId(),
-                    DeadlineType.TOPIC_CONFIRMATION
-            );
+            Optional<SemesterDeadline> deadlineOpt =
+                    deadlineCheckService.getSvNopDeCuongDeadline(semester.getId());
 
-            boolean hasExpiredConfirmationDeadline = deadlines.stream()
-                    .filter(d -> Boolean.TRUE.equals(d.getIsActive()))
-                    .anyMatch(d -> d.isExpired(now));
+            boolean isExpired = deadlineOpt
+                    .filter(d -> d.getStartDate() != null && d.getEndDate() != null)
+                    .map(d -> now.isAfter(d.getEndDate()))
+                    .orElse(false);
 
-            if (!hasExpiredConfirmationDeadline) {
+            if (!isExpired) {
                 continue;
             }
 
@@ -389,13 +393,14 @@ public class TopicTitleServiceImpl implements TopicTitleService {
 
             for (ThesisTopic topic : stage1Topics) {
                 if (pendingTopicIds.contains(topic.getId())) {
-                    // GVHD chưa xử lý: Job bỏ qua hoàn toàn, để GVHD xử lý trong hạn chấm
+                    // GVHD chưa xử lý: Job bỏ qua hoàn toàn để TBM gia hạn nếu cần, sinh viên không bị loại oan
                     continue;
                 }
 
                 // Không có tên được xác nhận và không có bản PENDING -> áp dụng hậu quả
                 applyNoConfirmedTitleConsequence(topic);
                 thesisTopicRepository.save(topic);
+                notifyAutoProcessedDeadline(topic);
             }
         }
     }
@@ -418,79 +423,58 @@ public class TopicTitleServiceImpl implements TopicTitleService {
         }
     }
 
-    private void checkTopicConfirmationDeadlineOpen(Long semesterId) {
-        List<Deadline> deadlines = deadlineService.getBySemesterIdAndType(
-                semesterId,
-                DeadlineType.TOPIC_CONFIRMATION
-        );
+    private void notifyAutoProcessedDeadline(ThesisTopic topic) {
+        if (topic.getStudent() == null || topic.getStudent().getAccount() == null) {
+            return;
+        }
+        String message = topic.getStatus() == TopicStatus.DISQUALIFIED
+                ? "Đã hết hạn chốt tên đề tài. Đồ án của bạn đã bị đình chỉ do không chốt tên đề tài đúng hạn."
+                : "Đã hết hạn chốt tên đề tài. Hệ thống đã tự động chốt tên đề tài dự kiến \""
+                + topic.getName() + "\" làm tên đề tài chính thức của bạn.";
+        notificationService.pushNotification(message, topic.getStudent().getAccount());
+    }
 
-        List<Deadline> activeDeadlines = deadlines.stream()
-                .filter(d -> Boolean.TRUE.equals(d.getIsActive()))
-                .toList();
-
-        if (activeDeadlines.isEmpty()) {
+    private SemesterDeadline getConfiguredConfirmationDeadline(Long semesterId) {
+        Optional<SemesterDeadline> deadlineOpt = deadlineCheckService.getSvNopDeCuongDeadline(semesterId);
+        if (deadlineOpt.isEmpty()
+                || deadlineOpt.get().getStartDate() == null
+                || deadlineOpt.get().getEndDate() == null) {
             throw new AppException(
                     ErrorCode.TOPIC_CONFIRMATION_DEADLINE_NOT_FOUND,
                     "Chưa cấu hình thời hạn chốt tên đề tài cho học kỳ này"
             );
         }
+        return deadlineOpt.get();
+    }
 
+    private void checkTopicConfirmationDeadlineOpen(Long semesterId) {
+        SemesterDeadline deadline = getConfiguredConfirmationDeadline(semesterId);
         LocalDateTime now = LocalDateTime.now();
-        List<Deadline> openDeadlines = activeDeadlines.stream()
-                .filter(d -> d.isOpen(now))
-                .toList();
 
-        if (openDeadlines.isEmpty()) {
+        if (now.isBefore(deadline.getStartDate()) || now.isAfter(deadline.getEndDate())) {
+            throw new AppException(
+                    ErrorCode.TOPIC_CONFIRMATION_DEADLINE_CLOSED,
+                    "Thời hạn gửi tên đề tài đã kết thúc hoặc chưa mở"
+            );
+        }
+    }
+
+    private void checkConfirmationDeadlineForTeacherReview(Long semesterId, LocalDateTime now) {
+        SemesterDeadline deadline = getConfiguredConfirmationDeadline(semesterId);
+
+        if (now.isBefore(deadline.getStartDate())) {
             throw new AppException(
                     ErrorCode.TOPIC_CONFIRMATION_DEADLINE_CLOSED,
                     "Thời hạn gửi tên đề tài đã kết thúc hoặc chưa mở"
             );
         }
 
-        if (openDeadlines.size() > 1) {
-            throw new AppException(
-                    ErrorCode.SEMESTER_CONFIG_INVALID,
-                    "Có nhiều Deadline chốt tên đề tài đang mở trong học kỳ này"
-            );
-        }
-    }
-
-    private Deadline getOpenGradingDeadline(Long semesterId, LocalDateTime now) {
-        List<Deadline> deadlines = deadlineService.getBySemesterIdAndType(
-                semesterId,
-                DeadlineType.TOPIC_CONFIRMATION
-        );
-
-        List<Deadline> activeDeadlines = deadlines.stream()
-                .filter(d -> Boolean.TRUE.equals(d.getIsActive()))
-                .toList();
-
-        if (activeDeadlines.isEmpty()) {
-            throw new AppException(
-                    ErrorCode.TOPIC_CONFIRMATION_DEADLINE_NOT_FOUND,
-                    "Chưa cấu hình thời hạn chốt tên đề tài cho học kỳ này"
-            );
-        }
-
-        List<Deadline> openGradingDeadlines = activeDeadlines.stream()
-                .filter(d -> d.isGradingOpen(now))
-                .toList();
-
-        if (openGradingDeadlines.isEmpty()) {
+        if (now.isAfter(deadline.getEndDate())) {
             throw new AppException(
                     ErrorCode.TOPIC_CONFIRMATION_GRADING_CLOSED,
                     "Đã quá thời hạn giảng viên xác nhận tên đề tài, vui lòng liên hệ Trưởng bộ môn gia hạn chấm"
             );
         }
-
-        if (openGradingDeadlines.size() > 1) {
-            throw new AppException(
-                    ErrorCode.SEMESTER_CONFIG_INVALID,
-                    "Có nhiều Deadline chốt tên đề tài đang mở trong học kỳ này"
-            );
-        }
-
-        return openGradingDeadlines.get(0);
     }
 
     private Account getCurrentAccount() {

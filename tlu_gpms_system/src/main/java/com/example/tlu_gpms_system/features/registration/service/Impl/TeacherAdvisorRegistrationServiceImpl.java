@@ -10,7 +10,11 @@ import com.example.tlu_gpms_system.features.account.service.AuthenticationServic
 import com.example.tlu_gpms_system.features.account.service.TeacherService;
 import com.example.tlu_gpms_system.features.advisor.entity.SemesterAdvisor;
 import com.example.tlu_gpms_system.features.advisor.service.AdvisorService;
+import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
+import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
+import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
+import com.example.tlu_gpms_system.features.outline.service.ThesisTopicService;
 import com.example.tlu_gpms_system.features.registration.dto.response.AdvisorRegistrationDeadlineResponse;
 import com.example.tlu_gpms_system.features.registration.dto.response.AdvisorRegistrationResponse;
 import com.example.tlu_gpms_system.features.registration.dto.response.TeacherAdvisorRegistrationListResponse;
@@ -19,24 +23,24 @@ import com.example.tlu_gpms_system.features.registration.entity.RegistrationStat
 import com.example.tlu_gpms_system.features.registration.mapper.AdvisorRegistrationMapper;
 import com.example.tlu_gpms_system.features.registration.repository.AdvisorRegistrationRepository;
 import com.example.tlu_gpms_system.features.registration.service.TeacherAdvisorRegistrationService;
-import com.example.tlu_gpms_system.features.semester.entity.Deadline;
-import com.example.tlu_gpms_system.features.semester.entity.DeadlineType;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
-import com.example.tlu_gpms_system.features.semester.service.DeadlineService;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class TeacherAdvisorRegistrationServiceImpl
         implements TeacherAdvisorRegistrationService {
 
@@ -46,8 +50,9 @@ public class TeacherAdvisorRegistrationServiceImpl
     private final AdvisorService advisorService;
     private final AdvisorRegistrationMapper mapper;
     private final NotificationService notificationService;
-    private final DeadlineService deadlineService;
+    private final DeadlineCheckService deadlineCheckService;
     private final SemesterService semesterService;
+    private final ThesisTopicService thesisTopicService;
 
     // Các trạng thái đang chiếm quota.
     private static final List<RegistrationStatus> OCCUPYING_STATUSES =
@@ -68,6 +73,9 @@ public class TeacherAdvisorRegistrationServiceImpl
                     ErrorCode.UNAUTHORIZED,
                     "Không tìm thấy thông tin tài khoản đăng nhập"
             );
+        }
+        if (!Boolean.TRUE.equals(account.getStatus())) {
+            throw new AppException(ErrorCode.TEACHER_ACCOUNT_INACTIVE);
         }
         return teacherService.findTeacherByEmail(account.getEmail())
                 .orElseThrow(() -> new AppException(
@@ -112,7 +120,12 @@ public class TeacherAdvisorRegistrationServiceImpl
     // 4. KIỂM TRA QUOTA CỦA GIẢNG VIÊN
     // =========================================================
 
-    private void checkQuota(
+    /**
+     * Kiểm tra giảng viên còn chỉ tiêu để duyệt đơn hiện tại hay không.
+     *
+     * @return true nếu sau khi duyệt đơn này giảng viên sẽ đạt đủ chỉ tiêu tối đa (maxStudents)
+     */
+    private boolean checkQuotaAndCheckIfFullAfterApprove(
             AdvisorRegistration registration,
             Teacher teacher
     ) {
@@ -147,14 +160,14 @@ public class TeacherAdvisorRegistrationServiceImpl
             );
         }
 
-        // Bước 4: Đếm số đơn đang chiếm quota, loại trừ đơn hiện tại.
+        // Bước 4: Đếm số suất đang chiếm quota (đơn chính loại trừ đơn hiện tại + đồng hướng dẫn).
         long occupiedSlots = registrationRepository
                 .countOccupiedSlotsExcludingRegistration(
                         registration.getSemester().getId(),
                         teacher.getId(),
                         OCCUPYING_STATUSES,
                         registration.getId()
-                );
+                ) + countCoLecturerTopics(registration.getSemester().getId(), teacher.getId());
 
         // Bước 5: Kiểm tra số lượng đã đạt quota tối đa chưa.
         if (occupiedSlots >= maxStudents) {
@@ -163,6 +176,24 @@ public class TeacherAdvisorRegistrationServiceImpl
                     "Giảng viên đã đủ số lượng sinh viên hướng dẫn, không thể duyệt đơn"
             );
         }
+
+        // Bước 6: Trả về true nếu duyệt xong đơn này là vừa chạm chỉ tiêu tối đa.
+        return (occupiedSlots + 1) >= maxStudents;
+    }
+
+    private long countCoLecturerTopics(Long semesterId, Long teacherId) {
+        if (semesterId == null || teacherId == null) {
+            return 0L;
+        }
+        List<ThesisTopic> topics = thesisTopicService.getTopicsInSemesterWithDetails(semesterId);
+        if (topics == null) {
+            return 0L;
+        }
+        return topics.stream()
+                .filter(t -> t != null
+                        && t.getCoLecturer() != null
+                        && teacherId.equals(t.getCoLecturer().getId()))
+                .count();
     }
 
     // =========================================================
@@ -171,6 +202,7 @@ public class TeacherAdvisorRegistrationServiceImpl
 
     @Override
     @PreAuthorize("hasAuthority('VIEW_ADVISOR_REQUEST') or hasRole('SUPERVISOR')")
+    @Transactional(readOnly = true)
     public TeacherAdvisorRegistrationListResponse getAllRegistrations(
             UUID semesterPublicId,
             RegistrationStatus status,
@@ -240,6 +272,7 @@ public class TeacherAdvisorRegistrationServiceImpl
 
     @Override
     @PreAuthorize("hasAuthority('VIEW_ADVISOR_REQUEST') or hasRole('SUPERVISOR')")
+    @Transactional(readOnly = true)
     public AdvisorRegistrationResponse getRegistrationDetail(UUID publicId) {
 
         Teacher teacher = getCurrentTeacher();
@@ -272,17 +305,28 @@ public class TeacherAdvisorRegistrationServiceImpl
         // Bước 4: Kiểm tra thời hạn xử lý đơn đăng ký GVHD.
         checkRegistrationDeadline(registration);
 
-        // Bước 5: Kiểm tra quota trước khi duyệt.
-        checkQuota(registration, teacher);
+        // Bước 5: Kiểm tra quota trước khi duyệt và xác định xem duyệt xong có chạm hạn mức tối đa không.
+        boolean isFullAfterApprove = checkQuotaAndCheckIfFullAfterApprove(registration, teacher);
 
         // Bước 6: Cập nhật trạng thái đơn.
+        LocalDateTime now = LocalDateTime.now();
         registration.setStatus(RegistrationStatus.TEACHER_APPROVED);
-        registration.setProcessedAt(LocalDateTime.now());
+        registration.setProcessedAt(now);
 
         // Bước 7: Lưu dữ liệu.
         AdvisorRegistration saved = registrationRepository.save(registration);
 
-        // Bước 8: Trả kết quả.
+        // Bước 8: Nếu giảng viên vừa đủ chỉ tiêu sau khi duyệt, tự động từ chối các đơn PENDING còn lại và gửi thông báo.
+        if (isFullAfterApprove) {
+            autoRejectRemainingPendingForLecturer(
+                    registration.getSemester().getId(),
+                    teacher,
+                    saved.getId(),
+                    now
+            );
+        }
+
+        // Bước 9: Trả kết quả.
         return mapper.toResponse(saved);
     }
 
@@ -354,19 +398,19 @@ public class TeacherAdvisorRegistrationServiceImpl
             );
         }
 
-        List<Deadline> deadlines = deadlineService.getBySemesterIdAndType(
-                registration.getSemester().getId(),
-                DeadlineType.ADVISOR_REGISTRATION
-        );
+        if (Boolean.TRUE.equals(registration.getSemester().getIsAdvisorAssignmentLocked())) {
+            throw new AppException(ErrorCode.ASSIGNMENT_ALREADY_LOCKED);
+        }
+
+        Optional<SemesterDeadline> deadlineOptional =
+                deadlineCheckService.getDangKyGvhdDeadline(registration.getSemester().getId());
 
         LocalDateTime now = LocalDateTime.now();
 
-        boolean isDeadlineOpen = deadlines.stream()
-                .filter(Deadline::getIsActive)
-                .anyMatch(deadline ->
-                        !now.isBefore(deadline.getStartDate())
-                                && !now.isAfter(deadline.getEndDate())
-                );
+        boolean isDeadlineOpen = deadlineOptional
+                .filter(d -> d.getStartDate() != null && d.getEndDate() != null)
+                .map(d -> !now.isBefore(d.getStartDate()) && !now.isAfter(d.getEndDate()))
+                .orElseGet(() -> deadlineCheckService.isDangKyGvhdOpen(registration.getSemester()));
 
         if (!isDeadlineOpen) {
             throw new AppException(
@@ -377,45 +421,19 @@ public class TeacherAdvisorRegistrationServiceImpl
     }
 
     @Override
+    @PreAuthorize("hasAuthority('VIEW_ADVISOR_REQUEST') or hasRole('SUPERVISOR')")
     @Transactional(readOnly = true)
     public AdvisorRegistrationDeadlineResponse getRegistrationDeadline(UUID semesterPublicId) {
 
         // 1. Tìm học kỳ thông qua SemesterService
         Semester semester = semesterService.getSemesterEntity(semesterPublicId);
 
-        // 2. Lấy deadline đăng ký GVHD thông qua DeadlineService
-        List<Deadline> deadlines = deadlineService.getBySemesterIdAndType(
-                semester.getId(),
-                DeadlineType.ADVISOR_REGISTRATION
-        );
+        // 2. Lấy mốc thời hạn đăng ký GVHD thông qua DeadlineCheckService
+        Optional<SemesterDeadline> deadlineOptional =
+                deadlineCheckService.getDangKyGvhdDeadline(semester.getId());
 
-        LocalDateTime now = LocalDateTime.now();
-
-        // 3. Tìm deadline đang mở
-        List<Deadline> openDeadlines = deadlines.stream()
-                .filter(deadline -> deadline.isOpen(now))
-                .toList();
-
-        if (openDeadlines.size() > 1) {
-            throw new AppException(
-                    ErrorCode.SEMESTER_CONFIG_INVALID,
-                    "Có nhiều Deadline đăng ký GVHD đang mở trong học kỳ này"
-            );
-        }
-
-        // 4. Chọn deadline
-        Deadline selectedDeadline;
-
-        if (openDeadlines.size() == 1) {
-            selectedDeadline = openDeadlines.get(0);
-        } else if (!deadlines.isEmpty()) {
-            selectedDeadline = deadlines.get(0);
-        } else {
-            selectedDeadline = null;
-        }
-
-        // 5. Không có deadline
-        if (selectedDeadline == null) {
+        // 3. Không có deadline
+        if (deadlineOptional.isEmpty()) {
             return AdvisorRegistrationDeadlineResponse.builder()
                     .semesterPublicId(semester.getPublicId())
                     .name(null)
@@ -426,32 +444,158 @@ public class TeacherAdvisorRegistrationServiceImpl
                     .build();
         }
 
-        // 6. Xác định trạng thái deadline
+        SemesterDeadline selectedDeadline = deadlineOptional.get();
+        LocalDateTime now = LocalDateTime.now();
+
+        // 4. Xác định trạng thái deadline
+        boolean isActive = selectedDeadline.getStartDate() != null
+                && selectedDeadline.getEndDate() != null;
         String status;
 
-        if (!Boolean.TRUE.equals(selectedDeadline.getIsActive())) {
+        if (!isActive) {
             status = "INACTIVE";
-
-        } else if (selectedDeadline.getStartDate() != null
-                && now.isBefore(selectedDeadline.getStartDate())) {
+        } else if (now.isBefore(selectedDeadline.getStartDate())) {
             status = "NOT_STARTED";
-
-        } else if (selectedDeadline.getEndDate() != null
-                && now.isAfter(selectedDeadline.getEndDate())) {
+        } else if (now.isAfter(selectedDeadline.getEndDate())) {
             status = "CLOSED";
-
         } else {
             status = "OPEN";
         }
 
-        // 7. Trả kết quả
+        String name = selectedDeadline.getTemplate() != null
+                ? selectedDeadline.getTemplate().getName()
+                : null;
+
+        // 5. Trả kết quả
         return AdvisorRegistrationDeadlineResponse.builder()
                 .semesterPublicId(semester.getPublicId())
-                .name(selectedDeadline.getName())
+                .name(name)
                 .startDate(selectedDeadline.getStartDate())
                 .endDate(selectedDeadline.getEndDate())
-                .isActive(selectedDeadline.getIsActive())
+                .isActive(isActive)
                 .status(status)
                 .build();
+    }
+
+    // =========================================================
+    // 10. TỰ ĐỘNG TỪ CHỐI ĐƠN PENDING KHI ĐỦ QUOTA HOẶC HẾT HẠN
+    // =========================================================
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void processExpiredAdvisorRegistrationDeadlines() {
+        List<Semester> ongoingSemesters = semesterService.findOngoingSemesterEntities();
+        if (ongoingSemesters == null || ongoingSemesters.isEmpty()) {
+            return;
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+
+        for (Semester semester : ongoingSemesters) {
+            Optional<SemesterDeadline> deadlineOptional =
+                    deadlineCheckService.getDangKyGvhdDeadline(semester.getId());
+
+            boolean isExpired = deadlineOptional
+                    .filter(d -> d.getStartDate() != null && d.getEndDate() != null)
+                    .map(d -> now.isAfter(d.getEndDate()))
+                    .orElse(false);
+
+            if (!isExpired) {
+                continue;
+            }
+
+            List<AdvisorRegistration> pendingRegistrations =
+                    registrationRepository.findAllWithDetailsBySemesterIdAndStatus(
+                            semester.getId(),
+                            RegistrationStatus.PENDING
+                    );
+
+            if (pendingRegistrations == null || pendingRegistrations.isEmpty()) {
+                continue;
+            }
+
+            autoRejectRegistrations(
+                    pendingRegistrations,
+                    now,
+                    reg -> "Thời hạn đăng ký giảng viên hướng dẫn đã kết thúc. "
+                            + "Đơn đăng ký của bạn đã được hệ thống tự động chuyển sang trạng thái bị từ chối."
+            );
+        }
+    }
+
+    private void autoRejectRemainingPendingForLecturer(
+            Long semesterId,
+            Teacher teacher,
+            Long approvedRegistrationId,
+            LocalDateTime processedAt
+    ) {
+        if (semesterId == null || teacher == null || teacher.getId() == null) {
+            return;
+        }
+
+        List<AdvisorRegistration> pendingRegistrations =
+                registrationRepository.findAllWithDetailsBySemesterIdAndLecturerIdAndStatus(
+                        semesterId,
+                        teacher.getId(),
+                        RegistrationStatus.PENDING
+                );
+
+        if (pendingRegistrations == null || pendingRegistrations.isEmpty()) {
+            return;
+        }
+
+        List<AdvisorRegistration> remainingPending = pendingRegistrations.stream()
+                .filter(reg -> reg.getId() == null || !reg.getId().equals(approvedRegistrationId))
+                .toList();
+
+        if (remainingPending.isEmpty()) {
+            return;
+        }
+
+        String teacherName = formatTeacherName(teacher);
+        String message = teacherName != null
+                ? "Đơn đăng ký giảng viên hướng dẫn gửi tới " + teacherName
+                + " đã bị từ chối tự động do giảng viên đã đủ chỉ tiêu hướng dẫn trong học kỳ."
+                : "Đơn đăng ký giảng viên hướng dẫn của bạn đã bị từ chối tự động do giảng viên đã đủ chỉ tiêu hướng dẫn trong học kỳ.";
+
+        autoRejectRegistrations(remainingPending, processedAt, reg -> message);
+    }
+
+    private void autoRejectRegistrations(
+            List<AdvisorRegistration> pendingRegistrations,
+            LocalDateTime processedAt,
+            Function<AdvisorRegistration, String> messageBuilder
+    ) {
+        for (AdvisorRegistration pendingReg : pendingRegistrations) {
+            pendingReg.setStatus(RegistrationStatus.REJECTED);
+            pendingReg.setProcessedAt(processedAt);
+        }
+
+        registrationRepository.saveAll(pendingRegistrations);
+
+        for (AdvisorRegistration pendingReg : pendingRegistrations) {
+            if (pendingReg.getStudent() == null || pendingReg.getStudent().getAccount() == null) {
+                continue;
+            }
+            try {
+                notificationService.pushNotification(
+                        messageBuilder.apply(pendingReg),
+                        pendingReg.getStudent().getAccount()
+                );
+            } catch (Exception e) {
+                log.error("Lỗi khi gửi thông báo từ chối tự động cho đơn {}: {}",
+                        pendingReg.getPublicId(), e.getMessage());
+            }
+        }
+    }
+
+    private String formatTeacherName(Teacher teacher) {
+        if (teacher == null || teacher.getAccount() == null) {
+            return null;
+        }
+        String first = teacher.getAccount().getFirstName() == null ? "" : teacher.getAccount().getFirstName().trim();
+        String last = teacher.getAccount().getLastName() == null ? "" : teacher.getAccount().getLastName().trim();
+        String fullName = (first + " " + last).trim();
+        return fullName.isEmpty() ? null : fullName;
     }
 }

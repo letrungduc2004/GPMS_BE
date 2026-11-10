@@ -1,24 +1,28 @@
 package com.example.tlu_gpms_system.features.registration.dto.response;
 
-import lombok.Builder;
-import lombok.Getter;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Builder
+@FieldDefaults(level = AccessLevel.PRIVATE)
 public class AdvisorRegistrationDeadlineResponse {
 
-    private UUID semesterPublicId;
+    UUID semesterPublicId;
 
-    private String name;
+    String name;
 
-    private LocalDateTime startDate;
+    LocalDateTime startDate;
 
-    private LocalDateTime endDate;
+    LocalDateTime endDate;
 
-    private Boolean isActive;
+    Boolean isActive;
 
-    private String status;
+    String status;
 }

@@ -106,9 +106,6 @@ public class ThesisTopic {
 
     @PrePersist
     protected void onCreate() {
-        if (this.publicId == null) {
-            this.publicId = UuidCreator.getTimeOrderedEpoch();
-        }
         if (this.currentStage == null) {
             this.currentStage = ThesisStage.STAGE_1_REGISTERING_ADVISOR;
         }

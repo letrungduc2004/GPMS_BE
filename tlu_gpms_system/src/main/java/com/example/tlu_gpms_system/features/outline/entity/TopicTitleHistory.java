@@ -73,9 +73,6 @@ public class TopicTitleHistory {
 
     @PrePersist
     protected void onCreate() {
-        if (this.publicId == null) {
-            this.publicId = UuidCreator.getTimeOrderedEpoch();
-        }
         if (this.requestedAt == null) {
             this.requestedAt = LocalDateTime.now();
         }

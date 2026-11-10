@@ -24,6 +24,9 @@ public interface TeacherAdvisorRegistrationService {
     // Từ chối đơn đăng ký
     AdvisorRegistrationResponse rejectRegistration(UUID publicId);
 
-    //Lấy hạn dki
+    // Lấy hạn đăng ký GVHD
     AdvisorRegistrationDeadlineResponse getRegistrationDeadline(UUID semesterPublicId);
+
+    // Scheduled task tự động từ chối các đơn PENDING khi hết hạn đăng ký GVHD
+    void processExpiredAdvisorRegistrationDeadlines();
 }

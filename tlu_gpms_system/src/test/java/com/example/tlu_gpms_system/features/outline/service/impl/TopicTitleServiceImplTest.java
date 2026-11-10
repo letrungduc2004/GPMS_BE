@@ -22,10 +22,11 @@ import com.example.tlu_gpms_system.features.outline.mapper.TopicTitleMapping;
 import com.example.tlu_gpms_system.features.outline.repository.ThesisTopicRepository;
 import com.example.tlu_gpms_system.features.outline.repository.TopicTitleHistoryRepository;
 import com.example.tlu_gpms_system.features.registration.entity.AdvisorRegistration;
-import com.example.tlu_gpms_system.features.semester.entity.Deadline;
-import com.example.tlu_gpms_system.features.semester.entity.DeadlineType;
+import com.example.tlu_gpms_system.features.deadline.constant.DeadlineCodeConstants;
+import com.example.tlu_gpms_system.features.deadline.entity.DeadlineTemplate;
+import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
+import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
-import com.example.tlu_gpms_system.features.semester.service.DeadlineService;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import com.example.tlu_gpms_system.testreport.UnitTestCase;
 import com.example.tlu_gpms_system.testreport.UnitTestCase.Type;
@@ -71,7 +72,7 @@ class TopicTitleServiceImplTest {
     private SemesterService semesterService;
 
     @Mock
-    private DeadlineService deadlineService;
+    private DeadlineCheckService deadlineCheckService;
 
     @Mock
     private NotificationService notificationService;
@@ -86,7 +87,7 @@ class TopicTitleServiceImplTest {
     private Account coTeacherAccount;
     private Teacher coTeacher;
     private Semester ongoingSemester;
-    private Deadline openConfirmationDeadline;
+    private SemesterDeadline openConfirmationDeadline;
     private ThesisTopic stage1Topic;
     private ThesisTopic stage2Topic;
 
@@ -142,15 +143,18 @@ class TopicTitleServiceImplTest {
                 .status(SemesterStatus.ONGOING)
                 .build();
 
-        openConfirmationDeadline = Deadline.builder()
+        DeadlineTemplate template = DeadlineTemplate.builder()
+                .id(1L)
+                .code(DeadlineCodeConstants.SV_CHINH_SUA_NOP_LAI_DE_CUONG)
+                .name("Chốt tên đề tài & nộp lại đề cương")
+                .build();
+
+        openConfirmationDeadline = SemesterDeadline.builder()
                 .id(101L)
                 .semester(ongoingSemester)
-                .name("Chốt tên đề tài chính thức")
-                .type(DeadlineType.TOPIC_CONFIRMATION)
+                .template(template)
                 .startDate(LocalDateTime.now().minusDays(3))
                 .endDate(LocalDateTime.now().plusDays(4))
-                .gradingEndDate(LocalDateTime.now().plusDays(7))
-                .isActive(true)
                 .build();
 
         stage1Topic = ThesisTopic.builder()
@@ -270,7 +274,7 @@ class TopicTitleServiceImplTest {
             id = "UTC321",
             method = "confirmInitialTitle",
             type = Type.ABNORMAL,
-            precondition = "Chưa cấu hình Deadline loại TOPIC_CONFIRMATION",
+            precondition = "Chưa cấu hình mốc SV_CHINH_SUA_NOP_LAI_DE_CUONG",
             input = "request = {newName: \"Phát triển phần mềm GPMS\"}",
             exception = "AppException: TOPIC_CONFIRMATION_DEADLINE_NOT_FOUND (\"Chưa cấu hình thời hạn chốt tên đề tài cho học kỳ này\")"
     )
@@ -279,8 +283,8 @@ class TopicTitleServiceImplTest {
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(stage1Topic));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.TOPIC_CONFIRMATION))
-                .willReturn(Collections.emptyList());
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.empty());
 
         TopicTitleSubmitRequest request = TopicTitleSubmitRequest.builder()
                 .newName("Phát triển phần mềm GPMS")
@@ -310,8 +314,8 @@ class TopicTitleServiceImplTest {
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(stage1Topic));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.TOPIC_CONFIRMATION))
-                .willReturn(List.of(openConfirmationDeadline));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openConfirmationDeadline));
 
         TopicTitleSubmitRequest request = TopicTitleSubmitRequest.builder()
                 .newName("Phát triển phần mềm GPMS")
@@ -339,8 +343,8 @@ class TopicTitleServiceImplTest {
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(stage1Topic));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.TOPIC_CONFIRMATION))
-                .willReturn(List.of(openConfirmationDeadline));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openConfirmationDeadline));
         given(topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(stage1Topic.getId(), TopicTitleChangeStatus.PENDING))
                 .willReturn(true);
 
@@ -370,8 +374,8 @@ class TopicTitleServiceImplTest {
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(stage1Topic));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.TOPIC_CONFIRMATION))
-                .willReturn(List.of(openConfirmationDeadline));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openConfirmationDeadline));
         given(topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(stage1Topic.getId(), TopicTitleChangeStatus.PENDING))
                 .willReturn(false);
 
@@ -401,8 +405,8 @@ class TopicTitleServiceImplTest {
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(stage1Topic));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.TOPIC_CONFIRMATION))
-                .willReturn(List.of(openConfirmationDeadline));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openConfirmationDeadline));
         given(topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(stage1Topic.getId(), TopicTitleChangeStatus.PENDING))
                 .willReturn(false);
 
@@ -433,8 +437,8 @@ class TopicTitleServiceImplTest {
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(stage1Topic));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.TOPIC_CONFIRMATION))
-                .willReturn(List.of(openConfirmationDeadline));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openConfirmationDeadline));
         given(topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(stage1Topic.getId(), TopicTitleChangeStatus.PENDING))
                 .willReturn(false);
 
@@ -470,8 +474,8 @@ class TopicTitleServiceImplTest {
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(stage1Topic));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.TOPIC_CONFIRMATION))
-                .willReturn(List.of(openConfirmationDeadline));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openConfirmationDeadline));
         given(topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(stage1Topic.getId(), TopicTitleChangeStatus.PENDING))
                 .willReturn(false);
 
@@ -779,12 +783,12 @@ class TopicTitleServiceImplTest {
             id = "UTC338",
             method = "reviewTopicTitle",
             type = Type.ABNORMAL,
-            precondition = "Đề tài ở STAGE_1 và đã hết hạn chấm của GVHD (now > gradingEndDate)",
+            precondition = "Đề tài ở STAGE_1 và đã hết hạn xác nhận (now > endDate)",
             input = "historyPublicId, request = {decision: APPROVED}",
             exception = "AppException: TOPIC_CONFIRMATION_GRADING_CLOSED"
     )
     void UTC338_reviewTopicTitle_gradingClosed_throwAppException() {
-        openConfirmationDeadline.setGradingEndDate(LocalDateTime.now().minusDays(1));
+        openConfirmationDeadline.setEndDate(LocalDateTime.now().minusDays(1));
         TopicTitleHistory history = TopicTitleHistory.builder()
                 .id(1L)
                 .thesisTopic(stage1Topic)
@@ -795,8 +799,8 @@ class TopicTitleServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(teacherAccount);
         given(teacherService.findTeacherByEmail(teacherAccount.getEmail())).willReturn(Optional.of(mainTeacher));
         given(topicTitleHistoryRepository.findByPublicId(history.getPublicId())).willReturn(Optional.of(history));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.TOPIC_CONFIRMATION))
-                .willReturn(List.of(openConfirmationDeadline));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openConfirmationDeadline));
 
         TopicTitleReviewRequest request = TopicTitleReviewRequest.builder()
                 .decision(TopicTitleChangeStatus.APPROVED)
@@ -828,8 +832,8 @@ class TopicTitleServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(teacherAccount);
         given(teacherService.findTeacherByEmail(teacherAccount.getEmail())).willReturn(Optional.of(mainTeacher));
         given(topicTitleHistoryRepository.findByPublicId(history.getPublicId())).willReturn(Optional.of(history));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.TOPIC_CONFIRMATION))
-                .willReturn(List.of(openConfirmationDeadline));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openConfirmationDeadline));
 
         TopicTitleReviewRequest request = TopicTitleReviewRequest.builder()
                 .decision(TopicTitleChangeStatus.APPROVED)
@@ -868,8 +872,8 @@ class TopicTitleServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(teacherAccount);
         given(teacherService.findTeacherByEmail(teacherAccount.getEmail())).willReturn(Optional.of(mainTeacher));
         given(topicTitleHistoryRepository.findByPublicId(history.getPublicId())).willReturn(Optional.of(history));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.TOPIC_CONFIRMATION))
-                .willReturn(List.of(openConfirmationDeadline));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openConfirmationDeadline));
 
         TopicTitleReviewRequest request = TopicTitleReviewRequest.builder()
                 .decision(TopicTitleChangeStatus.REJECTED)
@@ -889,84 +893,70 @@ class TopicTitleServiceImplTest {
     @UnitTestCase(
             id = "UTC341",
             method = "reviewTopicTitle",
-            type = Type.NORMAL,
-            precondition = "STAGE_1, GVHD từ chối trong thời gian chấm (endDate < now <= gradingEndDate), có tên dự kiến trong đơn đăng ký",
-            input = "historyPublicId, request = {decision: REJECTED}",
-            returns = "void; topic tự động lấy provisionalTopicName, chuyển STAGE_2_TOPIC_CONFIRMED, history REJECTED"
+            type = Type.ABNORMAL,
+            precondition = "STAGE_1, mốc thời hạn xác nhận tên đề tài chưa mở (now < startDate)",
+            input = "historyPublicId, request = {decision: APPROVED}",
+            exception = "AppException: TOPIC_CONFIRMATION_DEADLINE_CLOSED"
     )
-    void UTC341_reviewTopicTitle_stage1RejectedDuringGradingPeriod_fallbackToProvisionalName() {
-        // now > endDate nhưng now <= gradingEndDate
-        openConfirmationDeadline.setEndDate(LocalDateTime.now().minusDays(1));
-        openConfirmationDeadline.setGradingEndDate(LocalDateTime.now().plusDays(2));
-
-        AdvisorRegistration registration = AdvisorRegistration.builder()
-                .topicName("Tên dự kiến từ đăng ký GVHD")
-                .build();
-        stage1Topic.setAdvisorRegistration(registration);
+    void UTC341_reviewTopicTitle_stage1BeforeStartDate_throwDeadlineClosed() {
+        openConfirmationDeadline.setStartDate(LocalDateTime.now().plusDays(1));
+        openConfirmationDeadline.setEndDate(LocalDateTime.now().plusDays(5));
 
         TopicTitleHistory history = TopicTitleHistory.builder()
                 .id(1L)
                 .thesisTopic(stage1Topic)
-                .newName("Tên bị từ chối")
+                .newName("Tên đề tài")
                 .status(TopicTitleChangeStatus.PENDING)
                 .build();
 
         given(authenticationService.getAccountInfo()).willReturn(teacherAccount);
         given(teacherService.findTeacherByEmail(teacherAccount.getEmail())).willReturn(Optional.of(mainTeacher));
         given(topicTitleHistoryRepository.findByPublicId(history.getPublicId())).willReturn(Optional.of(history));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.TOPIC_CONFIRMATION))
-                .willReturn(List.of(openConfirmationDeadline));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openConfirmationDeadline));
 
         TopicTitleReviewRequest request = TopicTitleReviewRequest.builder()
-                .decision(TopicTitleChangeStatus.REJECTED)
+                .decision(TopicTitleChangeStatus.APPROVED)
                 .build();
 
-        topicTitleService.reviewTopicTitle(history.getPublicId(), request);
-
-        assertThat(stage1Topic.getName()).isEqualTo("Tên dự kiến từ đăng ký GVHD");
-        assertThat(stage1Topic.getCurrentStage()).isEqualTo(ThesisStage.STAGE_2_TOPIC_CONFIRMED);
-        assertThat(stage1Topic.getStatus()).isEqualTo(TopicStatus.IN_PROGRESS);
-        verify(thesisTopicRepository).save(stage1Topic);
-        verify(topicTitleHistoryRepository).save(history);
+        assertThatThrownBy(() -> topicTitleService.reviewTopicTitle(history.getPublicId(), request))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.TOPIC_CONFIRMATION_DEADLINE_CLOSED);
     }
 
     @Test
     @UnitTestCase(
             id = "UTC342",
             method = "reviewTopicTitle",
-            type = Type.NORMAL,
-            precondition = "STAGE_1, GVHD từ chối trong thời gian chấm, KHÔNG có tên dự kiến trong đơn đăng ký",
-            input = "historyPublicId, request = {decision: REJECTED}",
-            returns = "void; topic chuyển DISQUALIFIED do không chốt tên đúng hạn, history REJECTED"
+            type = Type.ABNORMAL,
+            precondition = "Học kỳ của đề tài không còn ở trạng thái ONGOING (đã COMPLETED)",
+            input = "historyPublicId, request = {decision: APPROVED}",
+            exception = "AppException: FORBIDDEN (\"Học kỳ không còn trong thời gian xử lý tên đề tài\")"
     )
-    void UTC342_reviewTopicTitle_stage1RejectedDuringGradingPeriod_noProvisionalName_disqualified() {
-        openConfirmationDeadline.setEndDate(LocalDateTime.now().minusDays(1));
-        openConfirmationDeadline.setGradingEndDate(LocalDateTime.now().plusDays(2));
-        stage1Topic.setAdvisorRegistration(null);
+    void UTC342_reviewTopicTitle_semesterNotOngoing_throwForbidden() {
+        ongoingSemester.setStatus(SemesterStatus.COMPLETED);
 
         TopicTitleHistory history = TopicTitleHistory.builder()
                 .id(1L)
-                .thesisTopic(stage1Topic)
-                .newName("Tên bị từ chối")
+                .thesisTopic(stage2Topic)
+                .oldName(stage2Topic.getName())
+                .newName("Tên đề tài mới")
                 .status(TopicTitleChangeStatus.PENDING)
                 .build();
 
         given(authenticationService.getAccountInfo()).willReturn(teacherAccount);
         given(teacherService.findTeacherByEmail(teacherAccount.getEmail())).willReturn(Optional.of(mainTeacher));
         given(topicTitleHistoryRepository.findByPublicId(history.getPublicId())).willReturn(Optional.of(history));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.TOPIC_CONFIRMATION))
-                .willReturn(List.of(openConfirmationDeadline));
 
         TopicTitleReviewRequest request = TopicTitleReviewRequest.builder()
-                .decision(TopicTitleChangeStatus.REJECTED)
+                .decision(TopicTitleChangeStatus.APPROVED)
                 .build();
 
-        topicTitleService.reviewTopicTitle(history.getPublicId(), request);
-
-        assertThat(stage1Topic.getStatus()).isEqualTo(TopicStatus.DISQUALIFIED);
-        assertThat(stage1Topic.getDisqualificationReason()).isEqualTo("Không chốt tên đề tài đúng hạn");
-        verify(thesisTopicRepository).save(stage1Topic);
-        verify(topicTitleHistoryRepository).save(history);
+        assertThatThrownBy(() -> topicTitleService.reviewTopicTitle(history.getPublicId(), request))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
     }
 
     @Test
@@ -1207,8 +1197,8 @@ class TopicTitleServiceImplTest {
         openConfirmationDeadline.setEndDate(LocalDateTime.now().minusDays(1));
 
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.TOPIC_CONFIRMATION))
-                .willReturn(List.of(openConfirmationDeadline));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openConfirmationDeadline));
         given(topicTitleHistoryRepository.findTopicIdsWithStatusInSemester(ongoingSemester.getId(), TopicTitleChangeStatus.PENDING))
                 .willReturn(Set.of(stage1Topic.getId()));
         given(thesisTopicRepository.findStage1TopicsForConfirmationScan(ongoingSemester.getId()))
@@ -1238,8 +1228,8 @@ class TopicTitleServiceImplTest {
         stage1Topic.setAdvisorRegistration(reg);
 
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.TOPIC_CONFIRMATION))
-                .willReturn(List.of(openConfirmationDeadline));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openConfirmationDeadline));
         given(topicTitleHistoryRepository.findTopicIdsWithStatusInSemester(ongoingSemester.getId(), TopicTitleChangeStatus.PENDING))
                 .willReturn(Collections.emptySet());
         given(thesisTopicRepository.findStage1TopicsForConfirmationScan(ongoingSemester.getId()))
@@ -1267,8 +1257,8 @@ class TopicTitleServiceImplTest {
         stage1Topic.setAdvisorRegistration(null);
 
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
-        given(deadlineService.getBySemesterIdAndType(ongoingSemester.getId(), DeadlineType.TOPIC_CONFIRMATION))
-                .willReturn(List.of(openConfirmationDeadline));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openConfirmationDeadline));
         given(topicTitleHistoryRepository.findTopicIdsWithStatusInSemester(ongoingSemester.getId(), TopicTitleChangeStatus.PENDING))
                 .willReturn(Collections.emptySet());
         given(thesisTopicRepository.findStage1TopicsForConfirmationScan(ongoingSemester.getId()))

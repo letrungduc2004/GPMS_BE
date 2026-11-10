@@ -69,11 +69,4 @@ public class ThesisOutlineHistory {
     // Thời điểm GV nhận xét lần nộp này
     @Column(name = "reviewed_at")
     LocalDateTime reviewedAt;
-
-    @PrePersist
-    protected void onCreate() {
-        if (this.publicId == null) {
-            this.publicId = UuidCreator.getTimeOrderedEpoch();
-        }
-    }
 }

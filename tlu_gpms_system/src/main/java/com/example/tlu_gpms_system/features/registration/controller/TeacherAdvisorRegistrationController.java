@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.registration.controller;
 
+import com.example.tlu_gpms_system.common.dto.APIResponse;
 import com.example.tlu_gpms_system.features.registration.dto.response.AdvisorRegistrationDeadlineResponse;
 import com.example.tlu_gpms_system.features.registration.dto.response.AdvisorRegistrationResponse;
 import com.example.tlu_gpms_system.features.registration.dto.response.TeacherAdvisorRegistrationListResponse;
@@ -8,66 +9,72 @@ import com.example.tlu_gpms_system.features.registration.service.TeacherAdvisorR
 
 import lombok.RequiredArgsConstructor;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/teacher/advisor-registrations")
 @RequiredArgsConstructor
 public class TeacherAdvisorRegistrationController {
 
     private final TeacherAdvisorRegistrationService registrationService;
 
     // Lấy danh sách đơn đăng ký theo học kỳ và trạng thái
-    @GetMapping
-    @ResponseStatus(HttpStatus.OK)
-    public TeacherAdvisorRegistrationListResponse getAllRegistrations(
+    @GetMapping("/api/teacher/advisor-registrations")
+    public APIResponse<TeacherAdvisorRegistrationListResponse> getAllRegistrations(
             @RequestParam UUID semesterPublicId,
             @RequestParam(required = false) RegistrationStatus status,
             @RequestParam(required = false) String keyword
     ) {
-        return registrationService.getAllRegistrations(
-                semesterPublicId,
-                status,
-                keyword
-        );
+        return APIResponse.<TeacherAdvisorRegistrationListResponse>builder()
+                .code(1000)
+                .data(registrationService.getAllRegistrations(semesterPublicId, status, keyword))
+                .build();
     }
 
     // Xem chi tiết đơn đăng ký
-    @GetMapping("/{publicId}")
-    @ResponseStatus(HttpStatus.OK)
-    public AdvisorRegistrationResponse getRegistrationDetail(
+    @GetMapping("/api/teacher/advisor-registrations/{publicId}")
+    public APIResponse<AdvisorRegistrationResponse> getRegistrationDetail(
             @PathVariable UUID publicId
     ) {
-        return registrationService.getRegistrationDetail(publicId);
+        return APIResponse.<AdvisorRegistrationResponse>builder()
+                .code(1000)
+                .data(registrationService.getRegistrationDetail(publicId))
+                .build();
     }
 
     // Duyệt đơn đăng ký
-    @PatchMapping("/{publicId}/approve")
-    @ResponseStatus(HttpStatus.OK)
-    public AdvisorRegistrationResponse approveRegistration(
+    @PatchMapping("/api/teacher/advisor-registrations/{publicId}/approve")
+    public APIResponse<AdvisorRegistrationResponse> approveRegistration(
             @PathVariable UUID publicId
     ) {
-        return registrationService.approveRegistration(publicId);
+        return APIResponse.<AdvisorRegistrationResponse>builder()
+                .code(1000)
+                .message("Duyệt đơn đăng ký giảng viên hướng dẫn thành công")
+                .data(registrationService.approveRegistration(publicId))
+                .build();
     }
 
     // Từ chối đơn đăng ký
-    @PatchMapping("/{publicId}/reject")
-    @ResponseStatus(HttpStatus.OK)
-    public AdvisorRegistrationResponse rejectRegistration(
+    @PatchMapping("/api/teacher/advisor-registrations/{publicId}/reject")
+    public APIResponse<AdvisorRegistrationResponse> rejectRegistration(
             @PathVariable UUID publicId
     ) {
-        return registrationService.rejectRegistration(publicId);
+        return APIResponse.<AdvisorRegistrationResponse>builder()
+                .code(1000)
+                .message("Từ chối đơn đăng ký giảng viên hướng dẫn thành công")
+                .data(registrationService.rejectRegistration(publicId))
+                .build();
     }
 
     // Lấy deadline đăng ký GVHD theo học kỳ
-    @GetMapping("/deadline")
-    @ResponseStatus(HttpStatus.OK)
-    public AdvisorRegistrationDeadlineResponse getRegistrationDeadline(
+    @GetMapping("/api/teacher/advisor-registrations/deadline")
+    public APIResponse<AdvisorRegistrationDeadlineResponse> getRegistrationDeadline(
             @RequestParam UUID semesterPublicId
     ) {
-        return registrationService.getRegistrationDeadline(semesterPublicId);
+        return APIResponse.<AdvisorRegistrationDeadlineResponse>builder()
+                .code(1000)
+                .data(registrationService.getRegistrationDeadline(semesterPublicId))
+                .build();
     }
 }

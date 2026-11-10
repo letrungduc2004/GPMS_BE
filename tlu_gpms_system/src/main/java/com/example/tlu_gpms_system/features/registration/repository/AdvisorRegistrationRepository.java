@@ -49,6 +49,23 @@ public interface AdvisorRegistrationRepository extends JpaRepository<AdvisorRegi
             @Param("status") RegistrationStatus status
     );
 
+    // Lấy danh sách đơn đang PENDING của một giảng viên trong học kỳ (kèm tài khoản sinh viên để gửi thông báo)
+    @Query("""
+            SELECT ar FROM AdvisorRegistration ar
+            JOIN FETCH ar.student s
+            JOIN FETCH s.account sa
+            LEFT JOIN FETCH ar.lecturer l
+            LEFT JOIN FETCH l.account la
+            WHERE ar.semester.id = :semesterId
+              AND ar.lecturer.id = :lecturerId
+              AND ar.status = :status
+            """)
+    List<AdvisorRegistration> findAllWithDetailsBySemesterIdAndLecturerIdAndStatus(
+            @Param("semesterId") Long semesterId,
+            @Param("lecturerId") Long lecturerId,
+            @Param("status") RegistrationStatus status
+    );
+
     // Lấy danh sách đơn theo publicId kèm thông tin chi tiết
     @Query("""
             SELECT ar FROM AdvisorRegistration ar

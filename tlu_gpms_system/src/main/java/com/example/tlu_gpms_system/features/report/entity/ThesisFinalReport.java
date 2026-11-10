@@ -1,8 +1,8 @@
 package com.example.tlu_gpms_system.features.report.entity;
 
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
+import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
-import com.example.tlu_gpms_system.features.semester.entity.Deadline;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
 import lombok.*;
@@ -43,7 +43,7 @@ public class ThesisFinalReport {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "deadline_id")
-    Deadline deadline;
+    SemesterDeadline deadline;
 
     // File báo cáo final
     @Column(name = "final_report_file", nullable = false)
