@@ -31,6 +31,33 @@ public interface SemesterDeadlineRepository extends JpaRepository<SemesterDeadli
     // Tìm mốc theo học kỳ, template và chuyên ngành cụ thể
     Optional<SemesterDeadline> findBySemesterIdAndTemplateIdAndMajorId(Long semesterId, Long templateId, Long majorId);
 
+    // Tìm mốc theo học kỳ, mã template và phạm vi toàn trường (major is null)
+    @Query("""
+        SELECT sd FROM SemesterDeadline sd
+        JOIN FETCH sd.template t
+        WHERE sd.semester.id = :semesterId
+          AND t.code = :templateCode
+          AND sd.major IS NULL
+    """)
+    Optional<SemesterDeadline> findBySemesterIdAndTemplateCodeAndMajorIsNull(
+            @Param("semesterId") Long semesterId,
+            @Param("templateCode") String templateCode
+    );
+
+    // Tìm mốc theo học kỳ, mã template và chuyên ngành cụ thể
+    @Query("""
+        SELECT sd FROM SemesterDeadline sd
+        JOIN FETCH sd.template t
+        WHERE sd.semester.id = :semesterId
+          AND t.code = :templateCode
+          AND sd.major.id = :majorId
+    """)
+    Optional<SemesterDeadline> findBySemesterIdAndTemplateCodeAndMajorId(
+            @Param("semesterId") Long semesterId,
+            @Param("templateCode") String templateCode,
+            @Param("majorId") Long majorId
+    );
+
     /**
      * TRUY VẤN TỐI ƯU CỐT LÕI:
      * 1. JOIN FETCH m.template và LEFT JOIN FETCH m.major để nạp đầy đủ thông tin chỉ trong 1 câu SQL JOIN,
