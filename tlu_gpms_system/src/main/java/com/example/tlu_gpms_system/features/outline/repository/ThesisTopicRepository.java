@@ -2,6 +2,7 @@
 package com.example.tlu_gpms_system.features.outline.repository;
 
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
+import jakarta.persistence.Tuple;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Repository
 public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> {
@@ -125,4 +127,89 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
               AND t.status = com.example.tlu_gpms_system.features.outline.enums.TopicStatus.IN_PROGRESS
             """)
     List<ThesisTopic> findStage1TopicsForConfirmationScan(@Param("semesterId") Long semesterId);
+
+    // Lấy toàn bộ đề tài trong học kỳ kèm chi tiết GVHD và GVNX
+    @Query("""
+            SELECT t FROM ThesisTopic t
+            JOIN FETCH t.student s
+            JOIN FETCH s.account sa
+            LEFT JOIN FETCH s.major sm
+            LEFT JOIN FETCH t.lecturer l
+            LEFT JOIN FETCH l.account la
+            LEFT JOIN FETCH l.academicTitle lat
+            LEFT JOIN FETCH t.coLecturer cl
+            LEFT JOIN FETCH cl.account cla
+            LEFT JOIN FETCH cl.academicTitle clat
+            LEFT JOIN FETCH t.commentingLecturer col
+            LEFT JOIN FETCH col.account cola
+            LEFT JOIN FETCH col.academicTitle colat
+            WHERE t.semester.id = :semesterId
+            """)
+    List<ThesisTopic> findAllWithAllDetailsBySemesterId(@Param("semesterId") Long semesterId);
+
+    // Thống kê số lượng sinh viên/đề tài được phân công nhận xét theo từng giảng viên trong kỳ
+    @Query("""
+            SELECT t.commentingLecturer.id AS lecturerId, COUNT(t.id) AS topicCount
+            FROM ThesisTopic t
+            WHERE t.semester.id = :semesterId AND t.commentingLecturer IS NOT NULL
+            GROUP BY t.commentingLecturer.id
+            """)
+    List<Tuple> countCommentingStudentsByLecturer(@Param("semesterId") Long semesterId);
+
+    // Lấy danh sách đề tài theo danh sách publicId đề tài
+    List<ThesisTopic> findAllByPublicIdIn(Collection<UUID> publicIds);
+
+    // Lấy danh sách đề tài theo danh sách publicId sinh viên
+    @Query("SELECT t FROM ThesisTopic t WHERE t.student.publicId IN :studentPublicIds")
+    List<ThesisTopic> findAllByStudentPublicIdIn(@Param("studentPublicIds") Collection<UUID> studentPublicIds);
+
+    // Lấy đề tài theo học kỳ và danh sách ID sinh viên hoặc đề tài (Long)
+    @Query("""
+            SELECT t FROM ThesisTopic t
+            JOIN FETCH t.student s
+            JOIN FETCH s.account sa
+            LEFT JOIN FETCH t.lecturer l
+            LEFT JOIN FETCH t.coLecturer cl
+            LEFT JOIN FETCH t.commentingLecturer col
+            WHERE t.semester.id = :semesterId 
+              AND (t.id IN :ids OR s.id IN :ids)
+            """)
+    List<ThesisTopic> findAllBySemesterIdAndStudentOrTopicIds(
+            @Param("semesterId") Long semesterId,
+            @Param("ids") Collection<Long> ids
+    );
+
+    // Lấy đề tài theo học kỳ và danh sách publicId sinh viên hoặc đề tài (UUID)
+    @Query("""
+            SELECT t FROM ThesisTopic t
+            JOIN FETCH t.student s
+            JOIN FETCH s.account sa
+            LEFT JOIN FETCH t.lecturer l
+            LEFT JOIN FETCH t.coLecturer cl
+            LEFT JOIN FETCH t.commentingLecturer col
+            WHERE t.semester.id = :semesterId 
+              AND (t.publicId IN :publicIds OR s.publicId IN :publicIds)
+            """)
+    List<ThesisTopic> findAllBySemesterIdAndPublicIds(
+            @Param("semesterId") Long semesterId,
+            @Param("publicIds") Collection<UUID> publicIds
+    );
+
+    // Lấy danh sách đề tài chưa có giảng viên nhận xét trong học kỳ
+    @Query("""
+            SELECT t FROM ThesisTopic t
+            JOIN FETCH t.student s
+            JOIN FETCH s.account sa
+            LEFT JOIN FETCH s.major sm
+            LEFT JOIN FETCH t.lecturer l
+            LEFT JOIN FETCH l.account la
+            LEFT JOIN FETCH l.academicTitle lat
+            LEFT JOIN FETCH t.coLecturer cl
+            LEFT JOIN FETCH cl.account cla
+            LEFT JOIN FETCH cl.academicTitle clat
+            WHERE t.semester.id = :semesterId 
+              AND t.commentingLecturer IS NULL
+              AND t.status = com.example.tlu_gpms_system.features.outline.enums.TopicStatus.IN_PROGRESS
+            """)
+    List<ThesisTopic> findUnassignedTopicsBySemesterId(@Param("semesterId") Long semesterId);
 }
