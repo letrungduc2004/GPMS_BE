@@ -17,6 +17,9 @@ public interface DeadlineTemplateRepository extends JpaRepository<DeadlineTempla
     // Tìm template theo publicId UUID
     Optional<DeadlineTemplate> findByPublicId(UUID publicId);
 
+    // Tìm template theo mã code duy nhất (VD: DANG_KY_GVHD, NOP_BAO_CAO_VA_PHIEU_THEO_DOI,...)
+    Optional<DeadlineTemplate> findByCode(String code);
+
     // Lấy toàn bộ template sắp xếp theo thứ tự giai đoạn và thứ tự hiển thị
     List<DeadlineTemplate> findAllByOrderByStageAscOrderIndexAsc();
 }

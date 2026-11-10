@@ -353,6 +353,9 @@ public enum ErrorCode {
         DEADLINE_INVALID_DATE_RANGE(3062, "Thời gian bắt đầu phải trước hoặc bằng thời gian kết thúc",
                         HttpStatus.BAD_REQUEST),
         DEADLINE_SEMESTER_MISMATCH(3063, "Mốc thời hạn không thuộc học kỳ được chỉ định", HttpStatus.BAD_REQUEST),
+        DEADLINE_NOT_CONFIGURED(3064, "Mốc thời hạn chưa được thiết lập cho học kỳ này", HttpStatus.BAD_REQUEST),
+        DEADLINE_NOT_OPEN(3065, "Thời hạn thực hiện chưa bắt đầu", HttpStatus.FORBIDDEN),
+        DEADLINE_EXPIRED(3066, "Thời hạn thực hiện đã kết thúc", HttpStatus.FORBIDDEN),
 
         // VALIDATION KEYS FOR DEADLINE
         DEADLINE_LIST_EMPTY(4000, "Danh sách mốc thời hạn không được để trống", HttpStatus.BAD_REQUEST),
