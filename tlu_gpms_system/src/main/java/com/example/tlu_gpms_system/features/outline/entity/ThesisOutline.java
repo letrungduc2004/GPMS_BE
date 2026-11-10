@@ -79,6 +79,10 @@ public class ThesisOutline {
     @Column(name = "review_feedback", columnDefinition = "TEXT")
     String reviewFeedback;
 
+    // Ý kiến nhận xét / phản hồi của giáo viên nhận xét
+    @Column(name = "advisor_feedback", columnDefinition = "TEXT")
+    String advisorFeedback;
+
     // Thời điểm sinh viên nộp bản hiện tại
     @Column(name = "submitted_at")
     LocalDateTime submittedAt;
