@@ -388,6 +388,7 @@ public enum ErrorCode {
         SEMESTER_ID_REQUIRED(4000, "Mã học kỳ không được để trống", HttpStatus.BAD_REQUEST),
         ;
 
+        // Info code
         private int code;
         private String message;
         private HttpStatus httpStatus;
