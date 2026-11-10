@@ -198,6 +198,21 @@
      * 👉 **Nếu KHÔNG ĐẠT (`REJECTED`, chỉ trong thời gian chấm):**
        * Chuyển `thesis_topic.status = DISQUALIFIED`, `disqualificationReason = "Không hoàn thành phê duyệt đề cương đúng hạn"`.
 
+#### Pha 3b: GVHD viết nhận xét cho đề cương (`writeAdvisorFeedback`)
+* **Actor:** Giảng viên hướng dẫn của đề tài.
+* **Input:** `outlineId`, `feedback` (ý kiến nhận xét của GVHD).
+* **Đặc điểm:** Nhận xét của GVHD chỉ mang tính góp ý cho sinh viên. GVHD **không** quyết định kết quả đề cương: không đổi `ThesisOutline.status`, không đổi `thesis_topic.currentStage` (quyết định ĐẠT / YÊU CẦU SỬA / KHÔNG ĐẠT vẫn thuộc GV nhận xét ở Pha 3).
+* **Luồng xử lý trong Service:**
+  1. **Validate điều kiện:**
+     * Giảng viên đăng nhập đúng là GVHD của đề tài (`topic.lecturer.id == currentTeacherId`).
+     * `thesis_topic.status == IN_PROGRESS`.
+     * Sinh viên **đã nộp đề cương** (`ThesisOutline.status != null`, tức đã có `outlineFile`). Chưa nộp thì chặn.
+     * **Kiểm tra hạn chấm:** `now <= deadline.gradingEndDate` (Deadline lấy từ `ThesisOutline.deadline`). GVHD được nhận xét cả trong thời gian nộp lẫn thời gian chấm; quá hạn chấm thì chặn (nếu TBM lùi `gradingEndDate` thì GVHD được nhận xét tới mốc mới).
+  2. **Thực thi:**
+     * Gán `ThesisOutline.advisorFeedback = feedback`. GVHD được viết lại nhiều lần, lần sau ghi đè lần trước.
+     * `advisorFeedback` chỉ lưu ở `ThesisOutline` (bảng `thesis_outline_history` không có field này nên không lưu vết theo từng lần nộp).
+     * Gửi thông báo cho sinh viên: *"GVHD đã nhận xét đề cương"*.
+
 #### Pha 4: Job tự động quét khi hết hạn Deadline (Scheduled Task)
 * **Actor:** Hệ thống chạy tự động khi đợt nộp đề cương kết thúc.
 * **Lưu ý:** Job quét deadline không áp dụng cho Giai đoạn 1; hết hạn đăng ký GVHD không ai bị `DISQUALIFIED`.
