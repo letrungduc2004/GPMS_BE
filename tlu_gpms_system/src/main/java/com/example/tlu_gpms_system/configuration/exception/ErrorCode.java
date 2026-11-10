@@ -362,6 +362,21 @@ public enum ErrorCode {
         DEADLINE_ID_REQUIRED(4000, "Mã mốc thời hạn không được để trống", HttpStatus.BAD_REQUEST),
         START_DATE_REQUIRED(4000, "Thời gian bắt đầu không được để trống", HttpStatus.BAD_REQUEST),
         END_DATE_REQUIRED(4000, "Thời gian kết thúc không được để trống", HttpStatus.BAD_REQUEST),
+
+        // COMMENTING LECTURER ASSIGNMENT (3067 - 3070)
+        COMMENTING_LECTURER_CONFLICT_WITH_SUPERVISOR(3067,
+                        "Giảng viên nhận xét không được trùng với giảng viên hướng dẫn của sinh viên",
+                        HttpStatus.BAD_REQUEST),
+        COMMENTING_LECTURER_NOT_FOUND(3068, "Không tìm thấy giảng viên nhận xét", HttpStatus.NOT_FOUND),
+        NO_VALID_COMMENTING_LECTURER_AVAILABLE(3069, "Không có giảng viên nhận xét hợp lệ để phân công",
+                        HttpStatus.BAD_REQUEST),
+        NO_UNASSIGNED_STUDENTS_TO_DISTRIBUTE(3070, "Không còn sinh viên nào cần phân công giảng viên nhận xét",
+                        HttpStatus.BAD_REQUEST),
+
+        // VALIDATION KEYS FOR COMMENTING LECTURER
+        COMMENTING_LECTURER_ID_REQUIRED(4000, "Mã giảng viên nhận xét không được để trống", HttpStatus.BAD_REQUEST),
+        STUDENT_OR_TOPIC_LIST_EMPTY(4000, "Danh sách sinh viên hoặc đề tài không được để trống", HttpStatus.BAD_REQUEST),
+        SEMESTER_ID_REQUIRED(4000, "Mã học kỳ không được để trống", HttpStatus.BAD_REQUEST),
         ;
 
         private int code;

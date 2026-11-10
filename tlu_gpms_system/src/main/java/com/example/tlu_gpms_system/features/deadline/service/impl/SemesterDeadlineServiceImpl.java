@@ -12,6 +12,7 @@ import com.example.tlu_gpms_system.features.deadline.entity.DeadlineStage;
 import com.example.tlu_gpms_system.features.deadline.entity.DeadlineStatus;
 import com.example.tlu_gpms_system.features.deadline.entity.DeadlineTemplate;
 import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
+import com.example.tlu_gpms_system.features.deadline.mapper.DeadlineMapping;
 import com.example.tlu_gpms_system.features.deadline.repository.DeadlineTemplateRepository;
 import com.example.tlu_gpms_system.features.deadline.repository.SemesterDeadlineRepository;
 import com.example.tlu_gpms_system.features.deadline.service.SemesterDeadlineService;
@@ -47,6 +48,7 @@ public class SemesterDeadlineServiceImpl implements SemesterDeadlineService {
     DeadlineTemplateRepository deadlineTemplateRepository;
     SemesterService semesterService;
     MajorService majorService;
+    DeadlineMapping deadlineMapping;
 
     /**
      * Lấy danh sách toàn bộ các mốc thời hạn theo học kỳ, gom nhóm theo 3 giai đoạn:
@@ -98,67 +100,16 @@ public class SemesterDeadlineServiceImpl implements SemesterDeadlineService {
             }
         }
 
-        // 5. Kết hợp: Luôn hiển thị đầy đủ các mốc theo template.
+        // 5. Kết hợp: Luôn hiển thị đầy đủ các mốc theo template thông qua DeadlineMapping.
         // - Nếu mốc đã được lưu trong DB: lấy ngày và publicId từ DB.
         // - Nếu mốc chưa được set ngày: hiển thị từ template với ngày = null (chưa lưu vào DB).
-        List<DeadlineResponse> dtoList = new ArrayList<>();
-        for (DeadlineTemplate t : templates) {
-            SemesterDeadline sd = savedMap.get(t.getId());
-            if (sd != null) {
-                dtoList.add(DeadlineResponse.builder()
-                        .deadlineId(sd.getPublicId())
-                        .templateId(t.getPublicId())
-                        .name(t.getName())
-                        .code(t.getCode())
-                        .stage(t.getStage())
-                        .scope(t.getScope())
-                        .orderIndex(t.getOrderIndex())
-                        .description(t.getDescription())
-                        .majorId(sd.getMajor() != null ? sd.getMajor().getPublicId() : null)
-                        .majorName(sd.getMajor() != null ? sd.getMajor().getName() : null)
-                        .startDate(sd.getStartDate())
-                        .endDate(sd.getEndDate())
-                        .status(sd.getStatus())
-                        .build());
-            } else {
-                dtoList.add(DeadlineResponse.builder()
-                        .deadlineId(t.getPublicId()) // dùng tạm template publicId làm id nhận diện
-                        .templateId(t.getPublicId())
-                        .name(t.getName())
-                        .code(t.getCode())
-                        .stage(t.getStage())
-                        .scope(t.getScope())
-                        .orderIndex(t.getOrderIndex())
-                        .description(t.getDescription())
-                        .majorId(t.getScope() == DeadlineScope.MAJOR_SPECIFIC && major != null ? major.getPublicId() : null)
-                        .majorName(t.getScope() == DeadlineScope.MAJOR_SPECIFIC && major != null ? major.getName() : null)
-                        .startDate(null)
-                        .endDate(null)
-                        .status(DeadlineStatus.NOT_STARTED)
-                        .build());
-            }
-        }
+        final Major finalMajor = major;
+        List<DeadlineResponse> dtoList = templates.stream()
+                .map(t -> deadlineMapping.toResponse(t, savedMap.get(t.getId()), finalMajor))
+                .toList();
 
-        // 6. Gom nhóm thành 3 danh sách riêng biệt phục vụ trực tiếp cho 3 Tabs giao diện
-        List<DeadlineResponse> giaoNhan = new ArrayList<>();
-        List<DeadlineResponse> thucHien = new ArrayList<>();
-        List<DeadlineResponse> danhGia = new ArrayList<>();
-
-        for (DeadlineResponse item : dtoList) {
-            if (item.getStage() == DeadlineStage.GIAO_NHAN) {
-                giaoNhan.add(item);
-            } else if (item.getStage() == DeadlineStage.THUC_HIEN) {
-                thucHien.add(item);
-            } else if (item.getStage() == DeadlineStage.DANH_GIA) {
-                danhGia.add(item);
-            }
-        }
-
-        return DeadlineGroupedResponse.builder()
-                .giaoNhanDeadlines(giaoNhan)
-                .thucHienDeadlines(thucHien)
-                .danhGiaDeadlines(danhGia)
-                .build();
+        // 6. Gom nhóm thành 3 danh sách riêng biệt phục vụ trực tiếp cho 3 Tabs giao diện thông qua mapper
+        return deadlineMapping.toGroupedResponse(dtoList);
     }
 
     /**
