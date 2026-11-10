@@ -24,10 +24,9 @@ import com.example.tlu_gpms_system.features.registration.entity.RegistrationStat
 import com.example.tlu_gpms_system.features.registration.mapper.AdvisorAssignmentMapping;
 import com.example.tlu_gpms_system.features.registration.repository.AdvisorRegistrationRepository;
 import com.example.tlu_gpms_system.features.registration.service.AdvisorAssignmentService;
-import com.example.tlu_gpms_system.features.semester.entity.Deadline;
-import com.example.tlu_gpms_system.features.semester.entity.DeadlineType;
+import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
+import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
-import com.example.tlu_gpms_system.features.semester.repository.DeadlineRepository;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -52,7 +51,7 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
     private final AuthenticationService authenticationService;
     private final MajorScopeResolver majorScopeResolver;
     private final AdvisorAssignmentMapping advisorAssignmentMapping;
-    private final DeadlineRepository deadlineRepository;
+    private final DeadlineCheckService deadlineCheckService;
     private final SemesterAdvisorRepository semesterAdvisorRepository;
     private final NotificationService notificationService;
 
@@ -992,16 +991,19 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
     }
 
     private void validateRegistrationPeriodEnded(Semester semester) {
-        List<Deadline> deadlines = deadlineRepository.findBySemesterIdAndType(
-                semester.getId(), DeadlineType.ADVISOR_REGISTRATION);
-        if (deadlines == null || deadlines.isEmpty()) {
+        if (semester == null || semester.getId() == null) {
             return;
         }
-        boolean isStillActive = deadlines.stream()
-                .filter(d -> Boolean.TRUE.equals(d.getIsActive()))
-                .anyMatch(d -> d.getEndDate() != null && LocalDateTime.now().isBefore(d.getEndDate()));
 
-        if (isStillActive) {
+        // 1. Kiểm tra xem đợt sinh viên đăng ký GVHD có đang mở hay không
+        if (deadlineCheckService.isDangKyGvhdOpen(semester)) {
+            throw new AppException(ErrorCode.ADVISOR_REGISTRATION_PERIOD_ACTIVE);
+        }
+
+        // 2. Nếu đã thiết lập thời hạn đăng ký GVHD nhưng chưa qua ngày kết thúc -> chặn thao tác phân công/chốt của TBM
+        Optional<SemesterDeadline> deadlineOpt = deadlineCheckService.getDangKyGvhdDeadline(semester.getId());
+        if (deadlineOpt.isPresent() && deadlineOpt.get().getEndDate() != null
+                && LocalDateTime.now().isBefore(deadlineOpt.get().getEndDate())) {
             throw new AppException(ErrorCode.ADVISOR_REGISTRATION_PERIOD_ACTIVE);
         }
     }

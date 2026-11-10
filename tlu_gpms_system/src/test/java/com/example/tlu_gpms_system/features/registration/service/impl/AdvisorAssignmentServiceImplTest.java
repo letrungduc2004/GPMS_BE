@@ -27,10 +27,9 @@ import com.example.tlu_gpms_system.features.registration.entity.AdvisorRegistrat
 import com.example.tlu_gpms_system.features.registration.entity.RegistrationStatus;
 import com.example.tlu_gpms_system.features.registration.mapper.AdvisorAssignmentMapping;
 import com.example.tlu_gpms_system.features.registration.repository.AdvisorRegistrationRepository;
-import com.example.tlu_gpms_system.features.semester.entity.Deadline;
-import com.example.tlu_gpms_system.features.semester.entity.DeadlineType;
+import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
+import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
-import com.example.tlu_gpms_system.features.semester.repository.DeadlineRepository;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -80,7 +79,7 @@ class AdvisorAssignmentServiceImplTest {
     private AdvisorAssignmentMapping advisorAssignmentMapping = Mappers.getMapper(AdvisorAssignmentMapping.class);
 
     @Mock
-    private DeadlineRepository deadlineRepository;
+    private DeadlineCheckService deadlineCheckService;
 
     @Mock
     private SemesterAdvisorRepository semesterAdvisorRepository;
@@ -100,8 +99,8 @@ class AdvisorAssignmentServiceImplTest {
     private SemesterAdvisor sa2;
     private Student student1;
     private ThesisTopic topic1;
-    private Deadline expiredDeadline;
-    private Deadline activeDeadline;
+    private SemesterDeadline expiredDeadline;
+    private SemesterDeadline activeDeadline;
 
     @BeforeEach
     void setUp() {
@@ -146,28 +145,26 @@ class AdvisorAssignmentServiceImplTest {
                 .semester(semester)
                 .build();
 
-        expiredDeadline = Deadline.builder()
+        expiredDeadline = SemesterDeadline.builder()
                 .id(1L)
                 .semester(semester)
-                .type(DeadlineType.ADVISOR_REGISTRATION)
-                .isActive(true)
                 .startDate(LocalDateTime.now().minusDays(10))
                 .endDate(LocalDateTime.now().minusDays(1)) // Đã kết thúc
                 .build();
 
-        activeDeadline = Deadline.builder()
+        activeDeadline = SemesterDeadline.builder()
                 .id(2L)
                 .semester(semester)
-                .type(DeadlineType.ADVISOR_REGISTRATION)
-                .isActive(true)
                 .startDate(LocalDateTime.now().minusDays(1))
                 .endDate(LocalDateTime.now().plusDays(5)) // Đang mở
                 .build();
 
         lenient().when(semesterService.resolveSemesterEntity("1")).thenReturn(semester);
         lenient().when(majorScopeResolver.current()).thenReturn(MajorScope.of(Set.of(1L)));
-        lenient().when(deadlineRepository.findBySemesterIdAndType(1L, DeadlineType.ADVISOR_REGISTRATION))
-                .thenReturn(List.of(expiredDeadline));
+        lenient().when(deadlineCheckService.isDangKyGvhdOpen(any(Semester.class))).thenReturn(false);
+        lenient().when(deadlineCheckService.isDangKyGvhdOpen(any(Long.class))).thenReturn(false);
+        lenient().when(deadlineCheckService.getDangKyGvhdDeadline(any(Long.class)))
+                .thenReturn(Optional.of(expiredDeadline));
     }
 
     // ================================= 1. GÁN GVHD (assignAdvisor) =================================
@@ -221,8 +218,7 @@ class AdvisorAssignmentServiceImplTest {
     @Test
     @DisplayName("Gán GVHD thất bại: Thời hạn đăng ký của sinh viên chưa kết thúc -> ném ADVISOR_REGISTRATION_PERIOD_ACTIVE")
     void assignAdvisor_periodActive_throwsException() {
-        when(deadlineRepository.findBySemesterIdAndType(1L, DeadlineType.ADVISOR_REGISTRATION))
-                .thenReturn(List.of(activeDeadline));
+        when(deadlineCheckService.isDangKyGvhdOpen(semester)).thenReturn(true);
 
         AssignAdvisorRequest request = AssignAdvisorRequest.builder()
                 .studentPublicIds(List.of(student1.getPublicId()))
