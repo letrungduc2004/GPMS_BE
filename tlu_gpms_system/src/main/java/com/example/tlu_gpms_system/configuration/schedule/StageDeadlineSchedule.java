@@ -31,7 +31,7 @@ public class StageDeadlineSchedule {
     }
 
     /**
-     * Tự động quét và xử lý các đề tài khi hết hạn nộp chốt tên đề tài chính thức (TOPIC_CONFIRMATION)
+     * Tự động quét và xử lý các đề tài khi hết hạn nộp chốt tên đề tài chính thức (mốc CHOT_TEN_DE_TAI)
      * Chạy định kỳ mỗi 5 phút
      */
     @Scheduled(cron = "0 */5 * * * ?")

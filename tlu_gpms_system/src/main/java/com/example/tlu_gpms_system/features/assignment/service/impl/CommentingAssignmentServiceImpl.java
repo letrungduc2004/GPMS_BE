@@ -14,6 +14,7 @@ import com.example.tlu_gpms_system.features.assignment.mapper.CommentingLecturer
 import com.example.tlu_gpms_system.features.assignment.service.CommentingAssignmentService;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisOutline;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
+import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
 import com.example.tlu_gpms_system.features.outline.repository.ThesisOutlineRepository;
 import com.example.tlu_gpms_system.features.outline.repository.ThesisTopicRepository;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
@@ -150,8 +151,12 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
             throw new AppException(ErrorCode.STUDENT_OR_TOPIC_LIST_EMPTY);
         }
 
-        // Ràng buộc logic BR-05: commenting_lecturer_id != supervisor_id
         for (ThesisTopic topic : topics) {
+            // Chỉ phân công cho đề tài đang thực hiện (chưa bị loại), không yêu cầu currentStage
+            if (topic.getStatus() != TopicStatus.IN_PROGRESS) {
+                throw new AppException(ErrorCode.TOPIC_NOT_IN_PROGRESS);
+            }
+            // Ràng buộc logic BR-05: commenting_lecturer_id != supervisor_id
             if (topic.getLecturer() != null && topic.getLecturer().getId().equals(commentingTeacher.getId())) {
                 throw new AppException(ErrorCode.COMMENTING_LECTURER_CONFLICT_WITH_SUPERVISOR);
             }

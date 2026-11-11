@@ -80,8 +80,8 @@ public class TopicTitleServiceImpl implements TopicTitleService {
             );
         }
 
-        // Kiểm tra Deadline TOPIC_CONFIRMATION đang mở
-        checkTopicConfirmationDeadlineOpen(semester.getId());
+        // Chốt tên lần đầu dùng mốc riêng CHOT_TEN_DE_TAI
+        checkTopicConfirmationDeadlineOpen(semester.getId(), true);
 
         // Kiểm tra chống gửi trùng lặp yêu cầu đang PENDING
         if (topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(topic.getId(), TopicTitleChangeStatus.PENDING)) {
@@ -139,8 +139,8 @@ public class TopicTitleServiceImpl implements TopicTitleService {
             );
         }
 
-        // Kiểm tra chung mốc thời hạn SV_CHINH_SUA_NOP_LAI_DE_CUONG (đóng khi ngoài hạn hoặc đang gia hạn chấm EXTENDED)
-        checkTopicConfirmationDeadlineOpen(semester.getId());
+        // Đổi tên dùng chung mốc đề cương SV_CHINH_SUA_NOP_LAI_DE_CUONG (đóng khi ngoài hạn hoặc đang gia hạn chấm EXTENDED)
+        checkTopicConfirmationDeadlineOpen(semester.getId(), false);
 
         // Kiểm tra chống gửi trùng lặp yêu cầu đang PENDING
         if (topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(topic.getId(), TopicTitleChangeStatus.PENDING)) {
@@ -245,9 +245,9 @@ public class TopicTitleServiceImpl implements TopicTitleService {
             );
         }
 
-        // Thống nhất kiểm tra chung mốc thời hạn SV_CHINH_SUA_NOP_LAI_DE_CUONG cho cả duyệt chốt tên lần đầu và duyệt đổi tên
+        // Chọn mốc theo loại yêu cầu: chốt tên lần đầu dùng CHOT_TEN_DE_TAI, đổi tên dùng SV_CHINH_SUA_NOP_LAI_DE_CUONG
         // (Cho phép GVHD chính duyệt khi đang mở hoặc đang trong thời gian gia hạn chấm EXTENDED)
-        checkConfirmationDeadlineForTeacherReview(topic.getSemester().getId(), now);
+        checkConfirmationDeadlineForTeacherReview(topic.getSemester().getId(), isInitialConfirmation, now);
 
         history.setStatus(request.getDecision());
         history.setReviewer(currentTeacher);
@@ -277,18 +277,22 @@ public class TopicTitleServiceImpl implements TopicTitleService {
     public StudentTopicOverviewResponse getMyTopicAndHistory(UUID semesterPublicId) {
         Account account = getCurrentAccount();
         Semester semester = findSemester(semesterPublicId);
-        OutlineDeadlineHelper.DeadlineSnapshot deadline = OutlineDeadlineHelper.resolve(
-                deadlineCheckService.getSvNopDeCuongDeadline(semester.getId())
-        );
 
         Optional<ThesisTopic> topicOpt = thesisTopicRepository
                 .findByStudentAccountIdAndSemesterId(account.getId(), semester.getId());
 
         if (topicOpt.isEmpty()) {
+            OutlineDeadlineHelper.DeadlineSnapshot deadline = OutlineDeadlineHelper.resolve(
+                    resolveTitleDeadline(semester.getId(), true)
+            );
             return topicTitleMapping.toOverviewResponse(null, List.of(), deadline);
         }
 
         ThesisTopic topic = topicOpt.get();
+        // Đề tài chưa có tên chính thức thì hiển thị mốc chốt tên, đã có tên thì hiển thị mốc đổi tên (mốc đề cương)
+        OutlineDeadlineHelper.DeadlineSnapshot deadline = OutlineDeadlineHelper.resolve(
+                resolveTitleDeadline(semester.getId(), isInitialTitleStage(topic))
+        );
         List<TopicTitleHistory> histories = topicTitleHistoryRepository
                 .findAllByThesisTopicIdOrderByRequestedAtDesc(topic.getId());
 
@@ -373,7 +377,7 @@ public class TopicTitleServiceImpl implements TopicTitleService {
 
         for (Semester semester : ongoingSemesters) {
             Optional<SemesterDeadline> deadlineOpt =
-                    deadlineCheckService.getSvNopDeCuongDeadline(semester.getId());
+                    deadlineCheckService.getChotTenDeadline(semester.getId());
 
             boolean isSubmissionClosed = deadlineOpt
                     .filter(d -> d.getStartDate() != null && d.getEndDate() != null)
@@ -437,8 +441,23 @@ public class TopicTitleServiceImpl implements TopicTitleService {
         notificationService.pushNotification(message, topic.getStudent().getAccount());
     }
 
-    private SemesterDeadline getConfiguredConfirmationDeadline(Long semesterId) {
-        Optional<SemesterDeadline> deadlineOpt = deadlineCheckService.getSvNopDeCuongDeadline(semesterId);
+    /**
+     * Chốt tên lần đầu dùng mốc CHOT_TEN_DE_TAI; đổi tên (đề tài đã có tên chính thức) dùng mốc đề cương SV_CHINH_SUA_NOP_LAI_DE_CUONG.
+     */
+    private Optional<SemesterDeadline> resolveTitleDeadline(Long semesterId, boolean isInitialConfirmation) {
+        return isInitialConfirmation
+                ? deadlineCheckService.getChotTenDeadline(semesterId)
+                : deadlineCheckService.getSvNopDeCuongDeadline(semesterId);
+    }
+
+    private boolean isInitialTitleStage(ThesisTopic topic) {
+        return topic.getCurrentStage() == null
+                || topic.getCurrentStage().getOrder() < ThesisStage.STAGE_2_TOPIC_CONFIRMED.getOrder()
+                || topic.getName() == null;
+    }
+
+    private SemesterDeadline getConfiguredConfirmationDeadline(Long semesterId, boolean isInitialConfirmation) {
+        Optional<SemesterDeadline> deadlineOpt = resolveTitleDeadline(semesterId, isInitialConfirmation);
         if (deadlineOpt.isEmpty()
                 || deadlineOpt.get().getStartDate() == null
                 || deadlineOpt.get().getEndDate() == null) {
@@ -447,8 +466,8 @@ public class TopicTitleServiceImpl implements TopicTitleService {
         return deadlineOpt.get();
     }
 
-    private void checkTopicConfirmationDeadlineOpen(Long semesterId) {
-        SemesterDeadline deadline = getConfiguredConfirmationDeadline(semesterId);
+    private void checkTopicConfirmationDeadlineOpen(Long semesterId, boolean isInitialConfirmation) {
+        SemesterDeadline deadline = getConfiguredConfirmationDeadline(semesterId, isInitialConfirmation);
         LocalDateTime now = LocalDateTime.now();
 
         // Đồng bộ với luồng nộp đề cương: chỉ mở cho sinh viên khi ở trong [startDate, endDate] và không ở trạng thái EXTENDED / COMPLETED
@@ -460,8 +479,8 @@ public class TopicTitleServiceImpl implements TopicTitleService {
         }
     }
 
-    private void checkConfirmationDeadlineForTeacherReview(Long semesterId, LocalDateTime now) {
-        SemesterDeadline deadline = getConfiguredConfirmationDeadline(semesterId);
+    private void checkConfirmationDeadlineForTeacherReview(Long semesterId, boolean isInitialConfirmation, LocalDateTime now) {
+        SemesterDeadline deadline = getConfiguredConfirmationDeadline(semesterId, isInitialConfirmation);
 
         if (now.isBefore(deadline.getStartDate())) {
             throw new AppException(ErrorCode.TOPIC_CONFIRMATION_DEADLINE_CLOSED);

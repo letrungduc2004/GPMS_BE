@@ -41,7 +41,12 @@ public interface DeadlineCheckService {
     Optional<SemesterDeadline> getTbmChotDsGvhdDeadline(Long semesterId);
 
     /**
-     * Mốc 3: Hạn sinh viên chỉnh sửa & nộp lại đề cương
+     * Mốc: Hạn chốt tên đề tài (chốt tên lần đầu ở GĐ 2, tách riêng khỏi mốc đề cương)
+     */
+    Optional<SemesterDeadline> getChotTenDeadline(Long semesterId);
+
+    /**
+     * Mốc 3: Hạn sinh viên chỉnh sửa & nộp lại đề cương (cũng dùng cho yêu cầu đổi tên đề tài)
      */
     void checkSvNopDeCuong(Long semesterId);
     void checkSvNopDeCuong(Semester semester);

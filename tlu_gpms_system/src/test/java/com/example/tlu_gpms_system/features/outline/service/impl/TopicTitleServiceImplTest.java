@@ -284,7 +284,7 @@ class TopicTitleServiceImplTest {
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(stage1Topic));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+        given(deadlineCheckService.getChotTenDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.empty());
 
         TopicTitleSubmitRequest request = TopicTitleSubmitRequest.builder()
@@ -315,7 +315,7 @@ class TopicTitleServiceImplTest {
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(stage1Topic));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+        given(deadlineCheckService.getChotTenDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(openConfirmationDeadline));
 
         TopicTitleSubmitRequest request = TopicTitleSubmitRequest.builder()
@@ -344,7 +344,7 @@ class TopicTitleServiceImplTest {
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(stage1Topic));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+        given(deadlineCheckService.getChotTenDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(openConfirmationDeadline));
         given(topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(stage1Topic.getId(), TopicTitleChangeStatus.PENDING))
                 .willReturn(true);
@@ -375,7 +375,7 @@ class TopicTitleServiceImplTest {
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(stage1Topic));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+        given(deadlineCheckService.getChotTenDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(openConfirmationDeadline));
         given(topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(stage1Topic.getId(), TopicTitleChangeStatus.PENDING))
                 .willReturn(false);
@@ -406,7 +406,7 @@ class TopicTitleServiceImplTest {
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(stage1Topic));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+        given(deadlineCheckService.getChotTenDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(openConfirmationDeadline));
         given(topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(stage1Topic.getId(), TopicTitleChangeStatus.PENDING))
                 .willReturn(false);
@@ -438,7 +438,7 @@ class TopicTitleServiceImplTest {
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(stage1Topic));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+        given(deadlineCheckService.getChotTenDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(openConfirmationDeadline));
         given(topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(stage1Topic.getId(), TopicTitleChangeStatus.PENDING))
                 .willReturn(false);
@@ -475,7 +475,7 @@ class TopicTitleServiceImplTest {
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(stage1Topic));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+        given(deadlineCheckService.getChotTenDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(openConfirmationDeadline));
         given(topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(stage1Topic.getId(), TopicTitleChangeStatus.PENDING))
                 .willReturn(false);
@@ -511,7 +511,7 @@ class TopicTitleServiceImplTest {
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(stage1Topic));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+        given(deadlineCheckService.getChotTenDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(openConfirmationDeadline));
 
         TopicTitleSubmitRequest request = TopicTitleSubmitRequest.builder()
@@ -897,7 +897,7 @@ class TopicTitleServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(teacherAccount);
         given(teacherService.findTeacherByEmail(teacherAccount.getEmail())).willReturn(Optional.of(mainTeacher));
         given(topicTitleHistoryRepository.findByPublicId(history.getPublicId())).willReturn(Optional.of(history));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+        given(deadlineCheckService.getChotTenDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(openConfirmationDeadline));
 
         TopicTitleReviewRequest request = TopicTitleReviewRequest.builder()
@@ -930,7 +930,7 @@ class TopicTitleServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(teacherAccount);
         given(teacherService.findTeacherByEmail(teacherAccount.getEmail())).willReturn(Optional.of(mainTeacher));
         given(topicTitleHistoryRepository.findByPublicId(history.getPublicId())).willReturn(Optional.of(history));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+        given(deadlineCheckService.getChotTenDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(openConfirmationDeadline));
 
         TopicTitleReviewRequest request = TopicTitleReviewRequest.builder()
@@ -970,7 +970,7 @@ class TopicTitleServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(teacherAccount);
         given(teacherService.findTeacherByEmail(teacherAccount.getEmail())).willReturn(Optional.of(mainTeacher));
         given(topicTitleHistoryRepository.findByPublicId(history.getPublicId())).willReturn(Optional.of(history));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+        given(deadlineCheckService.getChotTenDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(openConfirmationDeadline));
 
         TopicTitleReviewRequest request = TopicTitleReviewRequest.builder()
@@ -1010,7 +1010,7 @@ class TopicTitleServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(teacherAccount);
         given(teacherService.findTeacherByEmail(teacherAccount.getEmail())).willReturn(Optional.of(mainTeacher));
         given(topicTitleHistoryRepository.findByPublicId(history.getPublicId())).willReturn(Optional.of(history));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+        given(deadlineCheckService.getChotTenDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(openConfirmationDeadline));
 
         TopicTitleReviewRequest request = TopicTitleReviewRequest.builder()
@@ -1259,7 +1259,7 @@ class TopicTitleServiceImplTest {
 
         given(authenticationService.getAccountInfo()).willReturn(studentAccount);
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+        given(deadlineCheckService.getChotTenDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(openConfirmationDeadline));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(stage1Topic));
@@ -1291,7 +1291,7 @@ class TopicTitleServiceImplTest {
 
         given(authenticationService.getAccountInfo()).willReturn(studentAccount);
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+        given(deadlineCheckService.getChotTenDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(openConfirmationDeadline));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.empty());
@@ -1435,7 +1435,7 @@ class TopicTitleServiceImplTest {
         openConfirmationDeadline.setEndDate(LocalDateTime.now().minusDays(1));
 
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+        given(deadlineCheckService.getChotTenDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(openConfirmationDeadline));
         given(topicTitleHistoryRepository.findTopicIdsWithStatusInSemester(ongoingSemester.getId(), TopicTitleChangeStatus.PENDING))
                 .willReturn(Set.of(stage1Topic.getId()));
@@ -1466,7 +1466,7 @@ class TopicTitleServiceImplTest {
         stage1Topic.setAdvisorRegistration(reg);
 
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+        given(deadlineCheckService.getChotTenDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(openConfirmationDeadline));
         given(topicTitleHistoryRepository.findTopicIdsWithStatusInSemester(ongoingSemester.getId(), TopicTitleChangeStatus.PENDING))
                 .willReturn(Collections.emptySet());
@@ -1495,7 +1495,7 @@ class TopicTitleServiceImplTest {
         stage1Topic.setAdvisorRegistration(null);
 
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+        given(deadlineCheckService.getChotTenDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(openConfirmationDeadline));
         given(topicTitleHistoryRepository.findTopicIdsWithStatusInSemester(ongoingSemester.getId(), TopicTitleChangeStatus.PENDING))
                 .willReturn(Collections.emptySet());

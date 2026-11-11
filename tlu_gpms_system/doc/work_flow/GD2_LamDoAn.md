@@ -12,20 +12,32 @@ Tài liệu gồm các phần:
 
 ## QUY TẮC CHUNG: HẠN NỘP VÀ HẠN CHẤM (áp dụng cho GĐ 2, GĐ 3, GĐ 4)
 
-* Mỗi Deadline `TOPIC_CONFIRMATION`, `OUTLINE_SUBMISSION`, `REPORT_SUBMISSION` có 2 mốc:
-  * `end_date`: hạn sinh viên gửi tên / nộp bài.
-  * `grading_end_date`: hạn GV xác nhận tên / chấm bài (`grading_end_date >= end_date`).
-* **Thời gian nộp (`now <= end_date`):**
+* Hạn của GĐ 2–4 là các mốc trong bảng `semester_deadlines`. Mỗi dòng là 1 mốc mẫu (`deadline_templates`) của 1 học kỳ, gồm `start_date`, `end_date` và `status` (`NOT_STARTED` / `IN_PROGRESS` / `COMPLETED` / `EXTENDED`). **Không có** mốc hạn chấm riêng (`grading_end_date`).
+* Mốc dùng cho từng giai đoạn (cả 3 mốc đều phạm vi `GLOBAL`: chung cho mọi ngành, tìm theo học kỳ với `major = null`):
+
+| Giai đoạn | Mốc (`deadline_templates.code`) |
+| :--- | :--- |
+| GĐ 2 - Chốt tên lần đầu | `CHOT_TEN_DE_TAI` (mốc mới, xem ghi chú bên dưới) |
+| GĐ 2 - Đổi tên (đề tài đã `>= STAGE_2_TOPIC_CONFIRMED`) | `SV_CHINH_SUA_NOP_LAI_DE_CUONG` (dùng chung mốc với GĐ 3) |
+| GĐ 3 - Nộp đề cương | `SV_CHINH_SUA_NOP_LAI_DE_CUONG` |
+| GĐ 4 - Nộp báo cáo Final và phiếu theo dõi tiến độ | `NOP_BAO_CAO_VA_PHIEU_THEO_DOI` |
+
+
+* **Chưa cấu hình mốc** (chưa có dòng `semester_deadlines`, hoặc thiếu `start_date` / `end_date`): chặn mọi thao tác gửi / nộp / xác nhận / chấm của giai đoạn đó.
+* **Trước `start_date`:** sinh viên chưa được gửi / nộp, GV chưa được xác nhận / chấm.
+* **Thời gian nộp** (`start_date <= now <= end_date` và `status` khác `EXTENDED`, `COMPLETED`):
   * Sinh viên được gửi / nộp lại theo quy tắc của từng giai đoạn.
   * GV được duyệt `APPROVED` hoặc yêu cầu sửa `REQUEST_CHANGES` (GĐ 2: xác nhận hoặc từ chối tên, sinh viên gửi lại tên khác).
-* **Thời gian chấm (`end_date < now <= grading_end_date`):**
+* **Thời gian chấm** (TBM chuyển mốc sang `status = EXTENDED`, và `start_date <= now <= end_date`):
+  * Không có ngày riêng cho thời gian chấm: TBM chuyển mốc sang `EXTENDED` và dùng `end_date` làm hạn cuối GV xử lý.
   * Sinh viên **không được** gửi / nộp lại.
   * GV chỉ xử lý các bản đang `PENDING` và chỉ được chọn **ĐẠT (`APPROVED`)** hoặc **KHÔNG ĐẠT (`REJECTED`)**, không được chọn `REQUEST_CHANGES` (vì sinh viên không còn quyền nộp lại).
-  * Chọn KHÔNG ĐẠT thì áp dụng hậu quả ngay: GĐ 3, GĐ 4 chuyển `thesis_topic.status = DISQUALIFIED`; GĐ 2 áp dụng quy tắc "không có tên được xác nhận" (dùng tên dự kiến ở đơn đăng ký, không có thì `DISQUALIFIED`).
-* **Sau `grading_end_date`:** GV không xác nhận / chấm được nữa. Nếu còn bản `PENDING`, TBM **bắt buộc** lùi `grading_end_date` (không lùi `end_date`, sinh viên vẫn không được nộp lại) để GV xử lý nốt.
-* **Job quét khi hết `end_date`:** chỉ xử lý các đề tài vi phạm (không nộp, hoặc đang `REQUEST_CHANGES`). Bản `PENDING` Job bỏ qua, để GV xử lý trong thời gian chấm.
-* Ở GĐ 2, quy tắc này chỉ áp dụng cho lần chốt tên đầu tiên. Yêu cầu đổi tên (mục 2 Bước 7) không gắn với Deadline.
-
+  * Chọn KHÔNG ĐẠT: GĐ 3, GĐ 4 chuyển ngay `thesis_topic.status = DISQUALIFIED`. GĐ 2 chỉ lưu yêu cầu là `REJECTED`; Job ở lần quét kế tiếp (tối đa 5 phút) áp dụng quy tắc "không có tên được xác nhận" (dùng tên dự kiến ở đơn đăng ký, không có thì `DISQUALIFIED`).
+* **Sau `end_date`, hoặc khi `status = COMPLETED`:** sinh viên và GV đều bị chặn. Nếu còn bản `PENDING`, TBM **bắt buộc** lùi `end_date` và giữ `status = EXTENDED` để GV xử lý nốt (sinh viên vẫn không được nộp lại vì mốc đang `EXTENDED`).
+* **`status` không tự đổi theo thời gian:** chỉ được đặt khi TBM lưu mốc (xem mục "Nghiệp vụ TBM tạo và gia hạn Deadline" bên dưới). Các kiểm tra hạn so sánh trực tiếp `now` với `start_date` / `end_date`; riêng `EXTENDED` và `COMPLETED` phải do TBM đặt.
+* **Job quét hạn** (`StageDeadlineSchedule`, chạy 5 phút/lần): coi mốc đã đóng với sinh viên khi `now >= start_date` **và** (`now > end_date` **hoặc** `status` là `EXTENDED` / `COMPLETED`). Vì vậy Job chạy ngay khi TBM chuyển mốc sang `EXTENDED`, không chờ hết `end_date`, và chạy lại mỗi 5 phút suốt thời gian mốc đóng.
+  * Job chỉ xử lý các đề tài vi phạm (không nộp, hoặc đang `REQUEST_CHANGES`). Bản `PENDING` Job bỏ qua, để GV xử lý trong thời gian chấm.
+* Ở GĐ 2, yêu cầu đổi tên (mục 2 Bước 7) dùng mốc đề cương `SV_CHINH_SUA_NOP_LAI_DE_CUONG` (không dùng mốc `CHOT_TEN_DE_TAI`): sinh viên chỉ gửi được trong thời gian nộp, GVHD duyệt / từ chối được tới `end_date` (kể cả khi `EXTENDED`). Job không xử lý yêu cầu đổi tên. Giống GĐ 3: hết `end_date` mà còn yêu cầu đổi tên `PENDING` thì TBM **bắt buộc** lùi `end_date` và giữ mốc ở `EXTENDED` để GVHD duyệt nốt (sinh viên vẫn không gửi được yêu cầu mới vì mốc đang `EXTENDED` và đề tài còn bản `PENDING`).
 ---
 
 ## QUY TẮC CHUNG: VALIDATE FILE TÀI LIỆU TẢI LÊN (áp dụng cho GĐ 3, GĐ 4)
@@ -34,7 +46,7 @@ Tài liệu gồm các phần:
   1. **Đề cương sinh viên** (`ThesisOutline` – `submitOutline`)
   2. **Phiếu theo dõi tiến độ sinh viên** (`ThesisProgressReport` – `submitProgressReport`)
   3. **Báo cáo Final** (`ThesisFinalReport` – `submitFinalReport`)
-  4. **Báo cáo check trùng / đạo văn PDF** (`plagiarismFile` – `reviewFinalReport`, khi có đính kèm)
+  4. **Báo cáo check trùng / đạo văn PDF** (`plagiarismFile` – `reviewFinalReport`, bắt buộc)
 
 | Tiêu chí validate | Quy định bắt buộc |
 | :--- | :--- |
@@ -46,49 +58,41 @@ Tài liệu gồm các phần:
 
 ## NGHIỆP VỤ TBM TẠO VÀ GIA HẠN DEADLINE (GĐ 2, GĐ 3, GĐ 4)
 
-* **Actor:** Trưởng bộ môn.
-* **Bảng tác động:** `deadline`, `thesis_outline` (gán `deadline_id` khi tạo hạn GĐ 3).
+* **Actor:** Trưởng bộ môn (`HEAD_OF_MAJOR`), Admin, hoặc tài khoản có quyền `UPDATE_SCHEDULE`.
+* **Bảng tác động:** `semester_deadlines` (mốc mẫu lấy từ `deadline_templates`).
 * **Nguyên tắc chung:**
-  * Hệ thống không tạo sẵn các hạn này khi tạo học kỳ (Bước 1 chỉ tạo `ADVISOR_REGISTRATION`). TBM tạo hạn ở đầu mỗi giai đoạn.
-  * Mỗi học kỳ chỉ có **1 Deadline** cho mỗi loại `TOPIC_CONFIRMATION`, `OUTLINE_SUBMISSION`, `REPORT_SUBMISSION`. Gia hạn là sửa chính bản ghi đó, không tạo bản ghi mới.
+  * Danh mục mốc mẫu `deadline_templates` cố định 10 mốc (gồm mốc `CHOT_TEN_DE_TAI`), được tạo tự động nếu bảng đang trống (`POST /api/v1/deadlines/init-semester`). TBM không tạo loại mốc mới, chỉ đặt ngày cho các mốc có sẵn.
+  * Mỗi học kỳ có tối đa **1 dòng** `semester_deadlines` cho mỗi mốc `GLOBAL` (mốc `MAJOR_SPECIFIC` thì 1 dòng mỗi ngành). Thiết lập lần đầu và gia hạn đều là sửa ngày / trạng thái của chính dòng đó, không tạo dòng mới.
+  * Dòng của một mốc chỉ được tạo khi TBM lưu ngày cho mốc đó lần đầu. Chưa có dòng thì các thao tác GĐ 2–4 dùng mốc đó bị chặn (Quy tắc chung).
 
-### Pha 1: TBM tạo Deadline (`createStageDeadline`)
-* **Input:** `semesterId`, `type` (`TOPIC_CONFIRMATION` / `OUTLINE_SUBMISSION` / `REPORT_SUBMISSION`), `name`, `description`, `startDate`, `endDate`, `gradingEndDate`.
+### Xem mốc (`getDeadlines`)
+* `GET /api/v1/deadlines` theo học kỳ (và ngành). Quyền: Admin, TBM, GVHD, sinh viên, hoặc `VIEW_SCHEDULE`.
+
+### Thiết lập / gia hạn mốc (`batchUpdateDeadlines`)
+* `PUT /api/v1/deadlines/batch-update`, lưu nhiều mốc của 1 học kỳ trong 1 lần.
+* **Input:** `semesterId` (bắt buộc) và danh sách `deadlines` (không rỗng). Mỗi phần tử gồm:
+  * `deadlineId` (sửa dòng đã có), hoặc `templateId` + `majorId` (tìm / tạo dòng theo mốc mẫu; `majorId` chỉ dùng cho mốc `MAJOR_SPECIFIC`).
+  * `startDate`, `endDate` (bắt buộc).
+  * `status` (tùy chọn).
 * **Luồng xử lý trong Service:**
-  1. **Validate chung:**
-     * `type` thuộc 3 loại trên (không tạo `ADVISOR_REGISTRATION` qua chức năng này).
-     * Học kỳ chưa có Deadline cùng `type`.
-     * `startDate < endDate <= gradingEndDate`, và `endDate > now`.
-  2. **Validate theo loại:**
-     * **`TOPIC_CONFIRMATION`:** Khuyến nghị tạo sau khi hết hạn đăng ký GVHD (`ADVISOR_REGISTRATION`) và TBM đã gán đủ GVHD cho sinh viên. Hệ thống **không chặn** nếu TBM tạo sớm hơn.
-     * **`OUTLINE_SUBMISSION`:** Chặn nếu GĐ 2 chưa khép lại, nếu `startDate` không sau `gradingEndDate` của `TOPIC_CONFIRMATION`, hoặc nếu còn đề tài đủ điều kiện chưa được phân công GV nhận xét (chi tiết ở GĐ 3 Pha 1).
-     * **`REPORT_SUBMISSION`:** Chặn nếu GĐ 3 chưa khép lại, tức chưa hết `gradingEndDate` của `OUTLINE_SUBMISSION` hoặc còn đề cương ở `PENDING` (cùng nguyên tắc với GĐ 3); `startDate` phải sau `gradingEndDate` của `OUTLINE_SUBMISSION`.
-  3. **Thực thi:**
-     * Tạo bản ghi `deadline` với `isActive = true`.
-     * Riêng `OUTLINE_SUBMISSION`: gán Deadline này vào `ThesisOutline.deadline` của mọi đề tài đủ điều kiện (`status == IN_PROGRESS`, `currentStage == STAGE_2_TOPIC_CONFIRMED`).
-     * Gửi thông báo cho sinh viên và GV liên quan.
+  1. Validate `startDate <= endDate` cho từng mốc.
+  2. Tìm dòng của mốc trong học kỳ; chưa có thì tạo mới. Chặn nếu dòng tìm được thuộc học kỳ khác.
+  3. Ghi đè `startDate`, `endDate`.
+  4. `status`: request có thì dùng giá trị đó; không có thì tự tính theo thời điểm lưu (`now < startDate` → `NOT_STARTED`, `now > endDate` → `COMPLETED`, còn lại → `IN_PROGRESS`).
+  5. Lưu. **Không gửi thông báo.**
+* **Không kiểm tra:** thứ tự giữa các mốc, chỉ được lùi mốc (không rút ngắn), khóa sửa sau khi Job đã chạy. TBM tự đặt ngày hợp lý.
+* **Quy tắc thứ tự TBM phải tự tuân theo (hệ thống không validate):** mốc `CHOT_TEN_DE_TAI` phải kết thúc (kể cả thời gian chấm `EXTENDED`) **trước** `end_date` của mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG`, và cách đủ xa để sinh viên chốt tên muộn nhất vẫn còn thời gian nộp đề cương. Nếu TBM gia hạn mốc chốt tên thì cần lùi mốc đề cương tương ứng.
+* **Cách TBM điều khiển thời gian nộp / chấm của GĐ 2–4:**
+  * **Mở thời gian nộp:** đặt `startDate`, `endDate`, không gửi `status` (hệ thống tính ra `IN_PROGRESS` hoặc `NOT_STARTED`).
+  * **Lùi hạn nộp cho sinh viên:** lùi `endDate`, không gửi `status` hoặc gửi `IN_PROGRESS`.
+  * **Chuyển sang thời gian chấm:** gửi `status = EXTENDED`, `endDate` = hạn cuối GV xử lý. Job xử lý vi phạm ở lần quét kế tiếp.
+  * **Gia hạn chấm khi còn `PENDING`:** lùi `endDate` và **gửi lại `status = EXTENDED`**. Nếu không gửi `status`, hệ thống tính lại thành `IN_PROGRESS` và sinh viên lại được nộp.
+  * **Đóng hẳn:** gửi `status = COMPLETED`, hoặc để quá `endDate`.
 
-### Pha 2: TBM gia hạn Deadline (`extendStageDeadline`)
-* **Input:** `deadlineId`, `newEndDate` (tùy chọn), `newGradingEndDate` (tùy chọn), `name`, `description` (tùy chọn).
-* **Luồng xử lý trong Service:**
-  1. **Validate chung:**
-     * Deadline thuộc 3 loại trên.
-     * Chặn nếu Deadline của giai đoạn kế tiếp đã được tạo (giai đoạn này đã khép lại). Thứ tự: `TOPIC_CONFIRMATION` → `OUTLINE_SUBMISSION` → `REPORT_SUBMISSION`.
-     * Chỉ được **lùi** mốc (mốc mới muộn hơn mốc cũ), không được rút ngắn.
-  2. **Lùi hạn nộp `endDate` (kéo dài thời gian nộp cho sinh viên):**
-     * Chỉ được khi **chưa hết hạn nộp** (`now <= endDate` hiện tại). Khi đã qua `endDate`, Job đã xử lý vi phạm, nên `endDate` bị khóa.
-     * `newEndDate > endDate`. Nếu `gradingEndDate < newEndDate` thì hệ thống tự đặt `gradingEndDate = newEndDate`.
-  3. **Lùi hạn chấm `gradingEndDate` (gia hạn cho GV chấm):**
-     * Được phép cả khi đã quá `gradingEndDate` cũ. Đây là thao tác TBM bắt buộc làm khi còn bản `PENDING` (Quy tắc chung).
-     * `newGradingEndDate > gradingEndDate`, `newGradingEndDate > now` và `newGradingEndDate >= endDate`.
-     * Không ảnh hưởng `endDate`: sinh viên vẫn không được nộp lại.
-  4. **Khác:** `startDate` chỉ được sửa khi chưa tới thời điểm bắt đầu (`now < startDate`). Không được đổi `type`, `semester`.
-  5. **Thực thi:** Cập nhật Deadline (`updatedAt` tự cập nhật), gửi thông báo cho sinh viên và GV liên quan về mốc mới.
-
-### Cách các thao tác GĐ 2–4 tìm Deadline
-* **GĐ 2 (chốt tên):** `topic_title_history` không có khóa ngoại tới Deadline. Tìm Deadline theo học kỳ của đề tài và `type = TOPIC_CONFIRMATION`. Chưa có Deadline thì chặn gửi tên và xác nhận tên.
-* **GĐ 3 (đề cương):** Dùng `ThesisOutline.deadline` (đã gán khi tạo Deadline ở Pha 1).
-* **GĐ 4 (báo cáo):** Khi tạo bản ghi `ThesisFinalReport` lần đầu (sinh viên nộp lần đầu), gán `ThesisFinalReport.deadline` = Deadline `REPORT_SUBMISSION` của học kỳ. Chưa có Deadline thì chặn nộp. Job GĐ 4 quét từ `thesis_topic` (vì đề tài không nộp sẽ không có bản ghi `ThesisFinalReport`).
+### Cách các thao tác GĐ 2–4 tìm mốc
+* **GĐ 2 (chốt tên, đổi tên):** `topic_title_history` không có khóa ngoại tới mốc. Tìm mốc theo học kỳ của đề tài: chốt tên lần đầu dùng `CHOT_TEN_DE_TAI`, đổi tên dùng `SV_CHINH_SUA_NOP_LAI_DE_CUONG`. Chưa có mốc thì chặn gửi tên và xác nhận tên của loại tương ứng.
+* **GĐ 3 (đề cương):** Dùng `ThesisOutline.deadline` nếu đã có; chưa có thì tìm mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` theo học kỳ. Lần nộp đầu tiên gán mốc này vào `ThesisOutline.deadline`. Job GĐ 3 luôn dùng mốc của học kỳ.
+* **GĐ 4 (báo cáo):** Khi tạo bản ghi `ThesisFinalReport` lần đầu (sinh viên nộp lần đầu), gán `ThesisFinalReport.deadline` = mốc `NOP_BAO_CAO_VA_PHIEU_THEO_DOI` của học kỳ. Chưa có mốc thì chặn nộp. Job GĐ 4 quét từ `thesis_topic` (vì đề tài không nộp sẽ không có bản ghi `ThesisFinalReport`).
 
 ---
 
@@ -105,20 +109,20 @@ Tài liệu gồm các phần:
   * Đề tài chưa có tên chính thức (`thesis_topic.name == null`).
   * Kiểm tra không có yêu cầu nào khác của đề tài này đang ở trạng thái `PENDING` trong `topic_title_history` (chống gửi trùng lặp).
 * **Quy trình:**
-  1. Sinh viên chỉ nhập tên đề tài chính thức (không nhập mô tả, vì `thesis_topic` không còn field `description`) trước hạn chốt tên (Deadline `TOPIC_CONFIRMATION`, `now <= deadline.endDate`). Tên chờ xác nhận được lưu vào `topic_title_history`, `thesis_topic.name` chưa đổi:
+  1. Sinh viên chỉ nhập tên đề tài chính thức (không nhập mô tả, vì `thesis_topic` không còn field `description`) trong thời gian nộp của mốc `CHOT_TEN_DE_TAI` (Quy tắc chung). Tên chờ xác nhận được lưu vào `topic_title_history`, `thesis_topic.name` chưa đổi:
      * `old_name`: `thesis_topic.name` (`null` vì đề tài chưa có tên chính thức).
      * `new_name`: Tên sinh viên nhập.
      * `status`: `PENDING`, `requested_at` = `LocalDateTime.now()`.
-  2. GVHD của đề tài xác nhận hoặc từ chối giống Pha 2 ở mục 2 bên dưới, nhưng phải trong hạn chấm (`now <= deadline.gradingEndDate`). Chỉ sau khi GVHD xác nhận, tên đề tài mới được chốt.
-     * Từ chối trong thời gian nộp (`now <= deadline.endDate`): sinh viên nhập lại tên khác.
-     * Từ chối trong thời gian chấm (`endDate < now <= gradingEndDate`): sinh viên không được gửi lại, hệ thống áp dụng ngay quy tắc "không có tên được xác nhận" ở mục hết hạn bên dưới.
+  2. GVHD của đề tài xác nhận hoặc từ chối giống Pha 2 ở mục 2 bên dưới, nhưng phải trong khoảng `start_date <= now <= end_date` của mốc `CHOT_TEN_DE_TAI` và mốc chưa `COMPLETED` (được xử lý cả khi mốc đang `EXTENDED`). Chỉ sau khi GVHD xác nhận, tên đề tài mới được chốt.
+     * Từ chối trong thời gian nộp (mốc chưa `EXTENDED`): sinh viên nhập lại tên khác.
+     * Từ chối trong thời gian chấm (mốc `EXTENDED`): sinh viên không được gửi lại; Job ở lần quét kế tiếp (tối đa 5 phút) áp dụng quy tắc "không có tên được xác nhận" ở mục hết hạn bên dưới.
 * **Biến động trạng thái (khi GVHD xác nhận):**
   * `topic_title_history.status` = `APPROVED`.
   * `thesis_topic.name` = `history.getNewName()`.
   * 👉 `thesis_topic.current_stage` chuyển từ `STAGE_1_ADVISOR_ASSIGNED` $\rightarrow$ `STAGE_2_TOPIC_CONFIRMED` (Hoàn thành Giai đoạn 2, mở quyền nộp đề cương).
-* **Khi hết hạn chốt tên (Job chạy khi hết `end_date` của Deadline `TOPIC_CONFIRMATION`):**
-  * **Phạm vi quét:** các đề tài trong học kỳ của Deadline có `thesis_topic.status == IN_PROGRESS`, `current_stage == STAGE_1_ADVISOR_ASSIGNED` và `name == null` (chưa có tên chính thức).
-  * 👉 **Bỏ qua bản `PENDING` (Ưu tiên cao nhất):** Sinh viên đã gửi tên mới đúng hạn nhưng GVHD chưa xác nhận (`topic_title_history.status = PENDING`) thì Job **bỏ qua hoàn toàn, sinh viên KHÔNG bị loại** (đồng nhất với quy tắc ở GĐ 3 và GĐ 4). GVHD xác nhận hoặc từ chối trong thời gian chấm theo Quy tắc chung; hết `grading_end_date` mà còn `PENDING` thì TBM bắt buộc lùi `grading_end_date`.
+* **Khi hết hạn chốt tên (Job chạy khi mốc `CHOT_TEN_DE_TAI` đã đóng với sinh viên: quá `end_date`, hoặc TBM chuyển sang `EXTENDED` / `COMPLETED`; xem Quy tắc chung):**
+  * **Phạm vi quét:** các đề tài trong học kỳ (học kỳ đang `ONGOING`) có `thesis_topic.status == IN_PROGRESS`, `current_stage == STAGE_1_ADVISOR_ASSIGNED` và `name == null` (chưa có tên chính thức).
+  * 👉 **Bỏ qua bản `PENDING` (Ưu tiên cao nhất):** Sinh viên đã gửi tên mới đúng hạn nhưng GVHD chưa xác nhận (`topic_title_history.status = PENDING`) thì Job **bỏ qua hoàn toàn, sinh viên KHÔNG bị loại** (đồng nhất với quy tắc ở GĐ 3 và GĐ 4). GVHD xác nhận hoặc từ chối trong thời gian chấm theo Quy tắc chung; hết `end_date` mà còn `PENDING` thì TBM bắt buộc lùi `end_date` và giữ mốc ở `EXTENDED`.
   * 👉 **Xử lý các trường hợp không có tên được xác nhận** (sinh viên không gửi tên, hoặc tên đã bị GVHD từ chối mà sinh viên không gửi lại, và không còn bản `PENDING`):
     * Nếu đã có tên đề tài dự kiến ở đơn đăng ký đã được chốt (đơn `advisor_registration` theo `thesis_topic.advisor_registration_id`, có `topic_name` khác `null` **và không rỗng**; `topic_name` là trường tùy chọn nên sinh viên có thể để trống): hệ thống tự động dùng tên dự kiến này làm `thesis_topic.name` và chuyển `current_stage` sang `STAGE_2_TOPIC_CONFIRMED`.
     * Nếu không có tên đề tài dự kiến ở đơn đăng ký: `current_stage` đứng yên ở `STAGE_1_ADVISOR_ASSIGNED`, hệ thống chuyển `thesis_topic.status = DISQUALIFIED`, `disqualificationReason = "Không chốt tên đề tài đúng hạn"`. Sinh viên dừng đồ án trong kỳ này.
@@ -128,6 +132,7 @@ Tài liệu gồm các phần:
   1. **Validate điều kiện:**
      * `thesis_topic.status == IN_PROGRESS`.
      * `thesis_topic.current_stage >= STAGE_2_TOPIC_CONFIRMED` (phải đã có tên chính thức trước đó).
+     * Mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` đang trong thời gian nộp (Quy tắc chung). Vì vậy sinh viên **chỉ được đổi tên trong thời gian nộp đề cương**; khi mốc đề cương đã đóng (kể cả khi đề tài đã sang GĐ 4) thì không đổi tên được nữa. Đây là chủ ý của nghiệp vụ, không dùng mốc khác cho GĐ 4.
      * Kiểm tra không có yêu cầu nào khác của đề tài này đang ở trạng thái `PENDING` (chống spam / gửi trùng lặp).
   2. **Thực thi:** Tạo mới 1 bản ghi vào bảng `topic_title_history`:
      * `thesis_topic_id`: ID của đề tài.
@@ -163,22 +168,27 @@ Tài liệu gồm các phần:
 
 ### Luồng hoạt động khi code Service (4 Pha chuẩn)
 
-#### Pha 1: Trưởng bộ môn phân công Giảng viên nhận xét (`assignReviewer`)
-* **Actor:** Trưởng bộ môn.
-* **Input:** `topicId`, `reviewerId`.
-* **Quy tắc thứ tự:** Hạn chốt tên (`TOPIC_CONFIRMATION`) và hạn nộp đề cương (`OUTLINE_SUBMISSION`) là 2 hạn riêng biệt. Hạn nộp đề cương bắt đầu **sau khi Giai đoạn 2 kết thúc hoàn toàn (tức sau `grading_end_date` của `TOPIC_CONFIRMATION`)**:
-  * Trong thời gian chấm của GĐ 2 (`end_date < now <= grading_end_date`), GVHD hoàn tất xác nhận các tên đang `PENDING`. GĐ 2 chính thức khép lại khi đã hết `grading_end_date` **và** không còn bản `topic_title_history` nào ở `PENDING` (nếu còn, TBM bắt buộc lùi `grading_end_date` theo Quy tắc chung, GĐ 2 chưa khép lại). Lúc đó 100% sinh viên đi tiếp đều đã có tên đề tài chính thức và đạt `currentStage == STAGE_2_TOPIC_CONFIRMED`.
-  * **Hệ thống kiểm tra khi TBM tạo Deadline `OUTLINE_SUBMISSION`:** chặn nếu GĐ 2 chưa khép lại (chưa hết `grading_end_date` của `TOPIC_CONFIRMATION` hoặc còn tên `PENDING`), hoặc `start_date` của hạn đề cương không sau `grading_end_date` của `TOPIC_CONFIRMATION`, hoặc còn đề tài đủ điều kiện chưa được phân công GV nhận xét.
-  * Sau mốc đó, TBM tiến hành phân công GV nhận xét cho 100% sinh viên đủ điều kiện này trước khi tạo Deadline `OUTLINE_SUBMISSION`. Khi tạo Deadline, hệ thống gán Deadline này vào `ThesisOutline` của các đề tài đó (ví dụ: SV nộp tên 01/03 → 10/03, GV duyệt tên 11/03 → 15/03, nộp đề cương mở từ 16/03 → 31/03).
+#### Pha 1: Trưởng bộ môn phân công Giảng viên nhận xét (`assignCommentingLecturerManual` / `distributeCommentingLecturersEqually`)
+* **Actor:** Trưởng bộ môn (`ADMIN`, `HEAD_OF_MAJOR` hoặc quyền `ASSIGN_OUTLINE_REVIEWER`).
+* **Code:** `features/assignment/service/impl/CommentingAssignmentServiceImpl.java`, có 2 cách phân công:
+  * **Phân công thủ công:** `POST /api/v1/assignments/commenting-lecturers/manual`. Input: `commentingLecturerId` (hoặc `commentingLecturerPublicId`), danh sách đề tài / sinh viên `studentOrTopicIds` (hoặc `publicIds`). Một GV nhận xét được gán cho nhiều đề tài trong một lần gọi.
+  * **Chia đều tự động:** `POST /api/v1/assignments/commenting-lecturers/auto-distribute`. Input: `semesterId`, `departmentId` (có trong request nhưng code hiện **chưa dùng** để lọc), `preview` (`true`: chỉ trả kết quả xem trước, không lưu).
+* **Chỗ lưu:** GV nhận xét lưu ở `thesis_topic.commenting_lecturer_id` (`ThesisTopic.commentingLecturer`), là thông tin của đề tài, giữ nguyên qua các lần nộp lại đề cương.
+* **Quy tắc thứ tự:** Chốt tên lần đầu (GĐ 2) dùng mốc `CHOT_TEN_DE_TAI`, nộp đề cương (GĐ 3) dùng mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` (xem Quy tắc chung):
+  * Đề tài nào đã được GVHD xác nhận tên (`currentStage >= STAGE_2_TOPIC_CONFIRMED`) thì sinh viên nộp được đề cương ngay khi mốc đề cương đang trong thời gian nộp, không cần chờ mốc chốt tên kết thúc.
+  * TBM phải đặt mốc chốt tên kết thúc trước hạn đề cương (quy tắc ở mục "Nghiệp vụ TBM tạo và gia hạn Deadline"). Hệ thống **không kiểm tra** thứ tự này khi TBM đặt mốc. Đề tài chưa có GV nhận xét thì sinh viên bị chặn nộp đề cương, nên TBM cần phân công GV nhận xét trước khi sinh viên nộp.
 * **Luồng xử lý trong Service:**
   1. **Validate điều kiện:**
-     * Đề tài hợp lệ (`status == IN_PROGRESS`, `currentStage >= STAGE_2_TOPIC_CONFIRMED`).
-     * **Quy tắc BR-05:** Giảng viên nhận xét **không được trùng** với GVHD (`reviewerId != topic.lecturer.id`).
+     * **Quy tắc BR-05:** Giảng viên nhận xét **không được trùng** với GVHD chính hoặc GVHD đồng hướng dẫn của đề tài (`commentingLecturer != topic.lecturer`, `commentingLecturer != topic.coLecturer`). Vi phạm thì báo `COMMENTING_LECTURER_CONFLICT_WITH_SUPERVISOR` (thủ công) hoặc `NO_VALID_COMMENTING_LECTURER_AVAILABLE` (tự động).
+     * Chia đều tự động chỉ lấy đề tài trong học kỳ có `status == IN_PROGRESS` và chưa có GV nhận xét. Ứng viên là các GV đang hoạt động trong học kỳ (`SemesterAdvisor`). Mỗi đề tài được gán cho GV hợp lệ đang có ít đề tài nhận xét nhất.
   2. **Thực thi:**
-     * Tìm hoặc tạo mới bản ghi `ThesisOutline` gắn với `thesisTopic`.
-     * Gán `reviewer`.
-     * Khởi tạo `status = null` (chưa có trạng thái vì sinh viên chưa nộp), `outlineFile = null`.
-     * Lưu vào Database và gửi thông báo cho GV nhận xét & Sinh viên.
+     * Gán `topic.commentingLecturer` rồi lưu `thesis_topic`.
+     * **Không tạo** bản ghi `ThesisOutline`. Nếu sinh viên đã nộp đề cương (đã có `ThesisOutline`) thì đồng bộ `outline.reviewer` theo GV nhận xét mới.
+     * `ThesisOutline` chỉ được tạo ở lần nộp đầu tiên (Pha 2): `reviewer` lấy từ `outline.reviewer`, nếu chưa có thì lấy `topic.commentingLecturer`. Đề tài chưa có GV nhận xét thì báo `OUTLINE_REVIEWER_NOT_ASSIGNED`.
+* **Điều kiện đề tài khi phân công (đã chốt):**
+  * Cả 2 cách chỉ phân công cho đề tài có `thesis_topic.status == IN_PROGRESS` (chưa bị loại). **Không** yêu cầu `currentStage`: TBM được phân công sớm, kể cả khi đề tài còn ở `STAGE_1_ADVISOR_ASSIGNED` (sinh viên chưa chốt tên).
+  * Phân công thủ công: chỉ cần 1 đề tài trong danh sách không ở `IN_PROGRESS` là báo `TOPIC_NOT_IN_PROGRESS` và không phân công đề tài nào. Chia đều tự động chỉ lấy đề tài `IN_PROGRESS` (`findUnassignedTopicsBySemesterId`).
+* **Thông báo (đã chốt):** **Không** gửi thông báo cho GV nhận xét hay sinh viên khi phân công (cả 2 cách). Code hiện đúng như vậy.
 
 #### Pha 2: Sinh viên nộp đề cương (`submitOutline`)
 * **Actor:** Sinh viên thực hiện đề tài.
@@ -188,8 +198,8 @@ Tài liệu gồm các phần:
      * Sinh viên đăng nhập đúng là người sở hữu đề tài (`topic.student.id == currentStudentId`).
      * `thesis_topic.status == IN_PROGRESS` (chặn mọi thao tác nộp của sinh viên đã bị `DISQUALIFIED`).
      * `currentStage >= STAGE_2_TOPIC_CONFIRMED`.
-     * **Kiểm tra Deadline:** Thời điểm hiện tại phải trước hạn chót (`now <= deadline.endDate`).
-     * **Trạng thái cho phép:** `ThesisOutline` chưa có trạng thái (`status == null`, chưa nộp), `PENDING` (nộp đè trước khi GV chấm), hoặc `REQUEST_CHANGES` (nộp bản sửa). Sinh viên được nộp lại nhiều lần miễn là còn hạn. Chặn nếu đã `APPROVED` hoặc `REJECTED`.
+     * **Kiểm tra Deadline:** mốc đang trong thời gian nộp (`start_date <= now <= end_date`, mốc không ở `EXTENDED` / `COMPLETED`). Mốc lấy theo mục "Cách các thao tác GĐ 2–4 tìm mốc"; lần nộp đầu gán mốc vào `ThesisOutline.deadline`.
+     * **Trạng thái cho phép:** chưa có bản ghi `ThesisOutline` (chưa nộp lần nào, lần nộp này sẽ tạo bản ghi), `PENDING` (nộp đè trước khi GV chấm), hoặc `REQUEST_CHANGES` (nộp bản sửa). Sinh viên được nộp lại nhiều lần miễn là còn hạn. Chặn nếu đã `APPROVED` hoặc `REJECTED`.
      * **Validate file tải lên:** File không rỗng; chỉ nhận định dạng `.doc`, `.docx`, `.pdf`; dung lượng `< 10 MB`.
   2. **Thực thi (Upload & Lưu vết Lịch sử):**
      * Upload file lên Cloudinary $\rightarrow$ nhận về chuỗi đường dẫn URL (`fileUrl`).
@@ -202,14 +212,14 @@ Tài liệu gồm các phần:
 #### Pha 3: Giảng viên nhận xét thẩm định & Cho kết quả (`reviewOutline`)
 * **Actor:** Giảng viên nhận xét.
 * **Input:** `outlineId`, `decision` (Enum `OutlineStatus`), `feedback` (ý kiến nhận xét).
-  * Thời gian nộp (`now <= deadline.endDate`): chỉ chọn `APPROVED` hoặc `REQUEST_CHANGES`.
-  * Thời gian chấm (`endDate < now <= gradingEndDate`): chỉ chọn `APPROVED` hoặc `REJECTED` (KHÔNG ĐẠT), không được chọn `REQUEST_CHANGES`.
+  * Thời gian nộp (mốc chưa `EXTENDED`): chỉ chọn `APPROVED` hoặc `REQUEST_CHANGES`.
+  * Thời gian chấm (mốc `EXTENDED`): chỉ chọn `APPROVED` hoặc `REJECTED` (KHÔNG ĐẠT), không được chọn `REQUEST_CHANGES`.
 * **Luồng xử lý trong Service:**
   1. **Validate điều kiện:**
      * Giảng viên đăng nhập đúng là `reviewer` được phân công.
      * `ThesisOutline` đang ở trạng thái `PENDING`.
      * `thesis_topic.status == IN_PROGRESS`.
-     * **Kiểm tra hạn chấm:** `now <= deadline.gradingEndDate`. Quá hạn chấm thì chặn, TBM phải lùi `gradingEndDate`.
+     * **Kiểm tra hạn chấm:** `start_date <= now <= end_date` và mốc chưa `COMPLETED`. Quá `end_date` thì chặn, TBM phải lùi `end_date` (giữ `EXTENDED`).
      * `decision` hợp lệ với khoảng thời gian hiện tại như mô tả ở Input.
   2. **Thực thi cập nhật kết quả:**
      * **Cập nhật History (lần nộp gần nhất)**:
@@ -236,7 +246,7 @@ Tài liệu gồm các phần:
      * Giảng viên đăng nhập đúng là GVHD của đề tài (`topic.lecturer.id == currentTeacherId`).
      * `thesis_topic.status == IN_PROGRESS`.
      * Sinh viên **đã nộp đề cương** (`ThesisOutline.status != null`, tức đã có `outlineFile`). Chưa nộp thì chặn.
-     * **Kiểm tra hạn chấm:** `now <= deadline.gradingEndDate` (Deadline lấy từ `ThesisOutline.deadline`). GVHD được nhận xét cả trong thời gian nộp lẫn thời gian chấm; quá hạn chấm thì chặn (nếu TBM lùi `gradingEndDate` thì GVHD được nhận xét tới mốc mới).
+     * **Kiểm tra hạn chấm:** `start_date <= now <= end_date` và mốc chưa `COMPLETED` (mốc lấy từ `ThesisOutline.deadline`, chưa có thì lấy mốc của học kỳ). GVHD được nhận xét cả trong thời gian nộp lẫn thời gian chấm; quá `end_date` thì chặn (nếu TBM lùi `end_date` thì GVHD được nhận xét tới mốc mới).
   2. **Thực thi:**
      * Gán `ThesisOutline.advisorFeedback = feedback`. GVHD được viết lại nhiều lần, lần sau ghi đè lần trước.
      * `advisorFeedback` chỉ lưu ở `ThesisOutline` (bảng `thesis_outline_history` không có field này nên không lưu vết theo từng lần nộp).
@@ -246,11 +256,11 @@ Tài liệu gồm các phần:
 * **Actor:** Hệ thống chạy tự động khi đợt nộp đề cương kết thúc.
 * **Lưu ý:** Job xử lý vi phạm (`DISQUALIFIED`) không áp dụng cho Giai đoạn 1; hết hạn đăng ký GVHD không ai bị `DISQUALIFIED`, hệ thống chỉ tự động chuyển các đơn `advisor_registration` còn `PENDING` thành `REJECTED`.
 * **Luồng xử lý trong Service:**
-  1. Quét các đề tài trong học kỳ có `thesis_topic.status == IN_PROGRESS` (bỏ qua đề tài đã `DISQUALIFIED`), đang ở mốc `STAGE_2_TOPIC_CONFIRMED` mà Deadline `OUTLINE_SUBMISSION` đã hết `end_date`. Theo quy tắc thứ tự ở Pha 1, các đề tài này đều đã được phân công GV nhận xét và có bản ghi `ThesisOutline`.
+  1. Quét các đề tài trong học kỳ (học kỳ đang `ONGOING`) có `thesis_topic.status == IN_PROGRESS` (bỏ qua đề tài đã `DISQUALIFIED`), đang ở mốc `STAGE_2_TOPIC_CONFIRMED`, khi mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` của học kỳ đã đóng với sinh viên (quá `end_date`, hoặc TBM chuyển sang `EXTENDED` / `COMPLETED`; xem Quy tắc chung). Đề tài chưa nộp lần nào có thể chưa có bản ghi `ThesisOutline`.
   2. **Điều kiện vi phạm:**
-     * Sinh viên không nộp bài (`status == null`), HOẶC
+     * Sinh viên không nộp bài (không có bản ghi `ThesisOutline`, hoặc `status == null`), HOẶC
      * Đề cương đang ở `REQUEST_CHANGES` (sinh viên không nộp lại bản sửa trước hạn).
-  3. **Bỏ qua bản `PENDING`:** Đề cương sinh viên đã nộp đúng hạn nhưng GV nhận xét chưa chấm (`status == PENDING`) thì Job không xử lý, sinh viên không bị loại. GV nhận xét chấm ĐẠT hoặc KHÔNG ĐẠT trong thời gian chấm (Pha 3); hết `grading_end_date` mà còn `PENDING` thì TBM bắt buộc lùi `grading_end_date` (không lùi `end_date`).
+  3. **Bỏ qua bản `PENDING`:** Đề cương sinh viên đã nộp đúng hạn nhưng GV nhận xét chưa chấm (`status == PENDING`) thì Job không xử lý, sinh viên không bị loại. GV nhận xét chấm ĐẠT hoặc KHÔNG ĐẠT trong thời gian chấm (Pha 3); hết `end_date` mà còn `PENDING` thì TBM bắt buộc lùi `end_date` và giữ mốc ở `EXTENDED`.
   4. **Thực thi (với đề tài vi phạm):**
      * Nếu đề cương đang ở `REQUEST_CHANGES`: tự động chuyển `ThesisOutline.status = OutlineStatus.REJECTED`.
      * Chuyển trạng thái đề tài: `thesis_topic.status = DISQUALIFIED`.
@@ -271,14 +281,14 @@ Tài liệu gồm các phần:
 * **Luồng xử lý trong Service:**
   1. **Validate điều kiện:**
      * Đề tài hợp lệ: `status == IN_PROGRESS` và `currentStage == STAGE_3_OUTLINE_APPROVED` (đang trong GĐ 4, chưa được duyệt hoàn thành báo cáo Final lên `STAGE_4_REPORT_APPROVED`).
-     * Giảng viên thực hiện phải đúng là GVHD của đề tài (`topic.lecturer.id == currentTeacherId`).
+     * Giảng viên thực hiện phải đúng là GVHD chính của đề tài (`topic.lecturer.id == currentTeacherId`). GVHD đồng hướng dẫn (`coLecturer`) **không** được nộp phiếu (đã chốt, đồng nhất với GĐ 2).
+     * **Kiểm tra Deadline (đã chốt, theo Quy tắc chung):** Chưa có mốc `NOP_BAO_CAO_VA_PHIEU_THEO_DOI` cho học kỳ thì chặn (`REPORT_DEADLINE_NOT_FOUND`). Có mốc thì phải `start_date <= now <= end_date` và mốc chưa `COMPLETED` (được nộp cả khi mốc đang `EXTENDED`). Trước `start_date`, quá `end_date` hoặc mốc `COMPLETED` thì chặn (`PROGRESS_REPORT_DEADLINE_CLOSED`).
      * **Validate file tải lên:** File không rỗng; chỉ nhận định dạng `.doc`, `.docx`, `.pdf`; dung lượng `< 10 MB`.
   2. **Thực thi:**
      * Upload file lên Cloudinary $\rightarrow$ lưu BE nhận chuỗi URL (`fileUrl`).
      * Tìm bản ghi `ThesisProgressReport` theo `topicId`:
        * Nếu chưa có: Tạo mới `ThesisProgressReport` gắn với `topic`, gán `supervisor`.
-       * Nếu đã có: Cho phép GVHD cập nhật lại file và ghi chú mới khi đề tài còn `IN_PROGRESS` và chưa lên `STAGE_4_REPORT_APPROVED` (kể cả trong thời gian chấm sau `end_date` của `REPORT_SUBMISSION`, để GVHD nộp phiếu rồi chấm bài đang `PENDING`).
-     * Nếu Deadline `REPORT_SUBMISSION` đã được tạo thì phải còn trong hạn chấm (`now <= deadline.gradingEndDate`).
+       * Nếu đã có: Cho phép GVHD cập nhật lại file và ghi chú mới khi đề tài còn `IN_PROGRESS` và chưa lên `STAGE_4_REPORT_APPROVED` (kể cả trong thời gian chấm khi mốc `NOP_BAO_CAO_VA_PHIEU_THEO_DOI` đang `EXTENDED`, để GVHD nộp phiếu rồi chấm bài đang `PENDING`).
      * Gán `progressFile = fileUrl`, `supervisorNote = supervisorNote`, `submittedAt = LocalDateTime.now()`.
      * Lưu vào Database.
      * Bắn thông báo cho sinh viên: *"GVHD đã nộp phiếu theo dõi tiến độ"*.
@@ -291,7 +301,7 @@ Tài liệu gồm các phần:
      * Sinh viên đăng nhập đúng là chủ sở hữu đề tài (`topic.student.id == currentStudentId`).
      * `thesis_topic.status == IN_PROGRESS` (chặn mọi thao tác nộp của sinh viên đã bị `DISQUALIFIED`).
      * `currentStage >= STAGE_3_OUTLINE_APPROVED`.
-     * **Kiểm tra Deadline:** Thời điểm nộp phải trước hạn chót (`now <= deadline.endDate` của loại `DeadlineType.REPORT_SUBMISSION`).
+     * **Kiểm tra Deadline:** mốc `NOP_BAO_CAO_VA_PHIEU_THEO_DOI` đang trong thời gian nộp (`start_date <= now <= end_date`, mốc không ở `EXTENDED` / `COMPLETED`).
      * **Trạng thái cho phép:** `ThesisFinalReport` chưa nộp, hoặc đang ở `PENDING` (nộp đè trước khi GV chấm), hoặc `REQUEST_CHANGES` (nộp bản sửa). Sinh viên được nộp lại nhiều lần miễn là còn hạn. Chặn nếu đã `APPROVED` hoặc `REJECTED`.
      * **Validate file tải lên:** File không rỗng; chỉ nhận định dạng `.doc`, `.docx`, `.pdf`; dung lượng `< 10 MB`.
   2. **Thực thi (Upload & Lưu vết Lịch sử):**
@@ -305,20 +315,21 @@ Tài liệu gồm các phần:
 
 #### Pha 3: GVHD kiểm tra đạo văn & Thẩm định Báo cáo Final (`reviewFinalReport`)
 * **Actor:** Giảng viên hướng dẫn.
-* **Input:** `finalReportId`, `plagiarismRate` (Double - tỷ lệ đạo văn %), `plagiarismFile` (MultipartFile - file kết quả quét Turnitin/DoIT nếu có), `decision` (Enum `FinalReportStatus`), `feedback` (ý kiến nhận xét).
-  * Thời gian nộp (`now <= deadline.endDate`): chỉ chọn `APPROVED` hoặc `REQUEST_CHANGES`.
-  * Thời gian chấm (`endDate < now <= gradingEndDate`): chỉ chọn `APPROVED` hoặc `REJECTED` (KHÔNG ĐẠT), không được chọn `REQUEST_CHANGES`.
+* **Input:** `finalReportId`, `plagiarismRate` (Double - tỷ lệ đạo văn %), `plagiarismFile` (MultipartFile - file kết quả quét Turnitin/DoIT, bắt buộc), `decision` (Enum `FinalReportStatus`), `feedback` (ý kiến nhận xét).
+  * Thời gian nộp (mốc chưa `EXTENDED`): chỉ chọn `APPROVED` hoặc `REQUEST_CHANGES`.
+  * Thời gian chấm (mốc `EXTENDED`): chỉ chọn `APPROVED` hoặc `REJECTED` (KHÔNG ĐẠT), không được chọn `REQUEST_CHANGES`.
 * **Luồng xử lý trong Service:**
   1. **Validate điều kiện:**
-     * Người duyệt đúng là GVHD của đề tài (`topic.lecturer.id == currentTeacherId`).
+     * Người duyệt đúng là GVHD chính của đề tài (`topic.lecturer.id == currentTeacherId`). GVHD đồng hướng dẫn (`coLecturer`) **không** được duyệt (đã chốt, đồng nhất với GĐ 2).
      * Báo cáo đang ở trạng thái `PENDING`.
      * `thesis_topic.status == IN_PROGRESS`.
-     * **Kiểm tra hạn chấm:** `now <= deadline.gradingEndDate`. Quá hạn chấm thì chặn, TBM phải lùi `gradingEndDate`.
+     * **Kiểm tra hạn chấm:** `start_date <= now <= end_date` và mốc chưa `COMPLETED` (mốc lấy từ `ThesisFinalReport.deadline`). Quá `end_date` thì chặn, TBM phải lùi `end_date` (giữ `EXTENDED`).
      * `decision` hợp lệ với khoảng thời gian hiện tại như mô tả ở Input.
-     * **Validate file check trùng (`plagiarismFile`):** File không rỗng; chỉ nhận định dạng `.doc`, `.docx`, `.pdf`; dung lượng `< 10 MB`.
-     * **Điều kiện tiên quyết:** Kiểm tra GVHD **đã nộp Phiếu theo dõi tiến độ** (`ThesisProgressReport`) cho sinh viên hay chưa.
+     * **Validate tỷ lệ đạo văn (`plagiarismRate`, đã chốt):** Bắt buộc nhập; phải nằm trong khoảng `0 <= plagiarismRate <= 100` (%). Bỏ trống hoặc ngoài khoảng thì chặn.
+     * **Validate file check trùng (`plagiarismFile`, đã chốt):** Bắt buộc tải lên. File không rỗng; chỉ nhận định dạng `.doc`, `.docx`, `.pdf`; dung lượng `< 10 MB`.
+     * **Điều kiện tiên quyết (đã chốt):** GVHD phải **đã nộp Phiếu theo dõi tiến độ** (`ThesisProgressReport`) cho đề tài. Chưa nộp thì **chặn mọi quyết định** (`APPROVED`, `REQUEST_CHANGES`, `REJECTED`), báo `PROGRESS_REPORT_NOT_SUBMITTED`.
   2. **Thực thi cập nhật kết quả:**
-     * Nếu có file kết quả quét đạo văn $\rightarrow$ upload lấy chuỗi URL `plagiarismUrl`.
+     * Upload file kết quả quét đạo văn $\rightarrow$ lấy chuỗi URL `plagiarismUrl`.
      * **Cập nhật History (lần nộp gần nhất)**:
        * Gán `plagiarismRate = plagiarismRate`, `plagiarismHistoryFile = plagiarismUrl`, `supervisorFeedback = feedback`, `status = decision`, `reviewedAt = LocalDateTime.now()`.
      * **Cập nhật `ThesisFinalReport` chính**:
@@ -339,10 +350,10 @@ Tài liệu gồm các phần:
 #### Pha 4: Job tự động quét khi hết hạn Deadline Báo cáo (Scheduled Task)
 * **Actor:** Hệ thống chạy tự động khi đợt nộp báo cáo kết thúc.
 * **Luồng xử lý trong Service:**
-  1. Quét các đề tài trong học kỳ có `thesis_topic.status == IN_PROGRESS` (bỏ qua đề tài đã `DISQUALIFIED`), đang ở mốc `STAGE_3_OUTLINE_APPROVED` mà Deadline `REPORT_SUBMISSION` đã hết `end_date`.
+  1. Quét các đề tài trong học kỳ (học kỳ đang `ONGOING`) có `thesis_topic.status == IN_PROGRESS` (bỏ qua đề tài đã `DISQUALIFIED`), đang ở mốc `STAGE_3_OUTLINE_APPROVED`, khi mốc `NOP_BAO_CAO_VA_PHIEU_THEO_DOI` của học kỳ đã đóng với sinh viên (quá `end_date`, hoặc TBM chuyển sang `EXTENDED` / `COMPLETED`; xem Quy tắc chung).
   2. **Thứ tự kiểm tra ưu tiên:**
      * 👉 **Ưu tiên 1 - Bỏ qua bản `PENDING` (Không xử lý, không bị loại):**
-       Nếu sinh viên đã nộp báo cáo đúng hạn và đang ở trạng thái `PENDING` thì Job **bỏ qua hoàn toàn, sinh viên KHÔNG bị loại** (kể cả khi GVHD chưa nộp Phiếu theo dõi tiến độ). Trách nhiệm nộp phiếu và chấm bài thuộc về GVHD, thực hiện trong thời gian chấm (Pha 1, Pha 3); hết `grading_end_date` mà còn `PENDING` thì TBM bắt buộc lùi `grading_end_date` (không lùi `end_date`).
+       Nếu sinh viên đã nộp báo cáo đúng hạn và đang ở trạng thái `PENDING` thì Job **bỏ qua hoàn toàn, sinh viên KHÔNG bị loại** (kể cả khi GVHD chưa nộp Phiếu theo dõi tiến độ). Trách nhiệm nộp phiếu và chấm bài thuộc về GVHD, thực hiện trong thời gian chấm (Pha 1, Pha 3); hết `end_date` mà còn `PENDING` thì TBM bắt buộc lùi `end_date` và giữ mốc ở `EXTENDED`.
      * 👉 **Ưu tiên 2 - Xử lý vi phạm kỷ luật (`DISQUALIFIED`):**
        Chỉ áp dụng với các đề tài:
        - Sinh viên không nộp báo cáo Final trước hạn (`thesis_final_report == null`), HOẶC
@@ -353,5 +364,54 @@ Tài liệu gồm các phần:
      * Ghi rõ lý do: `disqualificationReason = "Không hoàn thành phê duyệt báo cáo đúng hạn"`.
      * Sinh viên bị dừng đồ án, không được phân công ra phản biện ở Giai đoạn 5.
      * Gửi **thông báo trên hệ thống** (không gửi email) cho sinh viên của từng đề tài vi phạm: báo cáo bị chuyển `REJECTED` (nếu đang `REQUEST_CHANGES`) và đề tài bị `DISQUALIFIED` vì không hoàn thành báo cáo đúng hạn.
+
+#### Các API xem của GĐ 4 (đã chốt)
+* **Sinh viên** (chỉ xem đề tài của chính mình, `topic.student.id == currentStudentId`):
+  * Xem báo cáo Final của mình (`ThesisFinalReport`): file, trạng thái, tỷ lệ đạo văn, file kết quả quét, nhận xét của GVHD.
+  * Xem lịch sử các lần nộp báo cáo (`ThesisFinalReportHistory`).
+  * Xem phiếu theo dõi tiến độ do GVHD nộp (`ThesisProgressReport`): file phiếu, `supervisorNote`.
+* **GVHD:**
+  * Xem danh sách báo cáo Final của các sinh viên mình hướng dẫn.
+  * Được xem cả khi là GVHD chính (`topic.lecturer`) lẫn GVHD đồng hướng dẫn (`topic.coLecturer`). GVHD đồng hướng dẫn **chỉ được xem**, không được nộp phiếu tiến độ hay duyệt báo cáo (Pha 1, Pha 3).
+
+#### Phân quyền GĐ 4 (đã chốt)
+* Viết theo mẫu đang dùng ở GĐ 3 (`ThesisOutlineServiceImpl`): `@PreAuthorize` đặt ở Service, dạng `hasAuthority('<quyền>') or hasRole('<vai trò>')`. Các quyền dưới đây **đã có sẵn** trong `db_update/data_role_permissions.txt`, không tạo quyền mới.
+* `@PreAuthorize` chỉ kiểm tra vai trò. Service vẫn phải kiểm tra đúng người: sinh viên là chủ đề tài, GVHD là `topic.lecturer` (thao tác ghi) hoặc `topic.lecturer` / `topic.coLecturer` (thao tác xem). Sai người thì báo `FORBIDDEN`.
+
+| Thao tác | `@PreAuthorize` | Kiểm tra người trong Service |
+| :--- | :--- | :--- |
+| Pha 1 `submitProgressReport` | `hasAuthority('SUBMIT_PROGRESS_FORM') or hasRole('SUPERVISOR')` | GVHD chính |
+| Pha 2 `submitFinalReport` | `hasAuthority('SUBMIT_REPORT') or hasRole('STUDENT')` | Chủ đề tài |
+| Pha 3 `reviewFinalReport` | `hasAuthority('REVIEW_REPORT') or hasRole('SUPERVISOR')` | GVHD chính |
+| Sinh viên xem báo cáo, lịch sử, phiếu tiến độ | `hasAuthority('VIEW_TOPIC') or hasAuthority('SUBMIT_REPORT') or hasRole('STUDENT')` | Chủ đề tài |
+| GVHD xem danh sách báo cáo | `hasAuthority('VIEW_REPORT') or hasRole('SUPERVISOR')` | GVHD chính hoặc đồng hướng dẫn |
+
+* Quyền `SUBMIT_PLAGIARISM_RESULT` **không kiểm tra riêng**: file kết quả quét đạo văn nộp cùng lúc với quyết định duyệt ở Pha 3, nên dùng chung quyền `REVIEW_REPORT`.
+
+#### Mã lỗi GĐ 4 (đã chốt)
+* Thêm vào `ErrorCode.java` theo mẫu nhóm `OUTLINE_*` của GĐ 3: lỗi nhập liệu dùng `4000`, lỗi nghiệp vụ đánh số tiếp từ `3089`. Thêm comment nhóm `// FINAL REPORT & PROGRESS REPORT (STAGE 4) (3089 - 3099)`.
+* **Dùng lại mã có sẵn:** `THESIS_TOPIC_NOT_FOUND` (3049, không tìm thấy đề tài), `TOPIC_NOT_IN_PROGRESS` (3057, đề tài không `IN_PROGRESS`), `FORBIDDEN` (2001, sai người thực hiện / xem).
+
+| Mã | Code | HttpStatus | Message | Dùng ở |
+| :--- | :--- | :--- | :--- | :--- |
+| `REPORT_FILE_EMPTY` | 4000 | `BAD_REQUEST` | File tải lên không được để trống | Pha 1, 2, 3 |
+| `REPORT_FILE_INVALID_FORMAT` | 4000 | `BAD_REQUEST` | File tải lên chỉ nhận định dạng .doc, .docx hoặc .pdf | Pha 1, 2, 3 |
+| `REPORT_FILE_TOO_LARGE` | 4000 | `BAD_REQUEST` | File tải lên phải nhỏ hơn 10MB | Pha 1, 2, 3 |
+| `FINAL_REPORT_DECISION_NULL` | 4000 | `BAD_REQUEST` | Vui lòng chọn kết quả thẩm định báo cáo | Pha 3 |
+| `PLAGIARISM_RATE_REQUIRED` | 4000 | `BAD_REQUEST` | Vui lòng nhập tỷ lệ đạo văn | Pha 3 |
+| `PLAGIARISM_RATE_INVALID` | 4000 | `BAD_REQUEST` | Tỷ lệ đạo văn phải nằm trong khoảng 0% đến 100% | Pha 3 |
+| `THESIS_FINAL_REPORT_NOT_FOUND` | 3089 | `NOT_FOUND` | Không tìm thấy báo cáo Final của đề tài | Pha 3, API xem |
+| `REPORT_STAGE_INVALID` | 3090 | `CONFLICT` | Đề tài chưa được duyệt đề cương hoặc không ở giai đoạn làm báo cáo | Pha 1, 2 |
+| `FINAL_REPORT_ALREADY_FINALIZED` | 3091 | `CONFLICT` | Báo cáo đã được phê duyệt hoặc đã có kết quả cuối cùng, không thể nộp lại | Pha 2 |
+| `FINAL_REPORT_NOT_PENDING` | 3092 | `CONFLICT` | Báo cáo không ở trạng thái chờ thẩm định | Pha 3 |
+| `PROGRESS_REPORT_NOT_SUBMITTED` | 3093 | `CONFLICT` | GVHD chưa nộp phiếu theo dõi tiến độ cho đề tài này | Pha 3 |
+| `REPORT_DEADLINE_NOT_FOUND` | 3094 | `NOT_FOUND` | Chưa cấu hình thời hạn nộp báo cáo cho học kỳ này | Pha 1, 2, 3 |
+| `FINAL_REPORT_SUBMISSION_DEADLINE_CLOSED` | 3095 | `FORBIDDEN` | Thời hạn sinh viên nộp báo cáo chưa mở hoặc đã kết thúc | Pha 2 |
+| `PROGRESS_REPORT_DEADLINE_CLOSED` | 3096 | `FORBIDDEN` | Thời hạn nộp phiếu theo dõi tiến độ chưa mở hoặc đã kết thúc | Pha 1 |
+| `FINAL_REPORT_GRADING_CLOSED` | 3097 | `FORBIDDEN` | Đã quá thời hạn GVHD thẩm định báo cáo, vui lòng liên hệ Trưởng bộ môn gia hạn | Pha 3 |
+| `FINAL_REPORT_DECISION_INVALID_IN_SUBMISSION_PERIOD` | 3098 | `BAD_REQUEST` | Trong thời gian nhận bài chỉ được chọn Đạt (APPROVED) hoặc Yêu cầu chỉnh sửa (REQUEST_CHANGES) | Pha 3 |
+| `FINAL_REPORT_DECISION_INVALID_IN_GRADING_PERIOD` | 3099 | `BAD_REQUEST` | Trong thời gian gia hạn chấm chỉ được chọn Đạt (APPROVED) hoặc Không đạt (REJECTED) | Pha 3 |
+
+* API xem **không báo lỗi** khi chưa có dữ liệu: sinh viên chưa nộp báo cáo, hoặc GVHD chưa nộp phiếu tiến độ, thì trả `result = null` (lịch sử nộp trả danh sách rỗng). Đây là trạng thái bình thường, màn hình hiển thị "Chưa nộp".
 
     

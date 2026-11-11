@@ -901,7 +901,12 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
                     lecturer = topic.getLecturer();
                 }
 
-                topic.setCurrentStage(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+                // Chỉ nâng giai đoạn cho đề tài còn ở bước đăng ký GVHD; đề tài đã sang GĐ 2 trở lên
+                // (khóa lại sau khi mở khóa để đổi GVHD) giữ nguyên giai đoạn, tránh bị lùi về STAGE_1
+                if (topic.getCurrentStage() == null
+                        || topic.getCurrentStage() == ThesisStage.STAGE_1_REGISTERING_ADVISOR) {
+                    topic.setCurrentStage(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+                }
                 topicsToSave.add(topic);
 
                 // Gửi thông báo cho sinh viên
