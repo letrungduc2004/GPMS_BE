@@ -1,5 +1,6 @@
-package com.example.tlu_gpms_system.features.score_config.entity;
+package com.example.tlu_gpms_system.features.score_config.entity.evaluate;
 
+import com.example.tlu_gpms_system.features.score_config.entity.rubric.EvaluationCriteria;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;

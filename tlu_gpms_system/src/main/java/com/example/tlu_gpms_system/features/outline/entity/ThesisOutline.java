@@ -35,7 +35,7 @@ import java.util.UUID;
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class ThesisOutline {
-    
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     Long id;
@@ -44,6 +44,11 @@ public class ThesisOutline {
     @Builder.Default
     @Column(name = "public_id", nullable = false, unique = true, updatable = false)
     UUID publicId = UuidCreator.getTimeOrderedEpoch();
+
+    // Phiên bản hiện tại của đề cương (bắt đầu từ 1)
+    @Builder.Default
+    @Column(name = "current_version", nullable = false)
+    Integer currentVersion = 1;
 
     // Đề tài tốt nghiệp chính thức gắn liền với đề cương
     @OneToOne(fetch = FetchType.LAZY)

@@ -77,25 +77,25 @@ Giữ nguyên cấu trúc bảng `semester_deadlines` hiện tại ([SemesterDea
 ## 3. Chi tiết từng tầng triển khai trong Code
 
 ### 3.1. Bổ sung mã lỗi trong [ErrorCode.java](file:///d:/Đồ%20án/code/BE/GPMS_BE/tlu_gpms_system/src/main/java/com/example/tlu_gpms_system/configuration/exception/ErrorCode.java)
-Thêm các mã lỗi validation (`4000`) và mã lỗi nghiệp vụ nối tiếp dãy `3067+`:
+Thêm các mã lỗi validation (`4000`) và mã lỗi nghiệp vụ nối tiếp dãy `3078+`:
 
 - **Validation Request DTO (`4000`)**:
   - `OUTLINE_FILE_EMPTY(4000, "File đề cương tải lên không được để trống", HttpStatus.BAD_REQUEST)`
   - `OUTLINE_TITLE_TOO_LONG(4000, "Tiêu đề đề cương không được vượt quá 500 ký tự", HttpStatus.BAD_REQUEST)`
   - `OUTLINE_DECISION_NULL(4000, "Vui lòng chọn kết quả thẩm định đề cương", HttpStatus.BAD_REQUEST)`
   - `OUTLINE_FEEDBACK_EMPTY(4000, "Vui lòng nhập ý kiến nhận xét đề cương", HttpStatus.BAD_REQUEST)`
-- **Business Logic (`3067+`)**:
-  - `THESIS_OUTLINE_NOT_FOUND(3067, "Không tìm thấy thông tin đề cương đồ án", HttpStatus.NOT_FOUND)`
-  - `OUTLINE_REVIEWER_NOT_ASSIGNED(3068, "Đề tài chưa được phân công giảng viên nhận xét đề cương", HttpStatus.CONFLICT)`
-  - `OUTLINE_STAGE_INVALID(3069, "Đề tài chưa hoàn thành chốt tên chính thức hoặc không ở giai đoạn nộp đề cương", HttpStatus.CONFLICT)`
-  - `OUTLINE_ALREADY_FINALIZED(3070, "Đề cương đã được phê duyệt hoặc đã có kết quả cuối cùng, không thể nộp lại", HttpStatus.CONFLICT)`
-  - `OUTLINE_NOT_SUBMITTED(3071, "Sinh viên chưa nộp file đề cương", HttpStatus.CONFLICT)`
-  - `OUTLINE_NOT_PENDING(3072, "Đề cương không ở trạng thái chờ thẩm định", HttpStatus.CONFLICT)`
-  - `OUTLINE_DEADLINE_NOT_FOUND(3073, "Chưa cấu hình thời hạn nộp đề cương cho học kỳ này", HttpStatus.NOT_FOUND)`
-  - `OUTLINE_SUBMISSION_DEADLINE_CLOSED(3074, "Thời hạn sinh viên nộp đề cương chưa mở hoặc đã kết thúc", HttpStatus.FORBIDDEN)`
-  - `OUTLINE_GRADING_CLOSED(3075, "Đã quá thời hạn giảng viên nhận xét đề cương, vui lòng liên hệ Trưởng bộ môn gia hạn", HttpStatus.FORBIDDEN)`
-  - `OUTLINE_DECISION_INVALID_IN_SUBMISSION_PERIOD(3076, "Trong thời gian nhận bài chỉ được chọn Đạt (APPROVED) hoặc Yêu cầu chỉnh sửa (REQUEST_CHANGES)", HttpStatus.BAD_REQUEST)`
-  - `OUTLINE_DECISION_INVALID_IN_GRADING_PERIOD(3077, "Trong thời gian gia hạn chấm chỉ được chọn Đạt (APPROVED) hoặc Không đạt (REJECTED)", HttpStatus.BAD_REQUEST)`
+- **Business Logic (`3078+`)**:
+  - `THESIS_OUTLINE_NOT_FOUND(3078, "Không tìm thấy thông tin đề cương đồ án", HttpStatus.NOT_FOUND)`
+  - `OUTLINE_REVIEWER_NOT_ASSIGNED(3079, "Đề tài chưa được phân công giảng viên nhận xét đề cương", HttpStatus.CONFLICT)`
+  - `OUTLINE_STAGE_INVALID(3080, "Đề tài chưa hoàn thành chốt tên chính thức hoặc không ở giai đoạn nộp đề cương", HttpStatus.CONFLICT)`
+  - `OUTLINE_ALREADY_FINALIZED(3081, "Đề cương đã được phê duyệt hoặc đã có kết quả cuối cùng, không thể nộp lại", HttpStatus.CONFLICT)`
+  - `OUTLINE_NOT_SUBMITTED(3082, "Sinh viên chưa nộp file đề cương", HttpStatus.CONFLICT)`
+  - `OUTLINE_NOT_PENDING(3083, "Đề cương không ở trạng thái chờ thẩm định", HttpStatus.CONFLICT)`
+  - `OUTLINE_DEADLINE_NOT_FOUND(3084, "Chưa cấu hình thời hạn nộp đề cương cho học kỳ này", HttpStatus.NOT_FOUND)`
+  - `OUTLINE_SUBMISSION_DEADLINE_CLOSED(3085, "Thời hạn sinh viên nộp đề cương chưa mở hoặc đã kết thúc", HttpStatus.FORBIDDEN)`
+  - `OUTLINE_GRADING_CLOSED(3086, "Đã quá thời hạn giảng viên nhận xét đề cương, vui lòng liên hệ Trưởng bộ môn gia hạn", HttpStatus.FORBIDDEN)`
+  - `OUTLINE_DECISION_INVALID_IN_SUBMISSION_PERIOD(3087, "Trong thời gian nhận bài chỉ được chọn Đạt (APPROVED) hoặc Yêu cầu chỉnh sửa (REQUEST_CHANGES)", HttpStatus.BAD_REQUEST)`
+  - `OUTLINE_DECISION_INVALID_IN_GRADING_PERIOD(3088, "Trong thời gian gia hạn chấm chỉ được chọn Đạt (APPROVED) hoặc Không đạt (REJECTED)", HttpStatus.BAD_REQUEST)`
 
 ---
 

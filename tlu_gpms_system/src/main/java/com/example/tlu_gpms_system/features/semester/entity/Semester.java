@@ -2,6 +2,7 @@ package com.example.tlu_gpms_system.features.semester.entity;
 
 import com.example.tlu_gpms_system.common.enums.SemesterStatus;
 import com.example.tlu_gpms_system.features.account.entity.Account;
+import com.example.tlu_gpms_system.features.score_config.entity.rubric.EvaluationTemplate;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
 import lombok.*;
@@ -61,6 +62,21 @@ public class Semester {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "advisor_assignment_locked_by")
     Account advisorAssignmentLockedBy;
+
+    // Rubric phiếu Hướng dẫn áp dụng cho kỳ (rubric có hiệu lực tại start_date); null = chưa có rubric
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "advisor_template_id")
+    EvaluationTemplate advisorTemplate;
+
+    // Rubric phiếu Phản biện áp dụng cho kỳ; null = chưa có rubric
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "examiner_template_id")
+    EvaluationTemplate examinerTemplate;
+
+    // Rubric phiếu Hội đồng áp dụng cho kỳ; null = chưa có rubric
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "council_template_id")
+    EvaluationTemplate councilTemplate;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     LocalDateTime createdAt;

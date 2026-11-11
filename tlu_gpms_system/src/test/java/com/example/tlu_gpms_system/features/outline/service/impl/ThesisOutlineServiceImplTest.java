@@ -271,6 +271,36 @@ class ThesisOutlineServiceImplTest {
     }
 
     @Test
+    @UnitTestCase(id = "UTC396", method = "submitOutline", type = Type.NORMAL,
+            precondition = "TBM đã phân công GVNX qua ThesisTopic.commentingLecturer, chưa có bản ghi ThesisOutline, deadline đang mở",
+            input = "file = de_cuong_gpms.pdf; submissionNote = null; title = null",
+            returns = "void; tự tạo ThesisOutline với reviewer = commentingLecturer, cập nhật PENDING và gửi thông báo GVNX")
+    void UTC396_submitOutline_noOutlineYet_createFromCommentingLecturer() {
+        stage2Topic.setCommentingLecturer(reviewerTeacher);
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
+        given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(stage2Topic));
+        given(thesisOutlineRepository.findByThesisTopicId(stage2Topic.getId())).willReturn(Optional.empty());
+        given(thesisOutlineRepository.save(any(ThesisOutline.class))).willAnswer(inv -> inv.getArgument(0));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
+        given(cloudinaryFunction.uploadFile(validFile))
+                .willReturn("https://res.cloudinary.com/demo/de_cuong_gpms.pdf");
+
+        thesisOutlineService.submitOutline(validFile, null, null);
+
+        ArgumentCaptor<ThesisOutline> outlineCaptor = ArgumentCaptor.forClass(ThesisOutline.class);
+        verify(thesisOutlineRepository, org.mockito.Mockito.atLeastOnce()).save(outlineCaptor.capture());
+        ThesisOutline created = outlineCaptor.getValue();
+        assertThat(created.getThesisTopic()).isEqualTo(stage2Topic);
+        assertThat(created.getReviewer()).isEqualTo(reviewerTeacher);
+        assertThat(created.getDeadline()).isEqualTo(openDeadline);
+        assertThat(created.getStatus()).isEqualTo(OutlineStatus.PENDING);
+        verify(notificationService).pushNotification(contains("đã nộp đề cương"), eq(reviewerAccount));
+    }
+
+    @Test
     @UnitTestCase(id = "UTC357", method = "submitOutline", type = Type.NORMAL,
             precondition = "Đề cương đang REQUEST_CHANGES, còn hạn nộp bài",
             input = "file = de_cuong_gpms.pdf; submissionNote = \"Đã sửa\"; title = \"Đề cương v2\"",

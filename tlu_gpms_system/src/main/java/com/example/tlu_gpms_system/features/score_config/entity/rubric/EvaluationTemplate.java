@@ -1,7 +1,7 @@
-package com.example.tlu_gpms_system.features.score_config.entity;
+package com.example.tlu_gpms_system.features.score_config.entity.rubric;
 
 import com.example.tlu_gpms_system.features.account.entity.Account;
-import com.example.tlu_gpms_system.features.semester.entity.Semester;
+import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationType;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
 import lombok.*;
@@ -9,24 +9,30 @@ import lombok.experimental.FieldDefaults;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
- * Biểu mẫu Rubric chấm điểm theo học kỳ (EvaluationTemplate).
+ * Biểu mẫu Rubric chấm điểm (EvaluationTemplate), dùng chung cho mọi ngành và nhiều học kỳ.
  *
- * - Mỗi học kỳ có biểu mẫu cho 3 loại phiếu: ADVISOR, EXAMINER, COUNCIL, dùng chung cho mọi ngành.
- * - Mỗi cặp (semester, type) chỉ có tối đa 1 biểu mẫu is_active = true.
- *   MySQL không có unique index có điều kiện nên ràng buộc này do service kiểm tra trong transaction.
- * - Biểu mẫu mới tạo mặc định chưa active. Chỉ được kích hoạt khi tổng trọng số tiêu chí = 100%
- *   và mỗi nhóm có ít nhất 1 tiêu chí.
- * - Khi đã có phiếu SUBMITTED dùng biểu mẫu: cấm đổi biểu mẫu active và cấm sửa nhóm / tiêu chí.
+ * - Không gắn với học kỳ. Học kỳ trỏ tới rubric qua 3 khóa ngoại (advisor / examiner / council_template_id).
+ * - Rubric có khoảng hiệu lực [effective_from, effective_to]:
+ *   + effective_from = null: rubric Nháp (chưa áp dụng), được sửa / xóa tự do.
+ *   + effective_to = null: rubric vẫn đang áp dụng (chưa có rubric mới thay thế).
+ *   + effective_to do hệ thống tự đặt = effective_from của rubric mới cùng loại - 1 ngày, người dùng không nhập.
+ * - Ràng buộc (service kiểm tra, khóa bản ghi cùng type bằng SELECT ... FOR UPDATE):
+ *   + effective_from không được ở quá khứ, phải sau effective_from của rubric mới nhất cùng loại.
+ *   + effective_to >= effective_from.
+ *   + Các rubric cùng loại không chồng lấn ngày, liền mạch, tối đa 1 rubric có effective_to = null.
+ * - Khi điểm / tiêu chí thay đổi mà rubric đã đến ngày áp dụng thì tạo rubric mới, không sửa rubric cũ.
+ * - Chỉ được áp dụng khi tổng trọng số tiêu chí = 100% và mỗi nhóm có ít nhất 1 tiêu chí.
  */
 @Table(
     name = "evaluation_template",
     indexes = {
-        @Index(name = "idx_eval_template_semester_type", columnList = "semester_id, type"),
-        @Index(name = "idx_eval_template_active", columnList = "semester_id, type, is_active")
+        @Index(name = "idx_eval_template_type_from", columnList = "type, effective_from"),
+        @Index(name = "idx_eval_template_type_to", columnList = "type, effective_to")
     }
 )
 @Entity
@@ -47,11 +53,6 @@ public class EvaluationTemplate {
     @Column(name = "public_id", nullable = false, unique = true, updatable = false)
     UUID publicId = UuidCreator.getTimeOrderedEpoch();
 
-    // Học kỳ áp dụng biểu mẫu
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "semester_id", nullable = false)
-    Semester semester;
-
     // Tên biểu mẫu (VD: "Rubric đánh giá ĐATN - Cán bộ hướng dẫn")
     @Column(name = "name", nullable = false)
     String name;
@@ -63,10 +64,13 @@ public class EvaluationTemplate {
     @Column(name = "type", nullable = false, length = 30)
     EvaluationType type;
 
-    // Biểu mẫu đang được dùng để chấm trong kỳ (mặc định chưa active)
-    @Builder.Default
-    @Column(name = "is_active", nullable = false)
-    Boolean isActive = false;
+    // Ngày bắt đầu áp dụng; null = rubric Nháp (chưa áp dụng)
+    @Column(name = "effective_from")
+    LocalDate effectiveFrom;
+
+    // Ngày hết áp dụng (hệ thống tự đặt); null = rubric vẫn đang áp dụng
+    @Column(name = "effective_to")
+    LocalDate effectiveTo;
 
     // Trưởng ngành tạo biểu mẫu
     @ManyToOne(fetch = FetchType.LAZY)
@@ -87,9 +91,6 @@ public class EvaluationTemplate {
     @PrePersist
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
-        if (this.isActive == null) {
-            this.isActive = false;
-        }
     }
 
     @PreUpdate

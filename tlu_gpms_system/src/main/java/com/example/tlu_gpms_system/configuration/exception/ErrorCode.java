@@ -365,35 +365,60 @@ public enum ErrorCode {
         START_DATE_REQUIRED(4000, "Thời gian bắt đầu không được để trống", HttpStatus.BAD_REQUEST),
         END_DATE_REQUIRED(4000, "Thời gian kết thúc không được để trống", HttpStatus.BAD_REQUEST),
 
-        // OUTLINE SUBMISSION & REVIEW (PHASE 3 / STAGE 3)
+        // TEMPLATE FILE (tài liệu do Trưởng bộ môn quản lý)
+        TEMPLATE_FILE_NOT_FOUND(3071, "Không tìm thấy tài liệu", HttpStatus.NOT_FOUND),
+        TEMPLATE_FILE_EMPTY(4000, "Vui lòng chọn tài liệu cần tải lên", HttpStatus.BAD_REQUEST),
+        TEMPLATE_FILE_EXTENSION_INVALID(4000,
+                        "Định dạng tài liệu không được hỗ trợ (chỉ nhận PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, TXT, ZIP, RAR)",
+                        HttpStatus.BAD_REQUEST),
+        TEMPLATE_FILE_TYPE_EMPTY(4000, "Loại tài liệu không được để trống", HttpStatus.BAD_REQUEST),
+        TEMPLATE_FILE_NAME_TOO_LONG(4000, "Tên tài liệu không được vượt quá 255 ký tự", HttpStatus.BAD_REQUEST),
+
+        // COMMENTING LECTURER ASSIGNMENT (3067 - 3070)
+        COMMENTING_LECTURER_CONFLICT_WITH_SUPERVISOR(3067,
+                        "Giảng viên nhận xét không được trùng với giảng viên hướng dẫn của sinh viên",
+                        HttpStatus.BAD_REQUEST),
+        COMMENTING_LECTURER_NOT_FOUND(3068, "Không tìm thấy giảng viên nhận xét", HttpStatus.NOT_FOUND),
+        NO_VALID_COMMENTING_LECTURER_AVAILABLE(3069, "Không có giảng viên nhận xét hợp lệ để phân công",
+                        HttpStatus.BAD_REQUEST),
+        NO_UNASSIGNED_STUDENTS_TO_DISTRIBUTE(3070, "Không còn sinh viên nào cần phân công giảng viên nhận xét",
+                        HttpStatus.BAD_REQUEST),
+
+        // VALIDATION KEYS FOR COMMENTING LECTURER
+        COMMENTING_LECTURER_ID_REQUIRED(4000, "Mã giảng viên nhận xét không được để trống", HttpStatus.BAD_REQUEST),
+        STUDENT_OR_TOPIC_LIST_EMPTY(4000, "Danh sách sinh viên hoặc đề tài không được để trống", HttpStatus.BAD_REQUEST),
+        SEMESTER_ID_REQUIRED(4000, "Mã học kỳ không được để trống", HttpStatus.BAD_REQUEST),
+
+        // OUTLINE SUBMISSION & REVIEW (PHASE 3 / STAGE 3) (3078 - 3088)
         OUTLINE_FILE_EMPTY(4000, "File đề cương tải lên không được để trống", HttpStatus.BAD_REQUEST),
         OUTLINE_TITLE_TOO_LONG(4000, "Tiêu đề đề cương không được vượt quá 500 ký tự", HttpStatus.BAD_REQUEST),
         OUTLINE_DECISION_NULL(4000, "Vui lòng chọn kết quả thẩm định đề cương", HttpStatus.BAD_REQUEST),
         OUTLINE_FEEDBACK_EMPTY(4000, "Vui lòng nhập ý kiến nhận xét đề cương", HttpStatus.BAD_REQUEST),
 
-        THESIS_OUTLINE_NOT_FOUND(3067, "Không tìm thấy thông tin đề cương đồ án", HttpStatus.NOT_FOUND),
-        OUTLINE_REVIEWER_NOT_ASSIGNED(3068, "Đề tài chưa được phân công giảng viên nhận xét đề cương",
+        THESIS_OUTLINE_NOT_FOUND(3078, "Không tìm thấy thông tin đề cương đồ án", HttpStatus.NOT_FOUND),
+        OUTLINE_REVIEWER_NOT_ASSIGNED(3079, "Đề tài chưa được phân công giảng viên nhận xét đề cương",
                         HttpStatus.CONFLICT),
-        OUTLINE_STAGE_INVALID(3069, "Đề tài chưa hoàn thành chốt tên chính thức hoặc không ở giai đoạn nộp đề cương",
+        OUTLINE_STAGE_INVALID(3080, "Đề tài chưa hoàn thành chốt tên chính thức hoặc không ở giai đoạn nộp đề cương",
                         HttpStatus.CONFLICT),
-        OUTLINE_ALREADY_FINALIZED(3070, "Đề cương đã được phê duyệt hoặc đã có kết quả cuối cùng, không thể nộp lại",
+        OUTLINE_ALREADY_FINALIZED(3081, "Đề cương đã được phê duyệt hoặc đã có kết quả cuối cùng, không thể nộp lại",
                         HttpStatus.CONFLICT),
-        OUTLINE_NOT_SUBMITTED(3071, "Sinh viên chưa nộp file đề cương", HttpStatus.CONFLICT),
-        OUTLINE_NOT_PENDING(3072, "Đề cương không ở trạng thái chờ thẩm định", HttpStatus.CONFLICT),
-        OUTLINE_DEADLINE_NOT_FOUND(3073, "Chưa cấu hình thời hạn nộp đề cương cho học kỳ này", HttpStatus.NOT_FOUND),
-        OUTLINE_SUBMISSION_DEADLINE_CLOSED(3074, "Thời hạn sinh viên nộp đề cương chưa mở hoặc đã kết thúc",
+        OUTLINE_NOT_SUBMITTED(3082, "Sinh viên chưa nộp file đề cương", HttpStatus.CONFLICT),
+        OUTLINE_NOT_PENDING(3083, "Đề cương không ở trạng thái chờ thẩm định", HttpStatus.CONFLICT),
+        OUTLINE_DEADLINE_NOT_FOUND(3084, "Chưa cấu hình thời hạn nộp đề cương cho học kỳ này", HttpStatus.NOT_FOUND),
+        OUTLINE_SUBMISSION_DEADLINE_CLOSED(3085, "Thời hạn sinh viên nộp đề cương chưa mở hoặc đã kết thúc",
                         HttpStatus.FORBIDDEN),
-        OUTLINE_GRADING_CLOSED(3075,
+        OUTLINE_GRADING_CLOSED(3086,
                         "Đã quá thời hạn giảng viên nhận xét đề cương, vui lòng liên hệ Trưởng bộ môn gia hạn",
                         HttpStatus.FORBIDDEN),
-        OUTLINE_DECISION_INVALID_IN_SUBMISSION_PERIOD(3076,
+        OUTLINE_DECISION_INVALID_IN_SUBMISSION_PERIOD(3087,
                         "Trong thời gian nhận bài chỉ được chọn Đạt (APPROVED) hoặc Yêu cầu chỉnh sửa (REQUEST_CHANGES)",
                         HttpStatus.BAD_REQUEST),
-        OUTLINE_DECISION_INVALID_IN_GRADING_PERIOD(3077,
+        OUTLINE_DECISION_INVALID_IN_GRADING_PERIOD(3088,
                         "Trong thời gian gia hạn chấm chỉ được chọn Đạt (APPROVED) hoặc Không đạt (REJECTED)",
                         HttpStatus.BAD_REQUEST),
         ;
 
+        // Info code
         private int code;
         private String message;
         private HttpStatus httpStatus;

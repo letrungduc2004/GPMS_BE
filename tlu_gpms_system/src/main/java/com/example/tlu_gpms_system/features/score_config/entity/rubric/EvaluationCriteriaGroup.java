@@ -1,4 +1,4 @@
-package com.example.tlu_gpms_system.features.score_config.entity;
+package com.example.tlu_gpms_system.features.score_config.entity.rubric;
 
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;

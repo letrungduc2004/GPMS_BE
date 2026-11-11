@@ -1,4 +1,4 @@
-package com.example.tlu_gpms_system.features.score_config.entity;
+package com.example.tlu_gpms_system.features.score_config.entity.rubric;
 
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
- * Tiêu chí chấm chi tiết trong nhóm (không có xếp mức Yếu / Trung bình / Khá / Giỏi / Xuất sắc).
+ * Tiêu chí chấm chi tiết trong nhóm
  *
  * - Giảng viên chấm mỗi tiêu chí trên thang 0 - 10 (xem EvaluationDetail.score).
  * - Điểm tối đa hiển thị = weight * 10 / 100 (VD: 15% -> 1.5 điểm), không lưu vào DB.

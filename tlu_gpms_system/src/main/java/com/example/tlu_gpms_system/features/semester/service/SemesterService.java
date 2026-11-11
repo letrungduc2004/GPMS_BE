@@ -5,9 +5,11 @@ import com.example.tlu_gpms_system.features.semester.dto.request.SemesterRequest
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterResponse;
 import com.example.tlu_gpms_system.features.semester.dto.request.SemesterConfigRequest;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterConfigResponse;
+import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationType;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import org.springframework.data.domain.Pageable;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -54,5 +56,14 @@ public interface SemesterService {
     Semester saveSemesterEntity(Semester semester);
 
     List<Semester> findOngoingSemesterEntities();
+
+    // ----- Dùng nội bộ cho feature score_config, không gắn quyền: method gọi tới đã kiểm tra quyền -----
+
+    /**
+     * Gán lại rubric loại type cho các học kỳ có start_date >= fromDate và chưa có phiếu chấm loại đó,
+     * theo rubric có hiệu lực tại start_date của từng kỳ. Gọi sau khi Áp dụng / Đổi ngày / Hủy áp dụng rubric.
+     * Phía score_config inject SemesterService bằng @Lazy vì SemesterServiceImpl đã phụ thuộc EvaluationTemplateService.
+     */
+    void reassignEvaluationTemplates(EvaluationType type, LocalDate fromDate);
 }
 

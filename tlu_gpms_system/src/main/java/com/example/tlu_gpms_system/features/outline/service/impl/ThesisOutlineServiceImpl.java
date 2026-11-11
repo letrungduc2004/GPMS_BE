@@ -86,11 +86,25 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
 
         validateTopicEligibleForSubmission(topic);
 
+        // GV nhận xét do TBM phân công được lưu ở ThesisTopic.commentingLecturer (module assignment).
+        // Bản ghi đề cương được tạo ở lần nộp đầu tiên và đồng bộ reviewer từ đề tài.
         ThesisOutline outline = thesisOutlineRepository.findByThesisTopicId(topic.getId())
-                .orElseThrow(() -> new AppException(ErrorCode.OUTLINE_REVIEWER_NOT_ASSIGNED));
+                .orElse(null);
+        Teacher assignedReviewer = outline != null && outline.getReviewer() != null
+                ? outline.getReviewer()
+                : topic.getCommentingLecturer();
 
-        if (outline.getReviewer() == null) {
+        if (assignedReviewer == null) {
             throw new AppException(ErrorCode.OUTLINE_REVIEWER_NOT_ASSIGNED);
+        }
+
+        if (outline == null) {
+            outline = thesisOutlineRepository.save(ThesisOutline.builder()
+                    .thesisTopic(topic)
+                    .reviewer(assignedReviewer)
+                    .build());
+        } else if (outline.getReviewer() == null) {
+            outline.setReviewer(assignedReviewer);
         }
 
         if (outline.getStatus() == OutlineStatus.APPROVED || outline.getStatus() == OutlineStatus.REJECTED) {

@@ -20,7 +20,7 @@ Bạn là một frontend developer giỏi. Hãy viết **bản demo giao diện 
 ## 2. Cấu trúc ứng dụng
 
 * **Thanh trên cùng:** logo chữ "TLU GPMS" và một **ô chọn vai trò giả lập**. Đổi vai trò thì về màn đầu tiên của vai trò đó:
-  1. Trưởng ngành → **Danh sách biểu mẫu** (`#/templates`) → bấm một biểu mẫu → **Chi tiết biểu mẫu** (`#/templates/{id}`)
+  1. Trưởng ngành → **Thư viện rubric** (`#/templates`) → bấm một rubric → **Chi tiết rubric** (`#/templates/{id}`); thêm mục menu **Rubric của học kỳ** (`#/semesters/{id}`)
   2. Giảng viên → **Danh sách sinh viên cần chấm** (`#/grading`) → bấm một sinh viên → **Phiếu chấm** (`#/grading/{sheetId}`)
   3. Chủ tịch / Thư ký Hội đồng → **Tổng hợp hội đồng** (`#/council`)
   4. Sinh viên → **Điểm của tôi** (`#/my-score`)
@@ -35,13 +35,13 @@ Bạn là một frontend developer giỏi. Hãy viết **bản demo giao diện 
 
 | Component | Yêu cầu |
 | :--- | :--- |
-| `Badge` | Các biến thể: `draft` "Nháp" (amber), `active` "Đang áp dụng" (green), `closed` "Đã kết thúc" (slate), `submitted` "Đã nộp" (blue), `disqualified` "Không đạt phản biện" (red). Nền nhạt + chữ đậm cùng tông. |
+| `Badge` | Các biến thể: `draft` "Nháp" (amber), `scheduled` "Sắp áp dụng từ {ngày}" (sky), `active` "Đang áp dụng" (green), `expired` "Hết áp dụng" (slate), `submitted` "Đã nộp" (blue), `disqualified` "Không đạt phản biện" (red). Nền nhạt + chữ đậm cùng tông. |
 | `Button` | Biến thể `primary` (nền blue-600, chữ trắng; **tối đa 1 nút primary mỗi màn**), `secondary` (viền), `ghost`, `danger` (chữ đỏ). |
 | `ConfirmDialog` | Hộp thoại xác nhận có lớp phủ mờ, **tự xử lý**: khóa focus trong hộp, phím `Esc` để đóng, `role="dialog"`, `aria-modal="true"`, trả focus về nút đã mở khi đóng. |
 | `ReadonlyBanner` | Dải thông báo ngang (amber hoặc slate) có icon `info` hoặc `lock` và nội dung lý do. |
 | `WeightBar` | Thanh tiến độ tổng trọng số: xanh khi = 100%, amber khi < 100%, đỏ khi > 100%. |
 | `Toast` | Thông báo góc dưới phải ("Đã lưu thay đổi", lỗi...), tự ẩn sau 3 giây, có thể kèm 1 nút hành động. |
-| `Breadcrumb` | Đường dẫn dạng "Cấu hình phiếu chấm › HK1 2026-2027 › Phiếu hướng dẫn", các cấp trước là link. |
+| `Breadcrumb` | Đường dẫn dạng "Cấu hình phiếu chấm › Phiếu hướng dẫn › Rubric HD 2026", các cấp trước là link. |
 | `StickyActionBar` | Thanh dính đáy màn chi tiết, nền trắng viền trên: bên trái là thông tin tóm tắt, bên phải là các nút chính. |
 | `Tabs` | Tab gạch chân, điều khiển được bằng phím mũi tên, `role="tablist"`. Dùng cho tab loại phiếu ở màn chấm điểm. |
 | `DropdownMenu` | Menu `⋯` cho các thao tác phụ (Nhân bản, Xóa). Đóng khi bấm ra ngoài hoặc `Esc`. |
@@ -65,23 +65,24 @@ Phải hiển thị **giống mẫu phiếu chấm giấy của trường**: m�
 
 | Chế độ | Dùng ở | Hành vi |
 | :--- | :--- | :--- |
-| `edit` | Biểu mẫu nháp | Tên nhóm, tên tiêu chí, trọng số, điểm tối đa **sửa trực tiếp ngay trong ô** (textarea tự giãn chiều cao, viền chỉ hiện khi hover/focus). Cột "Điểm đánh giá" ẩn đi, thay bằng cột thao tác (kéo, xóa). |
-| `view` | Biểu mẫu active / đã kết thúc | Giống `edit` nhưng chỉ đọc, cột "Điểm đánh giá" để trống. |
+| `edit` | Rubric Nháp / Sắp áp dụng chưa có phiếu | Tên nhóm, tên tiêu chí, trọng số, điểm tối đa **sửa trực tiếp ngay trong ô** (textarea tự giãn chiều cao, viền chỉ hiện khi hover/focus). Cột "Điểm đánh giá" ẩn đi, thay bằng cột thao tác (kéo, xóa). |
+| `view` | Rubric Đang áp dụng / Hết áp dụng | Giống `edit` nhưng chỉ đọc, cột "Điểm đánh giá" để trống. |
 | `grade` | Phiếu chấm của giảng viên | Tên, trọng số, điểm tối đa chỉ đọc; cột "Điểm đánh giá" là ô nhập điểm (thang 10). |
 
 ---
 
 ## 4. Dữ liệu giả lập (đặt trong `const mockData`)
 
-* **Học kỳ:**
-  * `HK2 2025-2026` – `COMPLETED` (Đã kết thúc)
-  * `HK1 2026-2027` – `ONGOING` (Đang diễn ra)
-  * `HK2 2026-2027` – `UPCOMING` (Chưa bắt đầu)
+* **Ngày hiện tại giả lập:** `10/11/2026` (dùng để suy ra trạng thái rubric).
+* **Học kỳ** (kèm rubric đang gán qua 3 khóa ngoại):
+  * `HK2 2025-2026` – `COMPLETED`, bắt đầu 01/02/2026: Hướng dẫn = "Rubric HD 2025".
+  * `HK1 2026-2027` – `ONGOING`, bắt đầu 01/09/2026: Hướng dẫn = "Rubric HD 2026" (đã có 2 phiếu `SUBMITTED`), Phản biện = "Rubric PB 2026" (chỉ có phiếu nháp), Hội đồng = `null` (cảnh báo chưa có rubric).
+  * `HK2 2026-2027` – `UPCOMING`, bắt đầu 01/02/2027: Hướng dẫn = "Rubric HD 2027" (chưa có phiếu), Phản biện = "Rubric PB 2026".
 * **Loại phiếu:** `ADVISOR` (Phiếu hướng dẫn), `EXAMINER` (Phiếu phản biện), `COUNCIL` (Phiếu hội đồng).
-* **Biểu mẫu:**
-  * HK2 2025-2026: 1 biểu mẫu `ADVISOR` active.
-  * HK1 2026-2027: biểu mẫu `ADVISOR` "Rubric HD v1" **active** (đã có 2 phiếu `SUBMITTED`), biểu mẫu `ADVISOR` "Rubric HD v2" nháp; 1 biểu mẫu `EXAMINER` active (chỉ có phiếu nháp); `COUNCIL` chưa có biểu mẫu.
-  * HK2 2026-2027: 1 biểu mẫu `ADVISOR` nháp.
+* **Thư viện rubric** (dùng chung, không gắn kỳ):
+  * `ADVISOR`: "Rubric HD 2025" (01/01/2025 → 31/08/2026, **Hết áp dụng**) · "Rubric HD 2026" (01/09/2026 → 31/01/2027, **Đang áp dụng**) · "Rubric HD 2027" (01/02/2027 → để trống, **Sắp áp dụng**) · "Rubric HD v2" (**Nháp**).
+  * `EXAMINER`: "Rubric PB 2026" (01/09/2026 → để trống, **Đang áp dụng**).
+  * `COUNCIL`: chưa có rubric nào.
 * **Nội dung biểu mẫu hướng dẫn** (dùng cho các biểu mẫu `ADVISOR`), lấy đúng theo mẫu "Rubric đánh giá đồ án tốt nghiệp dành cho cán bộ hướng dẫn" của trường:
 
 | Nhóm | Tiêu chí | Trọng số |
@@ -96,7 +97,7 @@ Phải hiển thị **giống mẫu phiếu chấm giấy của trường**: m�
 | | 4.2 Phạm vi và mức độ ứng dụng | 4 |
 | | 4.3 Triển vọng của đề tài | 3 |
 
-  Biểu mẫu nháp "Rubric HD v2" cố tình **sai**: nhóm 4 chưa có tiêu chí nào và tổng trọng số = 90%, để demo lỗi validate.
+  Rubric nháp "Rubric HD v2" cố tình **sai**: nhóm 4 chưa có tiêu chí nào và tổng trọng số = 90%, để demo lỗi validate.
 * **Nội dung biểu mẫu phản biện** (`EXAMINER`): tự đặt 4 nhóm hợp lý, cùng cấu trúc (nhóm, tiêu chí, trọng số), tổng = 100%. VD nhóm "1. Hình thức ĐATN" (20%) gồm "1.1 Thực hiện đúng theo quy định về cấu trúc, cách trình bày, định dạng, tham khảo" (5%), "1.2 Văn phong khoa học, lỗi chính tả, lỗi đánh máy" (5%), "1.3 Chất lượng hình vẽ, bảng biểu" (5%), "1.4 Tóm tắt và kết luận" (5%).
 * **Giảng viên, sinh viên:** khoảng 10 sinh viên giả (họ tên, mã SV, lớp, ngành, tên đề tài) chia cho các tab ở mục 7.1, 5 thành viên hội đồng (Chủ tịch, Thư ký, 3 Ủy viên). Giảng viên đang đăng nhập có họ tên và đơn vị công tác (VD "TS. Nguyễn Văn A – Khoa Công nghệ thông tin").
 
@@ -117,37 +118,40 @@ Phải hiển thị **giống mẫu phiếu chấm giấy của trường**: m�
 
 ---
 
-## 6. Cấu hình biểu mẫu (Trưởng ngành) – 2 màn
+## 6. Cấu hình rubric (Trưởng ngành) – 2 màn + khối trong màn học kỳ
 
-### 6.1. Màn Danh sách biểu mẫu trong kỳ (`#/templates`)
-* **Đầu trang:** tiêu đề "Cấu hình phiếu chấm", ô chọn học kỳ (kèm badge trạng thái kỳ, mặc định kỳ đang diễn ra), nút **Tạo biểu mẫu** (primary, mở hộp thoại chọn loại phiếu + nhập tên) và **Nhân bản từ kỳ trước** (secondary, hộp thoại chọn biểu mẫu nguồn). Kỳ COMPLETED ẩn 2 nút này.
-* **3 thẻ tổng quan** xếp ngang (Phiếu hướng dẫn / Phiếu phản biện / Phiếu hội đồng). Mỗi thẻ: icon loại phiếu, tên biểu mẫu đang áp dụng + badge "Đang áp dụng", số bản nháp. Loại chưa có biểu mẫu active trong kỳ đang diễn ra thì thẻ viền amber + "Chưa có biểu mẫu áp dụng". Bấm thẻ thì lọc bảng theo loại đó (bấm lại để bỏ lọc).
-* **Bảng biểu mẫu** nhóm theo loại phiếu (mỗi nhóm có dòng tiêu đề nhóm), biểu mẫu active đứng đầu nhóm. Cột: Tên · Trạng thái (badge) · Tổng trọng số (đỏ nếu ≠ 100%) · Số tiêu chí · Sửa gần nhất (tên + thời gian) · Thao tác.
-  * Biểu mẫu nháp chưa hợp lệ: icon `triangle-alert` amber cạnh tên, `title` "Chưa đủ điều kiện kích hoạt".
-  * Bấm cả dòng hoặc nút **Mở** để sang màn chi tiết. Menu `⋯`: Nhân bản, Xóa (chỉ nháp, có `ConfirmDialog`).
-  * Không có nút Kích hoạt ở danh sách (kích hoạt làm ở màn chi tiết).
-* Nhóm chưa có biểu mẫu: dòng trống "Chưa có biểu mẫu" + nút nhỏ Tạo mới / Nhân bản từ kỳ trước.
-* Tạo hoặc nhân bản xong thì **chuyển thẳng sang màn chi tiết** của biểu mẫu mới + toast.
+Rubric **dùng chung nhiều kỳ, mọi ngành**, không gắn với học kỳ. Mỗi rubric có **Áp dụng từ** (`effectiveFrom`) và **Đến** (`effectiveTo`, hệ thống tự đặt, để trống = vẫn đang áp dụng). Khi thang điểm thay đổi thì **tạo rubric mới**, không sửa rubric đang áp dụng.
 
-### 6.2. Màn Chi tiết biểu mẫu (`#/templates/{id}`)
+### 6.1. Màn Thư viện rubric (`#/templates`)
+* **Đầu trang:** tiêu đề "Cấu hình phiếu chấm", `Tabs` loại phiếu (Hướng dẫn / Phản biện / Hội đồng), nút **Tạo rubric** (primary, hộp thoại nhập tên; loại theo tab đang chọn).
+* **Thẻ "Đang áp dụng"** ở đầu tab: tên rubric + badge "Đang áp dụng", "Áp dụng từ {dd/MM/yyyy}", "{n} học kỳ đang dùng". Loại chưa có rubric nào áp dụng thì thẻ viền amber + "Chưa có rubric áp dụng cho loại phiếu này".
+* **Bảng rubric dạng dòng thời gian**, Nháp ở đầu, rồi sắp theo "Áp dụng từ" giảm dần. Cột: Tên · Trạng thái (badge) · Áp dụng từ · Đến · Tổng trọng số (đỏ nếu ≠ 100%) · Số tiêu chí · Số học kỳ · Sửa gần nhất (tên + thời gian) · Thao tác.
+  * Cột "Đến" trống thì hiện chữ xám "Đang áp dụng" (rubric đã áp dụng) hoặc "–" (Nháp).
+  * Rubric nháp chưa hợp lệ: icon `triangle-alert` amber cạnh tên, `title` "Chưa đủ điều kiện áp dụng".
+  * Bấm cả dòng hoặc nút **Mở** để sang màn chi tiết. Menu `⋯`: Nhân bản, Xóa (chỉ Nháp, có `ConfirmDialog`).
+  * Không có nút Áp dụng ở danh sách (áp dụng làm ở màn chi tiết).
+* Tab chưa có rubric: dòng trống "Chưa có rubric" + nút nhỏ Tạo mới.
+* Tạo hoặc nhân bản xong thì **chuyển thẳng sang màn chi tiết** của rubric mới + toast.
+
+### 6.2. Màn Chi tiết rubric (`#/templates/{id}`)
 
 **Đầu trang (gọn, 2 dòng):**
-* Dòng 1: nút ← + `Breadcrumb` "Cấu hình phiếu chấm › {Học kỳ} › {Loại phiếu}".
-* Dòng 2: tên biểu mẫu (input không viền khi nháp, chữ thường khi chỉ đọc) + badge trạng thái + chấm cam "Chưa lưu" nếu có thay đổi · `WeightBar` thu nhỏ (rộng ~200px, VD "90% / 100%") · chữ xám "Sửa gần nhất: {tên} lúc {giờ}" · menu `⋯` (Nhân bản, Xóa biểu mẫu).
+* Dòng 1: nút ← + `Breadcrumb` "Cấu hình phiếu chấm › {Loại phiếu} › {Tên rubric}".
+* Dòng 2: tên rubric (input không viền khi sửa được, chữ thường khi chỉ đọc) + badge trạng thái + chữ "Áp dụng: {từ} → {đến hoặc 'nay'}" + chấm cam "Chưa lưu" nếu có thay đổi · `WeightBar` thu nhỏ (rộng ~200px, VD "90% / 100%") · chữ xám "Sửa gần nhất: {tên} lúc {giờ}" · menu `⋯` (Nhân bản, Xóa, Đổi ngày áp dụng, Hủy áp dụng – chỉ hiện mục được phép).
 * `ReadonlyBanner` ngay dưới khi chỉ đọc (xem bảng trạng thái bên dưới).
 
 **Nội dung chính:** `RubricTable` chiếm toàn bộ chiều rộng. Không có tab.
 
-**`StickyActionBar`** (chỉ khi được sửa): bên trái "{k} lỗi cần sửa" (link đỏ, bấm thì cuộn tới lỗi đầu tiên) hoặc "Sẵn sàng kích hoạt" (xanh); bên phải nút **Lưu thay đổi** (secondary) và **Kích hoạt** (primary).
+**`StickyActionBar`** (chỉ khi được sửa): bên trái "{k} lỗi cần sửa" (link đỏ, bấm thì cuộn tới lỗi đầu tiên) hoặc "Sẵn sàng áp dụng" (xanh); bên phải nút **Lưu thay đổi** (secondary) và **Áp dụng** (primary, chỉ khi Nháp).
 
 ### Trạng thái hiển thị và quyền thao tác
 
-| `isActive` | Trạng thái kỳ | Badge | Thao tác |
-| :--- | :--- | :--- | :--- |
-| false | UPCOMING | Nháp | Sửa, xóa. Banner amber: "Kỳ chưa bắt đầu nên biểu mẫu chỉ ở dạng nháp. Kích hoạt được khi kỳ chuyển sang đang diễn ra." Nút Kích hoạt có icon khóa, bấm thì toast lý do. |
-| false | ONGOING | Nháp | Sửa, xóa, kích hoạt. |
-| true | ONGOING | Đang áp dụng | **Chỉ xem** (mọi ô nhập chuyển thành chữ). Banner: "Biểu mẫu đang áp dụng nên không sửa được. Hãy nhân bản để sửa." + nút **Nhân bản để sửa**. |
-| bất kỳ | COMPLETED | Đã kết thúc | Chỉ xem, không có nút thao tác nào. |
+| Điều kiện | Badge | Thao tác |
+| :--- | :--- | :--- |
+| Chưa có "Áp dụng từ" | Nháp | Sửa, xóa, **Áp dụng**. |
+| "Áp dụng từ" > hôm nay | Sắp áp dụng từ {ngày} | Chưa có phiếu: sửa nội dung, **Đổi ngày áp dụng**, **Hủy áp dụng** (chỉ rubric mới nhất). Đã có phiếu: chỉ xem. |
+| Hôm nay nằm trong khoảng áp dụng | Đang áp dụng | **Chỉ xem** (mọi ô nhập chuyển thành chữ). Banner: "Rubric đang áp dụng nên không sửa được. Muốn thay đổi thang điểm, hãy tạo rubric mới." + nút **Nhân bản để tạo rubric mới**. |
+| "Đến" < hôm nay | Hết áp dụng | Chỉ xem; menu `⋯` chỉ có Nhân bản. |
 
 ### Sửa tiêu chí – `RubricTable` ở chế độ `edit` (chế độ `view` khi chỉ đọc)
 * Sửa trực tiếp trong ô: tên nhóm, tên tiêu chí, trọng số, điểm tối đa (2 ô này đồng bộ với nhau như mục 5).
@@ -161,17 +165,25 @@ Phải hiển thị **giống mẫu phiếu chấm giấy của trường**: m�
 * Sửa trên màn hình rồi bấm **Lưu thay đổi** một lần. Khi có thay đổi chưa lưu: hiện chấm "Chưa lưu" cạnh tên biểu mẫu, cảnh báo `beforeunload` khi đóng tab; quay lại danh sách hoặc đổi vai trò thì hỏi "Bỏ thay đổi chưa lưu?".
 * Lưu xong: toast "Đã lưu thay đổi", cập nhật "Sửa gần nhất".
 
-### Kích hoạt
-* Nút luôn bấm được (trừ kỳ UPCOMING / COMPLETED). Nếu biểu mẫu chưa hợp lệ (tổng trọng số ≠ 100% hoặc có nhóm rỗng) thì **cuộn tới lỗi đầu tiên** và toast lý do, không mở hộp xác nhận.
-* Còn thay đổi chưa lưu thì hỏi "Lưu rồi kích hoạt?".
-* Nếu biểu mẫu active hiện tại đã có phiếu `SUBMITTED`: toast/hộp thông báo "Đã có phiếu chấm được nộp bằng biểu mẫu đang áp dụng nên không thể đổi biểu mẫu."
-* Ngược lại mở `ConfirmDialog`: "Biểu mẫu **{X}** đang áp dụng sẽ bị tắt. **{N}** phiếu nháp sẽ chuyển sang biểu mẫu mới và **mất điểm đã nhập**." Xác nhận thì đổi trạng thái 2 biểu mẫu.
+### Áp dụng (rubric Nháp)
+* Nếu rubric chưa hợp lệ (tổng trọng số ≠ 100% hoặc có nhóm rỗng) thì **cuộn tới lỗi đầu tiên** và toast lý do, không mở hộp thoại.
+* Còn thay đổi chưa lưu thì hỏi "Lưu rồi áp dụng?".
+* Mở `ConfirmDialog` có ô **"Áp dụng từ ngày"** (input `date`). Chặn ngày quá khứ và ngày ≤ "Áp dụng từ" của rubric mới nhất cùng loại, báo lỗi ngay dưới ô. **Không** có ô "Đến ngày".
+* Nội dung xác nhận (tính từ mock data): "Rubric **{X}** sẽ hết áp dụng vào **{ngày − 1}**. **{N}** học kỳ bắt đầu từ ngày này sẽ chuyển sang rubric mới. **{M}** học kỳ đã có phiếu chấm giữ rubric cũ." Xác nhận thì cập nhật ngày 2 rubric và rubric của các học kỳ.
+
+### Đổi ngày áp dụng / Hủy áp dụng (rubric Sắp áp dụng, mới nhất, chưa có phiếu)
+* **Đổi ngày:** hộp thoại giống Áp dụng, điền sẵn ngày cũ.
+* **Hủy áp dụng:** `ConfirmDialog` "Rubric quay về Nháp. Rubric **{X}** liền trước sẽ áp dụng tiếp (không còn ngày hết áp dụng). **{N}** học kỳ sẽ quay về rubric {X}."
 
 ### Tạo / Nhân bản / Xóa
-* **Tạo mới:** tạo biểu mẫu nháp rỗng có 1 nhóm trống.
-* **Nhân bản từ kỳ trước / Nhân bản để sửa:** sao chép toàn bộ nhóm và tiêu chí thành biểu mẫu **nháp** mới tên "{tên cũ} (bản sao)".
-* **Xóa biểu mẫu:** chỉ với biểu mẫu nháp, có `ConfirmDialog`.
-* Kỳ COMPLETED: không hiện nút Tạo / Nhân bản.
+* **Tạo mới:** tạo rubric nháp rỗng có 1 nhóm trống.
+* **Nhân bản / Nhân bản để tạo rubric mới:** sao chép toàn bộ nhóm và tiêu chí thành rubric **Nháp** mới tên "{tên cũ} (bản sao)", chưa có ngày áp dụng.
+* **Xóa rubric:** chỉ với rubric Nháp, có `ConfirmDialog`.
+
+### 6.3. Khối "Rubric áp dụng" trong màn học kỳ (`#/semesters/{id}`)
+* Ô chọn học kỳ ở đầu màn. Bảng 3 dòng (Hướng dẫn / Phản biện / Hội đồng): tên rubric (link sang màn chi tiết) · khoảng áp dụng · số phiếu đã có trong kỳ · Thao tác.
+* Khóa ngoại trống: dòng viền amber "Chưa có rubric áp dụng".
+* Nút **Đổi rubric** (hộp thoại chọn trong các rubric đã áp dụng cùng loại, không có Nháp) chỉ bấm được khi kỳ **chưa có phiếu** loại đó; ngược lại có icon khóa, `title` "Kỳ đã có phiếu chấm, không đổi được rubric".
 
 ---
 
