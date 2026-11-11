@@ -3,6 +3,7 @@ package com.example.tlu_gpms_system.features.outline.dto.response;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -29,6 +30,12 @@ public class StudentTopicOverviewResponse {
 
     UUID coLecturerPublicId;
     String coLecturerName;
+
+    String deadlineName;
+    LocalDateTime deadlineStartDate;
+    LocalDateTime deadlineEndDate;
+    Boolean deadlineActive;
+    String deadlineStatus;
 
     List<TopicTitleHistoryResponse> histories;
 }

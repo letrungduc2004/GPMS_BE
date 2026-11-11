@@ -763,7 +763,7 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
                         ? ""
                         : account.getLastName();
 
-                mentorName = (lastName + " " + firstName).trim();
+                mentorName = (firstName + " " + lastName).trim();
             }
 
             // Tên đề tài ưu tiên lấy từ ThesisTopic.name (đã chốt ở GĐ2);

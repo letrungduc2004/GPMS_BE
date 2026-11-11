@@ -7,6 +7,7 @@ import com.example.tlu_gpms_system.features.outline.dto.response.StudentTopicOve
 import com.example.tlu_gpms_system.features.outline.dto.response.TopicTitleHistoryResponse;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.entity.TopicTitleHistory;
+import com.example.tlu_gpms_system.features.outline.service.helper.OutlineDeadlineHelper;
 import org.mapstruct.Mapper;
 import org.mapstruct.NullValuePropertyMappingStrategy;
 
@@ -45,32 +46,50 @@ public interface TopicTitleMapping {
     }
 
     default StudentTopicOverviewResponse toOverviewResponse(ThesisTopic topic, List<TopicTitleHistoryResponse> histories) {
-        if (topic == null) {
+        return toOverviewResponse(topic, histories, null);
+    }
+
+    default StudentTopicOverviewResponse toOverviewResponse(
+            ThesisTopic topic,
+            List<TopicTitleHistoryResponse> histories,
+            OutlineDeadlineHelper.DeadlineSnapshot deadline
+    ) {
+        if (topic == null && deadline == null) {
             return null;
         }
 
-        Teacher lecturer = topic.getLecturer();
-        Teacher coLecturer = topic.getCoLecturer();
+        StudentTopicOverviewResponse.StudentTopicOverviewResponseBuilder builder = StudentTopicOverviewResponse.builder()
+                .histories(histories != null ? histories : List.of());
 
-        String provisionalName = null;
-        if (topic.getAdvisorRegistration() != null) {
-            provisionalName = topic.getAdvisorRegistration().getTopicName();
+        if (topic != null) {
+            Teacher lecturer = topic.getLecturer();
+            Teacher coLecturer = topic.getCoLecturer();
+            String provisionalName = topic.getAdvisorRegistration() != null
+                    ? topic.getAdvisorRegistration().getTopicName()
+                    : null;
+
+            builder.topicPublicId(topic.getPublicId())
+                    .officialName(topic.getName())
+                    .provisionalName(provisionalName)
+                    .currentStage(topic.getCurrentStage() != null ? topic.getCurrentStage().name() : null)
+                    .currentStageDescription(topic.getCurrentStage() != null ? topic.getCurrentStage().getDescription() : null)
+                    .status(topic.getStatus() != null ? topic.getStatus().name() : null)
+                    .disqualificationReason(topic.getDisqualificationReason())
+                    .lecturerPublicId(lecturer != null ? lecturer.getPublicId() : null)
+                    .lecturerName(formatFullName(lecturer != null ? lecturer.getAccount() : null))
+                    .coLecturerPublicId(coLecturer != null ? coLecturer.getPublicId() : null)
+                    .coLecturerName(formatFullName(coLecturer != null ? coLecturer.getAccount() : null));
         }
 
-        return StudentTopicOverviewResponse.builder()
-                .topicPublicId(topic.getPublicId())
-                .officialName(topic.getName())
-                .provisionalName(provisionalName)
-                .currentStage(topic.getCurrentStage() != null ? topic.getCurrentStage().name() : null)
-                .currentStageDescription(topic.getCurrentStage() != null ? topic.getCurrentStage().getDescription() : null)
-                .status(topic.getStatus() != null ? topic.getStatus().name() : null)
-                .disqualificationReason(topic.getDisqualificationReason())
-                .lecturerPublicId(lecturer != null ? lecturer.getPublicId() : null)
-                .lecturerName(formatFullName(lecturer != null ? lecturer.getAccount() : null))
-                .coLecturerPublicId(coLecturer != null ? coLecturer.getPublicId() : null)
-                .coLecturerName(formatFullName(coLecturer != null ? coLecturer.getAccount() : null))
-                .histories(histories)
-                .build();
+        if (deadline != null) {
+            builder.deadlineName(deadline.deadlineName())
+                    .deadlineStartDate(deadline.deadlineStartDate())
+                    .deadlineEndDate(deadline.deadlineEndDate())
+                    .deadlineActive(deadline.deadlineActive())
+                    .deadlineStatus(deadline.deadlineStatus());
+        }
+
+        return builder.build();
     }
 
     default String formatFullName(Account account) {

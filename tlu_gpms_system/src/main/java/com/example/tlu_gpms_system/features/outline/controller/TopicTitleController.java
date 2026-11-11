@@ -39,7 +39,7 @@ public class TopicTitleController {
     }
 
     /**
-     * Sinh viên nộp yêu cầu đổi tên đề tài (khi >= STAGE_2_TOPIC_CONFIRMED, không gắn Deadline)
+     * Sinh viên nộp yêu cầu đổi tên đề tài (khi >= STAGE_2_TOPIC_CONFIRMED, áp dụng chung hạn nộp đề cương SV_CHINH_SUA_NOP_LAI_DE_CUONG)
      */
     @PostMapping("/topic/change-title")
     public APIResponse<Void> requestChangeTitle(@Valid @RequestBody TopicTitleSubmitRequest request) {

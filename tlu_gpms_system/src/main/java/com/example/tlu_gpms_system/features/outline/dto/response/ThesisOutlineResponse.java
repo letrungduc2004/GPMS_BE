@@ -49,6 +49,12 @@ public class ThesisOutlineResponse {
     boolean canReview;
     boolean canWriteAdvisorFeedback;
 
+    String deadlineName;
+    LocalDateTime deadlineStartDate;
+    LocalDateTime deadlineEndDate;
+    Boolean deadlineActive;
+    String deadlineStatus;
+
     List<ThesisOutlineHistoryResponse> histories;
 }
 

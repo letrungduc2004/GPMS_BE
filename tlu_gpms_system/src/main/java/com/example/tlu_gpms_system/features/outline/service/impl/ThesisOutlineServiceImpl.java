@@ -27,6 +27,7 @@ import com.example.tlu_gpms_system.features.outline.repository.ThesisOutlineHist
 import com.example.tlu_gpms_system.features.outline.repository.ThesisOutlineRepository;
 import com.example.tlu_gpms_system.features.outline.repository.ThesisTopicRepository;
 import com.example.tlu_gpms_system.features.outline.service.ThesisOutlineService;
+import com.example.tlu_gpms_system.features.outline.service.helper.OutlineDeadlineHelper;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import lombok.RequiredArgsConstructor;
@@ -257,21 +258,25 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
     public ThesisOutlineResponse getMyOutline(UUID semesterPublicId) {
         Account account = getCurrentAccount();
         Semester semester = findSemester(semesterPublicId);
+        OutlineDeadlineHelper.DeadlineSnapshot deadline = OutlineDeadlineHelper.resolve(
+                deadlineCheckService.getSvNopDeCuongDeadline(semester.getId())
+        );
 
         Optional<ThesisTopic> topicOpt = thesisTopicRepository
                 .findByStudentAccountIdAndSemesterId(account.getId(), semester.getId());
         if (topicOpt.isEmpty()) {
-            return null;
+            return thesisOutlineMapping.toResponseFromTopicAndDeadline(null, deadline);
         }
 
-        Optional<ThesisOutline> outlineOpt = thesisOutlineRepository.findByThesisTopicId(topicOpt.get().getId());
+        ThesisTopic topic = topicOpt.get();
+        Optional<ThesisOutline> outlineOpt = thesisOutlineRepository.findByThesisTopicId(topic.getId());
         if (outlineOpt.isEmpty()) {
-            return null;
+            return thesisOutlineMapping.toResponseFromTopicAndDeadline(topic, deadline);
         }
 
         ThesisOutline outline = outlineOpt.get();
         List<ThesisOutlineHistoryResponse> histories = loadOutlineHistories(outline.getId());
-        return thesisOutlineMapping.toResponse(outline, histories, false, false);
+        return thesisOutlineMapping.toResponse(outline, histories, false, false, deadline);
     }
 
     @Override

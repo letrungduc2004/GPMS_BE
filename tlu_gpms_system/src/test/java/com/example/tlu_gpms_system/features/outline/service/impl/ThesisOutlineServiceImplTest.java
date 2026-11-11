@@ -739,6 +739,65 @@ class ThesisOutlineServiceImplTest {
     }
 
     @Test
+    @UnitTestCase(id = "UTC386", method = "getMyOutline", type = Type.NORMAL,
+            precondition = "SV đã có đề tài nhưng chưa có bản ghi ThesisOutline (chưa phân công GVNX); học kỳ có deadline đang OPEN",
+            input = "semesterPublicId = <uuid học kỳ>",
+            returns = "ThesisOutlineResponse với publicId = null nhưng có đủ thông tin đề tài và deadlineStatus = OPEN")
+    void UTC386_getMyOutline_noOutlineEntity_returnTopicAndDeadlineInfo() {
+        UUID semUuid = ongoingSemester.getPublicId();
+
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(semesterService.getSemesterEntity(semUuid)).willReturn(ongoingSemester);
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
+        given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(stage2Topic));
+        given(thesisOutlineRepository.findByThesisTopicId(stage2Topic.getId()))
+                .willReturn(Optional.empty());
+
+        ThesisOutlineResponse response = thesisOutlineService.getMyOutline(semUuid);
+
+        assertThat(response).isNotNull();
+        assertThat(response.getPublicId()).isNull();
+        assertThat(response.getTopicPublicId()).isEqualTo(stage2Topic.getPublicId());
+        assertThat(response.getTopicName()).isEqualTo(stage2Topic.getName());
+        assertThat(response.getHistories()).isEmpty();
+        assertThat(response.getDeadlineName()).isEqualTo("Hạn sinh viên chỉnh sửa & nộp lại đề cương");
+        assertThat(response.getDeadlineStartDate()).isEqualTo(openDeadline.getStartDate());
+        assertThat(response.getDeadlineEndDate()).isEqualTo(openDeadline.getEndDate());
+        assertThat(response.getDeadlineActive()).isTrue();
+        assertThat(response.getDeadlineStatus()).isEqualTo("OPEN");
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC387", method = "getMyOutline", type = Type.BOUNDARY,
+            precondition = "SV đã có đề cương và deadline nộp đang ở trạng thái EXTENDED",
+            input = "semesterPublicId = <uuid học kỳ>",
+            returns = "ThesisOutlineResponse chứa deadlineStatus = EXTENDED")
+    void UTC387_getMyOutline_extendedDeadline_returnExtendedStatus() {
+        UUID semUuid = ongoingSemester.getPublicId();
+        assignedOutline.setStatus(OutlineStatus.PENDING);
+
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(semesterService.getSemesterEntity(semUuid)).willReturn(ongoingSemester);
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(extendedDeadline));
+        given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(stage2Topic));
+        given(thesisOutlineRepository.findByThesisTopicId(stage2Topic.getId()))
+                .willReturn(Optional.of(assignedOutline));
+        given(thesisOutlineHistoryRepository.findAllByThesisOutlineIdOrderBySubmittedAtDesc(assignedOutline.getId()))
+                .willReturn(List.of());
+
+        ThesisOutlineResponse response = thesisOutlineService.getMyOutline(semUuid);
+
+        assertThat(response).isNotNull();
+        assertThat(response.getDeadlineName()).isEqualTo("Hạn sinh viên chỉnh sửa & nộp lại đề cương");
+        assertThat(response.getDeadlineActive()).isTrue();
+        assertThat(response.getDeadlineStatus()).isEqualTo("EXTENDED");
+    }
+
+    @Test
     @UnitTestCase(id = "UTC376", method = "getOutlinesForSupervisor", type = Type.NORMAL,
             precondition = "Giảng viên là đồng GVHD của đề tài",
             input = "semesterPublicId = <uuid>; status = null",
