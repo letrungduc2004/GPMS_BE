@@ -1,7 +1,16 @@
+# Giai đoạn 2, 3, 4: Chốt tên đề tài, Nộp đề cương & Nộp báo cáo Final
+
+Tài liệu gồm các phần:
+* Quy tắc chung: Hạn nộp và hạn chấm (áp dụng cho GĐ 2, GĐ 3, GĐ 4)
+* Quy tắc chung: Validate file tài liệu tải lên (áp dụng cho GĐ 3, GĐ 4)
+* Nghiệp vụ TBM tạo và gia hạn Deadline
+* Phần 3: Giai đoạn 2 - Chốt tên đề tài chính thức
+* Phần 4: Giai đoạn 3 - Nộp & Thẩm định đề cương
+* Phần 5: Giai đoạn 4 - Thực hiện đồ án & Nộp báo cáo Final
+
+---
+
 ## QUY TẮC CHUNG: HẠN NỘP VÀ HẠN CHẤM (áp dụng cho GĐ 2, GĐ 3, GĐ 4)
-## PHẦN 3: GIAI ĐOẠN 2 - CHỐT TÊN ĐỀ TÀI CHÍNH THỨC
-## PHẦN 4: GIAI ĐOẠN 3 - NỘP & THẨM ĐỊNH ĐỀ CƯƠNG
-## PHẦN 5: GIAI ĐOẠN 4 - THỰC HIỆN ĐỒ ÁN & NỘP BÁO CÁO FINAL
 
 * Mỗi Deadline `TOPIC_CONFIRMATION`, `OUTLINE_SUBMISSION`, `REPORT_SUBMISSION` có 2 mốc:
   * `end_date`: hạn sinh viên gửi tên / nộp bài.
@@ -16,6 +25,22 @@
 * **Sau `grading_end_date`:** GV không xác nhận / chấm được nữa. Nếu còn bản `PENDING`, TBM **bắt buộc** lùi `grading_end_date` (không lùi `end_date`, sinh viên vẫn không được nộp lại) để GV xử lý nốt.
 * **Job quét khi hết `end_date`:** chỉ xử lý các đề tài vi phạm (không nộp, hoặc đang `REQUEST_CHANGES`). Bản `PENDING` Job bỏ qua, để GV xử lý trong thời gian chấm.
 * Ở GĐ 2, quy tắc này chỉ áp dụng cho lần chốt tên đầu tiên. Yêu cầu đổi tên (mục 2 Bước 7) không gắn với Deadline.
+
+---
+
+## QUY TẮC CHUNG: VALIDATE FILE TÀI LIỆU TẢI LÊN (áp dụng cho GĐ 3, GĐ 4)
+
+* Áp dụng bắt buộc tại Backend (trước khi upload lên Cloudinary) cho **4 loại file tài liệu**:
+  1. **Đề cương sinh viên** (`ThesisOutline` – `submitOutline`)
+  2. **Phiếu theo dõi tiến độ sinh viên** (`ThesisProgressReport` – `submitProgressReport`)
+  3. **Báo cáo Final** (`ThesisFinalReport` – `submitFinalReport`)
+  4. **Báo cáo check trùng / đạo văn PDF** (`plagiarismFile` – `reviewFinalReport`, khi có đính kèm)
+
+| Tiêu chí validate | Quy định bắt buộc |
+| :--- | :--- |
+| **Tính rỗng / tên file** | File không được rỗng (`file != null && !file.isEmpty()`), có tên file gốc hợp lệ. |
+| **Định dạng cho phép** | Chỉ nhận file Word (**`.doc`**, **`.docx`**) và **`.pdf`** *(kiểm tra phần mở rộng hợp lệ, không chấp nhận Excel, ảnh, file nén...)*. |
+| **Dung lượng tối đa** | **Nhỏ hơn 10 MB** (`file.getSize() < 10 * 1024 * 1024` bytes, phù hợp giới hạn lưu trữ Cloudinary). |
 
 ---
 
@@ -92,9 +117,10 @@
   * `thesis_topic.name` = `history.getNewName()`.
   * 👉 `thesis_topic.current_stage` chuyển từ `STAGE_1_ADVISOR_ASSIGNED` $\rightarrow$ `STAGE_2_TOPIC_CONFIRMED` (Hoàn thành Giai đoạn 2, mở quyền nộp đề cương).
 * **Khi hết hạn chốt tên (Job chạy khi hết `end_date` của Deadline `TOPIC_CONFIRMATION`):**
+  * **Phạm vi quét:** các đề tài trong học kỳ của Deadline có `thesis_topic.status == IN_PROGRESS`, `current_stage == STAGE_1_ADVISOR_ASSIGNED` và `name == null` (chưa có tên chính thức).
   * 👉 **Bỏ qua bản `PENDING` (Ưu tiên cao nhất):** Sinh viên đã gửi tên mới đúng hạn nhưng GVHD chưa xác nhận (`topic_title_history.status = PENDING`) thì Job **bỏ qua hoàn toàn, sinh viên KHÔNG bị loại** (đồng nhất với quy tắc ở GĐ 3 và GĐ 4). GVHD xác nhận hoặc từ chối trong thời gian chấm theo Quy tắc chung; hết `grading_end_date` mà còn `PENDING` thì TBM bắt buộc lùi `grading_end_date`.
   * 👉 **Xử lý các trường hợp không có tên được xác nhận** (sinh viên không gửi tên, hoặc tên đã bị GVHD từ chối mà sinh viên không gửi lại, và không còn bản `PENDING`):
-    * Nếu đã có tên đề tài dự kiến ở đơn đăng ký (`advisor_registration.topic_name != null`): hệ thống tự động dùng tên dự kiến này làm `thesis_topic.name` và chuyển `current_stage` sang `STAGE_2_TOPIC_CONFIRMED`.
+    * Nếu đã có tên đề tài dự kiến ở đơn đăng ký đã được chốt (đơn `advisor_registration` theo `thesis_topic.advisor_registration_id`, có `topic_name` khác `null` **và không rỗng**; `topic_name` là trường tùy chọn nên sinh viên có thể để trống): hệ thống tự động dùng tên dự kiến này làm `thesis_topic.name` và chuyển `current_stage` sang `STAGE_2_TOPIC_CONFIRMED`.
     * Nếu không có tên đề tài dự kiến ở đơn đăng ký: `current_stage` đứng yên ở `STAGE_1_ADVISOR_ASSIGNED`, hệ thống chuyển `thesis_topic.status = DISQUALIFIED`, `disqualificationReason = "Không chốt tên đề tài đúng hạn"`. Sinh viên dừng đồ án trong kỳ này.
 
 #### 2. Luồng hoạt động khi code Service: Đổi tên đề tài (`topic_title_history`)
@@ -126,6 +152,7 @@
        * `reviewed_at = LocalDateTime.now()`.
        * `reviewer_id = teacher.id`.
      * `thesis_topic.name` **giữ nguyên không đổi**.
+  4. **Gửi thông báo:** Cả 2 kết quả (`APPROVED`, `REJECTED`) đều gửi **thông báo trên hệ thống** cho sinh viên (real-time qua SSE bằng `NotificationService`), **không gửi email**. Nội dung nêu kết quả và tên đề tài sinh viên đã gửi.
 
 ---
 
@@ -155,7 +182,7 @@
 
 #### Pha 2: Sinh viên nộp đề cương (`submitOutline`)
 * **Actor:** Sinh viên thực hiện đề tài.
-* **Input:** `topicId`, `file` (MultipartFile), `submissionNote` (ghi chú nộp bài).
+* **Input:** `topicId`, `file` (MultipartFile - đề cương Word/PDF), `submissionNote` (ghi chú nộp bài).
 * **Luồng xử lý trong Service:**
   1. **Validate điều kiện:**
      * Sinh viên đăng nhập đúng là người sở hữu đề tài (`topic.student.id == currentStudentId`).
@@ -163,6 +190,7 @@
      * `currentStage >= STAGE_2_TOPIC_CONFIRMED`.
      * **Kiểm tra Deadline:** Thời điểm hiện tại phải trước hạn chót (`now <= deadline.endDate`).
      * **Trạng thái cho phép:** `ThesisOutline` chưa có trạng thái (`status == null`, chưa nộp), `PENDING` (nộp đè trước khi GV chấm), hoặc `REQUEST_CHANGES` (nộp bản sửa). Sinh viên được nộp lại nhiều lần miễn là còn hạn. Chặn nếu đã `APPROVED` hoặc `REJECTED`.
+     * **Validate file tải lên:** File không rỗng; chỉ nhận định dạng `.doc`, `.docx`, `.pdf`; dung lượng `< 10 MB`.
   2. **Thực thi (Upload & Lưu vết Lịch sử):**
      * Upload file lên Cloudinary $\rightarrow$ nhận về chuỗi đường dẫn URL (`fileUrl`).
      * **Tạo bản ghi mới trong `ThesisOutlineHistory`**:
@@ -197,6 +225,7 @@
        * Sinh viên nhận thông báo kèm nhận xét của GV để sửa lại bài và nộp lại, được nộp nhiều lần miễn là còn hạn Deadline.
      * 👉 **Nếu KHÔNG ĐẠT (`REJECTED`, chỉ trong thời gian chấm):**
        * Chuyển `thesis_topic.status = DISQUALIFIED`, `disqualificationReason = "Không hoàn thành phê duyệt đề cương đúng hạn"`.
+  4. **Gửi thông báo:** Cả 3 kết quả (`APPROVED`, `REQUEST_CHANGES`, `REJECTED`) đều gửi **thông báo trên hệ thống** cho sinh viên (real-time qua SSE bằng `NotificationService`), **không gửi email**. Nội dung nêu kết quả đề cương và nhận xét của GV nhận xét.
 
 #### Pha 3b: GVHD viết nhận xét cho đề cương (`writeAdvisorFeedback`)
 * **Actor:** Giảng viên hướng dẫn của đề tài.
@@ -215,9 +244,9 @@
 
 #### Pha 4: Job tự động quét khi hết hạn Deadline (Scheduled Task)
 * **Actor:** Hệ thống chạy tự động khi đợt nộp đề cương kết thúc.
-* **Lưu ý:** Job quét deadline không áp dụng cho Giai đoạn 1; hết hạn đăng ký GVHD không ai bị `DISQUALIFIED`.
+* **Lưu ý:** Job xử lý vi phạm (`DISQUALIFIED`) không áp dụng cho Giai đoạn 1; hết hạn đăng ký GVHD không ai bị `DISQUALIFIED`, hệ thống chỉ tự động chuyển các đơn `advisor_registration` còn `PENDING` thành `REJECTED`.
 * **Luồng xử lý trong Service:**
-  1. Quét các đề tài trong học kỳ đang ở mốc `STAGE_2_TOPIC_CONFIRMED` mà Deadline `OUTLINE_SUBMISSION` đã hết `end_date`. Theo quy tắc thứ tự ở Pha 1, các đề tài này đều đã được phân công GV nhận xét và có bản ghi `ThesisOutline`.
+  1. Quét các đề tài trong học kỳ có `thesis_topic.status == IN_PROGRESS` (bỏ qua đề tài đã `DISQUALIFIED`), đang ở mốc `STAGE_2_TOPIC_CONFIRMED` mà Deadline `OUTLINE_SUBMISSION` đã hết `end_date`. Theo quy tắc thứ tự ở Pha 1, các đề tài này đều đã được phân công GV nhận xét và có bản ghi `ThesisOutline`.
   2. **Điều kiện vi phạm:**
      * Sinh viên không nộp bài (`status == null`), HOẶC
      * Đề cương đang ở `REQUEST_CHANGES` (sinh viên không nộp lại bản sửa trước hạn).
@@ -227,6 +256,7 @@
      * Chuyển trạng thái đề tài: `thesis_topic.status = DISQUALIFIED`.
      * Ghi rõ: `disqualificationReason = "Không hoàn thành phê duyệt đề cương đúng hạn"`.
      * Dừng quyền thực hiện đồ án của sinh viên trong kỳ này.
+     * Gửi **thông báo trên hệ thống** (không gửi email) cho sinh viên của từng đề tài vi phạm: đề cương bị chuyển `REJECTED` (nếu đang `REQUEST_CHANGES`) và đề tài bị `DISQUALIFIED` vì không hoàn thành đề cương đúng hạn.
 
 
 ## PHẦN 5: GIAI ĐOẠN 4 - THỰC HIỆN ĐỒ ÁN & NỘP BÁO CÁO FINAL
@@ -237,13 +267,14 @@
 
 #### Pha 1: GVHD nộp Phiếu theo dõi tiến độ (`submitProgressReport`)
 * **Actor:** Giảng viên hướng dẫn (Supervisor).
-* **Input:** `topicId`, `file` (MultipartFile - phiếu theo dõi tiến độ Word/PDF/Excel), `supervisorNote` (nhận xét đánh giá chung).
+* **Input:** `topicId`, `file` (MultipartFile - phiếu theo dõi tiến độ định dạng Word `.doc`/`.docx` hoặc `.pdf`), `supervisorNote` (nhận xét đánh giá chung).
 * **Luồng xử lý trong Service:**
   1. **Validate điều kiện:**
      * Đề tài hợp lệ: `status == IN_PROGRESS` và `currentStage == STAGE_3_OUTLINE_APPROVED` (đang trong GĐ 4, chưa được duyệt hoàn thành báo cáo Final lên `STAGE_4_REPORT_APPROVED`).
      * Giảng viên thực hiện phải đúng là GVHD của đề tài (`topic.lecturer.id == currentTeacherId`).
+     * **Validate file tải lên:** File không rỗng; chỉ nhận định dạng `.doc`, `.docx`, `.pdf`; dung lượng `< 10 MB`.
   2. **Thực thi:**
-     * Upload file lên Cloudinary $\rightarrow$ nhận chuỗi URL (`fileUrl`).
+     * Upload file lên Cloudinary $\rightarrow$ lưu BE nhận chuỗi URL (`fileUrl`).
      * Tìm bản ghi `ThesisProgressReport` theo `topicId`:
        * Nếu chưa có: Tạo mới `ThesisProgressReport` gắn với `topic`, gán `supervisor`.
        * Nếu đã có: Cho phép GVHD cập nhật lại file và ghi chú mới khi đề tài còn `IN_PROGRESS` và chưa lên `STAGE_4_REPORT_APPROVED` (kể cả trong thời gian chấm sau `end_date` của `REPORT_SUBMISSION`, để GVHD nộp phiếu rồi chấm bài đang `PENDING`).
@@ -254,7 +285,7 @@
 
 #### Pha 2: Sinh viên nộp Báo cáo Final (`submitFinalReport`)
 * **Actor:** Sinh viên thực hiện đề tài.
-* **Input:** `topicId`, `file` (MultipartFile - báo cáo toàn văn).
+* **Input:** `topicId`, `file` (MultipartFile - báo cáo toàn văn Word/PDF).
 * **Luồng xử lý trong Service:**
   1. **Validate điều kiện:**
      * Sinh viên đăng nhập đúng là chủ sở hữu đề tài (`topic.student.id == currentStudentId`).
@@ -262,6 +293,7 @@
      * `currentStage >= STAGE_3_OUTLINE_APPROVED`.
      * **Kiểm tra Deadline:** Thời điểm nộp phải trước hạn chót (`now <= deadline.endDate` của loại `DeadlineType.REPORT_SUBMISSION`).
      * **Trạng thái cho phép:** `ThesisFinalReport` chưa nộp, hoặc đang ở `PENDING` (nộp đè trước khi GV chấm), hoặc `REQUEST_CHANGES` (nộp bản sửa). Sinh viên được nộp lại nhiều lần miễn là còn hạn. Chặn nếu đã `APPROVED` hoặc `REJECTED`.
+     * **Validate file tải lên:** File không rỗng; chỉ nhận định dạng `.doc`, `.docx`, `.pdf`; dung lượng `< 10 MB`.
   2. **Thực thi (Upload & Lưu vết Lịch sử):**
      * Upload file lên Cloudinary $\rightarrow$ nhận chuỗi URL (`fileUrl`).
      * Tìm hoặc tạo mới bản ghi `ThesisFinalReport` gắn với `topic`.
@@ -283,6 +315,7 @@
      * `thesis_topic.status == IN_PROGRESS`.
      * **Kiểm tra hạn chấm:** `now <= deadline.gradingEndDate`. Quá hạn chấm thì chặn, TBM phải lùi `gradingEndDate`.
      * `decision` hợp lệ với khoảng thời gian hiện tại như mô tả ở Input.
+     * **Validate file check trùng (`plagiarismFile`):** File không rỗng; chỉ nhận định dạng `.doc`, `.docx`, `.pdf`; dung lượng `< 10 MB`.
      * **Điều kiện tiên quyết:** Kiểm tra GVHD **đã nộp Phiếu theo dõi tiến độ** (`ThesisProgressReport`) cho sinh viên hay chưa.
   2. **Thực thi cập nhật kết quả:**
      * Nếu có file kết quả quét đạo văn $\rightarrow$ upload lấy chuỗi URL `plagiarismUrl`.
@@ -301,11 +334,12 @@
      * 👉 **Nếu KHÔNG ĐẠT (`REJECTED`, chỉ trong thời gian chấm):**
        * Chuyển `thesis_topic.status = DISQUALIFIED`, `disqualificationReason = "Không hoàn thành phê duyệt báo cáo đúng hạn"`.
        * Sinh viên bị dừng đồ án, không được phân công ra phản biện ở Giai đoạn 5.
+  4. **Gửi thông báo:** Cả 3 kết quả (`APPROVED`, `REQUEST_CHANGES`, `REJECTED`) đều gửi **thông báo trên hệ thống** cho sinh viên (real-time qua SSE bằng `NotificationService`), **không gửi email**. Nội dung nêu kết quả báo cáo, tỷ lệ đạo văn và nhận xét của GVHD.
 
 #### Pha 4: Job tự động quét khi hết hạn Deadline Báo cáo (Scheduled Task)
 * **Actor:** Hệ thống chạy tự động khi đợt nộp báo cáo kết thúc.
 * **Luồng xử lý trong Service:**
-  1. Quét các đề tài trong học kỳ đang ở mốc `STAGE_3_OUTLINE_APPROVED` mà Deadline `REPORT_SUBMISSION` đã hết `end_date`.
+  1. Quét các đề tài trong học kỳ có `thesis_topic.status == IN_PROGRESS` (bỏ qua đề tài đã `DISQUALIFIED`), đang ở mốc `STAGE_3_OUTLINE_APPROVED` mà Deadline `REPORT_SUBMISSION` đã hết `end_date`.
   2. **Thứ tự kiểm tra ưu tiên:**
      * 👉 **Ưu tiên 1 - Bỏ qua bản `PENDING` (Không xử lý, không bị loại):**
        Nếu sinh viên đã nộp báo cáo đúng hạn và đang ở trạng thái `PENDING` thì Job **bỏ qua hoàn toàn, sinh viên KHÔNG bị loại** (kể cả khi GVHD chưa nộp Phiếu theo dõi tiến độ). Trách nhiệm nộp phiếu và chấm bài thuộc về GVHD, thực hiện trong thời gian chấm (Pha 1, Pha 3); hết `grading_end_date` mà còn `PENDING` thì TBM bắt buộc lùi `grading_end_date` (không lùi `end_date`).
@@ -318,5 +352,6 @@
      * Chuyển trạng thái đề tài: `thesis_topic.status = DISQUALIFIED`.
      * Ghi rõ lý do: `disqualificationReason = "Không hoàn thành phê duyệt báo cáo đúng hạn"`.
      * Sinh viên bị dừng đồ án, không được phân công ra phản biện ở Giai đoạn 5.
+     * Gửi **thông báo trên hệ thống** (không gửi email) cho sinh viên của từng đề tài vi phạm: báo cáo bị chuyển `REJECTED` (nếu đang `REQUEST_CHANGES`) và đề tài bị `DISQUALIFIED` vì không hoàn thành báo cáo đúng hạn.
 
     

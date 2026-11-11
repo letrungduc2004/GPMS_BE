@@ -35,6 +35,12 @@ public enum RegistrationStatus {
     HOD_APPROVED("TBM đã duyệt"),
 
     /**
+     * TBM từ chối: Trưởng bộ môn từ chối đơn GV đã duyệt sơ bộ (TEACHER_APPROVED) để cân bằng tải.
+     * Không chiếm chỉ tiêu, chỉ còn giá trị lịch sử; TBM phân công GV mới bằng đơn ASSIGNED_BY_HOD.
+     */
+    HOD_REJECTED("TBM từ chối"),
+
+    /**
      * TBM phân công: Trưởng bộ môn trực tiếp chỉ định hoặc phân công lại sang giảng viên khác để cân bằng tải.
      */
     ASSIGNED_BY_HOD("TBM phân công");

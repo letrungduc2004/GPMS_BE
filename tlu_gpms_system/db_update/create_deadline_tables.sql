@@ -6,7 +6,6 @@
 
 SET NAMES utf8mb4;
 
-
 INSERT INTO deadline_templates (public_id, name, code, stage, scope, order_index, description, created_at, updated_at) VALUES
 -- [Giai đoạn 1: Giao nhận đồ án] (Phạm vi: GLOBAL - Chung toàn trường)
 (UUID_TO_BIN(UUID()), 'Đăng kí GVHD', 'DANG_KY_GVHD', 'GIAO_NHAN', 'GLOBAL', 1, 'Sinh viên đăng ký nguyện vọng giảng viên hướng dẫn', NOW(), NOW()),
