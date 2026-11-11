@@ -31,6 +31,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -765,8 +766,9 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
                 mentorName = (lastName + " " + firstName).trim();
             }
 
-            // Tên đề tài chính thức lấy từ ThesisTopic.name.
-            topicName = thesisTopic.getName();
+            // Tên đề tài ưu tiên lấy từ ThesisTopic.name (đã chốt ở GĐ2);
+            // nếu chưa chốt chính thức thì fallback sang tên đề tài của đơn đăng ký đã được duyệt.
+            topicName = resolveOverviewTopicName(thesisTopic, student, semester);
         }
 
         // Bước 4: Lấy mốc thời hạn đăng ký GVHD của học kỳ qua DeadlineCheckService.
@@ -822,6 +824,42 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
                 isActive,
                 deadlineStatus
         );
+    }
+
+    /**
+     * Xác định tên đề tài hiển thị trên tổng quan đăng ký GVHD của sinh viên:
+     * ưu tiên tên chính thức trên {@link ThesisTopic} (chốt ở GĐ2),
+     * nếu trống thì fallback sang đơn đăng ký đã gắn hoặc đơn HOD_APPROVED / ASSIGNED_BY_HOD trong kỳ.
+     */
+    private String resolveOverviewTopicName(
+            ThesisTopic thesisTopic,
+            Student student,
+            Semester semester) {
+
+        if (StringUtils.hasText(thesisTopic.getName())) {
+            return thesisTopic.getName();
+        }
+
+        AdvisorRegistration linkedReg = thesisTopic.getAdvisorRegistration();
+        if (linkedReg != null
+                && linkedReg.getStatus() != RegistrationStatus.REJECTED
+                && StringUtils.hasText(linkedReg.getTopicName())) {
+            return linkedReg.getTopicName();
+        }
+
+        List<AdvisorRegistration> registrations = registrationRepository
+                .findHistoryForStudentAndSemester(student.getId(), semester.getId());
+        if (registrations == null || registrations.isEmpty()) {
+            return null;
+        }
+
+        return registrations.stream()
+                .filter(reg -> reg.getStatus() == RegistrationStatus.HOD_APPROVED
+                        || reg.getStatus() == RegistrationStatus.ASSIGNED_BY_HOD)
+                .map(AdvisorRegistration::getTopicName)
+                .filter(StringUtils::hasText)
+                .findFirst()
+                .orElse(null);
     }
 
 

@@ -1179,5 +1179,124 @@ class AdvisorRegistrationServiceImplTest {
         assertThat(count).isZero();
         verify(registrationRepository, never()).countAssignedByLecturer(any(), any(), any());
     }
+
+    // ===== getRegistrationOverview (bổ sung fallback topicName) =====
+
+    @Test
+    @UnitTestCase(id = "UTC381", method = "getRegistrationOverview", type = Type.NORMAL,
+            precondition = "ThesisTopic đã gán GVHD và advisorRegistration (HOD_APPROVED có topicName), nhưng ThesisTopic.name đang null (chưa qua GĐ2)",
+            input = "semesterPublicId = 22222222-2222-2222-2222-222222222222",
+            returns = "RegistrationOverviewResponse với mentorName = \"Trần Bình\" và topicName fallback từ advisorRegistration")
+    void UTC381_getRegistrationOverview_topicNameNullWithLinkedRegistration_fallbackToLinkedTopicName() {
+        AdvisorRegistration approvedReg = AdvisorRegistration.builder()
+                .id(50L)
+                .student(student)
+                .semester(ongoingSemester)
+                .lecturer(teacher)
+                .topicName("Nghiên cứu xây dựng hệ thống quản lý đồ án tốt nghiệp TLU")
+                .status(RegistrationStatus.HOD_APPROVED)
+                .build();
+
+        eligibleTopic.setLecturer(teacher);
+        eligibleTopic.setName(null);
+        eligibleTopic.setAdvisorRegistration(approvedReg);
+
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(studentRepository.findByAccountId(studentAccount.getId())).willReturn(Optional.of(student));
+        given(semesterService.getSemesterEntity(ongoingSemester.getPublicId())).willReturn(ongoingSemester);
+        given(thesisTopicService.getTopicByStudentIdAndSemesterId(student.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(eligibleTopic));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
+
+        RegistrationOverviewResponse overview =
+                advisorRegistrationService.getRegistrationOverview(ongoingSemester.getPublicId());
+
+        assertThat(overview.mentorName()).isEqualTo("Trần Bình");
+        assertThat(overview.topicName())
+                .isEqualTo("Nghiên cứu xây dựng hệ thống quản lý đồ án tốt nghiệp TLU");
+        assertThat(overview.deadlineStatus()).isEqualTo("OPEN");
+        verify(registrationRepository, never()).findHistoryForStudentAndSemester(any(), any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC382", method = "getRegistrationOverview", type = Type.NORMAL,
+            precondition = "ThesisTopic đã gán GVHD nhưng name = null và advisorRegistration = null; lịch sử có đơn ASSIGNED_BY_HOD kèm topicName",
+            input = "semesterPublicId = 22222222-2222-2222-2222-222222222222",
+            returns = "RegistrationOverviewResponse với mentorName = \"Trần Bình\" và topicName fallback từ đơn ASSIGNED_BY_HOD")
+    void UTC382_getRegistrationOverview_topicNameAndLinkedRegNull_fallbackToApprovedHistory() {
+        AdvisorRegistration pendingOld = AdvisorRegistration.builder()
+                .id(51L)
+                .student(student)
+                .semester(ongoingSemester)
+                .topicName("Đề tài cũ bị từ chối")
+                .status(RegistrationStatus.REJECTED)
+                .build();
+        AdvisorRegistration assignedByHod = AdvisorRegistration.builder()
+                .id(52L)
+                .student(student)
+                .semester(ongoingSemester)
+                .lecturer(teacher)
+                .topicName("Hệ thống theo dõi tiến độ đồ án")
+                .status(RegistrationStatus.ASSIGNED_BY_HOD)
+                .build();
+
+        eligibleTopic.setLecturer(teacher);
+        eligibleTopic.setName(null);
+        eligibleTopic.setAdvisorRegistration(null);
+
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(studentRepository.findByAccountId(studentAccount.getId())).willReturn(Optional.of(student));
+        given(semesterService.getSemesterEntity(ongoingSemester.getPublicId())).willReturn(ongoingSemester);
+        given(thesisTopicService.getTopicByStudentIdAndSemesterId(student.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(eligibleTopic));
+        given(registrationRepository.findHistoryForStudentAndSemester(student.getId(), ongoingSemester.getId()))
+                .willReturn(List.of(assignedByHod, pendingOld));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
+
+        RegistrationOverviewResponse overview =
+                advisorRegistrationService.getRegistrationOverview(ongoingSemester.getPublicId());
+
+        assertThat(overview.mentorName()).isEqualTo("Trần Bình");
+        assertThat(overview.topicName()).isEqualTo("Hệ thống theo dõi tiến độ đồ án");
+        assertThat(overview.deadlineStatus()).isEqualTo("OPEN");
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC383", method = "getRegistrationOverview", type = Type.BOUNDARY,
+            precondition = "ThesisTopic có name = null, advisorRegistration = null; lịch sử chỉ có đơn PENDING (chưa được TBM duyệt)",
+            input = "semesterPublicId = 22222222-2222-2222-2222-222222222222",
+            returns = "RegistrationOverviewResponse với topicName = null")
+    void UTC383_getRegistrationOverview_onlyPendingHistory_topicNameRemainsNull() {
+        AdvisorRegistration pendingReg = AdvisorRegistration.builder()
+                .id(53L)
+                .student(student)
+                .semester(ongoingSemester)
+                .lecturer(teacher)
+                .topicName("Đề tài đang chờ duyệt")
+                .status(RegistrationStatus.PENDING)
+                .build();
+
+        eligibleTopic.setName(null);
+        eligibleTopic.setAdvisorRegistration(null);
+
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(studentRepository.findByAccountId(studentAccount.getId())).willReturn(Optional.of(student));
+        given(semesterService.getSemesterEntity(ongoingSemester.getPublicId())).willReturn(ongoingSemester);
+        given(thesisTopicService.getTopicByStudentIdAndSemesterId(student.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(eligibleTopic));
+        given(registrationRepository.findHistoryForStudentAndSemester(student.getId(), ongoingSemester.getId()))
+                .willReturn(List.of(pendingReg));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
+
+        RegistrationOverviewResponse overview =
+                advisorRegistrationService.getRegistrationOverview(ongoingSemester.getPublicId());
+
+        assertThat(overview.mentorName()).isNull();
+        assertThat(overview.topicName()).isNull();
+        assertThat(overview.deadlineStatus()).isEqualTo("OPEN");
+    }
 }
 
