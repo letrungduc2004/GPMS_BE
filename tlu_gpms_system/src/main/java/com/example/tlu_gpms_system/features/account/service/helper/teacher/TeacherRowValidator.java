@@ -15,6 +15,7 @@ public final class TeacherRowValidator {
     private static final int MAX_LENGTH = 255;
 
     // Chữ cái tiếng Việt (Latin, sau NFC) và khoảng trắng đơn
+    private static final Pattern TEACHER_CODE = Pattern.compile("^[A-Za-z0-9._-]+$");
     private static final Pattern FIRST_NAME = Pattern.compile("^\\p{IsLatin}+( \\p{IsLatin}+)*$");
     private static final Pattern LAST_NAME = Pattern.compile("^\\p{IsLatin}+$");
     private static final Pattern EMAIL = Pattern.compile("^[a-z0-9._%+-]+@[a-z0-9-]+(\\.[a-z0-9-]+)*\\.[a-z]{2,}$");
@@ -38,6 +39,9 @@ public final class TeacherRowValidator {
             Map<String, ?> titleByText
     ) {
         Map<TeacherColumn, ErrorCode> errors = new EnumMap<>(TeacherColumn.class);
+
+        check(errors, TeacherColumn.TEACHER_CODE, row.getTeacherCode(), TEACHER_CODE,
+                ErrorCode.TEACHER_CODE_EMPTY, ErrorCode.TEACHER_CODE_INVALID);
 
         check(errors, TeacherColumn.FIRST_NAME, row.getFirstName(), FIRST_NAME,
                 ErrorCode.FIRST_NAME_EMPTY, ErrorCode.FIRST_NAME_INVALID);

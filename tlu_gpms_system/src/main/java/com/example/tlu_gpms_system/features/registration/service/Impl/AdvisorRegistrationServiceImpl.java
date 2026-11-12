@@ -789,4 +789,13 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
         );
         return registrationRepository.countAssignedByLecturer(semesterId, lecturerId, statuses);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasRegistrationsWithLecturer(Long lecturerId) {
+        if (lecturerId == null) {
+            return false;
+        }
+        return registrationRepository.existsByLecturerId(lecturerId);
+    }
 }

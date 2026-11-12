@@ -32,7 +32,7 @@ public interface AdvisorMapping {
     @Mapping(target = "publicId", source = "publicId")
     @Mapping(target = "teacherId", source = "teacher.id")
     @Mapping(target = "teacherPublicId", source = "teacher.publicId")
-    @Mapping(target = "teacherCode", source = "teacher.teacherCode")
+    @Mapping(target = "teacherCode", source = "teacher", qualifiedByName = "mapTeacherCode")
     @Mapping(target = "name", source = "teacher", qualifiedByName = "mapTeacherName")
     @Mapping(target = "fullNameWithTitle", source = "teacher", qualifiedByName = "mapTeacherFullNameWithTitle")
     @Mapping(target = "displayName", source = "teacher", qualifiedByName = "mapTeacherFullNameWithTitle")
@@ -199,5 +199,17 @@ public interface AdvisorMapping {
             return name;
         }
         return assignedBy.getEmail();
+    }
+
+    @Named("mapTeacherCode")
+    default String mapTeacherCode(Teacher teacher) {
+        if (teacher == null) return null;
+        if (teacher.getTeacherCode() != null && !teacher.getTeacherCode().isBlank()) {
+            return teacher.getTeacherCode();
+        }
+        if (teacher.getId() != null) {
+            return String.format("GV%03d", teacher.getId());
+        }
+        return null;
     }
 }

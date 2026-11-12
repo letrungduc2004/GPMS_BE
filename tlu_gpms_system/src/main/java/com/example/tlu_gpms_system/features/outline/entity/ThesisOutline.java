@@ -23,7 +23,7 @@ import java.util.UUID;
  */
 @Table(name = "thesis_outline", indexes = {
         @Index(name = "idx_outline_topic", columnList = "thesis_topic_id"),
-        @Index(name = "idx_outline_reviewer", columnList = "reviewer_id"),
+        @Index(name = "idx_outline_commenting_lecture", columnList = "commenting_lecture_id"),
         @Index(name = "idx_outline_deadline", columnList = "deadline_id"),
         @Index(name = "idx_outline_status", columnList = "status")
 })
@@ -55,10 +55,9 @@ public class ThesisOutline {
     @JoinColumn(name = "thesis_topic_id", nullable = false, unique = true)
     ThesisTopic thesisTopic;
 
-    // Giảng viên nhận xét đề cương (do Trưởng bộ môn phân công, khác GVHD theo
-    // BR-05)
+    // Giảng viên nhận xét đề cương (do Trưởng bộ môn phân công, khác GVHD theo BR-05)
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "reviewer_id")
+    @JoinColumn(name = "commenting_lecture_id")
     Teacher reviewer;
 
     // Đợt hạn chót nộp đề cương trong học kỳ (trỏ tới bảng semester_deadlines)
@@ -100,4 +99,20 @@ public class ThesisOutline {
     @Builder.Default
     @OneToMany(mappedBy = "thesisOutline", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     List<ThesisOutlineHistory> histories = new ArrayList<>();
+
+    public Teacher getCommentingLecturer() {
+        return this.reviewer;
+    }
+
+    public void setCommentingLecturer(Teacher commentingLecturer) {
+        this.reviewer = commentingLecturer;
+    }
+
+    public Teacher getCommentingLecture() {
+        return this.reviewer;
+    }
+
+    public void setCommentingLecture(Teacher commentingLecture) {
+        this.reviewer = commentingLecture;
+    }
 }

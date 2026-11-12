@@ -42,6 +42,7 @@ public final class TeacherExcelReader {
             }
 
             // Nhận diện các cột động từ dòng tiêu đề
+            int colTeacherCode = -1;
             int colEmail = -1;
             int colPhone = -1;
             int colOrg = -1;
@@ -62,7 +63,10 @@ public final class TeacherExcelReader {
                     throw new AppException(ErrorCode.FILE_HEADER_INVALID);
                 }
 
-                if (key.contains("email") || key.contains("mail")) {
+                if (key.contains("mã giảng viên") || key.contains("mã gv") || key.contains("mã số")
+                        || key.contains("teacher code") || key.equals("mã") || key.contains("code")) {
+                    colTeacherCode = c;
+                } else if (key.contains("email") || key.contains("mail")) {
                     colEmail = c;
                 } else if (key.contains("điện thoại") || key.contains("sđt") || key.contains("sdt") || key.equals("phone")) {
                     colPhone = c;
@@ -106,6 +110,7 @@ public final class TeacherExcelReader {
                 if (!fallbackValid) {
                     throw new AppException(ErrorCode.FILE_HEADER_INVALID);
                 }
+                colTeacherCode = TeacherColumn.TEACHER_CODE.ordinal();
                 colLastNamePrefix = TeacherColumn.FIRST_NAME.ordinal();
                 colFirstName = TeacherColumn.LAST_NAME.ordinal();
                 colEmail = TeacherColumn.EMAIL.ordinal();
@@ -132,6 +137,7 @@ public final class TeacherExcelReader {
                 }
 
                 // Trích xuất các trường
+                String teacherCode = (colTeacherCode >= 0 && colTeacherCode < cells.size()) ? cells.get(colTeacherCode).trim() : "";
                 String email = (colEmail >= 0 && colEmail < cells.size()) ? cells.get(colEmail).trim() : "";
                 String phone = (colPhone >= 0 && colPhone < cells.size()) ? cells.get(colPhone).trim() : "";
                 String org = (colOrg >= 0 && colOrg < cells.size()) ? cells.get(colOrg).trim() : "";
@@ -157,7 +163,7 @@ public final class TeacherExcelReader {
                     lastName = "";
                 }
 
-                rows.add(new TeacherRowData(i + 1, firstName, lastName, email, phone, org, major, title));
+                rows.add(new TeacherRowData(i + 1, teacherCode, firstName, lastName, email, phone, org, major, title, null, null));
             }
 
             if (rows.isEmpty()) {

@@ -1,4 +1,4 @@
-package com.example.tlu_gpms_system.features.assignment.dto.request;
+package com.example.tlu_gpms_system.features.outline.dto.request;
 
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;

@@ -272,16 +272,19 @@ class ThesisOutlineServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC396", method = "submitOutline", type = Type.NORMAL,
-            precondition = "TBM đã phân công GVNX qua ThesisTopic.commentingLecturer, chưa có bản ghi ThesisOutline, deadline đang mở",
+            precondition = "TBM đã phân công GVNX lưu tại ThesisOutline.reviewer, deadline đang mở",
             input = "file = de_cuong_gpms.pdf; submissionNote = null; title = null",
-            returns = "void; tự tạo ThesisOutline với reviewer = commentingLecturer, cập nhật PENDING và gửi thông báo GVNX")
-    void UTC396_submitOutline_noOutlineYet_createFromCommentingLecturer() {
-        stage2Topic.setCommentingLecturer(reviewerTeacher);
+            returns = "void; cập nhật PENDING cho ThesisOutline và gửi thông báo GVNX")
+    void UTC396_submitOutline_hasOutlineFromAssignment_updateAndNotify() {
+        ThesisOutline outlineWithReviewer = ThesisOutline.builder()
+                .thesisTopic(stage2Topic)
+                .reviewer(reviewerTeacher)
+                .build();
         given(authenticationService.getAccountInfo()).willReturn(studentAccount);
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(stage2Topic));
-        given(thesisOutlineRepository.findByThesisTopicId(stage2Topic.getId())).willReturn(Optional.empty());
+        given(thesisOutlineRepository.findByThesisTopicId(stage2Topic.getId())).willReturn(Optional.of(outlineWithReviewer));
         given(thesisOutlineRepository.save(any(ThesisOutline.class))).willAnswer(inv -> inv.getArgument(0));
         given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(openDeadline));
@@ -292,11 +295,11 @@ class ThesisOutlineServiceImplTest {
 
         ArgumentCaptor<ThesisOutline> outlineCaptor = ArgumentCaptor.forClass(ThesisOutline.class);
         verify(thesisOutlineRepository, org.mockito.Mockito.atLeastOnce()).save(outlineCaptor.capture());
-        ThesisOutline created = outlineCaptor.getValue();
-        assertThat(created.getThesisTopic()).isEqualTo(stage2Topic);
-        assertThat(created.getReviewer()).isEqualTo(reviewerTeacher);
-        assertThat(created.getDeadline()).isEqualTo(openDeadline);
-        assertThat(created.getStatus()).isEqualTo(OutlineStatus.PENDING);
+        ThesisOutline updated = outlineCaptor.getValue();
+        assertThat(updated.getThesisTopic()).isEqualTo(stage2Topic);
+        assertThat(updated.getReviewer()).isEqualTo(reviewerTeacher);
+        assertThat(updated.getDeadline()).isEqualTo(openDeadline);
+        assertThat(updated.getStatus()).isEqualTo(OutlineStatus.PENDING);
         verify(notificationService).pushNotification(contains("đã nộp đề cương"), eq(reviewerAccount));
     }
 

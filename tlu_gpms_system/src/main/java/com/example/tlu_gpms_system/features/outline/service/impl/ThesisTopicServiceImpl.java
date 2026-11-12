@@ -2,6 +2,7 @@
 package com.example.tlu_gpms_system.features.outline.service.impl;
 
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
+import com.example.tlu_gpms_system.features.outline.repository.ThesisOutlineRepository;
 import com.example.tlu_gpms_system.features.outline.repository.ThesisTopicRepository;
 import com.example.tlu_gpms_system.features.outline.service.ThesisTopicService;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ import java.util.stream.Collectors;
 public class ThesisTopicServiceImpl implements ThesisTopicService {
 
     private final ThesisTopicRepository thesisTopicRepository;
+    private final ThesisOutlineRepository thesisOutlineRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -113,5 +115,13 @@ public class ThesisTopicServiceImpl implements ThesisTopicService {
     @Transactional(readOnly = true)
     public List<ThesisTopic> getTopicsForSupervisorInSemester(Long teacherId, UUID semesterPublicId) {
         return thesisTopicRepository.findForSupervisorInSemester(teacherId, semesterPublicId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasTopicsWithTeacher(Long teacherId) {
+        if (teacherId == null) return false;
+        return thesisTopicRepository.existsByTeacherId(teacherId)
+                || thesisOutlineRepository.existsByReviewerId(teacherId);
     }
 }

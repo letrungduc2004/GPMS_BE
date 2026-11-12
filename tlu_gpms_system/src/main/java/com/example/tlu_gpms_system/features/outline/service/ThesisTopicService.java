@@ -52,4 +52,6 @@ public interface ThesisTopicService {
 
     // Lấy danh sách đề tài trong học kỳ mà giảng viên là GVHD chính hoặc đồng hướng dẫn
     List<ThesisTopic> getTopicsForSupervisorInSemester(Long teacherId, UUID semesterPublicId);
+    // Kiểm tra giảng viên có đề tài đồ án liên quan không (GVHD, đồng HD, hoặc nhận xét)
+    boolean hasTopicsWithTeacher(Long teacherId);
 }

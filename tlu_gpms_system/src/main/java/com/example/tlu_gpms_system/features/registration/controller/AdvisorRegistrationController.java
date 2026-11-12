@@ -3,10 +3,12 @@ package com.example.tlu_gpms_system.features.registration.controller;
 
 import com.example.tlu_gpms_system.common.dto.APIResponse;
 import com.example.tlu_gpms_system.features.registration.dto.response.RegistrationOverviewResponse;
+import com.example.tlu_gpms_system.features.registration.dto.request.AssignStudentRegistrationRequest;
 import com.example.tlu_gpms_system.features.registration.dto.request.SubmitAdvisorRegistrationRequest;
 import com.example.tlu_gpms_system.features.registration.dto.request.UpdateAdvisorRegistrationRequest;
 import com.example.tlu_gpms_system.features.registration.dto.response.AdvisorRegistrationResponse;
 import com.example.tlu_gpms_system.features.registration.dto.response.AvailableAdvisorResponse;
+import com.example.tlu_gpms_system.features.registration.service.AdvisorAssignmentService;
 import com.example.tlu_gpms_system.features.registration.service.AdvisorRegistrationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,7 @@ import java.util.UUID;
 public class AdvisorRegistrationController {
 
     private final AdvisorRegistrationService advisorRegistrationService;
+    private final AdvisorAssignmentService advisorAssignmentService;
 
     // 1. Lấy lịch sử đăng ký GVHD theo học kỳ
     @GetMapping("/api/student/advisor-registrations")
@@ -86,6 +89,21 @@ public class AdvisorRegistrationController {
         return APIResponse.<RegistrationOverviewResponse>builder()
                 .code(1000)
                 .data(advisorRegistrationService.getRegistrationOverview(semesterPublicId))
+                .build();
+    }
+
+    /**
+     * TBM phân công GVHD cho sinh viên (POST /api/registrations/assign-student).
+     * Sửa logic lưu lịch sử đăng ký / phân công (không ghi đè đơn cũ):
+     * - Khi TBM từ chối đơn đã được GV duyệt hoặc chuyển sang GV khác: đơn cũ chuyển sang HOD_REJECTED.
+     * - INSERT một bản ghi mới với trạng thái ASSIGNED_BY_HOD ("Được phân công (TBM phân công)").
+     */
+    @PostMapping("/api/registrations/assign-student")
+    public APIResponse<Void> assignStudentToAdvisor(@RequestBody @Valid AssignStudentRegistrationRequest request) {
+        advisorAssignmentService.assignStudent(request);
+        return APIResponse.<Void>builder()
+                .code(1000)
+                .message("Phân công giảng viên hướng dẫn cho sinh viên thành công")
                 .build();
     }
 }

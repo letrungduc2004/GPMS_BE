@@ -67,5 +67,20 @@ public interface AdvisorAssignmentService {
      * TBM khóa hoặc mở khóa danh sách phân công GVHD trong học kỳ.
      */
     void toggleLockAssignment(String semesterId, ToggleLockAssignmentRequest request);
+
+    /**
+     * Chốt danh sách GVHD chính thức cho học kỳ (POST /api/supervisors/finalize):
+     * Duyệt toàn bộ sinh viên đã được duyệt/phân công GVHD trong học kỳ và thực hiện lưu
+     * thông tin teacher_id, student_id, semester_id và topic_name vào bảng thesis_topic.
+     */
+    void finalizeSupervisors(String semesterId);
+
+    /**
+     * TBM phân công GVHD cho sinh viên (POST /api/registrations/assign-student):
+     * Lưu lịch sử (không ghi đè đơn cũ).
+     * - Nếu SV có đơn cũ: chuyển đơn cũ sang HOD_REJECTED / REJECTED.
+     * - INSERT bản ghi mới với trạng thái ASSIGNED_BY_HOD ("Được phân công (TBM phân công)").
+     */
+    void assignStudent(AssignStudentRegistrationRequest request);
 }
 

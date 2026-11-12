@@ -15,6 +15,7 @@ public class TeacherRowData {
             "CN.", "CN", "KS.", "KS");
 
     private final int rowNumber;
+    private final String teacherCode;
     private final String firstName;
     private final String lastName;
     private final String email;
@@ -27,22 +28,28 @@ public class TeacherRowData {
 
     public TeacherRowData(int rowNumber, String firstName, String lastName, String email,
             String phone, String organization, String major) {
-        this(rowNumber, firstName, lastName, email, phone, organization, major, null, null, null);
+        this(rowNumber, "", firstName, lastName, email, phone, organization, major, null, null, null);
     }
 
     public TeacherRowData(int rowNumber, String firstName, String lastName, String email,
             String phone, String organization, String major, String academicTitle) {
-        this(rowNumber, firstName, lastName, email, phone, organization, major, academicTitle, null, null);
+        this(rowNumber, "", firstName, lastName, email, phone, organization, major, academicTitle, null, null);
     }
 
     public TeacherRowData(int rowNumber, String firstName, String lastName, String email,
             String phone, String organization, String major, String academicTitle, Long academicTitleId) {
-        this(rowNumber, firstName, lastName, email, phone, organization, major, academicTitle, academicTitleId, null);
+        this(rowNumber, "", firstName, lastName, email, phone, organization, major, academicTitle, academicTitleId, null);
     }
 
     public TeacherRowData(int rowNumber, String firstName, String lastName, String email,
             String phone, String organization, String major, String academicTitle, Long academicTitleId, Integer maxStudents) {
+        this(rowNumber, "", firstName, lastName, email, phone, organization, major, academicTitle, academicTitleId, maxStudents);
+    }
+
+    public TeacherRowData(int rowNumber, String teacherCode, String firstName, String lastName, String email,
+            String phone, String organization, String major, String academicTitle, Long academicTitleId, Integer maxStudents) {
         this.rowNumber = rowNumber;
+        this.teacherCode = TextNormalizer.normalize(teacherCode);
         String normalizedFirstName = TextNormalizer.normalize(firstName);
         String resolvedTitle = academicTitle != null && !academicTitle.isBlank()
                 ? normalizeAcademicTitle(academicTitle)
@@ -67,42 +74,49 @@ public class TeacherRowData {
 
     // Đọc từ Excel: cells theo đúng thứ tự cột TeacherColumn
     public static TeacherRowData fromCells(int rowNumber, List<String> cells) {
+        String teacherCode = cells.size() > TeacherColumn.TEACHER_CODE.ordinal()
+                ? cells.get(TeacherColumn.TEACHER_CODE.ordinal())
+                : "";
         String academicTitle = cells.size() > TeacherColumn.ACADEMIC_TITLE.ordinal()
                 ? cells.get(TeacherColumn.ACADEMIC_TITLE.ordinal())
                 : null;
         return new TeacherRowData(
                 rowNumber,
+                teacherCode,
                 cells.get(TeacherColumn.FIRST_NAME.ordinal()),
                 cells.get(TeacherColumn.LAST_NAME.ordinal()),
                 cells.get(TeacherColumn.EMAIL.ordinal()),
                 cells.get(TeacherColumn.PHONE.ordinal()),
                 cells.get(TeacherColumn.ORGANIZATION.ordinal()),
                 cells.get(TeacherColumn.MAJOR.ordinal()),
-                academicTitle);
+                academicTitle,
+                null,
+                null);
     }
 
     // Dùng chung pipeline cho thêm thủ công (coi như dòng số 1)
     public static TeacherRowData fromRequest(TeacherCreationRequest request) {
         return new TeacherRowData(
                 1,
+                nullToEmpty(request.getTeacherCode()),
                 nullToEmpty(request.getFirstName()),
                 nullToEmpty(request.getLastName()),
                 nullToEmpty(request.getEmail()),
                 nullToEmpty(request.getPhone()),
                 nullToEmpty(request.getOrganization()),
-                nullToEmpty(request.getMajor()),
+                nullToEmpty(request.getEffectiveMajor()),
                 request.getEffectiveAcademicTitle(),
                 request.getAcademicTitleId(),
                 request.getMaxStudents());
     }
 
     public TeacherRowData withMajor(String newMajor) {
-        return new TeacherRowData(rowNumber, firstName, lastName, email, phone, organization, newMajor, academicTitle,
+        return new TeacherRowData(rowNumber, teacherCode, firstName, lastName, email, phone, organization, newMajor, academicTitle,
                 academicTitleId, maxStudents);
     }
 
     public TeacherRowData withOrganization(String newOrg) {
-        return new TeacherRowData(rowNumber, firstName, lastName, email, phone, newOrg, major, academicTitle,
+        return new TeacherRowData(rowNumber, teacherCode, firstName, lastName, email, phone, newOrg, major, academicTitle,
                 academicTitleId, maxStudents);
     }
 
@@ -179,6 +193,10 @@ public class TeacherRowData {
 
     public int getRowNumber() {
         return rowNumber;
+    }
+
+    public String getTeacherCode() {
+        return teacherCode;
     }
 
     public String getFirstName() {
