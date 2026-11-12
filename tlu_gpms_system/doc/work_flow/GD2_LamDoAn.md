@@ -349,6 +349,7 @@ Tài liệu gồm các phần:
        * Gán `plagiarismRate = plagiarismRate`, `plagiarismHistoryFile = plagiarismUrl`, `supervisorFeedback = feedback`, `status = decision`, `reviewedAt = LocalDateTime.now()`.
      * **Cập nhật `ThesisFinalReport` chính**:
        * Gán `plagiarismRate = plagiarismRate`, `plagiarismFile = plagiarismUrl`, `supervisorFeedback = feedback`, `status = decision`, `reviewedAt = LocalDateTime.now()`.
+       
   3. **Rẽ nhánh trạng thái đồ án:**
      * 👉 **Nếu Duyệt ĐẠT (`APPROVED`):**
        * Tự động nâng mốc tiến trình đề tài: 
