@@ -906,11 +906,19 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
                     lecturer = topic.getLecturer();
                 }
 
-                // Chỉ nâng giai đoạn cho đề tài còn ở bước đăng ký GVHD; đề tài đã sang GĐ 2 trở lên
-                // (khóa lại sau khi mở khóa để đổi GVHD) giữ nguyên giai đoạn, tránh bị lùi về STAGE_1
+                // Nâng giai đoạn:
+                // - STAGE_1_REGISTERING_ADVISOR / null: chưa có GVHD → nâng lên
+                // - STAGE_1_ADVISOR_ASSIGNED: đã có GVHD nhưng chưa chốt tên → nâng lên nếu đã có tên
+                // - STAGE_2 trở lên: giữ nguyên (tránh bị lùi về STAGE_1 khi TBM re-lock)
                 if (topic.getCurrentStage() == null
-                        || topic.getCurrentStage() == ThesisStage.STAGE_1_REGISTERING_ADVISOR) {
-                    topic.setCurrentStage(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+                        || topic.getCurrentStage() == ThesisStage.STAGE_1_REGISTERING_ADVISOR
+                        || topic.getCurrentStage() == ThesisStage.STAGE_1_ADVISOR_ASSIGNED) {
+                    // Nếu đề tài đã có tên chính thức thì chuyển thẳng lên STAGE_2_TOPIC_CONFIRMED,
+                    // vì tên được lấy từ đơn đăng ký (topicName) nên coi như đã chốt tên đề tài.
+                    boolean hasName = topic.getName() != null && !topic.getName().isBlank();
+                    topic.setCurrentStage(hasName
+                            ? ThesisStage.STAGE_2_TOPIC_CONFIRMED
+                            : ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
                 }
                 topicsToSave.add(topic);
 
@@ -1073,8 +1081,14 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
                         topic.setAdvisorRegistration(reg);
                         changed = true;
                     }
-                    if (topic.getCurrentStage() == null || topic.getCurrentStage() == ThesisStage.STAGE_1_REGISTERING_ADVISOR) {
-                        topic.setCurrentStage(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+                    if (topic.getCurrentStage() == null
+                            || topic.getCurrentStage() == ThesisStage.STAGE_1_REGISTERING_ADVISOR
+                            || topic.getCurrentStage() == ThesisStage.STAGE_1_ADVISOR_ASSIGNED) {
+                        // Nếu đề tài đã có tên chính thức thì chuyển thẳng lên STAGE_2_TOPIC_CONFIRMED
+                        boolean hasName = topic.getName() != null && !topic.getName().isBlank();
+                        topic.setCurrentStage(hasName
+                                ? ThesisStage.STAGE_2_TOPIC_CONFIRMED
+                                : ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
                         changed = true;
                     }
                     if (changed) {
