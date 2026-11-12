@@ -182,10 +182,14 @@ class TeacherAdvisorRegistrationServiceImplTest {
                 .willReturn(List.of(pendingRegistration));
         given(registrationRepository.countByLecturer_IdAndSemester_PublicIdAndStatus(
                 teacher.getId(), semPublicId, RegistrationStatus.PENDING)).willReturn(1L);
-        given(registrationRepository.countByLecturer_IdAndSemester_PublicIdAndStatus(
-                teacher.getId(), semPublicId, RegistrationStatus.TEACHER_APPROVED)).willReturn(1L);
-        given(registrationRepository.countByLecturer_IdAndSemester_PublicIdAndStatus(
-                teacher.getId(), semPublicId, RegistrationStatus.REJECTED)).willReturn(1L);
+        given(registrationRepository.countByLecturer_IdAndSemester_PublicIdAndStatusIn(
+                teacher.getId(),
+                semPublicId,
+                List.of(RegistrationStatus.TEACHER_APPROVED, RegistrationStatus.HOD_APPROVED))).willReturn(1L);
+        given(registrationRepository.countByLecturer_IdAndSemester_PublicIdAndStatusIn(
+                teacher.getId(),
+                semPublicId,
+                List.of(RegistrationStatus.REJECTED, RegistrationStatus.HOD_REJECTED))).willReturn(1L);
         given(registrationRepository.countByLecturer_IdAndSemester_PublicId(
                 teacher.getId(), semPublicId)).willReturn(3L);
 
@@ -213,10 +217,14 @@ class TeacherAdvisorRegistrationServiceImplTest {
                 .willReturn(Collections.emptyList());
         given(registrationRepository.countByLecturer_IdAndSemester_PublicIdAndStatus(
                 teacher.getId(), semPublicId, RegistrationStatus.PENDING)).willReturn(0L);
-        given(registrationRepository.countByLecturer_IdAndSemester_PublicIdAndStatus(
-                teacher.getId(), semPublicId, RegistrationStatus.TEACHER_APPROVED)).willReturn(0L);
-        given(registrationRepository.countByLecturer_IdAndSemester_PublicIdAndStatus(
-                teacher.getId(), semPublicId, RegistrationStatus.REJECTED)).willReturn(0L);
+        given(registrationRepository.countByLecturer_IdAndSemester_PublicIdAndStatusIn(
+                teacher.getId(),
+                semPublicId,
+                List.of(RegistrationStatus.TEACHER_APPROVED, RegistrationStatus.HOD_APPROVED))).willReturn(0L);
+        given(registrationRepository.countByLecturer_IdAndSemester_PublicIdAndStatusIn(
+                teacher.getId(),
+                semPublicId,
+                List.of(RegistrationStatus.REJECTED, RegistrationStatus.HOD_REJECTED))).willReturn(0L);
         given(registrationRepository.countByLecturer_IdAndSemester_PublicId(
                 teacher.getId(), semPublicId)).willReturn(0L);
 

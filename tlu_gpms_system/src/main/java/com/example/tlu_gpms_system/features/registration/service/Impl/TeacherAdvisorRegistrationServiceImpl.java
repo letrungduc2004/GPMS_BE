@@ -228,20 +228,26 @@ public class TeacherAdvisorRegistrationServiceImpl
                         RegistrationStatus.PENDING
                 );
 
-        // Đếm số lượng đơn đã được duyệt.
+        // Đếm số lượng đơn đã được duyệt (gồm GV đã duyệt và TBM đã duyệt).
         long approvedCount =
-                registrationRepository.countByLecturer_IdAndSemester_PublicIdAndStatus(
+                registrationRepository.countByLecturer_IdAndSemester_PublicIdAndStatusIn(
                         teacher.getId(),
                         semesterPublicId,
-                        RegistrationStatus.TEACHER_APPROVED
+                        List.of(
+                                RegistrationStatus.TEACHER_APPROVED,
+                                RegistrationStatus.HOD_APPROVED
+                        )
                 );
 
-        // Đếm số lượng đơn đã bị từ chối.
+        // Đếm số lượng đơn đã bị từ chối (gồm GV từ chối và TBM từ chối).
         long rejectedCount =
-                registrationRepository.countByLecturer_IdAndSemester_PublicIdAndStatus(
+                registrationRepository.countByLecturer_IdAndSemester_PublicIdAndStatusIn(
                         teacher.getId(),
                         semesterPublicId,
-                        RegistrationStatus.REJECTED
+                        List.of(
+                                RegistrationStatus.REJECTED,
+                                RegistrationStatus.HOD_REJECTED
+                        )
                 );
 
         // Tổng số đơn.

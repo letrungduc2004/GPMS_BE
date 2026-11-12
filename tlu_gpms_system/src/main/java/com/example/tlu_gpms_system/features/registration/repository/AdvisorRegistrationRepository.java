@@ -239,6 +239,13 @@ public interface AdvisorRegistrationRepository extends JpaRepository<AdvisorRegi
             RegistrationStatus status
     );
 
+    // Đếm số đơn thuộc một tập hợp trạng thái.
+    long countByLecturer_IdAndSemester_PublicIdAndStatusIn(
+            Long teacherId,
+            UUID semesterPublicId,
+            Collection<RegistrationStatus> statuses
+    );
+
     // Thống kê số đơn PENDING theo từng giảng viên trong học kỳ
     @Query("""
         SELECT ar.lecturer.id, COUNT(ar)
