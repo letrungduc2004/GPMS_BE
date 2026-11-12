@@ -461,7 +461,10 @@ public class TopicTitleServiceImpl implements TopicTitleService {
         if (deadlineOpt.isEmpty()
                 || deadlineOpt.get().getStartDate() == null
                 || deadlineOpt.get().getEndDate() == null) {
-            throw new AppException(ErrorCode.TOPIC_CONFIRMATION_DEADLINE_NOT_FOUND);
+            throw new AppException(
+                    ErrorCode.TOPIC_CONFIRMATION_DEADLINE_NOT_FOUND,
+                    "Chưa cấu hình thời hạn " + resolveDeadlineLabel(isInitialConfirmation) + " cho học kỳ này"
+            );
         }
         return deadlineOpt.get();
     }
@@ -475,7 +478,10 @@ public class TopicTitleServiceImpl implements TopicTitleService {
                 || now.isAfter(deadline.getEndDate())
                 || deadline.getStatus() == DeadlineStatus.EXTENDED
                 || deadline.getStatus() == DeadlineStatus.COMPLETED) {
-            throw new AppException(ErrorCode.TOPIC_CONFIRMATION_DEADLINE_CLOSED);
+            throw new AppException(
+                    ErrorCode.TOPIC_CONFIRMATION_DEADLINE_CLOSED,
+                    "Thời hạn " + resolveDeadlineLabel(isInitialConfirmation) + " chưa mở hoặc đã kết thúc"
+            );
         }
     }
 
@@ -483,12 +489,25 @@ public class TopicTitleServiceImpl implements TopicTitleService {
         SemesterDeadline deadline = getConfiguredConfirmationDeadline(semesterId, isInitialConfirmation);
 
         if (now.isBefore(deadline.getStartDate())) {
-            throw new AppException(ErrorCode.TOPIC_CONFIRMATION_DEADLINE_CLOSED);
+            throw new AppException(
+                    ErrorCode.TOPIC_CONFIRMATION_DEADLINE_CLOSED,
+                    "Thời hạn " + resolveDeadlineLabel(isInitialConfirmation) + " chưa mở hoặc đã kết thúc"
+            );
         }
 
         if (now.isAfter(deadline.getEndDate()) || deadline.getStatus() == DeadlineStatus.COMPLETED) {
-            throw new AppException(ErrorCode.TOPIC_CONFIRMATION_GRADING_CLOSED);
+            String targetAction = isInitialConfirmation ? "tên đề tài" : "yêu cầu đổi tên đề tài";
+            throw new AppException(
+                    ErrorCode.TOPIC_CONFIRMATION_GRADING_CLOSED,
+                    "Đã quá thời hạn giảng viên xác nhận " + targetAction + ", vui lòng liên hệ Trưởng bộ môn gia hạn chấm"
+            );
         }
+    }
+
+    private String resolveDeadlineLabel(boolean isInitialConfirmation) {
+        return isInitialConfirmation
+                ? "chốt tên đề tài"
+                : "nộp đề cương (áp dụng cho đổi tên đề tài)";
     }
 
     private Account getCurrentAccount() {

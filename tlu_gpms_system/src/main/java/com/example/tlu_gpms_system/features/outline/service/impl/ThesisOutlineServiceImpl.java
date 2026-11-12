@@ -2,6 +2,7 @@ package com.example.tlu_gpms_system.features.outline.service.impl;
 
 import com.example.tlu_gpms_system.common.enums.SemesterStatus;
 import com.example.tlu_gpms_system.common.utils.cloudinary.CloudinaryFunction;
+import com.example.tlu_gpms_system.common.utils.file.DocumentFileValidator;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -69,9 +70,12 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
     @PreAuthorize("hasAuthority('SUBMIT_OUTLINE') or hasRole('STUDENT')")
     @Transactional(rollbackFor = Exception.class)
     public void submitOutline(MultipartFile file, String submissionNote, String title) {
-        if (file == null || file.isEmpty()) {
-            throw new AppException(ErrorCode.OUTLINE_FILE_EMPTY);
-        }
+        DocumentFileValidator.validateDocumentFile(
+                file,
+                ErrorCode.OUTLINE_FILE_EMPTY,
+                ErrorCode.OUTLINE_FILE_INVALID_FORMAT,
+                ErrorCode.OUTLINE_FILE_TOO_LARGE
+        );
         String normalizedTitle = normalizeOptionalTitle(title);
 
         Account account = getCurrentAccount();
@@ -95,7 +99,8 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
             throw new AppException(ErrorCode.OUTLINE_REVIEWER_NOT_ASSIGNED);
         }
 
-        if (outline.getStatus() == OutlineStatus.APPROVED || outline.getStatus() == OutlineStatus.REJECTED) {
+        if (outline != null
+                && (outline.getStatus() == OutlineStatus.APPROVED || outline.getStatus() == OutlineStatus.REJECTED)) {
             throw new AppException(ErrorCode.OUTLINE_ALREADY_FINALIZED);
         }
 
@@ -103,17 +108,36 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         SemesterDeadline deadline = getConfiguredOutlineDeadline(semester.getId(), outline);
         validateSubmissionWindowOpen(deadline, now);
 
-        if (outline.getDeadline() == null) {
-            outline.setDeadline(deadline);
+        // Upload file đề cương lên Cloudinary (chỉ nhận .doc, .docx, .pdf dưới 10 MB)
+        String fileUrl = cloudinaryFunction.uploadFile(file);
+
+        ThesisOutline targetOutline = outline != null
+                ? outline
+                : ThesisOutline.builder()
+                        .thesisTopic(topic)
+                        .reviewer(assignedReviewer)
+                        .deadline(deadline)
+                        .build();
+
+        if (targetOutline.getReviewer() == null) {
+            targetOutline.setReviewer(assignedReviewer);
+        }
+        if (targetOutline.getDeadline() == null) {
+            targetOutline.setDeadline(deadline);
         }
 
-        // Upload file đề cương lên Cloudinary (hỗ trợ PDF, DOCX...)
-        String fileUrl = cloudinaryFunction.uploadFile(file);
-        String resolvedTitle = resolveOutlineTitle(normalizedTitle, outline, topic);
+        String resolvedTitle = resolveOutlineTitle(normalizedTitle, targetOutline, topic);
         String normalizedNote = normalizeOptionalText(submissionNote);
 
+        targetOutline.setOutlineFile(fileUrl);
+        targetOutline.setTitle(resolvedTitle);
+        targetOutline.setStatus(OutlineStatus.PENDING);
+        targetOutline.setSubmittedAt(now);
+        ThesisOutline persistedOutline = thesisOutlineRepository.save(targetOutline);
+        ThesisOutline historyOutline = persistedOutline != null ? persistedOutline : targetOutline;
+
         ThesisOutlineHistory history = ThesisOutlineHistory.builder()
-                .thesisOutline(outline)
+                .thesisOutline(historyOutline)
                 .outlineHistoryFile(fileUrl)
                 .submissionNote(normalizedNote)
                 .submittedAt(now)
@@ -121,16 +145,10 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
                 .build();
         thesisOutlineHistoryRepository.save(history);
 
-        outline.setOutlineFile(fileUrl);
-        outline.setTitle(resolvedTitle);
-        outline.setStatus(OutlineStatus.PENDING);
-        outline.setSubmittedAt(now);
-        thesisOutlineRepository.save(outline);
-
-        if (outline.getReviewer().getAccount() != null) {
+        if (assignedReviewer.getAccount() != null) {
             notificationService.pushNotification(
                     "Sinh viên " + getStudentName(topic) + " đã nộp đề cương chờ bạn thẩm định.",
-                    outline.getReviewer().getAccount()
+                    assignedReviewer.getAccount()
             );
         }
     }
@@ -195,7 +213,7 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         thesisOutlineRepository.save(outline);
 
         applyTopicOutcomeForReview(topic, decision);
-        notifyStudentReviewOutcome(topic, decision);
+        notifyStudentReviewOutcome(topic, decision, trimmedFeedback);
     }
 
     // =========================================================
@@ -419,7 +437,8 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         if (topic.getStatus() != TopicStatus.IN_PROGRESS) {
             throw new AppException(ErrorCode.TOPIC_NOT_IN_PROGRESS);
         }
-        if (topic.getCurrentStage() != ThesisStage.STAGE_2_TOPIC_CONFIRMED) {
+        if (topic.getCurrentStage() == null
+                || topic.getCurrentStage().getOrder() < ThesisStage.STAGE_2_TOPIC_CONFIRMED.getOrder()) {
             throw new AppException(ErrorCode.OUTLINE_STAGE_INVALID);
         }
     }
@@ -501,11 +520,11 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         }
     }
 
-    private void notifyStudentReviewOutcome(ThesisTopic topic, OutlineStatus decision) {
+    private void notifyStudentReviewOutcome(ThesisTopic topic, OutlineStatus decision, String feedback) {
         if (topic.getStudent() == null || topic.getStudent().getAccount() == null) {
             return;
         }
-        String message = switch (decision) {
+        String baseMessage = switch (decision) {
             case APPROVED -> "Đề cương của bạn đã được giảng viên nhận xét phê duyệt ĐẠT.";
             case REQUEST_CHANGES ->
                     "Đề cương của bạn cần chỉnh sửa theo góp ý của giảng viên nhận xét. Vui lòng sửa và nộp lại trước hạn.";
@@ -513,7 +532,10 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
                     "Đề cương của bạn không đạt trong đợt gia hạn chấm. Đồ án đã bị đình chỉ trong học kỳ này.";
             case PENDING -> null;
         };
-        if (message != null) {
+        if (baseMessage != null) {
+            String message = (feedback != null && !feedback.isBlank())
+                    ? baseMessage + " Nhận xét: " + feedback
+                    : baseMessage;
             notificationService.pushNotification(message, topic.getStudent().getAccount());
         }
     }

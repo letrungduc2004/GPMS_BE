@@ -123,7 +123,7 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
             @Param("semesterId") Long semesterId
     );
 
-    // Tìm các đề tài đang ở GĐ1 (đã gán GVHD) và IN_PROGRESS trong học kỳ (dùng cho Job quét deadline chốt tên)
+    // Tìm các đề tài đang ở GĐ1 (đã gán GVHD), chưa có tên chính thức và IN_PROGRESS trong học kỳ (dùng cho Job quét deadline chốt tên)
     @Query("""
             SELECT t FROM ThesisTopic t
             JOIN FETCH t.student s
@@ -133,6 +133,7 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
             WHERE se.id = :semesterId
               AND t.currentStage = com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_1_ADVISOR_ASSIGNED
               AND t.status = com.example.tlu_gpms_system.features.outline.enums.TopicStatus.IN_PROGRESS
+              AND t.name IS NULL
             """)
     List<ThesisTopic> findStage1TopicsForConfirmationScan(@Param("semesterId") Long semesterId);
 
@@ -147,6 +148,38 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
               AND t.status = com.example.tlu_gpms_system.features.outline.enums.TopicStatus.IN_PROGRESS
             """)
     List<ThesisTopic> findStage2TopicsForOutlineScan(@Param("semesterId") Long semesterId);
+
+    // Tìm các đề tài đang ở GĐ3 (đã duyệt đề cương) và IN_PROGRESS trong học kỳ (dùng cho Job quét hạn nộp báo cáo Final)
+    @Query("""
+            SELECT t FROM ThesisTopic t
+            JOIN FETCH t.student s
+            JOIN FETCH s.account sa
+            JOIN FETCH t.semester se
+            WHERE se.id = :semesterId
+              AND t.currentStage = com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_3_OUTLINE_APPROVED
+              AND t.status = com.example.tlu_gpms_system.features.outline.enums.TopicStatus.IN_PROGRESS
+            """)
+    List<ThesisTopic> findStage3TopicsForReportScan(@Param("semesterId") Long semesterId);
+
+    // Lấy danh sách đề tài trong học kỳ mà giảng viên là GVHD chính hoặc đồng hướng dẫn
+    @Query("""
+            SELECT t FROM ThesisTopic t
+            JOIN FETCH t.student s
+            JOIN FETCH s.account sa
+            JOIN FETCH t.semester se
+            LEFT JOIN FETCH t.lecturer l
+            LEFT JOIN FETCH l.account la
+            LEFT JOIN FETCH t.coLecturer cl
+            LEFT JOIN FETCH cl.account cla
+            WHERE se.publicId = :semesterPublicId
+              AND ((l IS NOT NULL AND l.id = :teacherId)
+                   OR (cl IS NOT NULL AND cl.id = :teacherId))
+            ORDER BY t.id DESC
+            """)
+    List<ThesisTopic> findForSupervisorInSemester(
+            @Param("teacherId") Long teacherId,
+            @Param("semesterPublicId") UUID semesterPublicId
+    );
 
     // Lấy toàn bộ đề tài trong học kỳ kèm chi tiết GVHD và GVNX (từ thesis_outline)
     @Query("""

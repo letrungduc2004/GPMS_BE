@@ -13,6 +13,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -90,6 +91,30 @@ public class ThesisTopicServiceImpl implements ThesisTopicService {
     @Transactional(readOnly = true)
     public Optional<ThesisTopic> getTopicByStudentIdAndSemesterId(Long studentId, Long semesterId) {
         return thesisTopicRepository.findByStudentIdAndSemesterId(studentId, semesterId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<ThesisTopic> getTopicByPublicId(UUID publicId) {
+        return thesisTopicRepository.findByPublicId(publicId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<ThesisTopic> getTopicByStudentAccountIdAndSemesterId(Long accountId, Long semesterId) {
+        return thesisTopicRepository.findByStudentAccountIdAndSemesterId(accountId, semesterId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ThesisTopic> getStage3TopicsForReportScan(Long semesterId) {
+        return thesisTopicRepository.findStage3TopicsForReportScan(semesterId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ThesisTopic> getTopicsForSupervisorInSemester(Long teacherId, UUID semesterPublicId) {
+        return thesisTopicRepository.findForSupervisorInSemester(teacherId, semesterPublicId);
     }
 
     @Override

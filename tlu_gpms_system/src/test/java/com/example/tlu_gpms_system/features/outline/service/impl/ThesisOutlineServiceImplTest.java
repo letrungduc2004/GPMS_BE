@@ -341,6 +341,7 @@ class ThesisOutlineServiceImplTest {
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.OUTLINE_FILE_EMPTY);
+        verify(thesisOutlineRepository, never()).save(any());
         verify(cloudinaryFunction, never()).uploadFile(any());
     }
 
@@ -356,6 +357,7 @@ class ThesisOutlineServiceImplTest {
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.OUTLINE_TITLE_TOO_LONG);
+        verify(thesisOutlineRepository, never()).save(any());
         verify(cloudinaryFunction, never()).uploadFile(any());
     }
 
@@ -375,6 +377,7 @@ class ThesisOutlineServiceImplTest {
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.OUTLINE_STAGE_INVALID);
+        verify(thesisOutlineRepository, never()).save(any());
         verify(cloudinaryFunction, never()).uploadFile(any());
     }
 
@@ -396,6 +399,7 @@ class ThesisOutlineServiceImplTest {
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.OUTLINE_REVIEWER_NOT_ASSIGNED);
+        verify(thesisOutlineRepository, never()).save(any());
         verify(cloudinaryFunction, never()).uploadFile(any());
     }
 
@@ -437,6 +441,119 @@ class ThesisOutlineServiceImplTest {
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.OUTLINE_SUBMISSION_DEADLINE_CLOSED);
+        verify(thesisOutlineRepository, never()).save(any());
+        verify(cloudinaryFunction, never()).uploadFile(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC397", method = "submitOutline", type = Type.NORMAL,
+            precondition = "SV nộp file định dạng .DOCX (hoa/thường) nhỏ hơn 10 MB khi deadline mở",
+            input = "file = de_cuong_gpms.DOCX (kích thước < 10 MB)",
+            returns = "void; upload Cloudinary, lưu history PENDING và ThesisOutline PENDING")
+    void UTC397_submitOutline_validDocxUpperCaseExtension_succeeds() {
+        MockMultipartFile docxFile = new MockMultipartFile(
+                "file",
+                "de_cuong_gpms.DOCX",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "docx-content".getBytes(StandardCharsets.UTF_8)
+        );
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
+        given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(stage2Topic));
+        given(thesisOutlineRepository.findByThesisTopicId(stage2Topic.getId()))
+                .willReturn(Optional.of(assignedOutline));
+        given(cloudinaryFunction.uploadFile(docxFile))
+                .willReturn("https://res.cloudinary.com/demo/de_cuong_gpms.DOCX");
+
+        thesisOutlineService.submitOutline(docxFile, null, null);
+
+        verify(cloudinaryFunction).uploadFile(docxFile);
+        verify(thesisOutlineHistoryRepository).save(any(ThesisOutlineHistory.class));
+        assertThat(assignedOutline.getStatus()).isEqualTo(OutlineStatus.PENDING);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC398", method = "submitOutline", type = Type.ABNORMAL,
+            precondition = "File không rỗng nhưng tên file gốc bị rỗng/khoảng trắng",
+            input = "file = MockMultipartFile với originalFilename = \"   \"",
+            exception = "AppException: OUTLINE_FILE_EMPTY (\"File đề cương tải lên không được để trống\")")
+    void UTC398_submitOutline_blankFilename_throwAppException() {
+        MockMultipartFile blankNameFile = new MockMultipartFile(
+                "file",
+                "   ",
+                "application/pdf",
+                "outline-content".getBytes(StandardCharsets.UTF_8)
+        );
+
+        assertThatThrownBy(() -> thesisOutlineService.submitOutline(blankNameFile, null, null))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OUTLINE_FILE_EMPTY);
+        verify(cloudinaryFunction, never()).uploadFile(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC399", method = "submitOutline", type = Type.ABNORMAL,
+            precondition = "File sai định dạng không phải .doc, .docx, .pdf (ví dụ .xlsx)",
+            input = "file = de_cuong.xlsx",
+            exception = "AppException: OUTLINE_FILE_INVALID_FORMAT (\"File đề cương chỉ hỗ trợ định dạng .doc, .docx hoặc .pdf\")")
+    void UTC399_submitOutline_invalidExtension_throwAppException() {
+        MockMultipartFile xlsxFile = new MockMultipartFile(
+                "file",
+                "de_cuong.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "excel-content".getBytes(StandardCharsets.UTF_8)
+        );
+
+        assertThatThrownBy(() -> thesisOutlineService.submitOutline(xlsxFile, null, null))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OUTLINE_FILE_INVALID_FORMAT);
+        verify(cloudinaryFunction, never()).uploadFile(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC400", method = "submitOutline", type = Type.BOUNDARY,
+            precondition = "File đúng định dạng .pdf nhưng dung lượng đúng bằng 10 MB (10 * 1024 * 1024 bytes)",
+            input = "file = de_cuong_10mb.pdf (size = 10485760 bytes)",
+            exception = "AppException: OUTLINE_FILE_TOO_LARGE (\"Dung lượng file đề cương phải nhỏ hơn 10 MB\")")
+    void UTC400_submitOutline_fileAtExact10MbLimit_throwAppException() {
+        byte[] content = new byte[10 * 1024 * 1024];
+        MockMultipartFile largeFile = new MockMultipartFile(
+                "file",
+                "de_cuong_10mb.pdf",
+                "application/pdf",
+                content
+        );
+
+        assertThatThrownBy(() -> thesisOutlineService.submitOutline(largeFile, null, null))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OUTLINE_FILE_TOO_LARGE);
+        verify(cloudinaryFunction, never()).uploadFile(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC401", method = "submitOutline", type = Type.BOUNDARY,
+            precondition = "Đề tài đã lên STAGE_3_OUTLINE_APPROVED và đề cương đã APPROVED",
+            input = "file = de_cuong_gpms.pdf",
+            exception = "AppException: OUTLINE_ALREADY_FINALIZED")
+    void UTC401_submitOutline_stage3AndAlreadyApproved_throwFinalizedException() {
+        stage2Topic.setCurrentStage(ThesisStage.STAGE_3_OUTLINE_APPROVED);
+        assignedOutline.setStatus(OutlineStatus.APPROVED);
+
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
+        given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(stage2Topic));
+        given(thesisOutlineRepository.findByThesisTopicId(stage2Topic.getId()))
+                .willReturn(Optional.of(assignedOutline));
+
+        assertThatThrownBy(() -> thesisOutlineService.submitOutline(validFile, null, null))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OUTLINE_ALREADY_FINALIZED);
         verify(cloudinaryFunction, never()).uploadFile(any());
     }
 
@@ -479,6 +596,7 @@ class ThesisOutlineServiceImplTest {
         assertThat(stage2Topic.getCurrentStage()).isEqualTo(ThesisStage.STAGE_3_OUTLINE_APPROVED);
         verify(thesisTopicRepository).save(stage2Topic);
         verify(notificationService).pushNotification(contains("ĐẠT"), eq(studentAccount));
+        verify(notificationService).pushNotification(contains("Đề cương đạt yêu cầu"), eq(studentAccount));
     }
 
     @Test
