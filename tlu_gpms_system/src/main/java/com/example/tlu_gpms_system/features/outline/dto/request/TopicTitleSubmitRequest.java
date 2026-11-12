@@ -17,4 +17,3 @@ public class TopicTitleSubmitRequest {
     @Size(max = 500, message = "ADVISOR_TOPIC_NAME_TOO_LONG")
     String newName;
 }
-
