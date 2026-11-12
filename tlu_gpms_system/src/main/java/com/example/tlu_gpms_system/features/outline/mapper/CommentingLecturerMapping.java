@@ -1,10 +1,10 @@
-package com.example.tlu_gpms_system.features.assignment.mapper;
+package com.example.tlu_gpms_system.features.outline.mapper;
 
 import com.example.tlu_gpms_system.features.account.entity.Account;
 import com.example.tlu_gpms_system.features.account.entity.Student;
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
-import com.example.tlu_gpms_system.features.assignment.dto.response.CommentingLecturerResponseDTO;
-import com.example.tlu_gpms_system.features.assignment.dto.response.StudentAssignmentResponseDTO;
+import com.example.tlu_gpms_system.features.outline.dto.response.CommentingLecturerResponseDTO;
+import com.example.tlu_gpms_system.features.outline.dto.response.StudentAssignmentResponseDTO;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import org.mapstruct.Mapper;
 import org.mapstruct.Named;
@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * MapStruct Mapper cho tính năng Phân công Giảng viên Nhận xét (commenting_lecturer).
+ * MapStruct Mapper cho tính năng Phân công Giảng viên Nhận xét (commenting_lecturer) đề cương.
  * Đảm bảo phân tách hoàn toàn Entity <-> DTO.
  */
 @Mapper(componentModel = "spring", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
@@ -40,7 +40,7 @@ public interface CommentingLecturerMapping {
                 .build();
     }
 
-    default StudentAssignmentResponseDTO toStudentDto(ThesisTopic topic) {
+    default StudentAssignmentResponseDTO toStudentDto(ThesisTopic topic, Teacher commenting) {
         if (topic == null) {
             return null;
         }
@@ -49,7 +49,9 @@ public interface CommentingLecturerMapping {
         Account studentAccount = student != null ? student.getAccount() : null;
         Teacher supervisor = topic.getLecturer();
         Teacher coSupervisor = topic.getCoLecturer();
-        Teacher commenting = topic.getCommentingLecturer();
+        Teacher effectiveCommenting = commenting != null
+                ? commenting
+                : (topic.getOutline() != null ? topic.getOutline().getReviewer() : null);
 
         return StudentAssignmentResponseDTO.builder()
                 .studentId(student != null ? student.getId() : null)
@@ -67,11 +69,15 @@ public interface CommentingLecturerMapping {
                 .coSupervisorId(coSupervisor != null ? coSupervisor.getId() : null)
                 .coSupervisorPublicId(coSupervisor != null ? coSupervisor.getPublicId() : null)
                 .coSupervisorName(mapTeacherFullName(coSupervisor))
-                .commentingLecturerId(commenting != null ? commenting.getId() : null)
-                .commentingLecturerPublicId(commenting != null ? commenting.getPublicId() : null)
-                .commentingLecturerName(mapTeacherFullName(commenting))
-                .isSupervisorConflict(checkConflict(supervisor, commenting))
+                .commentingLecturerId(effectiveCommenting != null ? effectiveCommenting.getId() : null)
+                .commentingLecturerPublicId(effectiveCommenting != null ? effectiveCommenting.getPublicId() : null)
+                .commentingLecturerName(mapTeacherFullName(effectiveCommenting))
+                .isSupervisorConflict(checkConflict(supervisor, effectiveCommenting))
                 .build();
+    }
+
+    default StudentAssignmentResponseDTO toStudentDto(ThesisTopic topic) {
+        return toStudentDto(topic, null);
     }
 
     default List<StudentAssignmentResponseDTO> toListStudentDto(List<ThesisTopic> topics) {

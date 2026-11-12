@@ -6,6 +6,7 @@ import java.util.Set;
 
 // Các cột trong file mẫu giáo viên, đúng thứ tự cột Excel
 public enum TeacherColumn {
+    TEACHER_CODE("Mã giảng viên", Set.of("mã giảng viên", "mã gv", "mã số", "teacher code", "code")),
     FIRST_NAME("Họ", Set.of("họ và tên đệm", "họ", "họ và tên")),
     LAST_NAME("Tên", Set.of("tên")),
     EMAIL("Email", Set.of("email")),

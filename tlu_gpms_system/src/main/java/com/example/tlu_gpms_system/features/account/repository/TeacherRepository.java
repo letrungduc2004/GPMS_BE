@@ -75,6 +75,8 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
 
     boolean existsByTeacherCode(String teacherCode);
 
+    boolean existsByTeacherCodeAndIdNot(String teacherCode, Long id);
+
     // Lấy 1 lần hồ sơ giáo viên theo danh sách account (tránh N+1)
     @Query("SELECT t FROM Teacher t JOIN FETCH t.account LEFT JOIN FETCH t.major WHERE t.account.id IN :accountIds")
     List<Teacher> findAllByAccountIdIn(@Param("accountIds") Collection<Long> accountIds);
@@ -103,7 +105,7 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
         LEFT JOIN FETCH t.major m
         LEFT JOIN FETCH t.academicTitle
         WHERE a.status = true
-        ORDER BY a.firstName ASC, a.lastName ASC
+        ORDER BY t.id DESC
     """)
     List<Teacher> findAllActiveTeachers();
 

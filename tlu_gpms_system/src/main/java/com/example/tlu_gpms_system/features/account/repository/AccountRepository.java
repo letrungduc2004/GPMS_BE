@@ -15,6 +15,7 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     boolean existsByPhone(String phone);
 
     Optional<Account> findByEmail(String email);
+    Optional<Account> findByPhone(String phone);
 
     // Dùng khi import: lấy 1 lần toàn bộ tài khoản theo email (tránh N+1).
     // Không bọc LOWER(a.email) để còn dùng được index; collation mặc định của MySQL đã không phân biệt hoa/thường

@@ -31,4 +31,12 @@ public class SemesterResponse {
     String status;
 
     SemesterStatus statusCode;
+
+    Boolean isOngoing;
+
+    Boolean isAdvisorAssignmentLocked;
+
+    public Boolean getIsOngoing() {
+        return statusCode == SemesterStatus.ONGOING;
+    }
 }

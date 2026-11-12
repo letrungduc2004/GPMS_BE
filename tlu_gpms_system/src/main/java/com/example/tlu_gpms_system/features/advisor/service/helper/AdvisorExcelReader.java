@@ -71,6 +71,7 @@ public final class AdvisorExcelReader {
                 // 2. Nhận diện các cột động từ dòng tiêu đề
                 int colEmail = -1;
                 int colTeacherCode = -1;
+                int colAcademicTitle = -1;
                 int colFullName = -1;
                 int colLastNamePrefix = -1;
                 int colFirstName = -1;
@@ -92,6 +93,9 @@ public final class AdvisorExcelReader {
                         } else if (key.contains("mã gv") || key.contains("mã giảng viên") || key.contains("mã số")
                                 || key.equals("mã") || key.contains("teacher code") || key.contains("code")) {
                             colTeacherCode = c;
+                        } else if (key.contains("học hàm") || key.contains("học vị") || key.contains("chức danh")
+                                || key.contains("academic title") || key.equals("title")) {
+                            colAcademicTitle = c;
                         } else if (key.contains("họ và tên đệm") || key.contains("họ và đệm") || key.contains("họ đệm")
                                 || key.equals("họ") || key.equals("họ tên đệm") || key.contains("last name")) {
                             colLastNamePrefix = c;
@@ -180,7 +184,20 @@ public final class AdvisorExcelReader {
                         teacherCode = "";
                     }
 
-                    // 4. Số lượng SV tối đa
+                    // 4. Học hàm / Học vị
+                    String academicTitle = (colAcademicTitle >= 0 && colAcademicTitle < cells.size()) ? cells.get(colAcademicTitle).trim() : "";
+                    if (academicTitle.isEmpty()) {
+                        if (!singleFullName.isEmpty()) {
+                            academicTitle = AdvisorTitleHelper.extractAcademicTitle(singleFullName);
+                        } else if (!lastNamePrefix.isEmpty()) {
+                            academicTitle = AdvisorTitleHelper.extractAcademicTitle(lastNamePrefix);
+                        }
+                    }
+                    if (academicTitle == null) {
+                        academicTitle = "";
+                    }
+
+                    // 5. Số lượng SV tối đa
                     Integer maxStudents = null;
                     String quotaStr = (colQuota >= 0 && colQuota < cells.size()) ? cells.get(colQuota).trim() : "";
                     if (!quotaStr.isEmpty()) {
@@ -193,7 +210,7 @@ public final class AdvisorExcelReader {
                         }
                     }
 
-                    // 5. Đơn vị công tác, SĐT, Ngành
+                    // 6. Đơn vị công tác, SĐT, Ngành
                     String organization = (colOrg >= 0 && colOrg < cells.size()) ? cells.get(colOrg).trim() : null;
                     String phone = (colPhone >= 0 && colPhone < cells.size()) ? cells.get(colPhone).trim() : null;
                     String major = (colMajor >= 0 && colMajor < cells.size()) ? cells.get(colMajor).trim() : null;
@@ -201,6 +218,7 @@ public final class AdvisorExcelReader {
                     rows.add(AdvisorRowData.builder()
                             .rowNumber(i + 1)
                             .teacherCode(teacherCode)
+                            .academicTitle(academicTitle)
                             .fullName(fullName)
                             .firstName(firstName)
                             .lastName(lastName)

@@ -75,6 +75,7 @@ public enum ErrorCode {
         // STUDENT IMPORT - ROW (dùng chung cho import Excel và nhập thủ công)
         STUDENT_CODE_INVALID(4000, "Mã sinh viên phải gồm đúng 10 chữ số", HttpStatus.BAD_REQUEST),
         STUDENT_CODE_DUPLICATED_IN_FILE(4000, "Mã sinh viên bị trùng với dòng khác trong file", HttpStatus.BAD_REQUEST),
+        TEACHER_CODE_DUPLICATED_IN_FILE(4000, "Mã giảng viên bị trùng với dòng khác trong file", HttpStatus.BAD_REQUEST),
         FIRST_NAME_INVALID(4000, "Họ không được chứa số và kí tự đặc biệt", HttpStatus.BAD_REQUEST),
         LAST_NAME_INVALID(4000, "Tên chỉ được chứa chữ cái", HttpStatus.BAD_REQUEST),
         EMAIL_DUPLICATED_IN_FILE(4000, "Email bị trùng với dòng khác trong file", HttpStatus.BAD_REQUEST),
@@ -156,6 +157,10 @@ public enum ErrorCode {
 
         // TEACHER ACTIVATE (cách 3: kích hoạt từ danh sách)
         TEACHER_NOT_FOUND(4042, "Không tìm thấy thông tin giảng viên", HttpStatus.NOT_FOUND),
+        TEACHER_CODE_EMPTY(4000, "Mã giảng viên không được để trống", HttpStatus.BAD_REQUEST),
+        TEACHER_CODE_EXIST(3015, "Mã giảng viên đã tồn tại trong hệ thống", HttpStatus.CONFLICT),
+        TEACHER_CODE_INVALID(4000, "Mã giảng viên không hợp lệ", HttpStatus.BAD_REQUEST),
+        TEACHER_HAS_ASSIGNED_STUDENTS(3016, "Không thể xóa giảng viên đang có sinh viên hướng dẫn hoặc dữ liệu đồ án liên quan", HttpStatus.CONFLICT),
 
         // TEACHER UPDATE AMOUNT: chỉ sửa được giáo viên đang hoạt động
         TEACHER_INACTIVE(3012, "Giáo viên không hoạt động trong kì này, không thể cập nhật số lượng hướng dẫn",

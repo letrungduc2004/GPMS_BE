@@ -57,7 +57,7 @@ public class AdvisorRegistrationMapper {
                 )
 
                 .teacherCode(
-                        teacher == null ? null : teacher.getTeacherCode()
+                        resolveTeacherCode(teacher)
                 )
 
                 .teacherName(
@@ -110,7 +110,7 @@ public class AdvisorRegistrationMapper {
                 )
 
                 .teacherCode(
-                        teacher == null ? null : teacher.getTeacherCode()
+                        resolveTeacherCode(teacher)
                 )
 
                 .teacherName(
@@ -157,5 +157,18 @@ public class AdvisorRegistrationMapper {
         ).trim();
 
         return result.isEmpty() ? null : result;
+    }
+
+    private String resolveTeacherCode(Teacher teacher) {
+        if (teacher == null) {
+            return null;
+        }
+        if (teacher.getTeacherCode() != null && !teacher.getTeacherCode().isBlank()) {
+            return teacher.getTeacherCode();
+        }
+        if (teacher.getId() != null) {
+            return String.format("GV%03d", teacher.getId());
+        }
+        return null;
     }
 }

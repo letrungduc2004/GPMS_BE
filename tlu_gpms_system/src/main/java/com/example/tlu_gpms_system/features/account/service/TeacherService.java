@@ -62,6 +62,9 @@ public interface TeacherService {
     // Lấy thông tin chi tiết của 1 giáo viên theo publicId
     TeacherResponse getTeacher(UUID publicId);
 
+    // Lấy thông tin chi tiết của 1 giáo viên theo ID số
+    TeacherResponse getTeacherById(Long id);
+
     Teacher getTeacherEntity(UUID publicId);
 
     // Lấy toàn bộ thực thể giáo viên đang hoạt động trong hệ thống
@@ -69,6 +72,12 @@ public interface TeacherService {
 
     // Lấy thông tin ngành mà người dùng hiện tại (Trưởng bộ môn) đang phụ trách quản lý
     MajorResponse getManagedMajor();
+
+    // Cập nhật thông tin giảng viên (PUT /api/teachers/{id})
+    void updateTeacher(String id, com.example.tlu_gpms_system.features.account.dto.request.TeacherUpdateRequest request);
+
+    // Xóa giảng viên (DELETE /api/teachers/{id})
+    void deleteTeacher(String id);
 
     //Lấy thông tin gv theo email
     Optional<Teacher> findTeacherByEmail(String email);

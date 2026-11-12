@@ -16,6 +16,7 @@ public interface SemesterMapping {
     @Mapping(target = "publicId", source = "publicId")
     @Mapping(target = "statusCode", source = "semester", qualifiedByName = "mapStatusCode")
     @Mapping(target = "status", source = "semester", qualifiedByName = "mapStatusDescription")
+    @Mapping(target = "isOngoing", ignore = true)
     SemesterResponse toResponse(Semester semester);
 
     List<SemesterResponse> toListResponse(List<Semester> semesters);

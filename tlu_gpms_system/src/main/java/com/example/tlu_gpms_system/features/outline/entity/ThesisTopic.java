@@ -33,7 +33,6 @@ import java.util.UUID;
     indexes = {
         @Index(name = "idx_topic_student", columnList = "student_id"),
         @Index(name = "idx_topic_lecturer", columnList = "lecturer_id"),
-        @Index(name = "idx_topic_commenting_lecturer", columnList = "commenting_lecturer_id"),
         @Index(name = "idx_topic_semester", columnList = "semester_id"),
         @Index(name = "idx_topic_stage", columnList = "current_stage"),
         @Index(name = "idx_topic_status", columnList = "status")
@@ -76,10 +75,9 @@ public class ThesisTopic {
     @JoinColumn(name = "co_lecturer_id")
     Teacher coLecturer;
 
-    // Giảng viên nhận xét (commenting_lecturer / reviewer) do TBM phân công (BR-05: khác GVHD)
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "commenting_lecturer_id")
-    Teacher commentingLecturer;
+    // Đề cương đồ án gắn liền với đề tài (lưu trữ file, trạng thái duyệt và giảng viên nhận xét)
+    @OneToOne(mappedBy = "thesisTopic", fetch = FetchType.LAZY)
+    ThesisOutline outline;
 
     // Học kỳ thực hiện đồ án
     @ManyToOne(fetch = FetchType.LAZY)

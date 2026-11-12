@@ -39,4 +39,7 @@ public interface ThesisTopicService {
 
     // Tìm đề tài theo sinh viên và học kỳ (phiên bản local)
     Optional<ThesisTopic> getTopicByStudentIdAndSemesterId(Long studentId, Long semesterId);
+
+    // Kiểm tra giảng viên có đề tài đồ án liên quan không (GVHD, đồng HD, hoặc nhận xét)
+    boolean hasTopicsWithTeacher(Long teacherId);
 }

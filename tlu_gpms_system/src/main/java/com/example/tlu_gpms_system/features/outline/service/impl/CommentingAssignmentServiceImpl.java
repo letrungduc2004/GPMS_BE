@@ -1,4 +1,4 @@
-package com.example.tlu_gpms_system.features.assignment.service.impl;
+package com.example.tlu_gpms_system.features.outline.service.impl;
 
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
@@ -6,17 +6,19 @@ import com.example.tlu_gpms_system.features.account.entity.Teacher;
 import com.example.tlu_gpms_system.features.account.repository.TeacherRepository;
 import com.example.tlu_gpms_system.features.advisor.entity.SemesterAdvisor;
 import com.example.tlu_gpms_system.features.advisor.service.AdvisorService;
-import com.example.tlu_gpms_system.features.assignment.dto.request.AutoAssignCommentingLecturerRequest;
-import com.example.tlu_gpms_system.features.assignment.dto.request.ManualAssignCommentingLecturerRequest;
-import com.example.tlu_gpms_system.features.assignment.dto.response.CommentingLecturerResponseDTO;
-import com.example.tlu_gpms_system.features.assignment.dto.response.StudentAssignmentResponseDTO;
-import com.example.tlu_gpms_system.features.assignment.mapper.CommentingLecturerMapping;
-import com.example.tlu_gpms_system.features.assignment.service.CommentingAssignmentService;
+import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScope;
+import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver;
+import com.example.tlu_gpms_system.features.outline.dto.request.AutoAssignCommentingLecturerRequest;
+import com.example.tlu_gpms_system.features.outline.dto.request.ManualAssignCommentingLecturerRequest;
+import com.example.tlu_gpms_system.features.outline.dto.response.CommentingLecturerResponseDTO;
+import com.example.tlu_gpms_system.features.outline.dto.response.StudentAssignmentResponseDTO;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisOutline;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
+import com.example.tlu_gpms_system.features.outline.mapper.CommentingLecturerMapping;
 import com.example.tlu_gpms_system.features.outline.repository.ThesisOutlineRepository;
 import com.example.tlu_gpms_system.features.outline.repository.ThesisTopicRepository;
+import com.example.tlu_gpms_system.features.outline.service.CommentingAssignmentService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import jakarta.persistence.Tuple;
@@ -41,6 +43,7 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
     private final ThesisTopicRepository thesisTopicRepository;
     private final ThesisOutlineRepository thesisOutlineRepository;
     private final CommentingLecturerMapping commentingLecturerMapping;
+    private final MajorScopeResolver majorScopeResolver;
 
     @Override
     @PreAuthorize("hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR') or hasAuthority('ASSIGN_OUTLINE_REVIEWER')")
@@ -54,8 +57,8 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
             return Collections.emptyList();
         }
 
-        // 2. Đếm tải công việc (COUNT group by) tránh N+1 Query
-        List<Tuple> countTuples = thesisTopicRepository.countCommentingStudentsByLecturer(semester.getId());
+        // 2. Đếm tải công việc (COUNT group by) tránh N+1 Query từ bảng thesis_outline
+        List<Tuple> countTuples = thesisOutlineRepository.countCommentingStudentsByLecturer(semester.getId());
         Map<Long, Long> workloadMap = new HashMap<>();
         for (Tuple tuple : countTuples) {
             Long lecturerId = tuple.get("lecturerId", Long.class);
@@ -102,11 +105,11 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
         if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status)) {
             if ("UNASSIGNED".equalsIgnoreCase(status)) {
                 topics = topics.stream()
-                        .filter(t -> t.getCommentingLecturer() == null)
+                        .filter(t -> t.getOutline() == null || t.getOutline().getReviewer() == null)
                         .collect(Collectors.toList());
             } else if ("ASSIGNED".equalsIgnoreCase(status)) {
                 topics = topics.stream()
-                        .filter(t -> t.getCommentingLecturer() != null)
+                        .filter(t -> t.getOutline() != null && t.getOutline().getReviewer() != null)
                         .collect(Collectors.toList());
             }
         }
@@ -152,7 +155,7 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
         }
 
         for (ThesisTopic topic : topics) {
-            // Chỉ phân công cho đề tài đang thực hiện (chưa bị loại), không yêu cầu currentStage
+            // Chỉ phân công cho đề tài đang thực hiện (chưa bị loại)
             if (topic.getStatus() != TopicStatus.IN_PROGRESS) {
                 throw new AppException(ErrorCode.TOPIC_NOT_IN_PROGRESS);
             }
@@ -165,25 +168,39 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
             }
         }
 
-        // Cập nhật phân công cho đề tài và đồng bộ sang ThesisOutline nếu đã tồn tại đề cương
-        for (ThesisTopic topic : topics) {
-            topic.setCommentingLecturer(commentingTeacher);
+        // Cập nhật phân công trực tiếp vào ThesisOutline
+        // Lấy tất cả outline hiện có trong 1 query để tránh N+1
+        List<Long> topicIds = topics.stream().map(ThesisTopic::getId).collect(Collectors.toList());
+        Map<Long, ThesisOutline> existingOutlineMap = thesisOutlineRepository.findAllByThesisTopicIdIn(topicIds)
+                .stream().collect(Collectors.toMap(o -> o.getThesisTopic().getId(), o -> o));
 
-            Optional<ThesisOutline> outlineOpt = thesisOutlineRepository.findByThesisTopicId(topic.getId());
-            if (outlineOpt.isPresent()) {
-                ThesisOutline outline = outlineOpt.get();
+        List<ThesisOutline> outlinesToSave = new ArrayList<>();
+        for (ThesisTopic topic : topics) {
+            // Ưu tiên outline đã JOIN FETCH từ query trước (nếu có), fallback map đã load
+            ThesisOutline outline = topic.getOutline() != null
+                    ? topic.getOutline()
+                    : existingOutlineMap.get(topic.getId());
+            if (outline != null) {
                 outline.setReviewer(commentingTeacher);
-                thesisOutlineRepository.save(outline);
+            } else {
+                // Sinh viên chưa có outline: tạo mới với managed entity để tránh detached
+                ThesisTopic managedTopic = thesisTopicRepository.findById(topic.getId()).orElse(topic);
+                outline = ThesisOutline.builder()
+                        .thesisTopic(managedTopic)
+                        .reviewer(commentingTeacher)
+                        .build();
             }
+            outlinesToSave.add(outline);
         }
 
-        thesisTopicRepository.saveAll(topics);
+        thesisOutlineRepository.saveAll(outlinesToSave);
     }
 
     @Override
     @PreAuthorize("hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR') or hasAuthority('ASSIGN_OUTLINE_REVIEWER')")
     @Transactional(rollbackFor = Exception.class)
-    public List<StudentAssignmentResponseDTO> distributeCommentingLecturersEqually(AutoAssignCommentingLecturerRequest request) {
+    public List<StudentAssignmentResponseDTO> distributeCommentingLecturersEqually(
+            AutoAssignCommentingLecturerRequest request) {
         if (request == null || request.getSemesterId() == null || request.getSemesterId().isBlank()) {
             throw new AppException(ErrorCode.SEMESTER_ID_REQUIRED);
         }
@@ -205,7 +222,8 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
         if (eligibleLecturers.size() < 2) {
             // Nếu chỉ có 1 giảng viên thì không thể phân công hợp lệ khi giảng viên đó chính là GVHD
             boolean hasSelfConflict = thesisTopicRepository.findUnassignedTopicsBySemesterId(semester.getId()).stream()
-                    .anyMatch(t -> t.getLecturer() != null && t.getLecturer().getId().equals(eligibleLecturers.get(0).getId()));
+                    .anyMatch(t -> t.getLecturer() != null
+                            && t.getLecturer().getId().equals(eligibleLecturers.get(0).getId()));
             if (hasSelfConflict) {
                 throw new AppException(ErrorCode.NO_VALID_COMMENTING_LECTURER_AVAILABLE);
             }
@@ -217,8 +235,8 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
             throw new AppException(ErrorCode.NO_UNASSIGNED_STUDENTS_TO_DISTRIBUTE);
         }
 
-        // 3. Khởi tạo tải công việc hiện tại của từng giảng viên
-        List<Tuple> countTuples = thesisTopicRepository.countCommentingStudentsByLecturer(semester.getId());
+        // 3. Khởi tạo tải công việc hiện tại của từng giảng viên từ bảng thesis_outline
+        List<Tuple> countTuples = thesisOutlineRepository.countCommentingStudentsByLecturer(semester.getId());
         Map<Long, Integer> workloadMap = new HashMap<>();
         for (Teacher t : eligibleLecturers) {
             workloadMap.put(t.getId(), 0);
@@ -237,15 +255,19 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
                 .filter(t -> t.getLecturer() != null)
                 .collect(Collectors.groupingBy(t -> t.getLecturer().getId(), Collectors.counting()));
 
-        // Sắp xếp các đề tài: đề tài có GVHD đông sinh viên nhất được xử lý trước (độ gò bó cao nhất)
+        // Sắp xếp các đề tài: đề tài có GVHD đông sinh viên nhất được xử lý trước (độ gò bó cao nhất), ổn định theo ID
         List<ThesisTopic> sortedTopics = new ArrayList<>(unassignedTopics);
-        sortedTopics.sort((t1, t2) -> {
-            Long freq1 = t1.getLecturer() != null ? supervisorFrequency.getOrDefault(t1.getLecturer().getId(), 0L) : 0L;
-            Long freq2 = t2.getLecturer() != null ? supervisorFrequency.getOrDefault(t2.getLecturer().getId(), 0L) : 0L;
-            return Long.compare(freq2, freq1);
-        });
+        sortedTopics.sort(
+                Comparator.comparing((ThesisTopic t) -> {
+                    Long supId = t.getLecturer() != null ? t.getLecturer().getId() : null;
+                    return supId != null ? supervisorFrequency.getOrDefault(supId, 0L) : 0L;
+                }, Comparator.reverseOrder())
+                        .thenComparing(ThesisTopic::getId));
 
         List<StudentAssignmentResponseDTO> previewResults = new ArrayList<>();
+        Map<Long, Teacher> assignedTeacherPerTopic = new HashMap<>();
+        boolean isPreview = Boolean.TRUE.equals(request.getPreview());
+        final MajorScope scope = resolveCurrentScope();
 
         for (ThesisTopic topic : sortedTopics) {
             Long supervisorId = topic.getLecturer() != null ? topic.getLecturer().getId() : null;
@@ -261,35 +283,103 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
                 throw new AppException(ErrorCode.NO_VALID_COMMENTING_LECTURER_AVAILABLE);
             }
 
-            // Chọn giảng viên có tải công việc hiện tại nhỏ nhất (load balancing)
+            // Chọn giảng viên:
+            // 1. Ưu tiên giảng viên trong ngành của TBM (0: trong ngành, 1: ngoài ngành/ngoài trường)
+            // 2. Trong cùng nhóm ưu tiên, cân bằng tải công việc (số SV đang nhận xét ít hơn)
+            // 3. Đảm bảo tính tất định (ID nhỏ hơn)
             Teacher chosenTeacher = validCandidates.stream()
-                    .min(Comparator.comparingInt((Teacher t) -> workloadMap.getOrDefault(t.getId(), 0))
+                    .min(Comparator.comparing(
+                            (Teacher t) -> isLecturerInTbmMajor(t, topic, scope, request.getDepartmentId()) ? 0 : 1)
+                            .thenComparingInt((Teacher t) -> workloadMap.getOrDefault(t.getId(), 0))
                             .thenComparing(Teacher::getId))
                     .orElseThrow(() -> new AppException(ErrorCode.NO_VALID_COMMENTING_LECTURER_AVAILABLE));
 
             // Cập nhật tải công việc
             workloadMap.put(chosenTeacher.getId(), workloadMap.getOrDefault(chosenTeacher.getId(), 0) + 1);
+            assignedTeacherPerTopic.put(topic.getId(), chosenTeacher);
 
-            // Gán giảng viên nhận xét
-            topic.setCommentingLecturer(chosenTeacher);
-
-            previewResults.add(commentingLecturerMapping.toStudentDto(topic));
+            previewResults.add(commentingLecturerMapping.toStudentDto(topic, chosenTeacher));
         }
 
-        // 5. Nếu không phải chế độ preview thì thực hiện commit xuống CSDL
-        if (!Boolean.TRUE.equals(request.getPreview())) {
+        // 5. Nếu không phải chế độ preview thì thực hiện commit xuống CSDL (bảng thesis_outline)
+        if (!isPreview) {
+            // Lấy tất cả outline hiện có trong 1 query để tránh N+1
+            List<Long> topicIds = sortedTopics.stream().map(ThesisTopic::getId).collect(Collectors.toList());
+            Map<Long, ThesisOutline> existingOutlineMap = thesisOutlineRepository.findAllByThesisTopicIdIn(topicIds)
+                    .stream().collect(Collectors.toMap(o -> o.getThesisTopic().getId(), o -> o));
+
+            List<ThesisOutline> outlinesToSave = new ArrayList<>();
             for (ThesisTopic topic : sortedTopics) {
-                Optional<ThesisOutline> outlineOpt = thesisOutlineRepository.findByThesisTopicId(topic.getId());
-                if (outlineOpt.isPresent()) {
-                    ThesisOutline outline = outlineOpt.get();
-                    outline.setReviewer(topic.getCommentingLecturer());
-                    thesisOutlineRepository.save(outline);
+                Teacher chosenTeacher = assignedTeacherPerTopic.get(topic.getId());
+                // Ưu tiên outline đã JOIN FETCH từ findUnassignedTopicsBySemesterId, fallback map đã load
+                ThesisOutline outline = topic.getOutline() != null
+                        ? topic.getOutline()
+                        : existingOutlineMap.get(topic.getId());
+                if (outline != null) {
+                    outline.setReviewer(chosenTeacher);
+                } else {
+                    // Sinh viên chưa có outline: tạo mới với managed entity để tránh detached
+                    ThesisTopic managedTopic = thesisTopicRepository.findById(topic.getId()).orElse(topic);
+                    outline = ThesisOutline.builder()
+                            .thesisTopic(managedTopic)
+                            .reviewer(chosenTeacher)
+                            .build();
                 }
+                outlinesToSave.add(outline);
             }
-            thesisTopicRepository.saveAll(sortedTopics);
+            thesisOutlineRepository.saveAll(outlinesToSave);
         }
 
         return previewResults;
+    }
+
+    private MajorScope resolveCurrentScope() {
+        try {
+            MajorScope scope = majorScopeResolver.current();
+            return scope != null ? scope : MajorScope.allMajors();
+        } catch (Exception e) {
+            return MajorScope.allMajors();
+        }
+    }
+
+    /**
+     * Kiểm tra xem giảng viên có thuộc ngành của Trưởng bộ môn phụ trách (hoặc ngành của đề tài sinh viên) hay không.
+     * Thứ tự ưu tiên:
+     * 1. Khớp theo departmentId trong request (nếu có).
+     * 2. Thuộc phạm vi ngành mà TBM đang phụ trách quản lý (MajorScope).
+     * 3. Khớp với ngành của sinh viên/đề tài (đối với Admin hoặc kiểm tra theo ngữ cảnh đề tài).
+     */
+    private boolean isLecturerInTbmMajor(Teacher teacher, ThesisTopic topic, MajorScope scope, String departmentId) {
+        if (teacher == null || teacher.getMajor() == null || teacher.getMajor().getId() == null) {
+            return false;
+        }
+        Long teacherMajorId = teacher.getMajor().getId();
+
+        // 1. Nếu có departmentId từ request (lọc theo bộ môn)
+        if (departmentId != null && !departmentId.isBlank() && !"all".equalsIgnoreCase(departmentId.trim())) {
+            String dep = departmentId.trim();
+            if (String.valueOf(teacherMajorId).equals(dep)) {
+                return true;
+            }
+            if (teacher.getMajor().getPublicId() != null && teacher.getMajor().getPublicId().toString().equalsIgnoreCase(dep)) {
+                return true;
+            }
+            if (teacher.getMajor().getCode() != null && teacher.getMajor().getCode().equalsIgnoreCase(dep)) {
+                return true;
+            }
+        }
+
+        // 2. Nếu người dùng hiện tại là TBM (phạm vi ngành bị giới hạn bởi MajorScope)
+        if (scope != null && !scope.all() && !scope.isEmpty()) {
+            return scope.majorIds().contains(teacherMajorId);
+        }
+
+        // 3. Nếu là Admin hoặc scope mở rộng: ưu tiên giảng viên cùng ngành với sinh viên / đề tài
+        if (topic != null && topic.getStudent() != null && topic.getStudent().getMajor() != null) {
+            return teacherMajorId.equals(topic.getStudent().getMajor().getId());
+        }
+
+        return false;
     }
 }
 

@@ -7,6 +7,7 @@ import com.example.tlu_gpms_system.common.utils.excel.TextNormalizer;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.dto.request.TeacherCreationRequest;
+import com.example.tlu_gpms_system.features.account.dto.request.TeacherUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherCreationResult;
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherImportResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherImportRowResult;
@@ -59,6 +60,8 @@ public class TeacherServiceImpl implements TeacherService {
     private final MajorScopeResolver majorScopeResolver;
     private final SemesterAdvisorRepository semesterAdvisorRepository;
     private final AcademicTitleRepository academicTitleRepository;
+    private final com.example.tlu_gpms_system.features.outline.service.ThesisTopicService thesisTopicService;
+    private final com.example.tlu_gpms_system.features.registration.service.AdvisorRegistrationService advisorRegistrationService;
 
     @Override
     @Transactional(readOnly = true)
@@ -74,6 +77,18 @@ public class TeacherServiceImpl implements TeacherService {
             throw new AppException(ErrorCode.TEACHER_NOT_FOUND);
         }
         Teacher teacher = teacherRepository.findByPublicId(publicId)
+                .orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
+        return TeacherResponse.fromEntity(teacher);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('VIEW_TEACHER') or hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
+    public TeacherResponse getTeacherById(Long id) {
+        if (id == null) {
+            throw new AppException(ErrorCode.TEACHER_NOT_FOUND);
+        }
+        Teacher teacher = teacherRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
         return TeacherResponse.fromEntity(teacher);
     }
@@ -127,6 +142,14 @@ public class TeacherServiceImpl implements TeacherService {
             Boolean isAssigned,
             Pageable pageable
     ) {
+        if (pageable.getSort().isUnsorted()) {
+            pageable = org.springframework.data.domain.PageRequest.of(
+                    pageable.getPageNumber(),
+                    pageable.getPageSize(),
+                    org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "id")
+            );
+        }
+
         MajorScope scope = majorScopeResolver.current();
 
         Long targetSemesterId = null;
@@ -298,20 +321,53 @@ public class TeacherServiceImpl implements TeacherService {
     @Transactional(rollbackFor = Exception.class)
     @PreAuthorize("hasAuthority('IMPORT_TEACHER') or hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
     public TeacherCreationResult createTeacher(TeacherCreationRequest request) {
+        if (request.getTeacherCode() == null || request.getTeacherCode().isBlank()) {
+            throw new AppException(ErrorCode.TEACHER_CODE_EMPTY);
+        }
+        if (teacherRepository.existsByTeacherCode(request.getTeacherCode().trim())) {
+            throw new AppException(ErrorCode.TEACHER_CODE_EXIST);
+        }
         MajorScope scope = currentWriteScope();
-        boolean isExternal = request.getEmail() != null && request.getEmail().toLowerCase().endsWith("@gmail.com");
-        if (!scope.all() && !isExternal && (request.getMajor() == null || request.getMajor().isBlank())) {
-            Major tbmMajor = majorService.getAllMajorEntities().stream()
-                    .filter(scope::allows)
-                    .findFirst()
-                    .orElse(null);
-            if (tbmMajor != null) {
-                request.setMajor(tbmMajor.getName());
+
+        // 1. Phân biệt rõ Giảng viên Trong trường (internal) và Ngoài trường (external)
+        boolean isInternal = isInternalTeacher(request.getOrganization(), request.getEmail());
+        boolean isExternal = !isInternal;
+
+        if (isExternal) {
+            // Giảng viên ngoài trường: majorId được phép null (không bắt buộc có ngành).
+            // Nếu request truyền lên majorId == null, cho phép lưu bình thường, tuyệt đối không chặn lại.
+            // Nếu request lỡ gửi kèm majorId khác null thì tự động set null.
+            request.setMajor(null);
+            request.setMajorId(null);
+            request.setMajorPublicId(null);
+        } else {
+            // Giảng viên trong trường: bắt buộc phải có majorId hợp lệ
+            String rawMajor = request.getEffectiveMajor();
+            if ((rawMajor == null || rawMajor.isBlank()) && !scope.all()) {
+                Major tbmMajor = majorService.getAllMajorEntities().stream()
+                        .filter(scope::allows)
+                        .findFirst()
+                        .orElse(null);
+                if (tbmMajor != null) {
+                    rawMajor = tbmMajor.getName();
+                }
+            }
+            if (rawMajor == null || rawMajor.isBlank()) {
+                throw new AppException(ErrorCode.MAJOR_EMPTY);
+            }
+            Major resolvedMajor = resolveMajor(rawMajor);
+            if (resolvedMajor == null) {
+                throw new AppException(ErrorCode.MAJOR_INVALID);
+            }
+            if (!scope.all() && !scope.allows(resolvedMajor)) {
+                throw new AppException(ErrorCode.MAJOR_NOT_IN_SCOPE);
+            }
+            request.setMajor(resolvedMajor.getName());
+            if (request.getOrganization() == null || request.getOrganization().isBlank()) {
+                request.setOrganization(TeacherOrganization.TLU_NAME);
             }
         }
-        if (!scope.all() && !isExternal && (request.getOrganization() == null || request.getOrganization().isBlank())) {
-            request.setOrganization(TeacherOrganization.TLU_NAME);
-        }
+
         RowOutcome outcome = processTeacherRows(List.of(TeacherRowData.fromRequest(request)), scope).get(0);
         if (outcome.status() == RowImportStatus.ERROR) {
             throw new AppException(outcome.error(), outcome.errorMessage());
@@ -422,6 +478,8 @@ public class TeacherServiceImpl implements TeacherService {
             }
         }
 
+        markDuplicates(rows, rowErrors, TeacherColumn.TEACHER_CODE, TeacherRowData::getTeacherCode,
+                ErrorCode.TEACHER_CODE_DUPLICATED_IN_FILE);
         markDuplicates(rows, rowErrors, TeacherColumn.EMAIL, TeacherRowData::getEmail,
                 ErrorCode.EMAIL_DUPLICATED_IN_FILE);
         markDuplicates(rows, rowErrors, TeacherColumn.PHONE, TeacherRowData::getPhone,
@@ -496,6 +554,9 @@ public class TeacherServiceImpl implements TeacherService {
         if (!sameTeacher) {
             // TH2: Trùng định danh với tài khoản khác
             List<String> duplicatedFields = new ArrayList<>();
+            if (row.getTeacherCode() != null && !row.getTeacherCode().isBlank() && teacherRepository.existsByTeacherCode(row.getTeacherCode())) {
+                duplicatedFields.add("Mã giảng viên");
+            }
             if (account != null) {
                 duplicatedFields.add("Email");
             }
@@ -516,6 +577,7 @@ public class TeacherServiceImpl implements TeacherService {
                     .roles(new HashSet<>(Set.of(supervisorRole)))
                     .build();
             Teacher newTeacher = Teacher.builder()
+                    .teacherCode(row.getTeacherCode() != null && !row.getTeacherCode().isBlank() ? row.getTeacherCode() : null)
                     .organization(canonicalOrg)
                     .major(resolvedMajor)
                     .academicTitle(resolvedTitle)
@@ -543,6 +605,13 @@ public class TeacherServiceImpl implements TeacherService {
         account.setStatus(true);
 
         List<String> changedFields = new ArrayList<>();
+        if (row.getTeacherCode() != null && !row.getTeacherCode().isBlank() && !Objects.equals(teacher.getTeacherCode(), row.getTeacherCode())) {
+            if (teacherRepository.existsByTeacherCodeAndIdNot(row.getTeacherCode(), teacher.getId())) {
+                return RowOutcome.duplicated(List.of("Mã giảng viên"));
+            }
+            teacher.setTeacherCode(row.getTeacherCode());
+            changedFields.add("Mã giảng viên");
+        }
         if (!Objects.equals(account.getPhone(), row.getPhone())) {
             account.setPhone(row.getPhone());
             changedFields.add("Số điện thoại");
@@ -689,6 +758,271 @@ public class TeacherServiceImpl implements TeacherService {
                 .status(outcome.status())
                 .message(outcome.error() == null ? outcome.message() : outcome.errorMessage())
                 .build();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @PreAuthorize("hasAuthority('IMPORT_TEACHER') or hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
+    public void updateTeacher(String id, TeacherUpdateRequest request) {
+        Teacher teacher = findTeacherByIdentifier(id);
+        Account account = teacher.getAccount();
+        MajorScope scope = currentWriteScope();
+
+        String effectiveOrg = (request.getOrganization() != null && !request.getOrganization().isBlank())
+                ? request.getOrganization().trim()
+                : (teacher.getOrganization() != null ? teacher.getOrganization().trim() : "");
+
+        String effectiveEmail = (request.getEmail() != null && !request.getEmail().isBlank())
+                ? request.getEmail().trim().toLowerCase()
+                : (account.getEmail() != null ? account.getEmail().trim().toLowerCase() : "");
+
+        boolean isInternal = isInternalTeacher(effectiveOrg, effectiveEmail);
+        boolean isExternal = !isInternal;
+
+        if (!scope.all() && !isExternal && teacher.getMajor() != null && !scope.allows(teacher.getMajor())) {
+            throw new AppException(ErrorCode.TEACHER_MANAGED_BY_OTHER_MAJOR);
+        }
+
+        // 1. Cập nhật teacherCode nếu có
+        if (request.getTeacherCode() != null && !request.getTeacherCode().isBlank()) {
+            String newCode = request.getTeacherCode().trim();
+            if (!newCode.equalsIgnoreCase(teacher.getTeacherCode())) {
+                if (teacherRepository.existsByTeacherCodeAndIdNot(newCode, teacher.getId())) {
+                    throw new AppException(ErrorCode.TEACHER_CODE_EXIST);
+                }
+                teacher.setTeacherCode(newCode);
+            }
+        }
+
+        // 2. Họ và tên
+        if (request.getName() != null && !request.getName().isBlank()) {
+            String[] parts = com.example.tlu_gpms_system.features.advisor.service.helper.AdvisorTitleHelper.splitName(
+                    com.example.tlu_gpms_system.features.advisor.service.helper.AdvisorTitleHelper.removeAcademicTitle(request.getName()),
+                    account.getEmail());
+            if (request.getFirstName() == null || request.getFirstName().isBlank()) {
+                account.setFirstName(parts[0]);
+            }
+            if (request.getLastName() == null || request.getLastName().isBlank()) {
+                account.setLastName(parts[1]);
+            }
+        }
+        if (request.getFirstName() != null) {
+            account.setFirstName(request.getFirstName().trim());
+        }
+        if (request.getLastName() != null) {
+            account.setLastName(request.getLastName().trim());
+        }
+
+        // 3. Email
+        if (request.getEmail() != null && !request.getEmail().isBlank()) {
+            String newEmail = request.getEmail().trim().toLowerCase();
+            if (!newEmail.equalsIgnoreCase(account.getEmail())) {
+                if (!newEmail.endsWith("@tlu.edu.vn") && !newEmail.endsWith("@gmail.com")) {
+                    throw new AppException(ErrorCode.TEACHER_EMAIL_DOMAIN_INVALID);
+                }
+                if (accountRepository.existsByEmail(newEmail)) {
+                    throw new AppException(ErrorCode.EMAIL_EXIST);
+                }
+                account.setEmail(newEmail);
+            }
+        }
+
+        // 4. Số điện thoại
+        if (request.getPhone() != null && !request.getPhone().isBlank()) {
+            String newPhone = request.getPhone().trim();
+            if (!newPhone.equals(account.getPhone())) {
+                accountRepository.findByPhone(newPhone).ifPresent(other -> {
+                    if (!other.getId().equals(account.getId())) {
+                        throw new AppException(ErrorCode.ACCOUNT_DUPLICATED, "Số điện thoại đã tồn tại trong hệ thống");
+                    }
+                });
+                account.setPhone(newPhone);
+            }
+        }
+
+        // 5. Học hàm / học vị
+        if (request.getAcademicTitleId() != null) {
+            AcademicTitle title = academicTitleRepository.findById(request.getAcademicTitleId())
+                    .orElseThrow(() -> new AppException(ErrorCode.ACADEMIC_TITLE_INVALID));
+            teacher.setAcademicTitle(title);
+        } else if (request.getAcademicTitle() != null && !request.getAcademicTitle().isBlank()) {
+            AcademicTitle title = findAcademicTitleByText(request.getAcademicTitle());
+            if (title != null) {
+                teacher.setAcademicTitle(title);
+            }
+        }
+
+        // 6. Đơn vị công tác
+        if (request.getOrganization() != null && !request.getOrganization().isBlank()) {
+            teacher.setOrganization(isExternal ? request.getOrganization().trim() : TeacherOrganization.canonicalize(request.getOrganization().trim()));
+        } else if (isInternal && (teacher.getOrganization() == null || teacher.getOrganization().isBlank())) {
+            teacher.setOrganization(TeacherOrganization.TLU_NAME);
+        }
+
+        // 7. Ngành (major)
+        if (isExternal) {
+            // Giảng viên ngoài trường: majorId là null (không bắt buộc có ngành).
+            // Nếu request truyền lên majorId == null, cho phép lưu bình thường, tuyệt đối không chặn lại.
+            // Nếu lỡ gửi kèm majorId khác null thì tự động set null.
+            teacher.setMajor(null);
+        } else {
+            // Giảng viên trong trường: bắt buộc phải có majorId hợp lệ
+            String rawMajor = request.getEffectiveMajor();
+            if (rawMajor != null && !rawMajor.isBlank()) {
+                Major resolvedMajor = resolveMajor(rawMajor);
+                if (resolvedMajor == null) {
+                    throw new AppException(ErrorCode.MAJOR_INVALID);
+                }
+                if (!scope.all() && !scope.allows(resolvedMajor)) {
+                    throw new AppException(ErrorCode.MAJOR_NOT_IN_SCOPE);
+                }
+                teacher.setMajor(resolvedMajor);
+            } else {
+                // Request không gửi majorId hoặc gửi majorId = null / rỗng
+                if (teacher.getMajor() == null) {
+                    throw new AppException(ErrorCode.MAJOR_EMPTY);
+                }
+                // Nếu client cố tình gửi trường majorId/major là rỗng ("") để xoá ngành của GV trong trường
+                if ((request.getMajorId() != null && request.getMajorId().isBlank())
+                        || (request.getMajor() != null && request.getMajor().isBlank())
+                        || (request.getMajorName() != null && request.getMajorName().isBlank())) {
+                    throw new AppException(ErrorCode.MAJOR_EMPTY);
+                }
+                if (!scope.all() && !scope.allows(teacher.getMajor())) {
+                    throw new AppException(ErrorCode.MAJOR_NOT_IN_SCOPE);
+                }
+            }
+        }
+
+        accountRepository.save(account);
+        teacherRepository.save(teacher);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @PreAuthorize("hasAuthority('IMPORT_TEACHER') or hasRole('ADMIN') or hasRole('HEAD_OF_DEPARTMENT') or hasRole('HEAD_OF_MAJOR')")
+    public void deleteTeacher(String id) {
+        Teacher teacher = findTeacherByIdentifier(id);
+
+        // 1. Kiểm tra ràng buộc đề tài (ThesisTopic)
+        if (thesisTopicService.hasTopicsWithTeacher(teacher.getId())) {
+            throw new AppException(ErrorCode.TEACHER_HAS_ASSIGNED_STUDENTS);
+        }
+
+        // 2. Kiểm tra ràng buộc đơn đăng ký GVHD (AdvisorRegistration)
+        if (advisorRegistrationService.hasRegistrationsWithLecturer(teacher.getId())) {
+            throw new AppException(ErrorCode.TEACHER_HAS_ASSIGNED_STUDENTS);
+        }
+
+        // 3. Xóa các phân công GVHD nếu có và xóa teacher + account
+        try {
+            semesterAdvisorRepository.deleteAllByTeacherId(teacher.getId());
+            Account account = teacher.getAccount();
+            teacherRepository.delete(teacher);
+            if (account != null) {
+                accountRepository.delete(account);
+            }
+        } catch (Exception e) {
+            log.warn("Không thể xóa cứng giáo viên {}, chuyển sang vô hiệu hóa tài khoản: {}", teacher.getId(), e.getMessage());
+            if (teacher.getAccount() != null) {
+                teacher.getAccount().setStatus(false);
+                accountRepository.save(teacher.getAccount());
+            }
+        }
+    }
+
+    private Teacher findTeacherByIdentifier(String identifier) {
+        if (identifier == null || identifier.isBlank()) {
+            throw new AppException(ErrorCode.TEACHER_NOT_FOUND);
+        }
+        String idStr = identifier.trim();
+        try {
+            Long id = Long.parseLong(idStr);
+            Optional<Teacher> opt = teacherRepository.findById(id);
+            if (opt.isPresent()) return opt.get();
+        } catch (NumberFormatException ignored) {
+        }
+        try {
+            UUID uuid = UUID.fromString(idStr);
+            Optional<Teacher> opt = teacherRepository.findByPublicId(uuid);
+            if (opt.isPresent()) return opt.get();
+        } catch (IllegalArgumentException ignored) {
+        }
+        return teacherRepository.findByTeacherCode(idStr)
+                .orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
+    }
+
+    private Major resolveMajor(String majorId) {
+        if (majorId == null || majorId.isBlank()) return null;
+        String mStr = majorId.trim();
+        try {
+            Long mId = Long.parseLong(mStr);
+            return majorService.getAllMajorEntities().stream()
+                    .filter(m -> m.getId().equals(mId))
+                    .findFirst()
+                    .orElse(null);
+        } catch (NumberFormatException ignored) {
+        }
+        try {
+            UUID.fromString(mStr);
+            return majorService.getMajorEntity(mStr);
+        } catch (Exception ignored) {
+        }
+        return majorService.getAllMajorEntities().stream()
+                .filter(m -> m.getName().equalsIgnoreCase(mStr) || m.getCode().equalsIgnoreCase(mStr))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private boolean isInternalTeacher(String organization, String email) {
+        if (organization != null && !organization.isBlank()) {
+            String orgTrim = organization.trim();
+            return TeacherOrganization.isTluName(orgTrim)
+                    || orgTrim.toLowerCase().contains("thủy lợi")
+                    || orgTrim.toLowerCase().contains("thuy loi");
+        }
+        if (email != null && !email.isBlank()) {
+            return email.trim().toLowerCase().endsWith("@tlu.edu.vn");
+        }
+        return false;
+    }
+
+    private AcademicTitle findAcademicTitleByText(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        String t = text.trim();
+        Optional<AcademicTitle> directOpt = academicTitleRepository.findByText(t);
+        if (directOpt.isPresent()) {
+            return directOpt.get();
+        }
+
+        String cat = com.example.tlu_gpms_system.features.advisor.service.helper.AdvisorTitleHelper.normalizeTitleCategory(t);
+        if (cat != null) {
+            Optional<AcademicTitle> catOpt = academicTitleRepository.findByAbbreviation(cat);
+            if (catOpt.isPresent()) {
+                return catOpt.get();
+            }
+        }
+
+        String key = TextNormalizer.toLowerKey(t);
+        if (key.contains("pgs") || key.contains("pho giao su")) {
+            return academicTitleRepository.findByAbbreviation("PGS.TS.")
+                    .orElseGet(() -> academicTitleRepository.findByCode("ASSOCIATE_PROFESSOR").orElse(null));
+        }
+        if (key.contains("gs") || key.contains("giao su")) {
+            return academicTitleRepository.findByAbbreviation("GS.TS.")
+                    .orElseGet(() -> academicTitleRepository.findByCode("PROFESSOR").orElse(null));
+        }
+        if (key.contains("ts") || key.contains("tien si") || key.contains("tien sy")) {
+            return academicTitleRepository.findByAbbreviation("TS.")
+                    .orElseGet(() -> academicTitleRepository.findByCode("DOCTOR").orElse(null));
+        }
+        if (key.contains("ths") || key.contains("thac si") || key.contains("thac sy")) {
+            return academicTitleRepository.findByAbbreviation("ThS.")
+                    .orElseGet(() -> academicTitleRepository.findByCode("MASTER").orElse(null));
+        }
+        return null;
     }
 
     private String blankToNull(String value) {

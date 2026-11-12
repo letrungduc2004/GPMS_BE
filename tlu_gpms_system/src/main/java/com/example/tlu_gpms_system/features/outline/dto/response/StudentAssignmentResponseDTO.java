@@ -1,4 +1,4 @@
-package com.example.tlu_gpms_system.features.assignment.dto.response;
+package com.example.tlu_gpms_system.features.outline.dto.response;
 
 import lombok.*;
 import lombok.experimental.FieldDefaults;
