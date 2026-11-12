@@ -92,14 +92,6 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
     }
 
     // =========================================================================
-    // MỐC: HẠN CHỐT TÊN ĐỀ TÀI (GLOBAL)
-    // =========================================================================
-    @Override
-    public Optional<SemesterDeadline> getChotTenDeadline(Long semesterId) {
-        return getDeadline(DeadlineCodeConstants.CHOT_TEN_DE_TAI, semesterId, null);
-    }
-
-    // =========================================================================
     // 3. MỐC: HẠN SINH VIÊN CHỈNH SỬA & NỘP LẠI ĐỀ CƯƠNG (GLOBAL)
     // =========================================================================
     @Override

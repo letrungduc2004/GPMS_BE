@@ -33,24 +33,22 @@ public class StageDeadlineSchedule {
     }
 
     /**
-     * Tự động quét và xử lý các đề tài khi hết hạn nộp chốt tên đề tài chính thức (mốc CHOT_TEN_DE_TAI)
+     * Tự động quét và xử lý các đề tài khi hết mốc SV_CHINH_SUA_NOP_LAI_DE_CUONG
+     * (mốc dùng chung cho chốt tên / đổi tên đề tài và nộp đề cương).
+     * Chạy tuần tự trong cùng một task để đảm bảo thứ tự:
+     *   1. Quét chốt tên trước: loại các đề tài chưa có tên chính thức.
+     *   2. Quét đề cương sau: xử lý các đề tài còn lại.
+     * Mỗi bước có try/catch riêng, bước 1 lỗi thì bước 2 vẫn chạy.
      * Chạy định kỳ mỗi 5 phút
      */
     @Scheduled(cron = "0 */5 * * * ?")
-    public void scheduleTopicConfirmationDeadlineScan() {
+    public void scheduleTopicTitleAndOutlineDeadlineScan() {
         try {
             topicTitleService.processExpiredTopicConfirmationDeadlines();
         } catch (Exception e) {
             log.error("Lỗi khi chạy scheduled task quét hạn chốt tên đề tài: {}", e.getMessage(), e);
         }
-    }
 
-    /**
-     * Tự động quét và xử lý các đề tài khi hết hạn nộp đề cương (SV_CHINH_SUA_NOP_LAI_DE_CUONG)
-     * Chạy định kỳ mỗi 5 phút
-     */
-    @Scheduled(cron = "0 */5 * * * ?")
-    public void scheduleOutlineSubmissionDeadlineScan() {
         try {
             thesisOutlineService.processExpiredOutlineSubmissionDeadlines();
         } catch (Exception e) {

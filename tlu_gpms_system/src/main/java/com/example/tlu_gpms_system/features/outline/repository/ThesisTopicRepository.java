@@ -137,17 +137,20 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
             """)
     List<ThesisTopic> findStage1TopicsForConfirmationScan(@Param("semesterId") Long semesterId);
 
-    // Tìm các đề tài đang ở GĐ2 (đã chốt tên chính thức) và IN_PROGRESS trong học kỳ (dùng cho Job quét hạn nộp đề cương)
+    // Tìm các đề tài đang ở STAGE_1_ADVISOR_ASSIGNED hoặc STAGE_2_TOPIC_CONFIRMED và IN_PROGRESS trong học kỳ
+    // (dùng cho Job quét hạn nộp đề cương; đề cương nộp song song với chốt tên nên quét cả STAGE_1)
     @Query("""
             SELECT t FROM ThesisTopic t
             JOIN FETCH t.student s
             JOIN FETCH s.account sa
             JOIN FETCH t.semester se
             WHERE se.id = :semesterId
-              AND t.currentStage = com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_2_TOPIC_CONFIRMED
+              AND t.currentStage IN (
+                  com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_1_ADVISOR_ASSIGNED,
+                  com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_2_TOPIC_CONFIRMED)
               AND t.status = com.example.tlu_gpms_system.features.outline.enums.TopicStatus.IN_PROGRESS
             """)
-    List<ThesisTopic> findStage2TopicsForOutlineScan(@Param("semesterId") Long semesterId);
+    List<ThesisTopic> findTopicsForOutlineScan(@Param("semesterId") Long semesterId);
 
     // Tìm các đề tài đang ở GĐ3 (đã duyệt đề cương) và IN_PROGRESS trong học kỳ (dùng cho Job quét hạn nộp báo cáo Final)
     @Query("""

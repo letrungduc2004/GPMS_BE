@@ -340,10 +340,10 @@ public enum ErrorCode {
                         HttpStatus.CONFLICT),
         TOPIC_TITLE_NOT_PENDING(3052, "Yêu cầu này đã được xử lý trước đó", HttpStatus.CONFLICT),
         TOPIC_CONFIRMATION_DEADLINE_NOT_FOUND(3053,
-                        "Chưa cấu hình thời hạn chốt tên / đổi tên đề tài cho học kỳ này",
+                        "Chưa cấu hình thời hạn nộp đề cương và cập nhật tên đề tài cho học kỳ này",
                         HttpStatus.NOT_FOUND),
         TOPIC_CONFIRMATION_DEADLINE_CLOSED(3054,
-                        "Thời hạn chốt tên / đổi tên đề tài chưa mở hoặc đã kết thúc",
+                        "Thời hạn nộp đề cương và cập nhật tên đề tài chưa mở hoặc đã kết thúc",
                         HttpStatus.FORBIDDEN),
         TOPIC_CONFIRMATION_GRADING_CLOSED(3055,
                         "Đã quá thời hạn giảng viên xác nhận tên đề tài, vui lòng liên hệ Trưởng bộ môn gia hạn chấm",
@@ -394,7 +394,7 @@ public enum ErrorCode {
         STUDENT_OR_TOPIC_LIST_EMPTY(4000, "Danh sách sinh viên hoặc đề tài không được để trống", HttpStatus.BAD_REQUEST),
         SEMESTER_ID_REQUIRED(4000, "Mã học kỳ không được để trống", HttpStatus.BAD_REQUEST),
 
-        // OUTLINE SUBMISSION & REVIEW (PHASE 3 / STAGE 3) (3078 - 3088)
+        // OUTLINE SUBMISSION & REVIEW (PHASE 3 / STAGE 3) (3078 - 3088, 3100)
         OUTLINE_FILE_EMPTY(4000, "File đề cương tải lên không được để trống", HttpStatus.BAD_REQUEST),
         OUTLINE_FILE_INVALID_FORMAT(4000,
                         "File đề cương chỉ hỗ trợ định dạng .doc, .docx hoặc .pdf",
@@ -409,7 +409,7 @@ public enum ErrorCode {
         THESIS_OUTLINE_NOT_FOUND(3078, "Không tìm thấy thông tin đề cương đồ án", HttpStatus.NOT_FOUND),
         OUTLINE_REVIEWER_NOT_ASSIGNED(3079, "Đề tài chưa được phân công giảng viên nhận xét đề cương",
                         HttpStatus.CONFLICT),
-        OUTLINE_STAGE_INVALID(3080, "Đề tài chưa hoàn thành chốt tên chính thức hoặc không ở giai đoạn nộp đề cương",
+        OUTLINE_STAGE_INVALID(3080, "Đề tài không ở giai đoạn nộp hoặc thẩm định đề cương",
                         HttpStatus.CONFLICT),
         OUTLINE_ALREADY_FINALIZED(3081, "Đề cương đã được phê duyệt hoặc đã có kết quả cuối cùng, không thể nộp lại",
                         HttpStatus.CONFLICT),
@@ -427,6 +427,10 @@ public enum ErrorCode {
         OUTLINE_DECISION_INVALID_IN_GRADING_PERIOD(3088,
                         "Trong thời gian gia hạn chấm chỉ được chọn Đạt (APPROVED) hoặc Không đạt (REJECTED)",
                         HttpStatus.BAD_REQUEST),
+        // Duyệt đề cương song song với chốt tên đề tài (dải 3089 - 3099 đã dùng cho báo cáo Final)
+        OUTLINE_TOPIC_TITLE_NOT_CONFIRMED(3100,
+                        "Tên đề tài chưa được GVHD xác nhận, chưa thể duyệt đạt đề cương",
+                        HttpStatus.CONFLICT),
 
         // FINAL REPORT & PROGRESS REPORT (STAGE 4) (3089 - 3099)
         REPORT_FILE_EMPTY(4000, "File tải lên không được để trống", HttpStatus.BAD_REQUEST),

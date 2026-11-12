@@ -23,10 +23,12 @@ import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.enums.OutlineStatus;
 import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
 import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
+import com.example.tlu_gpms_system.features.outline.enums.TopicTitleChangeStatus;
 import com.example.tlu_gpms_system.features.outline.mapper.ThesisOutlineMapping;
 import com.example.tlu_gpms_system.features.outline.repository.ThesisOutlineHistoryRepository;
 import com.example.tlu_gpms_system.features.outline.repository.ThesisOutlineRepository;
 import com.example.tlu_gpms_system.features.outline.repository.ThesisTopicRepository;
+import com.example.tlu_gpms_system.features.outline.repository.TopicTitleHistoryRepository;
 import com.example.tlu_gpms_system.features.outline.service.ThesisOutlineService;
 import com.example.tlu_gpms_system.features.outline.service.helper.OutlineDeadlineHelper;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
@@ -54,6 +56,7 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
     private final ThesisOutlineRepository thesisOutlineRepository;
     private final ThesisOutlineHistoryRepository thesisOutlineHistoryRepository;
     private final ThesisTopicRepository thesisTopicRepository;
+    private final TopicTitleHistoryRepository topicTitleHistoryRepository;
     private final ThesisOutlineMapping thesisOutlineMapping;
     private final AuthenticationService authenticationService;
     private final TeacherService teacherService;
@@ -102,6 +105,12 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         if (outline != null
                 && (outline.getStatus() == OutlineStatus.APPROVED || outline.getStatus() == OutlineStatus.REJECTED)) {
             throw new AppException(ErrorCode.OUTLINE_ALREADY_FINALIZED);
+        }
+
+        // Chỉ nộp ở STAGE_1 / STAGE_2. Kiểm tra sau OUTLINE_ALREADY_FINALIZED để đề tài đã duyệt đạt
+        // (STAGE_3 trở đi, đề cương APPROVED) vẫn nhận đúng lỗi "đã có kết quả cuối cùng"
+        if (topic.getCurrentStage().getOrder() > ThesisStage.STAGE_2_TOPIC_CONFIRMED.getOrder()) {
+            throw new AppException(ErrorCode.OUTLINE_STAGE_INVALID);
         }
 
         LocalDateTime now = LocalDateTime.now();
@@ -181,7 +190,9 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         ThesisTopic topic = outline.getThesisTopic();
         validateTopicAndSemesterActive(topic, "Học kỳ không còn trong thời gian thẩm định đề cương");
 
-        if (topic.getCurrentStage() != ThesisStage.STAGE_2_TOPIC_CONFIRMED) {
+        // Đề cương được nộp và chấm song song với chốt tên (STAGE_1 hoặc STAGE_2)
+        if (topic.getCurrentStage() != ThesisStage.STAGE_1_ADVISOR_ASSIGNED
+                && topic.getCurrentStage() != ThesisStage.STAGE_2_TOPIC_CONFIRMED) {
             throw new AppException(ErrorCode.OUTLINE_STAGE_INVALID);
         }
 
@@ -193,6 +204,10 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         SemesterDeadline deadline = getConfiguredOutlineDeadline(topic.getSemester().getId(), outline);
         OutlineStatus decision = request.getDecision();
         validateReviewDecisionAndDeadline(deadline, decision, now);
+
+        if (decision == OutlineStatus.APPROVED) {
+            validateTopicTitleConfirmedForApproval(topic);
+        }
 
         String trimmedFeedback = request.getFeedback().trim();
 
@@ -385,12 +400,13 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
                 continue;
             }
 
-            List<ThesisTopic> stage2Topics = thesisTopicRepository.findStage2TopicsForOutlineScan(semester.getId());
-            if (stage2Topics.isEmpty()) {
+            // Đề tài STAGE_1 / STAGE_2 còn IN_PROGRESS (đề cương nộp song song với chốt tên)
+            List<ThesisTopic> scanTopics = thesisTopicRepository.findTopicsForOutlineScan(semester.getId());
+            if (scanTopics.isEmpty()) {
                 continue;
             }
 
-            List<Long> topicIds = stage2Topics.stream().map(ThesisTopic::getId).toList();
+            List<Long> topicIds = scanTopics.stream().map(ThesisTopic::getId).toList();
             Map<Long, ThesisOutline> outlineByTopicId = thesisOutlineRepository.findAllByThesisTopicIdIn(topicIds)
                     .stream()
                     .collect(Collectors.toMap(
@@ -399,7 +415,7 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
                             (first, second) -> first
                     ));
 
-            for (ThesisTopic topic : stage2Topics) {
+            for (ThesisTopic topic : scanTopics) {
                 ThesisOutline outline = outlineByTopicId.get(topic.getId());
 
                 // Ưu tiên 1: SV đã nộp đúng hạn đang chờ GV nhận xét chấm (PENDING) -> bỏ qua hoàn toàn
@@ -437,9 +453,23 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         if (topic.getStatus() != TopicStatus.IN_PROGRESS) {
             throw new AppException(ErrorCode.TOPIC_NOT_IN_PROGRESS);
         }
+        // Không cần chốt tên xong mới được nộp đề cương: từ STAGE_1_ADVISOR_ASSIGNED là nộp được.
+        // Cận trên (tối đa STAGE_2) kiểm tra trong submitOutline, sau khi kiểm tra đề cương đã có kết quả
         if (topic.getCurrentStage() == null
-                || topic.getCurrentStage().getOrder() < ThesisStage.STAGE_2_TOPIC_CONFIRMED.getOrder()) {
+                || topic.getCurrentStage().getOrder() < ThesisStage.STAGE_1_ADVISOR_ASSIGNED.getOrder()) {
             throw new AppException(ErrorCode.OUTLINE_STAGE_INVALID);
+        }
+    }
+
+    // GV nhận xét chỉ duyệt ĐẠT khi GVHD đã xác nhận tên: có tên chính thức, đã lên STAGE_2
+    // và không còn yêu cầu chốt tên / đổi tên PENDING
+    private void validateTopicTitleConfirmedForApproval(ThesisTopic topic) {
+        boolean hasOfficialName = topic.getName() != null && !topic.getName().isBlank();
+        if (!hasOfficialName
+                || topic.getCurrentStage() != ThesisStage.STAGE_2_TOPIC_CONFIRMED
+                || topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(
+                        topic.getId(), TopicTitleChangeStatus.PENDING)) {
+            throw new AppException(ErrorCode.OUTLINE_TOPIC_TITLE_NOT_CONFIRMED);
         }
     }
 
@@ -574,7 +604,13 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         if (outline.getTitle() != null && !outline.getTitle().isBlank()) {
             return outline.getTitle();
         }
-        return topic.getName();
+        // Chỉ kế thừa tên chính thức (STAGE_2). Ở STAGE_1, thesis_topic.name có thể null hoặc là tên dự kiến
+        // từ đơn đăng ký GVHD, không dùng làm tiêu đề; để null và lấy lại tên chính thức ở lần nộp sau
+        if (topic.getCurrentStage() == ThesisStage.STAGE_2_TOPIC_CONFIRMED
+                && topic.getName() != null && !topic.getName().isBlank()) {
+            return topic.getName();
+        }
+        return null;
     }
 
     private boolean isMainSupervisor(ThesisTopic topic, Teacher teacher) {

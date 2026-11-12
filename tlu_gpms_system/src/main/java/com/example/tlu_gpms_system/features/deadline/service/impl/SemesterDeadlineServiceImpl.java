@@ -218,7 +218,7 @@ public class SemesterDeadlineServiceImpl implements SemesterDeadlineService {
     }
 
     /**
-     * Đảm bảo danh mục 10 khuôn mẫu sự kiện chuẩn luôn tồn tại trong DB.
+     * Đảm bảo danh mục 9 khuôn mẫu sự kiện chuẩn luôn tồn tại trong DB.
      * Tự động khởi tạo nếu bảng deadline_templates đang trống.
      */
     private void ensureTemplatesExist() {
@@ -229,8 +229,7 @@ public class SemesterDeadlineServiceImpl implements SemesterDeadlineService {
         List<DeadlineTemplate> defaultTemplates = List.of(
                 DeadlineTemplate.builder().name("Đăng kí gvhd").code("DANG_KY_GVHD").stage(DeadlineStage.GIAO_NHAN).scope(DeadlineScope.GLOBAL).orderIndex(1).description("Sinh viên đăng ký nguyện vọng giảng viên hướng dẫn").build(),
                 DeadlineTemplate.builder().name("Hạn TBM chốt & gửi danh sách GVHD dự kiến").code("TBM_CHOT_DS_GVHD_DU_KIEN").stage(DeadlineStage.GIAO_NHAN).scope(DeadlineScope.GLOBAL).orderIndex(2).description("Trưởng bộ môn rà soát, chốt và gửi danh sách phân công GVHD dự kiến").build(),
-                DeadlineTemplate.builder().name("Hạn chốt tên đề tài").code("CHOT_TEN_DE_TAI").stage(DeadlineStage.GIAO_NHAN).scope(DeadlineScope.GLOBAL).orderIndex(3).description("Sinh viên gửi tên đề tài chính thức lần đầu và GVHD xác nhận").build(),
-                DeadlineTemplate.builder().name("Hạn sinh viên chỉnh sửa & nộp lại đề cương").code("SV_CHINH_SUA_NOP_LAI_DE_CUONG").stage(DeadlineStage.GIAO_NHAN).scope(DeadlineScope.GLOBAL).orderIndex(4).description("Sinh viên hoàn thiện và nộp lại đề cương chi tiết sau khi góp ý").build(),
+                DeadlineTemplate.builder().name("Hạn sinh viên chỉnh sửa & nộp lại đề cương").code("SV_CHINH_SUA_NOP_LAI_DE_CUONG").stage(DeadlineStage.GIAO_NHAN).scope(DeadlineScope.GLOBAL).orderIndex(3).description("Sinh viên hoàn thiện và nộp lại đề cương chi tiết sau khi góp ý").build(),
                 DeadlineTemplate.builder().name("Hạn nộp báo cáo ĐATN & Phiếu theo dõi").code("NOP_BAO_CAO_VA_PHIEU_THEO_DOI").stage(DeadlineStage.THUC_HIEN).scope(DeadlineScope.GLOBAL).orderIndex(1).description("Nộp báo cáo đồ án tốt nghiệp định kỳ và phiếu theo dõi tiến độ").build(),
                 DeadlineTemplate.builder().name("Thành lập hội đồng").code("THANH_LAP_HOI_DONG").stage(DeadlineStage.DANH_GIA).scope(DeadlineScope.MAJOR_SPECIFIC).orderIndex(1).description("Trưởng bộ môn ra quyết định và thành lập các hội đồng chấm bảo vệ").build(),
                 DeadlineTemplate.builder().name("Phân công gvpb").code("PHAN_CONG_GVPB").stage(DeadlineStage.DANH_GIA).scope(DeadlineScope.MAJOR_SPECIFIC).orderIndex(2).description("Phân công giảng viên phản biện cho từng đồ án tốt nghiệp").build(),

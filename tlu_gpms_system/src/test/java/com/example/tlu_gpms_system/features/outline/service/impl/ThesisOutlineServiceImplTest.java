@@ -28,6 +28,8 @@ import com.example.tlu_gpms_system.features.outline.mapper.ThesisOutlineMapping;
 import com.example.tlu_gpms_system.features.outline.repository.ThesisOutlineHistoryRepository;
 import com.example.tlu_gpms_system.features.outline.repository.ThesisOutlineRepository;
 import com.example.tlu_gpms_system.features.outline.repository.ThesisTopicRepository;
+import com.example.tlu_gpms_system.features.outline.repository.TopicTitleHistoryRepository;
+import com.example.tlu_gpms_system.features.outline.enums.TopicTitleChangeStatus;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import com.example.tlu_gpms_system.testreport.UnitTestCase;
@@ -70,6 +72,9 @@ class ThesisOutlineServiceImplTest {
 
     @Mock
     private ThesisTopicRepository thesisTopicRepository;
+
+    @Mock
+    private TopicTitleHistoryRepository topicTitleHistoryRepository;
 
     @Spy
     private ThesisOutlineMapping thesisOutlineMapping = new ThesisOutlineMapping() {};
@@ -363,11 +368,11 @@ class ThesisOutlineServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC360", method = "submitOutline", type = Type.ABNORMAL,
-            precondition = "Đề tài chưa đạt STAGE_2_TOPIC_CONFIRMED (đang ở STAGE_1_ADVISOR_ASSIGNED)",
+            precondition = "Đề tài chưa được phân công GVHD (đang ở STAGE_1_REGISTERING_ADVISOR)",
             input = "file = de_cuong_gpms.pdf",
-            exception = "AppException: OUTLINE_STAGE_INVALID (\"Đề tài chưa hoàn thành chốt tên chính thức hoặc không ở giai đoạn nộp đề cương\")")
+            exception = "AppException: OUTLINE_STAGE_INVALID (\"Đề tài không ở giai đoạn nộp hoặc thẩm định đề cương\")")
     void UTC360_submitOutline_wrongStage_throwAppException() {
-        stage2Topic.setCurrentStage(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+        stage2Topic.setCurrentStage(ThesisStage.STAGE_1_REGISTERING_ADVISOR);
         given(authenticationService.getAccountInfo()).willReturn(studentAccount);
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
@@ -557,6 +562,57 @@ class ThesisOutlineServiceImplTest {
         verify(cloudinaryFunction, never()).uploadFile(any());
     }
 
+    @Test
+    @UnitTestCase(id = "UTC444", method = "submitOutline", type = Type.NORMAL,
+            precondition = "Đề tài ở STAGE_1_ADVISOR_ASSIGNED, có tên dự kiến từ đơn đăng ký GVHD (chưa chốt tên), đã gán GVNX, deadline đang mở",
+            input = "file = de_cuong_gpms.pdf; submissionNote = null; title = null",
+            returns = "void; lưu history PENDING, ThesisOutline PENDING, title = null (không lấy tên dự kiến), gửi thông báo GVNX")
+    void UTC444_submitOutline_stage1ProvisionalName_succeedsWithoutInheritingTitle() {
+        stage2Topic.setCurrentStage(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+        stage2Topic.setName("Tên đề tài dự kiến");
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
+        given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(stage2Topic));
+        given(thesisOutlineRepository.findByThesisTopicId(stage2Topic.getId()))
+                .willReturn(Optional.of(assignedOutline));
+        given(cloudinaryFunction.uploadFile(validFile))
+                .willReturn("https://res.cloudinary.com/demo/de_cuong_gpms.pdf");
+
+        thesisOutlineService.submitOutline(validFile, null, null);
+
+        verify(thesisOutlineHistoryRepository).save(any(ThesisOutlineHistory.class));
+        assertThat(assignedOutline.getStatus()).isEqualTo(OutlineStatus.PENDING);
+        assertThat(assignedOutline.getOutlineFile()).isEqualTo("https://res.cloudinary.com/demo/de_cuong_gpms.pdf");
+        assertThat(assignedOutline.getTitle()).isNull();
+        assertThat(stage2Topic.getCurrentStage()).isEqualTo(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+        verify(thesisOutlineRepository).save(assignedOutline);
+        verify(notificationService).pushNotification(contains("đã nộp đề cương"), eq(reviewerAccount));
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC445", method = "submitOutline", type = Type.BOUNDARY,
+            precondition = "Đề tài đã ở STAGE_3_OUTLINE_APPROVED nhưng đề cương chưa có kết quả cuối (status = REQUEST_CHANGES, dữ liệu lệch)",
+            input = "file = de_cuong_gpms.pdf",
+            exception = "AppException: OUTLINE_STAGE_INVALID (\"Đề tài không ở giai đoạn nộp hoặc thẩm định đề cương\")")
+    void UTC445_submitOutline_stage3NotFinalized_throwStageInvalid() {
+        stage2Topic.setCurrentStage(ThesisStage.STAGE_3_OUTLINE_APPROVED);
+        assignedOutline.setStatus(OutlineStatus.REQUEST_CHANGES);
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
+        given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(stage2Topic));
+        given(thesisOutlineRepository.findByThesisTopicId(stage2Topic.getId()))
+                .willReturn(Optional.of(assignedOutline));
+
+        assertThatThrownBy(() -> thesisOutlineService.submitOutline(validFile, null, null))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OUTLINE_STAGE_INVALID);
+        verify(thesisOutlineRepository, never()).save(any());
+        verify(cloudinaryFunction, never()).uploadFile(any());
+    }
+
     // ===== reviewOutline =====
 
     @Test
@@ -586,6 +642,10 @@ class ThesisOutlineServiceImplTest {
         given(thesisOutlineHistoryRepository.findFirstByThesisOutlineIdAndStatusOrderBySubmittedAtDesc(
                 assignedOutline.getId(), OutlineStatus.PENDING))
                 .willReturn(Optional.of(pendingHistory));
+        // Tên đề tài đã được GVHD xác nhận: không còn yêu cầu chốt/đổi tên PENDING
+        given(topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(
+                stage2Topic.getId(), TopicTitleChangeStatus.PENDING))
+                .willReturn(false);
 
         thesisOutlineService.reviewOutline(assignedOutline.getPublicId(), request);
 
@@ -774,6 +834,124 @@ class ThesisOutlineServiceImplTest {
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.OUTLINE_GRADING_CLOSED);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC440", method = "reviewOutline", type = Type.ABNORMAL,
+            precondition = "Đề tài ở STAGE_1_ADVISOR_ASSIGNED, chưa có tên (name = null), đề cương PENDING, deadline đang mở",
+            input = "outlinePublicId = <uuid>; request = {decision: APPROVED, feedback: \"Đạt\"}",
+            exception = "AppException: OUTLINE_TOPIC_TITLE_NOT_CONFIRMED (\"Tên đề tài chưa được GVHD xác nhận, chưa thể duyệt đạt đề cương\")")
+    void UTC440_reviewOutline_approveStage1NoName_throwTitleNotConfirmed() {
+        stage2Topic.setCurrentStage(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+        stage2Topic.setName(null);
+        assignedOutline.setStatus(OutlineStatus.PENDING);
+        OutlineReviewRequest request = OutlineReviewRequest.builder()
+                .decision(OutlineStatus.APPROVED)
+                .feedback("Đạt")
+                .build();
+
+        given(authenticationService.getAccountInfo()).willReturn(reviewerAccount);
+        given(teacherService.findTeacherByEmail(reviewerAccount.getEmail())).willReturn(Optional.of(reviewerTeacher));
+        given(thesisOutlineRepository.findByPublicId(assignedOutline.getPublicId()))
+                .willReturn(Optional.of(assignedOutline));
+
+        assertThatThrownBy(() -> thesisOutlineService.reviewOutline(assignedOutline.getPublicId(), request))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OUTLINE_TOPIC_TITLE_NOT_CONFIRMED);
+        assertThat(assignedOutline.getStatus()).isEqualTo(OutlineStatus.PENDING);
+        assertThat(stage2Topic.getCurrentStage()).isEqualTo(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+        verify(thesisOutlineRepository, never()).save(any());
+        verify(thesisTopicRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC441", method = "reviewOutline", type = Type.ABNORMAL,
+            precondition = "Đề tài ở STAGE_1_ADVISOR_ASSIGNED, đã có tên dự kiến từ đơn đăng ký GVHD nhưng GVHD chưa xác nhận, đề cương PENDING",
+            input = "outlinePublicId = <uuid>; request = {decision: APPROVED, feedback: \"Đạt\"}",
+            exception = "AppException: OUTLINE_TOPIC_TITLE_NOT_CONFIRMED (\"Tên đề tài chưa được GVHD xác nhận, chưa thể duyệt đạt đề cương\")")
+    void UTC441_reviewOutline_approveStage1ProvisionalName_throwTitleNotConfirmed() {
+        stage2Topic.setCurrentStage(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+        stage2Topic.setName("Tên đề tài dự kiến");
+        assignedOutline.setStatus(OutlineStatus.PENDING);
+        OutlineReviewRequest request = OutlineReviewRequest.builder()
+                .decision(OutlineStatus.APPROVED)
+                .feedback("Đạt")
+                .build();
+
+        given(authenticationService.getAccountInfo()).willReturn(reviewerAccount);
+        given(teacherService.findTeacherByEmail(reviewerAccount.getEmail())).willReturn(Optional.of(reviewerTeacher));
+        given(thesisOutlineRepository.findByPublicId(assignedOutline.getPublicId()))
+                .willReturn(Optional.of(assignedOutline));
+
+        assertThatThrownBy(() -> thesisOutlineService.reviewOutline(assignedOutline.getPublicId(), request))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OUTLINE_TOPIC_TITLE_NOT_CONFIRMED);
+        assertThat(stage2Topic.getCurrentStage()).isEqualTo(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+        verify(thesisOutlineRepository, never()).save(any());
+        verify(thesisTopicRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC442", method = "reviewOutline", type = Type.ABNORMAL,
+            precondition = "Đề tài ở STAGE_2_TOPIC_CONFIRMED, có tên chính thức nhưng còn yêu cầu đổi tên PENDING chờ GVHD xác nhận",
+            input = "outlinePublicId = <uuid>; request = {decision: APPROVED, feedback: \"Đạt\"}",
+            exception = "AppException: OUTLINE_TOPIC_TITLE_NOT_CONFIRMED (\"Tên đề tài chưa được GVHD xác nhận, chưa thể duyệt đạt đề cương\")")
+    void UTC442_reviewOutline_approveWithPendingTitleChange_throwTitleNotConfirmed() {
+        assignedOutline.setStatus(OutlineStatus.PENDING);
+        OutlineReviewRequest request = OutlineReviewRequest.builder()
+                .decision(OutlineStatus.APPROVED)
+                .feedback("Đạt")
+                .build();
+
+        given(authenticationService.getAccountInfo()).willReturn(reviewerAccount);
+        given(teacherService.findTeacherByEmail(reviewerAccount.getEmail())).willReturn(Optional.of(reviewerTeacher));
+        given(thesisOutlineRepository.findByPublicId(assignedOutline.getPublicId()))
+                .willReturn(Optional.of(assignedOutline));
+        given(topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(
+                stage2Topic.getId(), TopicTitleChangeStatus.PENDING))
+                .willReturn(true);
+
+        assertThatThrownBy(() -> thesisOutlineService.reviewOutline(assignedOutline.getPublicId(), request))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OUTLINE_TOPIC_TITLE_NOT_CONFIRMED);
+        assertThat(assignedOutline.getStatus()).isEqualTo(OutlineStatus.PENDING);
+        assertThat(stage2Topic.getCurrentStage()).isEqualTo(ThesisStage.STAGE_2_TOPIC_CONFIRMED);
+        verify(thesisOutlineRepository, never()).save(any());
+        verify(thesisTopicRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC443", method = "reviewOutline", type = Type.NORMAL,
+            precondition = "Đề tài ở STAGE_1_ADVISOR_ASSIGNED (chưa chốt tên), đề cương PENDING trong hạn nộp, GV chọn REQUEST_CHANGES",
+            input = "outlinePublicId = <uuid>; request = {decision: REQUEST_CHANGES, feedback: \"Cần bổ sung sơ đồ\"}",
+            returns = "void; outline -> REQUEST_CHANGES, giữ nguyên STAGE_1_ADVISOR_ASSIGNED, gửi thông báo SV")
+    void UTC443_reviewOutline_requestChangesAtStage1_keepStage1() {
+        stage2Topic.setCurrentStage(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+        stage2Topic.setName(null);
+        assignedOutline.setStatus(OutlineStatus.PENDING);
+        OutlineReviewRequest request = OutlineReviewRequest.builder()
+                .decision(OutlineStatus.REQUEST_CHANGES)
+                .feedback("Cần bổ sung sơ đồ")
+                .build();
+
+        given(authenticationService.getAccountInfo()).willReturn(reviewerAccount);
+        given(teacherService.findTeacherByEmail(reviewerAccount.getEmail())).willReturn(Optional.of(reviewerTeacher));
+        given(thesisOutlineRepository.findByPublicId(assignedOutline.getPublicId()))
+                .willReturn(Optional.of(assignedOutline));
+        given(thesisOutlineHistoryRepository.findFirstByThesisOutlineIdAndStatusOrderBySubmittedAtDesc(
+                assignedOutline.getId(), OutlineStatus.PENDING))
+                .willReturn(Optional.empty());
+
+        thesisOutlineService.reviewOutline(assignedOutline.getPublicId(), request);
+
+        assertThat(assignedOutline.getStatus()).isEqualTo(OutlineStatus.REQUEST_CHANGES);
+        assertThat(stage2Topic.getCurrentStage()).isEqualTo(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+        assertThat(stage2Topic.getStatus()).isEqualTo(TopicStatus.IN_PROGRESS);
+        verify(thesisTopicRepository, never()).save(any());
+        verify(notificationService).pushNotification(contains("chỉnh sửa"), eq(studentAccount));
     }
 
     // ===== writeAdvisorFeedback =====
@@ -1014,7 +1192,7 @@ class ThesisOutlineServiceImplTest {
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(expiredDeadline));
-        given(thesisTopicRepository.findStage2TopicsForOutlineScan(ongoingSemester.getId()))
+        given(thesisTopicRepository.findTopicsForOutlineScan(ongoingSemester.getId()))
                 .willReturn(List.of(stage2Topic, topicUnsubmitted));
         given(thesisOutlineRepository.findAllByThesisTopicIdIn(anyList()))
                 .willReturn(List.of(assignedOutline));
@@ -1041,7 +1219,7 @@ class ThesisOutlineServiceImplTest {
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.of(extendedDeadline));
-        given(thesisTopicRepository.findStage2TopicsForOutlineScan(ongoingSemester.getId()))
+        given(thesisTopicRepository.findTopicsForOutlineScan(ongoingSemester.getId()))
                 .willReturn(List.of(stage2Topic));
         given(thesisOutlineRepository.findAllByThesisTopicIdIn(anyList()))
                 .willReturn(List.of(assignedOutline));
@@ -1066,7 +1244,7 @@ class ThesisOutlineServiceImplTest {
 
         thesisOutlineService.processExpiredOutlineSubmissionDeadlines();
 
-        verify(thesisTopicRepository, never()).findStage2TopicsForOutlineScan(any());
+        verify(thesisTopicRepository, never()).findTopicsForOutlineScan(any());
     }
 }
 

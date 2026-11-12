@@ -10,8 +10,7 @@ INSERT INTO deadline_templates (public_id, name, code, stage, scope, order_index
 -- [Giai đoạn 1: Giao nhận đồ án] (Phạm vi: GLOBAL - Chung toàn trường)
 (UUID_TO_BIN(UUID()), 'Đăng kí GVHD', 'DANG_KY_GVHD', 'GIAO_NHAN', 'GLOBAL', 1, 'Sinh viên đăng ký nguyện vọng giảng viên hướng dẫn', NOW(), NOW()),
 (UUID_TO_BIN(UUID()), 'Hạn chốt & gửi danh sách GVHD dự kiến', 'TBM_CHOT_DS_GVHD_DU_KIEN', 'GIAO_NHAN', 'GLOBAL', 2, 'Trưởng bộ môn rà soát, chốt và gửi danh sách phân công GVHD dự kiến', NOW(), NOW()),
-(UUID_TO_BIN(UUID()), 'Hạn chốt tên đề tài', 'CHOT_TEN_DE_TAI', 'GIAO_NHAN', 'GLOBAL', 3, 'Sinh viên gửi tên đề tài chính thức lần đầu và GVHD xác nhận', NOW(), NOW()),
-(UUID_TO_BIN(UUID()), 'Hạn sinh viên chỉnh sửa & nộp lại đề cương', 'SV_CHINH_SUA_NOP_LAI_DE_CUONG', 'GIAO_NHAN', 'GLOBAL', 4, 'Sinh viên hoàn thiện và nộp lại đề cương chi tiết sau khi góp ý', NOW(), NOW()),
+(UUID_TO_BIN(UUID()), 'Hạn sinh viên chỉnh sửa & nộp lại đề cương', 'SV_CHINH_SUA_NOP_LAI_DE_CUONG', 'GIAO_NHAN', 'GLOBAL', 3, 'Sinh viên hoàn thiện và nộp lại đề cương chi tiết sau khi góp ý', NOW(), NOW()),
 
 -- [Giai đoạn 2: Thực hiện đồ án] (Phạm vi: GLOBAL - Chung toàn trường)
 (UUID_TO_BIN(UUID()), 'Hạn nộp báo cáo ĐATN & Phiếu theo dõi', 'NOP_BAO_CAO_VA_PHIEU_THEO_DOI', 'THUC_HIEN', 'GLOBAL', 1, 'Nộp báo cáo đồ án tốt nghiệp định kỳ và phiếu theo dõi tiến độ', NOW(), NOW()),

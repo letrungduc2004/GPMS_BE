@@ -2,7 +2,7 @@ package com.example.tlu_gpms_system.features.deadline.constant;
 
 /**
  * Định nghĩa các hằng số mã mốc thời hạn (Deadline code) chuẩn của hệ thống.
- * Tương ứng với 10 mốc trong bảng deadline_templates.
+ * Tương ứng với 9 mốc trong bảng deadline_templates.
  */
 public final class DeadlineCodeConstants {
 
@@ -18,10 +18,10 @@ public final class DeadlineCodeConstants {
     /** Trưởng bộ môn rà soát, chốt và gửi danh sách phân công GVHD dự kiến */
     public static final String TBM_CHOT_DS_GVHD_DU_KIEN = "TBM_CHOT_DS_GVHD_DU_KIEN";
 
-    /** Sinh viên gửi tên đề tài chính thức lần đầu và GVHD xác nhận (tách riêng khỏi mốc đề cương) */
-    public static final String CHOT_TEN_DE_TAI = "CHOT_TEN_DE_TAI";
-
-    /** Sinh viên hoàn thiện và nộp lại đề cương chi tiết sau khi góp ý */
+    /**
+     * Sinh viên hoàn thiện và nộp lại đề cương chi tiết sau khi góp ý.
+     * Dùng chung cho chốt tên lần đầu, đổi tên đề tài (GĐ 2) và nộp đề cương (GĐ 3).
+     */
     public static final String SV_CHINH_SUA_NOP_LAI_DE_CUONG = "SV_CHINH_SUA_NOP_LAI_DE_CUONG";
 
     // ==========================================
