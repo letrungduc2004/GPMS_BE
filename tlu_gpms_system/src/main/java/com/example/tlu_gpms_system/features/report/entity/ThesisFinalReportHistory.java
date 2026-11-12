@@ -2,6 +2,7 @@ package com.example.tlu_gpms_system.features.report.entity;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
 import lombok.*;
+import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -14,6 +15,7 @@ import java.util.UUID;
 @Table(name = "thesis_final_report_history")
 @Entity
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@FieldDefaults(level = AccessLevel.PRIVATE)
 public class ThesisFinalReportHistory {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

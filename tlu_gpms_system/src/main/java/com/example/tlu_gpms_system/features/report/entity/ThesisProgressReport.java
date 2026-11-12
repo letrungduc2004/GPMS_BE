@@ -5,6 +5,7 @@ import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
 import lombok.*;
+import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -25,6 +26,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@FieldDefaults(level = AccessLevel.PRIVATE)
 public class ThesisProgressReport {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

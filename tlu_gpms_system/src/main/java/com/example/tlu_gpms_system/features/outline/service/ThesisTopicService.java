@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 // Feature khác (account) truy cập thesis_topic qua service này, không inject ThesisTopicRepository.
 // Không gắn quyền: method gọi tới đã kiểm tra quyền
@@ -39,4 +40,16 @@ public interface ThesisTopicService {
 
     // Tìm đề tài theo sinh viên và học kỳ (phiên bản local)
     Optional<ThesisTopic> getTopicByStudentIdAndSemesterId(Long studentId, Long semesterId);
+
+    // Tìm đề tài theo publicId
+    Optional<ThesisTopic> getTopicByPublicId(UUID publicId);
+
+    // Tìm đề tài theo accountId của sinh viên và semesterId
+    Optional<ThesisTopic> getTopicByStudentAccountIdAndSemesterId(Long accountId, Long semesterId);
+
+    // Lấy danh sách đề tài đang ở STAGE_3_OUTLINE_APPROVED & IN_PROGRESS trong học kỳ (Job quét hạn báo cáo)
+    List<ThesisTopic> getStage3TopicsForReportScan(Long semesterId);
+
+    // Lấy danh sách đề tài trong học kỳ mà giảng viên là GVHD chính hoặc đồng hướng dẫn
+    List<ThesisTopic> getTopicsForSupervisorInSemester(Long teacherId, UUID semesterPublicId);
 }
