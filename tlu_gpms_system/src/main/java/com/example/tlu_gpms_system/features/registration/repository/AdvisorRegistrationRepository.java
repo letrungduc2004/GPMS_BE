@@ -259,4 +259,6 @@ public interface AdvisorRegistrationRepository extends JpaRepository<AdvisorRegi
             @Param("semesterId") Long semesterId,
             @Param("status") RegistrationStatus status
     );
+
+    boolean existsByLecturerId(Long lecturerId);
 }

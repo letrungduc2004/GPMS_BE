@@ -34,6 +34,13 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
 
     // Lấy toàn bộ đề tài trong học kỳ kèm thông tin chi tiết
     @Query("""
+            SELECT COUNT(t) > 0 FROM ThesisTopic t
+            WHERE (t.lecturer IS NOT NULL AND t.lecturer.id = :teacherId)
+               OR (t.coLecturer IS NOT NULL AND t.coLecturer.id = :teacherId)
+            """)
+    boolean existsByTeacherId(@Param("teacherId") Long teacherId);
+
+    @Query("""
             SELECT t FROM ThesisTopic t
             JOIN FETCH t.student s
             JOIN FETCH s.account sa
@@ -141,7 +148,7 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
             """)
     List<ThesisTopic> findStage2TopicsForOutlineScan(@Param("semesterId") Long semesterId);
 
-    // Lấy toàn bộ đề tài trong học kỳ kèm chi tiết GVHD và GVNX
+    // Lấy toàn bộ đề tài trong học kỳ kèm chi tiết GVHD và GVNX (từ thesis_outline)
     @Query("""
             SELECT t FROM ThesisTopic t
             JOIN FETCH t.student s
@@ -153,21 +160,13 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
             LEFT JOIN FETCH t.coLecturer cl
             LEFT JOIN FETCH cl.account cla
             LEFT JOIN FETCH cl.academicTitle clat
-            LEFT JOIN FETCH t.commentingLecturer col
+            LEFT JOIN FETCH t.outline o
+            LEFT JOIN FETCH o.reviewer col
             LEFT JOIN FETCH col.account cola
             LEFT JOIN FETCH col.academicTitle colat
             WHERE t.semester.id = :semesterId
             """)
     List<ThesisTopic> findAllWithAllDetailsBySemesterId(@Param("semesterId") Long semesterId);
-
-    // Thống kê số lượng sinh viên/đề tài được phân công nhận xét theo từng giảng viên trong kỳ
-    @Query("""
-            SELECT t.commentingLecturer.id AS lecturerId, COUNT(t.id) AS topicCount
-            FROM ThesisTopic t
-            WHERE t.semester.id = :semesterId AND t.commentingLecturer IS NOT NULL
-            GROUP BY t.commentingLecturer.id
-            """)
-    List<Tuple> countCommentingStudentsByLecturer(@Param("semesterId") Long semesterId);
 
     // Lấy danh sách đề tài theo danh sách publicId đề tài
     List<ThesisTopic> findAllByPublicIdIn(Collection<UUID> publicIds);
@@ -183,7 +182,8 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
             JOIN FETCH s.account sa
             LEFT JOIN FETCH t.lecturer l
             LEFT JOIN FETCH t.coLecturer cl
-            LEFT JOIN FETCH t.commentingLecturer col
+            LEFT JOIN FETCH t.outline o
+            LEFT JOIN FETCH o.reviewer col
             WHERE t.semester.id = :semesterId 
               AND (t.id IN :ids OR s.id IN :ids)
             """)
@@ -199,7 +199,8 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
             JOIN FETCH s.account sa
             LEFT JOIN FETCH t.lecturer l
             LEFT JOIN FETCH t.coLecturer cl
-            LEFT JOIN FETCH t.commentingLecturer col
+            LEFT JOIN FETCH t.outline o
+            LEFT JOIN FETCH o.reviewer col
             WHERE t.semester.id = :semesterId 
               AND (t.publicId IN :publicIds OR s.publicId IN :publicIds)
             """)
@@ -208,7 +209,7 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
             @Param("publicIds") Collection<UUID> publicIds
     );
 
-    // Lấy danh sách đề tài chưa có giảng viên nhận xét trong học kỳ
+    // Lấy danh sách đề tài chưa có giảng viên nhận xét trong học kỳ (kiểm tra từ thesis_outline)
     @Query("""
             SELECT t FROM ThesisTopic t
             JOIN FETCH t.student s
@@ -220,9 +221,11 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
             LEFT JOIN FETCH t.coLecturer cl
             LEFT JOIN FETCH cl.account cla
             LEFT JOIN FETCH cl.academicTitle clat
+            LEFT JOIN FETCH t.outline o
             WHERE t.semester.id = :semesterId 
-              AND t.commentingLecturer IS NULL
+              AND (o.id IS NULL OR o.reviewer IS NULL)
               AND t.status = com.example.tlu_gpms_system.features.outline.enums.TopicStatus.IN_PROGRESS
+            ORDER BY t.id ASC
             """)
     List<ThesisTopic> findUnassignedTopicsBySemesterId(@Param("semesterId") Long semesterId);
 }

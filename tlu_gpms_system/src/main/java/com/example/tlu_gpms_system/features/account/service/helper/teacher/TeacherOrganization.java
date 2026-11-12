@@ -7,21 +7,14 @@ import lombok.Getter;
 // Cột đơn vị công tác lưu thẳng tên trường; giáo viên trong trường bắt buộc là TLU_NAME
 @Getter
 public enum TeacherOrganization {
-    INTERNAL(20L),
-    EXTERNAL(10L);
+    INTERNAL,
+    EXTERNAL;
 
     // Tên chuẩn lưu vào DB cho giáo viên trong trường
     public static final String TLU_NAME = "Trường Đại học Thủy lợi";
 
     private static final String INTERNAL_EMAIL_DOMAIN = "@tlu.edu.vn";
     private static final String EXTERNAL_EMAIL_DOMAIN = "@gmail.com";
-
-    // Số lượng sinh viên hướng dẫn mặc định
-    private final Long defaultAmount;
-
-    TeacherOrganization(Long defaultAmount) {
-        this.defaultAmount = defaultAmount;
-    }
 
     // email đã chuẩn hóa về chữ thường. Chỉ nhận "@tlu.edu.vn" (trong trường) và "@gmail.com" (ngoài trường),
     // đuôi khác (kể cả email sinh viên "@e.tlu.edu.vn") -> null

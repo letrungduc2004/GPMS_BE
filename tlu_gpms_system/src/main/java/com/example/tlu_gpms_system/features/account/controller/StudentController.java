@@ -1,6 +1,7 @@
 package com.example.tlu_gpms_system.features.account.controller;
 
 import com.example.tlu_gpms_system.common.dto.APIResponse;
+import com.example.tlu_gpms_system.common.utils.excel.ExcelTemplateHelper;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentAccountUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentCreationRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentUpdateRequest;
@@ -39,9 +40,24 @@ public class StudentController {
 
     private static final String EXPORT_FILE_NAME = "danh_sach_sinh_vien.xlsx";
     private static final String ACCOUNT_EXPORT_FILE_NAME = "danh_sach_tai_khoan_sinh_vien.xlsx";
+    private static final String STUDENT_TEMPLATE_FILE_NAME = "mau_import_sinh_vien.xlsx";
     private static final String XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private final StudentService studentService;
+
+    /**
+     * Tải file Excel mẫu Import Sinh viên (.xlsx) gồm 8 cột:
+     * Mã sinh viên, Họ, Tên, Email, Số điện thoại, Khóa, Lớp, Ngành.
+     */
+    @GetMapping({"/student/import/template", "/api/students/import/template"})
+    public ResponseEntity<byte[]> getImportTemplate() {
+        byte[] file = ExcelTemplateHelper.generateStudentImportTemplate();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(STUDENT_TEMPLATE_FILE_NAME).build().toString())
+                .contentType(MediaType.parseMediaType(XLSX_CONTENT_TYPE))
+                .body(file);
+    }
 
 
 //=======================================TBM=======================================================
@@ -51,7 +67,7 @@ public class StudentController {
     // Ví dụ: /student?semesterId=<publicId học kỳ>&keyword=đức&majorId=<publicId ngành>&status=STAGE_1_ADVISOR_ASSIGNED&sort=name,asc
     // semesterId bỏ trống -> học kỳ hiện tại. status: tên ThesisStage hoặc DISQUALIFIED / CANCELLED
     // sort: studentCode | name | majorName | className | batch
-    @GetMapping("/student")
+    @GetMapping({"/student", "/api/students"})
     public APIResponse<Page<StudentResponse>> getAllStudent(
             @RequestParam(name = "semesterId", required = false) UUID semesterId,
             @RequestParam(name = "keyword", required = false) String keyword,
@@ -68,7 +84,7 @@ public class StudentController {
     // Xuất Excel danh sách sinh viên theo đúng bộ lọc + sort đang chọn trên màn hình, không phân trang.
     // Ví dụ: /student/export?semesterId=<publicId học kỳ>&majorId=<publicId ngành>&sort=name,asc
     // Ngoại lệ của quy ước APIResponse: trả thẳng file; lỗi vẫn trả APIResponse qua GlobalException
-    @GetMapping("/student/export")
+    @GetMapping({"/student/export", "/api/students/export"})
     public ResponseEntity<byte[]> exportStudents(
             @RequestParam(name = "semesterId", required = false) UUID semesterId,
             @RequestParam(name = "keyword", required = false) String keyword,
@@ -85,7 +101,7 @@ public class StudentController {
     }
 
     // Popup chi tiết khi bấm vào 1 dòng trên danh sách sinh viên
-    @GetMapping("/student/{publicId}")
+    @GetMapping({"/student/{publicId}", "/api/students/{publicId}"})
     public APIResponse<StudentDetailResponse> getStudentDetail(@PathVariable(name = "publicId") String publicId) {
         return APIResponse.<StudentDetailResponse>builder()
                 .code(1000)
@@ -95,7 +111,7 @@ public class StudentController {
 
     // Cách 1: import Excel vào học kỳ hiện tại (BE tự xác định). Luôn trả 200 kèm kết quả từng dòng
     // (lỗi mức toàn file / chưa có học kỳ hiện tại mới trả lỗi)
-    @PostMapping(value = "/student/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = {"/student/import", "/api/students/import"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public APIResponse<StudentImportResponse> importStudents(
             @RequestPart("file") MultipartFile file) {
         return APIResponse.<StudentImportResponse>builder()
@@ -107,7 +123,7 @@ public class StudentController {
 
     // Cách 2: nhập thủ công 1 sinh viên vào học kỳ hiện tại. Message tùy kết quả (thêm mới / thêm vào kỳ / khôi phục / cập nhật field nào),
     // nhập lại y hệt sinh viên đã có trong kỳ (1101) hoặc đã hoàn thành đồ án trong kỳ (1102) trả 200 để FE báo vàng
-    @PostMapping("/student")
+    @PostMapping({"/student", "/api/students"})
     public APIResponse<Void> createStudent(@RequestBody StudentCreationRequest request) {
         StudentCreationResult result = studentService.createStudent(request);
         return APIResponse.<Void>builder()
@@ -138,7 +154,7 @@ public class StudentController {
 
     // Sửa thông tin sinh viên (7 trường như form thêm trừ Ngành, không sửa trạng thái tài khoản).
     // Không đổi gì -> 1103, HTTP 200 để FE báo vàng
-    @PutMapping("/student/{publicId}")
+    @PutMapping({"/student/{publicId}", "/api/students/{publicId}"})
     public APIResponse<Void> updateStudent(@PathVariable(name = "publicId") String publicId,
                                            @RequestBody StudentUpdateRequest request) {
         StudentCreationResult result = studentService.updateStudent(publicId, request);
@@ -150,7 +166,7 @@ public class StudentController {
 
     // Xóa sinh viên TBM import nhầm khỏi học kỳ semesterId (chỉ khi chưa đăng ký GVHD / đề tài).
     // Không còn đề tài ở kỳ khác -> xóa hẳn hồ sơ + tài khoản; còn đề tài ở kỳ trước -> khóa đăng nhập
-    @DeleteMapping("/student/{publicId}")
+    @DeleteMapping({"/student/{publicId}", "/api/students/{publicId}"})
     public APIResponse<Void> deleteStudent(@PathVariable(name = "publicId") String publicId,
                                            @RequestParam(name = "semesterId", required = false) UUID semesterId) {
         return APIResponse.<Void>builder()

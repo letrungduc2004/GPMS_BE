@@ -16,6 +16,7 @@ import java.util.List;
 public class AdvisorRowData {
     int rowNumber;
     String teacherCode;
+    String academicTitle;
     String fullName;
     String firstName;
     String lastName;

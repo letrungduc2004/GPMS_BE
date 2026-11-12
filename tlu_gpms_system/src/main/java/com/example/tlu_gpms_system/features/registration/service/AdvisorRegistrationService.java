@@ -18,5 +18,7 @@ public interface AdvisorRegistrationService {
     RegistrationOverviewResponse getRegistrationOverview(UUID semesterPublicId);
     long countActiveRegistrationsByLecturer(Long semesterId, Long lecturerId);
     long countUsedQuotaByLecturer(Long semesterId, Long lecturerId);
+
+    boolean hasRegistrationsWithLecturer(Long lecturerId);
 }
 

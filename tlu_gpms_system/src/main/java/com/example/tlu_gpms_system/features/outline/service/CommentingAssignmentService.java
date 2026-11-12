@@ -1,9 +1,9 @@
-package com.example.tlu_gpms_system.features.assignment.service;
+package com.example.tlu_gpms_system.features.outline.service;
 
-import com.example.tlu_gpms_system.features.assignment.dto.request.AutoAssignCommentingLecturerRequest;
-import com.example.tlu_gpms_system.features.assignment.dto.request.ManualAssignCommentingLecturerRequest;
-import com.example.tlu_gpms_system.features.assignment.dto.response.CommentingLecturerResponseDTO;
-import com.example.tlu_gpms_system.features.assignment.dto.response.StudentAssignmentResponseDTO;
+import com.example.tlu_gpms_system.features.outline.dto.request.AutoAssignCommentingLecturerRequest;
+import com.example.tlu_gpms_system.features.outline.dto.request.ManualAssignCommentingLecturerRequest;
+import com.example.tlu_gpms_system.features.outline.dto.response.CommentingLecturerResponseDTO;
+import com.example.tlu_gpms_system.features.outline.dto.response.StudentAssignmentResponseDTO;
 
 import java.util.List;
 

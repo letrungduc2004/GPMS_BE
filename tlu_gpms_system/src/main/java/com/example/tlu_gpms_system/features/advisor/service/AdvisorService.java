@@ -97,4 +97,16 @@ public interface AdvisorService {
      * @param teacherOrAdvisorId ID giảng viên hoặc ID phân công
      */
     void removeAdvisor(String semesterId, String teacherOrAdvisorId);
+
+    /**
+     * Xuất danh sách Giảng viên hướng dẫn trong học kỳ ra file Excel (.xlsx).
+     *
+     * @param semesterId ID học kỳ
+     * @param keyword    Từ khóa tìm kiếm
+     * @param department Đơn vị / Bộ môn
+     * @param unitType   Loại đơn vị ("INTERNAL" / "EXTERNAL")
+     * @param status     Trạng thái ("ACTIVE" / "busy" / ...)
+     * @return Mảng byte của file .xlsx
+     */
+    byte[] exportSupervisors(String semesterId, String keyword, String department, String unitType, String status);
 }

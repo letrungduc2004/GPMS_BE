@@ -26,6 +26,10 @@ public interface SemesterAdvisorRepository extends JpaRepository<SemesterAdvisor
 
     List<SemesterAdvisor> findAllBySemesterId(Long semesterId);
 
+    List<SemesterAdvisor> findAllByTeacherId(Long teacherId);
+
+    void deleteAllByTeacherId(Long teacherId);
+
     @Query("""
             SELECT sa FROM SemesterAdvisor sa
             JOIN FETCH sa.teacher t
