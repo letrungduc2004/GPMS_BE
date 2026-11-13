@@ -635,9 +635,11 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
                         student.getId(),
                         semester.getId()
                 );
+        // Chỉ bóc tách thông tin GVHD và đề tài khi TBM đã chốt danh sách phân công.
+        boolean isAssignmentLocked = Boolean.TRUE.equals(semester.getIsAdvisorAssignmentLocked());
         String mentorName = null;
         String topicName = null;
-        if (topicOptional.isPresent()) {
+        if (isAssignmentLocked && topicOptional.isPresent()) {
             ThesisTopic thesisTopic = topicOptional.get();
             // GVHD chính thức lấy từ ThesisTopic.lecturer.
             if (thesisTopic.getLecturer() != null
@@ -649,7 +651,7 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
                 String lastName = account.getLastName() == null
                         ? ""
                         : account.getLastName();
-                mentorName = (firstName + " " + lastName).trim();
+                mentorName = (lastName + " " + firstName).trim();
             }
             // Tên đề tài ưu tiên lấy từ ThesisTopic.name (đã chốt ở GĐ2);
             // nếu chưa chốt chính thức thì fallback sang tên đề tài của đơn đăng ký đã được duyệt.
@@ -662,16 +664,17 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
         if (deadlineOptional.isEmpty()
                 || (deadlineOptional.get().getStartDate() == null
                 && deadlineOptional.get().getEndDate() == null)) {
-            return new RegistrationOverviewResponse(
-                    semester.getPublicId(),
-                    mentorName,
-                    topicName,
-                    null,
-                    null,
-                    null,
-                    null,
-                    "NOT_CONFIGURED"
-            );
+            return RegistrationOverviewResponse.builder()
+                    .semesterPublicId(semester.getPublicId())
+                    .mentorName(mentorName)
+                    .topicName(topicName)
+                    .deadlineName(null)
+                    .deadlineStartDate(null)
+                    .deadlineEndDate(null)
+                    .deadlineActive(null)
+                    .deadlineStatus("NOT_CONFIGURED")
+                    .isAssignmentLocked(isAssignmentLocked)
+                    .build();
         }
         SemesterDeadline selectedDeadline = deadlineOptional.get();
         LocalDateTime now = LocalDateTime.now();
@@ -692,16 +695,17 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
                 ? selectedDeadline.getTemplate().getName()
                 : null;
         // Bước 7: Trả kết quả.
-        return new RegistrationOverviewResponse(
-                semester.getPublicId(),
-                mentorName,
-                topicName,
-                deadlineName,
-                selectedDeadline.getStartDate(),
-                selectedDeadline.getEndDate(),
-                isActive,
-                deadlineStatus
-        );
+        return RegistrationOverviewResponse.builder()
+                .semesterPublicId(semester.getPublicId())
+                .mentorName(mentorName)
+                .topicName(topicName)
+                .deadlineName(deadlineName)
+                .deadlineStartDate(selectedDeadline.getStartDate())
+                .deadlineEndDate(selectedDeadline.getEndDate())
+                .deadlineActive(isActive)
+                .deadlineStatus(deadlineStatus)
+                .isAssignmentLocked(isAssignmentLocked)
+                .build();
     }
 
     /**

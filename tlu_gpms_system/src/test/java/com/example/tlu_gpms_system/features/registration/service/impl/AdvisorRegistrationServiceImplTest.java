@@ -1067,6 +1067,7 @@ class AdvisorRegistrationServiceImplTest {
             input = "semesterPublicId = 22222222-2222-2222-2222-222222222222",
             returns = "RegistrationOverviewResponse với mentorName = \"Trần Bình\", topicName chính thức và deadlineStatus = \"OPEN\"")
     void UTC288_getRegistrationOverview_hasTopicAndOpenDeadline_returnOpenOverview() {
+        ongoingSemester.setIsAdvisorAssignmentLocked(true);
         eligibleTopic.setLecturer(teacher);
         eligibleTopic.setName("Hệ thống quản lý đồ án TLU");
 
@@ -1084,6 +1085,7 @@ class AdvisorRegistrationServiceImplTest {
         assertThat(overview.mentorName()).isEqualTo("Trần Bình");
         assertThat(overview.topicName()).isEqualTo("Hệ thống quản lý đồ án TLU");
         assertThat(overview.deadlineStatus()).isEqualTo("OPEN");
+        assertThat(overview.isAssignmentLocked()).isTrue();
     }
 
     @Test
@@ -1200,6 +1202,7 @@ class AdvisorRegistrationServiceImplTest {
         eligibleTopic.setLecturer(teacher);
         eligibleTopic.setName(null);
         eligibleTopic.setAdvisorRegistration(approvedReg);
+        ongoingSemester.setIsAdvisorAssignmentLocked(true);
 
         given(authenticationService.getAccountInfo()).willReturn(studentAccount);
         given(studentRepository.findByAccountId(studentAccount.getId())).willReturn(Optional.of(student));
@@ -1216,6 +1219,7 @@ class AdvisorRegistrationServiceImplTest {
         assertThat(overview.topicName())
                 .isEqualTo("Nghiên cứu xây dựng hệ thống quản lý đồ án tốt nghiệp TLU");
         assertThat(overview.deadlineStatus()).isEqualTo("OPEN");
+        assertThat(overview.isAssignmentLocked()).isTrue();
         verify(registrationRepository, never()).findHistoryForStudentAndSemester(any(), any());
     }
 
@@ -1244,6 +1248,7 @@ class AdvisorRegistrationServiceImplTest {
         eligibleTopic.setLecturer(teacher);
         eligibleTopic.setName(null);
         eligibleTopic.setAdvisorRegistration(null);
+        ongoingSemester.setIsAdvisorAssignmentLocked(true);
 
         given(authenticationService.getAccountInfo()).willReturn(studentAccount);
         given(studentRepository.findByAccountId(studentAccount.getId())).willReturn(Optional.of(student));
@@ -1261,6 +1266,7 @@ class AdvisorRegistrationServiceImplTest {
         assertThat(overview.mentorName()).isEqualTo("Trần Bình");
         assertThat(overview.topicName()).isEqualTo("Hệ thống theo dõi tiến độ đồ án");
         assertThat(overview.deadlineStatus()).isEqualTo("OPEN");
+        assertThat(overview.isAssignmentLocked()).isTrue();
     }
 
     @Test
@@ -1280,6 +1286,7 @@ class AdvisorRegistrationServiceImplTest {
 
         eligibleTopic.setName(null);
         eligibleTopic.setAdvisorRegistration(null);
+        ongoingSemester.setIsAdvisorAssignmentLocked(true);
 
         given(authenticationService.getAccountInfo()).willReturn(studentAccount);
         given(studentRepository.findByAccountId(studentAccount.getId())).willReturn(Optional.of(student));
@@ -1296,6 +1303,34 @@ class AdvisorRegistrationServiceImplTest {
 
         assertThat(overview.mentorName()).isNull();
         assertThat(overview.topicName()).isNull();
+        assertThat(overview.deadlineStatus()).isEqualTo("OPEN");
+        assertThat(overview.isAssignmentLocked()).isTrue();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC384", method = "getRegistrationOverview", type = Type.BOUNDARY,
+            precondition = "ThesisTopic đã gán GVHD & tên đề tài nhưng TBM chưa chốt danh sách (isAdvisorAssignmentLocked = false)",
+            input = "semesterPublicId = 22222222-2222-2222-2222-222222222222",
+            returns = "RegistrationOverviewResponse với mentorName = null, topicName = null và isAssignmentLocked = false")
+    void UTC384_getRegistrationOverview_assignmentNotLocked_mentorAndTopicNull() {
+        ongoingSemester.setIsAdvisorAssignmentLocked(false);
+        eligibleTopic.setLecturer(teacher);
+        eligibleTopic.setName("Hệ thống quản lý đồ án TLU");
+
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(studentRepository.findByAccountId(studentAccount.getId())).willReturn(Optional.of(student));
+        given(semesterService.getSemesterEntity(ongoingSemester.getPublicId())).willReturn(ongoingSemester);
+        given(thesisTopicService.getTopicByStudentIdAndSemesterId(student.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(eligibleTopic));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
+
+        RegistrationOverviewResponse overview =
+                advisorRegistrationService.getRegistrationOverview(ongoingSemester.getPublicId());
+
+        assertThat(overview.mentorName()).isNull();
+        assertThat(overview.topicName()).isNull();
+        assertThat(overview.isAssignmentLocked()).isFalse();
         assertThat(overview.deadlineStatus()).isEqualTo("OPEN");
     }
 }
