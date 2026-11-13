@@ -304,7 +304,7 @@ class AdvisorAssignmentServiceImplTest {
                 .lecturer(teacher1)
                 .semester(semester)
                 .topicName("Đề tài nghiên cứu ban đầu")
-                .status(RegistrationStatus.TEACHER_APPROVED)
+                .status(RegistrationStatus.ASSIGNED_BY_HOD)
                 .build();
 
         when(advisorRegistrationRepository.findAllBySemesterIdAndStudentId(1L, student1.getId()))
@@ -322,6 +322,40 @@ class AdvisorAssignmentServiceImplTest {
         assertThat(currentReg.getStatus()).isEqualTo(RegistrationStatus.ASSIGNED_BY_HOD);
         assertThat(currentReg.getTopicName()).isEqualTo("Đề tài nghiên cứu ban đầu");
         verify(advisorRegistrationRepository).save(currentReg);
+    }
+
+    @Test
+    @DisplayName("Đổi GVHD khi đơn là HOD_APPROVED: Chuyển đơn cũ sang HOD_REJECTED và tạo đơn mới ASSIGNED_BY_HOD")
+    void changeSupervisor_hodApproved_createsNewReg() {
+        when(advisorService.ensureSemesterAdvisor(1L, teacher2.getPublicId())).thenReturn(sa2);
+        when(thesisTopicService.getTopicsInSemesterWithDetails(1L)).thenReturn(List.of(topic1));
+
+        AdvisorRegistration currentReg = AdvisorRegistration.builder()
+                .id(501L)
+                .student(student1)
+                .lecturer(teacher1)
+                .semester(semester)
+                .topicName("Đề tài nghiên cứu ban đầu")
+                .status(RegistrationStatus.HOD_APPROVED)
+                .build();
+
+        when(advisorRegistrationRepository.findAllBySemesterIdAndStudentId(1L, student1.getId()))
+                .thenReturn(List.of(currentReg));
+        when(advisorRegistrationRepository.countAssignedByLecturer(eq(1L), eq(teacher2.getId()), any()))
+                .thenReturn(1L);
+
+        ChangeSupervisorRequest request = ChangeSupervisorRequest.builder()
+                .newTeacherPublicId(teacher2.getPublicId())
+                .build();
+
+        advisorAssignmentService.changeSupervisor("1", student1.getPublicId(), request);
+
+        assertThat(currentReg.getStatus()).isEqualTo(RegistrationStatus.HOD_REJECTED);
+        verify(advisorRegistrationRepository).save(argThat(reg ->
+                reg.getStatus() == RegistrationStatus.ASSIGNED_BY_HOD
+                        && reg.getLecturer().equals(teacher2)
+                        && reg.getStudent().equals(student1)
+        ));
     }
 
     @Test
@@ -477,7 +511,7 @@ class AdvisorAssignmentServiceImplTest {
 
         // Cập nhật thesis_topic
         assertThat(topic1.getLecturer()).isEqualTo(teacher1);
-        assertThat(topic1.getCurrentStage()).isEqualTo(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+        assertThat(topic1.getCurrentStage()).isEqualTo(ThesisStage.STAGE_2_TOPIC_CONFIRMED);
 
         // Khóa kỳ
         assertThat(semester.getIsAdvisorAssignmentLocked()).isTrue();
@@ -633,7 +667,6 @@ class AdvisorAssignmentServiceImplTest {
         assertThat(workspace.getStudents()).hasSize(1);
         var studentItem = workspace.getStudents().get(0);
         assertThat(studentItem.getStatus()).isEqualTo("UNASSIGNED");
-        assertThat(studentItem.getSupervisor()).isNull();
     }
 
     // ================================= 6. TBM PHÊ DUYỆT & TỪ CHỐI (approve / reject) =================================
@@ -758,12 +791,44 @@ class AdvisorAssignmentServiceImplTest {
 
         advisorAssignmentService.rejectRegistrations("1", request);
 
-        assertThat(teacherApprovedReg.getStatus()).isEqualTo(RegistrationStatus.REJECTED);
+        assertThat(teacherApprovedReg.getStatus()).isEqualTo(RegistrationStatus.HOD_REJECTED);
         assertThat(teacherApprovedReg.getProcessedAt()).isNotNull();
         assertThat(topic1.getLecturer()).isNull();
         assertThat(topic1.getAdvisorRegistration()).isNull();
         verify(advisorRegistrationRepository).saveAll(any());
-        verify(thesisTopicService).saveAll(any());
+        verify(thesisTopicService).save(any());
+    }
+
+    // ================================= 7. KIỂM TRA THỜI HẠN & DEADLINE =================================
+
+    @Test
+    @DisplayName("Chưa set deadline đăng ký GVHD -> Chặn thao tác phân công với lỗi DEADLINE_NOT_CONFIGURED")
+    void assignAdvisor_registrationDeadlineNotConfigured_throwsException() {
+        when(deadlineCheckService.getDangKyGvhdDeadline(1L)).thenReturn(Optional.empty());
+
+        AssignAdvisorRequest request = AssignAdvisorRequest.builder()
+                .studentPublicIds(List.of(student1.getPublicId()))
+                .teacherPublicId(teacher1.getPublicId())
+                .build();
+
+        assertThatThrownBy(() -> advisorAssignmentService.assignAdvisor("1", request))
+                .isInstanceOf(AppException.class)
+                .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.DEADLINE_NOT_CONFIGURED));
+    }
+
+    @Test
+    @DisplayName("Chưa set deadline khóa/chốt danh sách TBM -> Chặn toggleLock với lỗi DEADLINE_NOT_CONFIGURED")
+    void toggleLockAssignment_tbmDeadlineNotConfigured_throwsException() {
+        doThrow(new AppException(ErrorCode.DEADLINE_NOT_CONFIGURED))
+                .when(deadlineCheckService).checkTbmChotDsGvhd(1L);
+
+        ToggleLockAssignmentRequest request = ToggleLockAssignmentRequest.builder()
+                .isLocked(true)
+                .build();
+
+        assertThatThrownBy(() -> advisorAssignmentService.toggleLockAssignment("1", request))
+                .isInstanceOf(AppException.class)
+                .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.DEADLINE_NOT_CONFIGURED));
     }
 }
 

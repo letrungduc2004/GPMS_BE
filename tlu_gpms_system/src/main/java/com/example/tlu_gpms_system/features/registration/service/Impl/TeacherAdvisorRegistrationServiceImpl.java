@@ -235,7 +235,8 @@ public class TeacherAdvisorRegistrationServiceImpl
                         semesterPublicId,
                         List.of(
                                 RegistrationStatus.TEACHER_APPROVED,
-                                RegistrationStatus.HOD_APPROVED
+                                RegistrationStatus.HOD_APPROVED,
+                                RegistrationStatus.HOD_REJECTED
                         )
                 );
 
@@ -245,8 +246,7 @@ public class TeacherAdvisorRegistrationServiceImpl
                         teacher.getId(),
                         semesterPublicId,
                         List.of(
-                                RegistrationStatus.REJECTED,
-                                RegistrationStatus.HOD_REJECTED
+                                RegistrationStatus.REJECTED
                         )
                 );
 
