@@ -368,7 +368,7 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
     public void approveRegistrations(String semesterIdStr, ApproveRegistrationsRequest request) {
         Semester semester = semesterService.resolveSemesterEntity(semesterIdStr);
         validateNotLocked(semester);
-        validateRegistrationPeriodEnded(semester);
+        validateAssignmentPeriod(semester);
         MajorScope scope = majorScopeResolver.current();
 
         if (request == null || request.getRegistrationPublicIds() == null
@@ -502,7 +502,7 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
     public void rejectRegistrations(String semesterIdStr, RejectRegistrationsRequest request) {
         Semester semester = semesterService.resolveSemesterEntity(semesterIdStr);
         validateNotLocked(semester);
-        validateRegistrationPeriodEnded(semester);
+        validateAssignmentPeriod(semester);
         MajorScope scope = majorScopeResolver.current();
 
         if (request.getRegistrationPublicIds() == null || request.getRegistrationPublicIds().isEmpty()) {
@@ -542,7 +542,7 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
     public void assignAdvisor(String semesterIdStr, AssignAdvisorRequest request) {
         Semester semester = semesterService.resolveSemesterEntity(semesterIdStr);
         validateNotLocked(semester);
-        validateRegistrationPeriodEnded(semester);
+        validateAssignmentPeriod(semester);
         MajorScope scope = majorScopeResolver.current();
 
         if (request.getStudentPublicIds() == null || request.getStudentPublicIds().isEmpty()) {
@@ -641,7 +641,7 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
     public void changeSupervisor(String semesterIdStr, UUID studentPublicId, ChangeSupervisorRequest request) {
         Semester semester = semesterService.resolveSemesterEntity(semesterIdStr);
         validateNotLocked(semester);
-        validateRegistrationPeriodEnded(semester);
+        validateAssignmentPeriod(semester);
         MajorScope scope = majorScopeResolver.current();
 
         SemesterAdvisor sa = advisorService.ensureSemesterAdvisor(semester.getId(), request.getNewTeacherPublicId());
@@ -682,34 +682,43 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
                             advisorAssignmentMapping.mapTeacherFullName(newTeacher), currentAssigned, quota));
         }
 
-        // Lưu lịch sử: chuyển đơn cũ sang HOD_REJECTED (không ghi đè GV lên đơn cũ),
-        // và INSERT bản ghi mới với trạng thái ASSIGNED_BY_HOD cho giảng viên mới
-        if (currentReg != null) {
-            currentReg.setStatus(RegistrationStatus.HOD_REJECTED);
+        AdvisorRegistration activeReg;
+        if (currentReg != null && currentReg.getStatus() == RegistrationStatus.ASSIGNED_BY_HOD) {
+            // Trường hợp đơn có trạng thái TBM phân công (ASSIGNED_BY_HOD):
+            // Ghi đè trực tiếp lên đơn cũ, không tạo đơn mới và không chuyển sang HOD_REJECTED
+            currentReg.setLecturer(newTeacher);
             currentReg.setProcessedAt(LocalDateTime.now());
-            advisorRegistrationRepository.save(currentReg);
+            activeReg = advisorRegistrationRepository.save(currentReg);
+        } else {
+            // Trường hợp đơn có trạng thái TBM duyệt (HOD_APPROVED) hoặc GV duyệt (TEACHER_APPROVED):
+            // Lưu lịch sử: chuyển đơn cũ sang HOD_REJECTED và TẠO ĐƠN MỚI với trạng thái ASSIGNED_BY_HOD
+            if (currentReg != null) {
+                currentReg.setStatus(RegistrationStatus.HOD_REJECTED);
+                currentReg.setProcessedAt(LocalDateTime.now());
+                advisorRegistrationRepository.save(currentReg);
+            }
+
+            String initialTopicName = existingRegs.stream()
+                    .map(AdvisorRegistration::getTopicName)
+                    .filter(name -> name != null && !name.isBlank())
+                    .findFirst()
+                    .orElse(topic.getName());
+
+            AdvisorRegistration newReg = AdvisorRegistration.builder()
+                    .student(topic.getStudent())
+                    .lecturer(newTeacher)
+                    .semester(semester)
+                    .topicName(initialTopicName)
+                    .status(RegistrationStatus.ASSIGNED_BY_HOD)
+                    .submittedAt(LocalDateTime.now())
+                    .processedAt(LocalDateTime.now())
+                    .build();
+            activeReg = advisorRegistrationRepository.save(newReg);
         }
-
-        String initialTopicName = existingRegs.stream()
-                .map(AdvisorRegistration::getTopicName)
-                .filter(name -> name != null && !name.isBlank())
-                .findFirst()
-                .orElse(topic.getName());
-
-        AdvisorRegistration newReg = AdvisorRegistration.builder()
-                .student(topic.getStudent())
-                .lecturer(newTeacher)
-                .semester(semester)
-                .topicName(initialTopicName)
-                .status(RegistrationStatus.ASSIGNED_BY_HOD)
-                .submittedAt(LocalDateTime.now())
-                .processedAt(LocalDateTime.now())
-                .build();
-        AdvisorRegistration savedReg = advisorRegistrationRepository.save(newReg);
 
         // Chuyển các đơn PENDING khác sang REJECTED nếu có
         for (AdvisorRegistration r : existingRegs) {
-            if (currentReg != null && !r.getId().equals(currentReg.getId())
+            if ((currentReg == null || !r.getId().equals(currentReg.getId()))
                     && r.getStatus() == RegistrationStatus.PENDING) {
                 r.setStatus(RegistrationStatus.REJECTED);
                 r.setProcessedAt(LocalDateTime.now());
@@ -721,7 +730,7 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
         // nhất quán với GV mới nhất
         if (topic.getLecturer() != null || topic.getAdvisorRegistration() != null) {
             topic.setLecturer(newTeacher);
-            topic.setAdvisorRegistration(savedReg);
+            topic.setAdvisorRegistration(activeReg);
             thesisTopicService.save(topic);
         }
 
@@ -736,7 +745,7 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
     public void changeCoSupervisor(String semesterIdStr, UUID studentPublicId, ChangeCoSupervisorRequest request) {
         Semester semester = semesterService.resolveSemesterEntity(semesterIdStr);
         validateNotLocked(semester);
-        validateRegistrationPeriodEnded(semester);
+        validateAssignmentPeriod(semester);
         MajorScope scope = majorScopeResolver.current();
 
         ThesisTopic topic = thesisTopicService.getTopicsInSemesterWithDetails(semester.getId()).stream()
@@ -812,7 +821,7 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
     @Transactional(rollbackFor = Exception.class)
     public void toggleLockAssignment(String semesterIdStr, ToggleLockAssignmentRequest request) {
         Semester semester = semesterService.resolveSemesterEntity(semesterIdStr);
-        validateRegistrationPeriodEnded(semester);
+        validateAssignmentPeriod(semester);
         MajorScope scope = majorScopeResolver.current();
         Account currentAccount = authenticationService.getAccountInfo();
 
@@ -906,19 +915,13 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
                     lecturer = topic.getLecturer();
                 }
 
-                // Nâng giai đoạn:
-                // - STAGE_1_REGISTERING_ADVISOR / null: chưa có GVHD → nâng lên
-                // - STAGE_1_ADVISOR_ASSIGNED: đã có GVHD nhưng chưa chốt tên → nâng lên nếu đã có tên
-                // - STAGE_2 trở lên: giữ nguyên (tránh bị lùi về STAGE_1 khi TBM re-lock)
+                // Khi TBM chốt danh sách phân công GVHD, tất cả các đề tài chuyển thẳng lên
+                // STAGE_2_TOPIC_CONFIRMED (kể cả có tên đề tài hay chưa có tên đề tài).
+                // Đề tài từ STAGE_2 trở lên (nếu mở khóa sửa rồi khóa lại) giữ nguyên để tránh bị lùi giai đoạn.
                 if (topic.getCurrentStage() == null
                         || topic.getCurrentStage() == ThesisStage.STAGE_1_REGISTERING_ADVISOR
                         || topic.getCurrentStage() == ThesisStage.STAGE_1_ADVISOR_ASSIGNED) {
-                    // Nếu đề tài đã có tên chính thức thì chuyển thẳng lên STAGE_2_TOPIC_CONFIRMED,
-                    // vì tên được lấy từ đơn đăng ký (topicName) nên coi như đã chốt tên đề tài.
-                    boolean hasName = topic.getName() != null && !topic.getName().isBlank();
-                    topic.setCurrentStage(hasName
-                            ? ThesisStage.STAGE_2_TOPIC_CONFIRMED
-                            : ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+                    topic.setCurrentStage(ThesisStage.STAGE_2_TOPIC_CONFIRMED);
                 }
                 topicsToSave.add(topic);
 
@@ -1008,22 +1011,29 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
         }
     }
 
-    private void validateRegistrationPeriodEnded(Semester semester) {
+    private void validateAssignmentPeriod(Semester semester) {
         if (semester == null || semester.getId() == null) {
             return;
         }
 
-        // 1. Kiểm tra xem đợt sinh viên đăng ký GVHD có đang mở hay không
-        if (deadlineCheckService.isDangKyGvhdOpen(semester)) {
+        // 1. Kiểm tra thời hạn đăng ký GVHD của sinh viên: Phải được thiết lập và đã kết thúc
+        Optional<SemesterDeadline> regDeadlineOpt = deadlineCheckService.getDangKyGvhdDeadline(semester.getId());
+        if (regDeadlineOpt.isEmpty() || regDeadlineOpt.get().getStartDate() == null || regDeadlineOpt.get().getEndDate() == null) {
+            throw new AppException(ErrorCode.DEADLINE_NOT_CONFIGURED,
+                    "Thời hạn 'Đăng kí GVHD' chưa được thiết lập cho học kỳ này");
+        }
+
+        if (deadlineCheckService.isDangKyGvhdOpen(semester)
+                || LocalDateTime.now().isBefore(regDeadlineOpt.get().getEndDate())) {
             throw new AppException(ErrorCode.ADVISOR_REGISTRATION_PERIOD_ACTIVE);
         }
 
-        // 2. Nếu đã thiết lập thời hạn đăng ký GVHD nhưng chưa qua ngày kết thúc -> chặn thao tác phân công/chốt của TBM
-        Optional<SemesterDeadline> deadlineOpt = deadlineCheckService.getDangKyGvhdDeadline(semester.getId());
-        if (deadlineOpt.isPresent() && deadlineOpt.get().getEndDate() != null
-                && LocalDateTime.now().isBefore(deadlineOpt.get().getEndDate())) {
-            throw new AppException(ErrorCode.ADVISOR_REGISTRATION_PERIOD_ACTIVE);
-        }
+        // 2. Kiểm tra thời hạn phân công & khóa của TBM (mốc TBM_CHOT_DS_GVHD_DU_KIEN)
+        deadlineCheckService.checkTbmChotDsGvhd(semester.getId());
+    }
+
+    private void validateRegistrationPeriodEnded(Semester semester) {
+        validateAssignmentPeriod(semester);
     }
 
     private void validateRegBelongsToSemester(AdvisorRegistration reg, Semester semester) {
@@ -1084,11 +1094,7 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
                     if (topic.getCurrentStage() == null
                             || topic.getCurrentStage() == ThesisStage.STAGE_1_REGISTERING_ADVISOR
                             || topic.getCurrentStage() == ThesisStage.STAGE_1_ADVISOR_ASSIGNED) {
-                        // Nếu đề tài đã có tên chính thức thì chuyển thẳng lên STAGE_2_TOPIC_CONFIRMED
-                        boolean hasName = topic.getName() != null && !topic.getName().isBlank();
-                        topic.setCurrentStage(hasName
-                                ? ThesisStage.STAGE_2_TOPIC_CONFIRMED
-                                : ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+                        topic.setCurrentStage(ThesisStage.STAGE_2_TOPIC_CONFIRMED);
                         changed = true;
                     }
                     if (changed) {
@@ -1116,7 +1122,7 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
 
         Semester semester = semesterService.resolveSemesterEntity(request.getSemesterId());
         validateNotLocked(semester);
-        validateRegistrationPeriodEnded(semester);
+        validateAssignmentPeriod(semester);
         MajorScope scope = majorScopeResolver.current();
 
         SemesterAdvisor sa = advisorService.ensureSemesterAdvisor(semester.getId(), request.getTeacherPublicId());

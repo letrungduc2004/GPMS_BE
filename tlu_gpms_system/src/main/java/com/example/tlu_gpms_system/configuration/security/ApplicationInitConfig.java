@@ -23,8 +23,35 @@ public class ApplicationInitConfig implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
+        initRoles();
         initAdminAccount();
         initAcademicTitles();
+    }
+
+    private void initRoles() {
+        for (com.example.tlu_gpms_system.common.enums.Role roleEnum : com.example.tlu_gpms_system.common.enums.Role.values()) {
+            if (!roleRepository.existsById(roleEnum.name())) {
+                Role role = new Role();
+                role.setName(roleEnum.name());
+                role.setDescription(getRoleDescription(roleEnum));
+                roleRepository.save(role);
+            }
+        }
+    }
+
+    private String getRoleDescription(com.example.tlu_gpms_system.common.enums.Role roleEnum) {
+        return switch (roleEnum) {
+            case ADMIN -> "Quản trị viên";
+            case HEAD_OF_MAJOR -> "Trưởng ngành";
+            case SECRETARY -> "Thư ký";
+            case CHAIRPERSON -> "Chủ tịch";
+            case COUNCIL_MEMBER -> "Ủy viên";
+            case SUPERVISOR -> "Giảng viên hướng dẫn";
+            case EXAMINER -> "Giảng viên phản biện";
+            case COMMENTING_LECTURER -> "Giảng viên nhận xét";
+            case STUDENT -> "Sinh viên";
+            case LECTURER -> "Giáo viên";
+        };
     }
 
     private void initAdminAccount() {

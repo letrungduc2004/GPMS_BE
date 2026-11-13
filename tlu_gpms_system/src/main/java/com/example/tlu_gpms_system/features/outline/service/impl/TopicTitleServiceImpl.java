@@ -76,7 +76,9 @@ public class TopicTitleServiceImpl implements TopicTitleService {
             );
         }
 
-        if (topic.getCurrentStage() != ThesisStage.STAGE_1_ADVISOR_ASSIGNED || topic.getName() != null) {
+        boolean isStageValid = topic.getCurrentStage() == ThesisStage.STAGE_1_ADVISOR_ASSIGNED
+                || topic.getCurrentStage() == ThesisStage.STAGE_2_TOPIC_CONFIRMED;
+        if (!isStageValid || topic.getName() != null) {
             throw new AppException(
                     ErrorCode.TOPIC_STAGE_INVALID_FOR_TITLE,
                     "Đề tài không ở giai đoạn xác nhận tên đề tài lần đầu"
@@ -240,9 +242,10 @@ public class TopicTitleServiceImpl implements TopicTitleService {
 
         LocalDateTime now = LocalDateTime.now();
 
-        // Chốt tên lần đầu ở STAGE_1; đổi tên chỉ ở STAGE_2 (đề cương đã duyệt ĐẠT thì không đổi tên được nữa)
-        boolean isInitialConfirmation = topic.getCurrentStage() == ThesisStage.STAGE_1_ADVISOR_ASSIGNED;
-        boolean isTitleChange = topic.getCurrentStage() == ThesisStage.STAGE_2_TOPIC_CONFIRMED;
+        // Chốt tên lần đầu khi đề tài chưa có tên (oldName == null hoặc topic.getName() == null);
+        // Đổi tên khi đề tài đã có tên chính thức và ở STAGE_2_TOPIC_CONFIRMED
+        boolean isInitialConfirmation = history.getOldName() == null || topic.getName() == null;
+        boolean isTitleChange = !isInitialConfirmation && topic.getCurrentStage() == ThesisStage.STAGE_2_TOPIC_CONFIRMED;
         if (!isInitialConfirmation && !isTitleChange) {
             throw new AppException(
                     ErrorCode.TOPIC_STAGE_INVALID_FOR_TITLE,
@@ -260,9 +263,7 @@ public class TopicTitleServiceImpl implements TopicTitleService {
 
         if (request.getDecision() == TopicTitleChangeStatus.APPROVED) {
             topic.setName(history.getNewName());
-            if (isInitialConfirmation) {
-                topic.setCurrentStage(ThesisStage.STAGE_2_TOPIC_CONFIRMED);
-            }
+            topic.setCurrentStage(ThesisStage.STAGE_2_TOPIC_CONFIRMED);
             thesisTopicRepository.save(topic);
         }
 

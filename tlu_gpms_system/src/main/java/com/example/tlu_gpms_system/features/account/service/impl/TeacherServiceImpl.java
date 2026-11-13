@@ -498,7 +498,7 @@ public class TeacherServiceImpl implements TeacherService {
         Map<String, Account> accountByEmail = new HashMap<>();
         Map<Long, Teacher> teacherByAccountId = new HashMap<>();
         Map<String, List<Account>> accountsByPhone = new HashMap<>();
-        Role supervisorRole = null;
+        Role lecturerRole = null;
         if (!emails.isEmpty()) {
             accountRepository.findAllByEmailIn(emails)
                     .forEach(account -> accountByEmail.put(TextNormalizer.toLowerKey(account.getEmail()), account));
@@ -508,8 +508,13 @@ public class TeacherServiceImpl implements TeacherService {
                         .forEach(teacher -> teacherByAccountId.put(teacher.getAccount().getId(), teacher));
             }
             accountsByPhone = groupAccountsByPhone(phones);
-            supervisorRole = roleRepository.findById(com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name())
-                    .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_EXIST));
+            lecturerRole = roleRepository.findById(com.example.tlu_gpms_system.common.enums.Role.LECTURER.name())
+                    .orElseGet(() -> {
+                        Role r = new Role();
+                        r.setName(com.example.tlu_gpms_system.common.enums.Role.LECTURER.name());
+                        r.setDescription("Giáo viên");
+                        return roleRepository.save(r);
+                    });
         }
 
 
@@ -525,7 +530,7 @@ public class TeacherServiceImpl implements TeacherService {
             }
             Account account = accountByEmail.get(row.getEmail());
             Teacher teacher = account != null ? teacherByAccountId.get(account.getId()) : null;
-            outcomes.add(reconcileTeacher(row, majorMap, account, teacher, accountsByPhone, supervisorRole, pending, titleById, titleByText));
+            outcomes.add(reconcileTeacher(row, majorMap, account, teacher, accountsByPhone, lecturerRole, pending, titleById, titleByText));
         }
 
         if (!pending.accounts().isEmpty()) {
@@ -537,7 +542,7 @@ public class TeacherServiceImpl implements TeacherService {
 
     private RowOutcome reconcileTeacher(TeacherRowData row, Map<String, Major> majorMap,
                                         Account account, Teacher teacher,
-                                        Map<String, List<Account>> accountsByPhone, Role supervisorRole,
+                                        Map<String, List<Account>> accountsByPhone, Role lecturerRole,
                                         PendingTeacherSaves pending,
                                         Map<Long, AcademicTitle> titleById,
                                         Map<String, AcademicTitle> titleByText) {
@@ -574,7 +579,7 @@ public class TeacherServiceImpl implements TeacherService {
                     .lastName(row.getLastName())
                     .phone(row.getPhone())
                     .status(true)
-                    .roles(new HashSet<>(Set.of(supervisorRole)))
+                    .roles(new HashSet<>(Set.of(lecturerRole)))
                     .build();
             Teacher newTeacher = Teacher.builder()
                     .teacherCode(row.getTeacherCode() != null && !row.getTeacherCode().isBlank() ? row.getTeacherCode() : null)

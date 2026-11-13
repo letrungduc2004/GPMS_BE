@@ -66,6 +66,12 @@ class CommentingAssignmentServiceImplTest {
         @Mock
         private MajorScopeResolver majorScopeResolver;
 
+        @Mock
+        private com.example.tlu_gpms_system.features.account.repository.RoleRepository roleRepository;
+
+        @Mock
+        private com.example.tlu_gpms_system.features.account.repository.AccountRepository accountRepository;
+
         @Spy
         private CommentingLecturerMapping commentingLecturerMapping = Mappers
                         .getMapper(CommentingLecturerMapping.class);
@@ -120,6 +126,15 @@ class CommentingAssignmentServiceImplTest {
                                 .major(mockMajor)
                                 .academicTitle(AcademicTitle.builder().abbreviation("PGS.TS.").build())
                                 .build();
+
+                Student student1 = Student.builder().id(101L).build();
+                Student student2 = Student.builder().id(102L).build();
+                Student student3 = Student.builder().id(103L).build();
+                ThesisTopic topicA = ThesisTopic.builder().id(1L).student(student1).lecturer(teacherA).semester(mockSemester).build();
+                ThesisTopic topicB = ThesisTopic.builder().id(2L).student(student2).lecturer(teacherB).semester(mockSemester).build();
+                ThesisTopic topicC = ThesisTopic.builder().id(3L).student(student3).lecturer(teacherC).semester(mockSemester).build();
+                lenient().when(thesisTopicRepository.findAllWithAllDetailsBySemesterId(anyLong()))
+                                .thenReturn(List.of(topicA, topicB, topicC));
         }
 
         @Test
@@ -404,6 +419,9 @@ class CommentingAssignmentServiceImplTest {
                                 .status(ActiveStatus.ACTIVE).build();
                 when(advisorService.getActiveSemesterAdvisors(100L)).thenReturn(List.of(saA, saB, saD));
 
+                Student studentD = Student.builder().id(104L).build();
+                ThesisTopic topicD = ThesisTopic.builder().id(4L).student(studentD).lecturer(teacherD).semester(mockSemester).build();
+
                 // 2 topics of student in Major 1 with GVHD = Teacher A
                 Student s1 = Student.builder().id(101L).studentCode("SV01").major(mockMajor).build();
                 ThesisTopic t1 = ThesisTopic.builder().id(201L).student(s1).lecturer(teacherA).name("Đề tài 1")
@@ -412,6 +430,9 @@ class CommentingAssignmentServiceImplTest {
                 Student s2 = Student.builder().id(102L).studentCode("SV02").major(mockMajor).build();
                 ThesisTopic t2 = ThesisTopic.builder().id(202L).student(s2).lecturer(teacherA).name("Đề tài 2")
                                 .status(TopicStatus.IN_PROGRESS).build();
+
+                when(thesisTopicRepository.findAllWithAllDetailsBySemesterId(anyLong()))
+                                .thenReturn(List.of(t1, t2, topicD, ThesisTopic.builder().id(5L).student(studentD).lecturer(teacherB).semester(mockSemester).build()));
 
                 when(thesisTopicRepository.findUnassignedTopicsBySemesterId(100L)).thenReturn(List.of(t1, t2));
                 when(thesisOutlineRepository.countCommentingStudentsByLecturer(100L)).thenReturn(Collections.emptyList());

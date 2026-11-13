@@ -27,8 +27,8 @@ public class Notification {
     @Column(name = "public_id", nullable = false, unique = true, updatable = false)
     private UUID publicId = UuidCreator.getTimeOrderedEpoch();
 
-    @Column(name = "content", nullable = false)
-    String content;
+    @Column(columnDefinition = "TEXT", nullable = false)
+    private String content;
 
 //    @Column(name = "type", nullable = false)
 //    String type;// INFO, WARNING, SUCCESS

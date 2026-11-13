@@ -311,18 +311,36 @@ public class TeacherAdvisorRegistrationServiceImpl
         // Bước 4: Kiểm tra thời hạn xử lý đơn đăng ký GVHD.
         checkRegistrationDeadline(registration);
 
-        // Bước 5: Kiểm tra quota trước khi duyệt và xác định xem duyệt xong có chạm hạn mức tối đa không.
+        // Bước 5: Kiểm tra tài khoản sinh viên nhận thông báo.
+        if (registration.getStudent() == null
+                || registration.getStudent().getAccount() == null) {
+            throw new AppException(
+                    ErrorCode.STUDENT_NOT_FOUND,
+                    "Không tìm thấy tài khoản sinh viên để gửi thông báo"
+            );
+        }
+        Account studentAccount = registration.getStudent().getAccount();
+
+        // Bước 6: Kiểm tra quota trước khi duyệt và xác định xem duyệt xong có chạm hạn mức tối đa không.
         boolean isFullAfterApprove = checkQuotaAndCheckIfFullAfterApprove(registration, teacher);
 
-        // Bước 6: Cập nhật trạng thái đơn.
+        // Bước 7: Cập nhật trạng thái đơn.
         LocalDateTime now = LocalDateTime.now();
         registration.setStatus(RegistrationStatus.TEACHER_APPROVED);
         registration.setProcessedAt(now);
 
-        // Bước 7: Lưu dữ liệu.
+        // Bước 8: Lưu dữ liệu.
         AdvisorRegistration saved = registrationRepository.save(registration);
 
-        // Bước 8: Nếu giảng viên vừa đủ chỉ tiêu sau khi duyệt, tự động từ chối các đơn PENDING còn lại và gửi thông báo.
+        // Bước 9: Gửi thông báo cho sinh viên có đơn được duyệt.
+        String teacherName = formatTeacherName(teacher);
+        String message = teacherName != null
+                ? "Đơn đăng ký giảng viên hướng dẫn của bạn đã được " + teacherName
+                + " chấp thuận sơ bộ và đang chờ Trưởng bộ môn phê duyệt chính thức."
+                : "Đơn đăng ký giảng viên hướng dẫn của bạn đã được giảng viên chấp thuận sơ bộ và đang chờ Trưởng bộ môn phê duyệt chính thức.";
+        notificationService.pushNotification(message, studentAccount);
+
+        // Bước 10: Nếu giảng viên vừa đủ chỉ tiêu sau khi duyệt, tự động từ chối các đơn PENDING còn lại và gửi thông báo.
         if (isFullAfterApprove) {
             autoRejectRemainingPendingForLecturer(
                     registration.getSemester().getId(),
@@ -332,7 +350,7 @@ public class TeacherAdvisorRegistrationServiceImpl
             );
         }
 
-        // Bước 9: Trả kết quả.
+        // Bước 11: Trả kết quả.
         return mapper.toResponse(saved);
     }
 

@@ -11,27 +11,25 @@ Toàn bộ nghiệp vụ Giai đoạn 2 nằm trong module `features/outline`, t
 ```mermaid
 flowchart TD
     subgraph StudentConfirmFlow["1A. Chốt tên đề tài lần đầu (POST /topic/confirm-title)"]
-        SC1["SV gửi newName"] --> SC2["Kiểm tra: status == IN_PROGRESS, currentStage == STAGE_1_ADVISOR_ASSIGNED, name == null"]
-        SC2 --> SC3["Kiểm tra Deadline TOPIC_CONFIRMATION đang mở (now <= endDate)"]
+        SC1["SV gửi newName"] --> SC2["Kiểm tra: status == IN_PROGRESS, currentStage in [STAGE_1, STAGE_2], name == null"]
+        SC2 --> SC3["Kiểm tra Deadline SV_CHINH_SUA_NOP_LAI_DE_CUONG đang mở (now <= endDate)"]
         SC3 --> SC4["Kiểm tra không có yêu cầu PENDING trùng lặp"]
         SC4 --> SC5["Lưu TopicTitleHistory (oldName = null, newName, status = PENDING)"]
     end
 
     subgraph StudentChangeFlow["1B. Xin đổi tên đề tài (POST /topic/change-title)"]
-        CH1["SV gửi newName"] --> CH2["Kiểm tra: status == IN_PROGRESS, currentStage >= STAGE_2_TOPIC_CONFIRMED, name != null"]
-        CH2 --> CH3["Không gắn Deadline; kiểm tra newName != oldName và không có yêu cầu PENDING"]
+        CH1["SV gửi newName"] --> CH2["Kiểm tra: status == IN_PROGRESS, currentStage == STAGE_2_TOPIC_CONFIRMED, name != null"]
+        CH2 --> CH3["Kiểm tra Deadline; kiểm tra newName != oldName và không có yêu cầu PENDING"]
         CH3 --> CH4["Lưu TopicTitleHistory (oldName = topic.name, newName, status = PENDING)"]
     end
 
     subgraph TeacherFlow["2. Luồng GVHD chính xác nhận / từ chối (PUT /topic/title-request/{publicId}/review)"]
         T1["Kiểm tra người gọi là GVHD chính (teacher.id == topic.lecturer.id)"] --> T2{"Loại yêu cầu?"}
-        T2 -- "Chốt tên lần đầu (STAGE_1_ADVISOR_ASSIGNED)" --> T3["Kiểm tra now <= gradingEndDate"]
+        T2 -- "Chốt tên lần đầu (history.oldName == null hoặc topic.name == null)" --> T3["Kiểm tra Deadline hợp lệ"]
         T3 -- "APPROVED" --> T4["History = APPROVED, topic.name = newName, stage = STAGE_2_TOPIC_CONFIRMED"]
-        T3 -- "REJECTED (now <= endDate)" --> T5["History = REJECTED, SV được gửi lại tên khác"]
-        T3 -- "REJECTED (endDate < now <= gradingEndDate)" --> T6{"Có topic_name ở đơn ĐK GĐ1?"}
-        T6 -- "Có" --> T7["Lấy tên dự kiến làm topic.name, stage = STAGE_2_TOPIC_CONFIRMED"]
-        T6 -- "Không" --> T8["topic.status = DISQUALIFIED ('Không chốt tên đề tài đúng hạn')"]
-        T2 -- "Xin đổi tên (>= STAGE_2_TOPIC_CONFIRMED)" --> T9{"Decision?"}
+        T3 -- "REJECTED (thời gian nộp)" --> T5["History = REJECTED, SV được gửi lại tên khác"]
+        T3 -- "REJECTED (thời gian chấm)" --> T6["History = REJECTED, Job quét áp dụng vi phạm"]
+        T2 -- "Xin đổi tên (đã có tên chính thức)" --> T9{"Decision?"}
         T9 -- "APPROVED" --> T10["History = APPROVED, topic.name = newName"]
         T9 -- "REJECTED" --> T11["History = REJECTED, giữ nguyên topic.name cũ"]
     end

@@ -27,6 +27,7 @@ public class RegistrationOverviewResponse {
     LocalDateTime deadlineEndDate;
     Boolean deadlineActive;
     String deadlineStatus;
+    Boolean isAssignmentLocked;
 
     public UUID semesterPublicId() {
         return semesterPublicId;
@@ -58,5 +59,9 @@ public class RegistrationOverviewResponse {
 
     public String deadlineStatus() {
         return deadlineStatus;
+    }
+
+    public Boolean isAssignmentLocked() {
+        return isAssignmentLocked;
     }
 }
