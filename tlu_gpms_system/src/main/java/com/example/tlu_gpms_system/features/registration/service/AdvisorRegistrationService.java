@@ -20,5 +20,12 @@ public interface AdvisorRegistrationService {
     long countUsedQuotaByLecturer(Long semesterId, Long lecturerId);
 
     boolean hasRegistrationsWithLecturer(Long lecturerId);
+
+    /**
+     * Tự động từ chối tất cả các đơn đăng ký PENDING gửi tới giảng viên khi giảng viên đã đủ/hết chỉ tiêu
+     * (áp dụng cả khi giảng viên duyệt đơn và khi TBM giảm max_students trong semester_advisor).
+     * Gửi thông báo hệ thống đến từng sinh viên có đơn bị từ chối.
+     */
+    void autoRejectPendingForLecturerWhenQuotaFull(Long semesterId, Long lecturerId);
 }
 

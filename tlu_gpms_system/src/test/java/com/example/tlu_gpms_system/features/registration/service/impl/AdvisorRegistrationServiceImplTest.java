@@ -17,6 +17,7 @@ import com.example.tlu_gpms_system.features.outline.service.ThesisTopicService;
 import com.example.tlu_gpms_system.features.registration.dto.request.SubmitAdvisorRegistrationRequest;
 import com.example.tlu_gpms_system.features.registration.dto.request.UpdateAdvisorRegistrationRequest;
 import com.example.tlu_gpms_system.features.registration.dto.response.AdvisorRegistrationResponse;
+import com.example.tlu_gpms_system.features.notification.service.NotificationService;
 import com.example.tlu_gpms_system.features.registration.dto.response.AvailableAdvisorResponse;
 import com.example.tlu_gpms_system.features.registration.dto.response.RegistrationOverviewResponse;
 import com.example.tlu_gpms_system.features.registration.entity.AdvisorRegistration;
@@ -82,6 +83,9 @@ class AdvisorRegistrationServiceImplTest {
 
     @Mock
     private DeadlineCheckService deadlineCheckService;
+
+    @Mock
+    private NotificationService notificationService;
 
     @InjectMocks
     private AdvisorRegistrationServiceImpl advisorRegistrationService;
@@ -1332,6 +1336,155 @@ class AdvisorRegistrationServiceImplTest {
         assertThat(overview.topicName()).isNull();
         assertThat(overview.isAssignmentLocked()).isFalse();
         assertThat(overview.deadlineStatus()).isEqualTo("OPEN");
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC385", method = "autoRejectPendingForLecturerWhenQuotaFull", type = Type.NORMAL,
+            precondition = "Giảng viên có đơn đăng ký PENDING trong học kỳ khi đạt chỉ tiêu tối đa",
+            input = "semesterId = 1, lecturerId = 10",
+            returns = "Chuyển đơn PENDING sang REJECTED và gửi thông báo cho sinh viên")
+    void UTC385_autoRejectPendingForLecturerWhenQuotaFull_hasPending_rejectAndNotify() {
+        AdvisorRegistration pendingReg = AdvisorRegistration.builder()
+                .id(99L)
+                .semester(ongoingSemester)
+                .student(student)
+                .lecturer(teacher)
+                .status(RegistrationStatus.PENDING)
+                .build();
+
+        given(registrationRepository.findAllWithDetailsBySemesterIdAndLecturerIdAndStatus(
+                ongoingSemester.getId(), teacher.getId(), RegistrationStatus.PENDING))
+                .willReturn(List.of(pendingReg));
+
+        advisorRegistrationService.autoRejectPendingForLecturerWhenQuotaFull(ongoingSemester.getId(), teacher.getId());
+
+        assertThat(pendingReg.getStatus()).isEqualTo(RegistrationStatus.REJECTED);
+        assertThat(pendingReg.getProcessedAt()).isNotNull();
+        verify(registrationRepository).saveAll(List.of(pendingReg));
+        verify(notificationService).pushNotification(any(String.class), eq(studentAccount));
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC386", method = "autoRejectPendingForLecturerWhenQuotaFull", type = Type.BOUNDARY,
+            precondition = "Không có đơn đăng ký PENDING nào gửi đến giảng viên trong học kỳ",
+            input = "semesterId = 1, lecturerId = 10",
+            returns = "Không thực hiện cập nhật hay gửi thông báo")
+    void UTC386_autoRejectPendingForLecturerWhenQuotaFull_noPending_doNothing() {
+        given(registrationRepository.findAllWithDetailsBySemesterIdAndLecturerIdAndStatus(
+                ongoingSemester.getId(), teacher.getId(), RegistrationStatus.PENDING))
+                .willReturn(Collections.emptyList());
+
+        advisorRegistrationService.autoRejectPendingForLecturerWhenQuotaFull(ongoingSemester.getId(), teacher.getId());
+
+        verify(registrationRepository, never()).saveAll(any());
+        verify(notificationService, never()).pushNotification(any(), any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC387", method = "getRegistrationHistory", type = Type.NORMAL,
+            precondition = "TBM chưa chốt danh sách (isAdvisorAssignmentLocked = false), sinh viên có đơn HOD_APPROVED",
+            input = "semesterPublicId = 22222222-2222-2222-2222-222222222222",
+            returns = "Đơn HOD_APPROVED được mask thành TEACHER_APPROVED với mô tả 'GV đã chấp thuận'")
+    void UTC387_getRegistrationHistory_assignmentNotLocked_masksHodApprovedToTeacherApproved() {
+        ongoingSemester.setIsAdvisorAssignmentLocked(false);
+        AdvisorRegistration hodApprovedReg = AdvisorRegistration.builder()
+                .id(10L).student(student).lecturer(teacher).semester(ongoingSemester)
+                .status(RegistrationStatus.HOD_APPROVED).build();
+
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(studentRepository.findByAccountId(studentAccount.getId())).willReturn(Optional.of(student));
+        given(semesterService.getSemesterEntity(ongoingSemester.getPublicId())).willReturn(ongoingSemester);
+        given(registrationRepository.findHistoryForStudentAndSemester(student.getId(), ongoingSemester.getId()))
+                .willReturn(List.of(hodApprovedReg));
+
+        List<AdvisorRegistrationResponse> history =
+                advisorRegistrationService.getRegistrationHistory(ongoingSemester.getPublicId());
+
+        assertThat(history).hasSize(1);
+        assertThat(history.get(0).getStatus()).isEqualTo(RegistrationStatus.TEACHER_APPROVED.name());
+        assertThat(history.get(0).getStatusDescription()).isEqualTo(RegistrationStatus.TEACHER_APPROVED.getDescription());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC388", method = "getRegistrationHistory", type = Type.NORMAL,
+            precondition = "TBM chưa chốt danh sách (isAdvisorAssignmentLocked = false), sinh viên có đơn do TBM gán ASSIGNED_BY_HOD",
+            input = "semesterPublicId = 22222222-2222-2222-2222-222222222222",
+            returns = "Ẩn hoàn toàn đơn ASSIGNED_BY_HOD khỏi danh sách lịch sử trả về")
+    void UTC388_getRegistrationHistory_assignmentNotLocked_filtersAssignedByHod() {
+        ongoingSemester.setIsAdvisorAssignmentLocked(false);
+        AdvisorRegistration assignedReg = AdvisorRegistration.builder()
+                .id(11L).student(student).lecturer(teacher).semester(ongoingSemester)
+                .status(RegistrationStatus.ASSIGNED_BY_HOD).build();
+        AdvisorRegistration oldRejectedReg = AdvisorRegistration.builder()
+                .id(9L).student(student).lecturer(teacher).semester(ongoingSemester)
+                .status(RegistrationStatus.REJECTED).build();
+
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(studentRepository.findByAccountId(studentAccount.getId())).willReturn(Optional.of(student));
+        given(semesterService.getSemesterEntity(ongoingSemester.getPublicId())).willReturn(ongoingSemester);
+        given(registrationRepository.findHistoryForStudentAndSemester(student.getId(), ongoingSemester.getId()))
+                .willReturn(List.of(assignedReg, oldRejectedReg));
+
+        List<AdvisorRegistrationResponse> history =
+                advisorRegistrationService.getRegistrationHistory(ongoingSemester.getPublicId());
+
+        assertThat(history).hasSize(1);
+        assertThat(history.get(0).getStatus()).isEqualTo(RegistrationStatus.REJECTED.name());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC389", method = "getCurrentRegistration", type = Type.NORMAL,
+            precondition = "TBM chưa chốt danh sách (isAdvisorAssignmentLocked = false), đơn mới nhất là ASSIGNED_BY_HOD và đơn cũ là HOD_APPROVED",
+            input = "Không có tham số",
+            returns = "Bỏ qua ASSIGNED_BY_HOD, trả về đơn HOD_APPROVED được mask thành TEACHER_APPROVED")
+    void UTC389_getCurrentRegistration_assignmentNotLocked_skipsAssignedByHodAndMasksHodApproved() {
+        ongoingSemester.setIsAdvisorAssignmentLocked(false);
+        AdvisorRegistration assignedReg = AdvisorRegistration.builder()
+                .id(12L).student(student).lecturer(teacher).semester(ongoingSemester)
+                .status(RegistrationStatus.ASSIGNED_BY_HOD).build();
+        AdvisorRegistration hodApprovedReg = AdvisorRegistration.builder()
+                .id(10L).student(student).lecturer(teacher).semester(ongoingSemester)
+                .status(RegistrationStatus.HOD_APPROVED).build();
+
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(studentRepository.findByAccountId(studentAccount.getId())).willReturn(Optional.of(student));
+        given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
+        given(registrationRepository.findHistoryForStudentAndSemester(student.getId(), ongoingSemester.getId()))
+                .willReturn(List.of(assignedReg, hodApprovedReg));
+
+        AdvisorRegistrationResponse response = advisorRegistrationService.getCurrentRegistration();
+
+        assertThat(response).isNotNull();
+        assertThat(response.getStatus()).isEqualTo(RegistrationStatus.TEACHER_APPROVED.name());
+        assertThat(response.getStatusDescription()).isEqualTo(RegistrationStatus.TEACHER_APPROVED.getDescription());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC390", method = "getRegistrationHistory", type = Type.NORMAL,
+            precondition = "TBM đã chốt danh sách (isAdvisorAssignmentLocked = true), sinh viên có đơn HOD_APPROVED và ASSIGNED_BY_HOD",
+            input = "semesterPublicId = 22222222-2222-2222-2222-222222222222",
+            returns = "Hiển thị đầy đủ tất cả đơn đúng trạng thái thực tế HOD_APPROVED và ASSIGNED_BY_HOD")
+    void UTC390_getRegistrationHistory_assignmentLocked_returnsAllWithRealStatus() {
+        ongoingSemester.setIsAdvisorAssignmentLocked(true);
+        AdvisorRegistration hodApprovedReg = AdvisorRegistration.builder()
+                .id(10L).student(student).lecturer(teacher).semester(ongoingSemester)
+                .status(RegistrationStatus.HOD_APPROVED).build();
+        AdvisorRegistration assignedReg = AdvisorRegistration.builder()
+                .id(11L).student(student).lecturer(teacher).semester(ongoingSemester)
+                .status(RegistrationStatus.ASSIGNED_BY_HOD).build();
+
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(studentRepository.findByAccountId(studentAccount.getId())).willReturn(Optional.of(student));
+        given(semesterService.getSemesterEntity(ongoingSemester.getPublicId())).willReturn(ongoingSemester);
+        given(registrationRepository.findHistoryForStudentAndSemester(student.getId(), ongoingSemester.getId()))
+                .willReturn(List.of(assignedReg, hodApprovedReg));
+
+        List<AdvisorRegistrationResponse> history =
+                advisorRegistrationService.getRegistrationHistory(ongoingSemester.getPublicId());
+
+        assertThat(history).hasSize(2);
+        assertThat(history.get(0).getStatus()).isEqualTo(RegistrationStatus.ASSIGNED_BY_HOD.name());
+        assertThat(history.get(1).getStatus()).isEqualTo(RegistrationStatus.HOD_APPROVED.name());
     }
 }
 

@@ -808,6 +808,14 @@ public class AdvisorServiceImpl implements AdvisorService {
         }
         if (!toUpdate.isEmpty()) {
             semesterAdvisorRepository.saveAll(toUpdate);
+            for (SemesterAdvisor updatedSa : toUpdate) {
+                if (updatedSa.getTeacher() != null && updatedSa.getMaxStudents() != null) {
+                    int curr = getCurrentStudentCount(targetSemester, updatedSa.getTeacher().getId(), assignedTopicCounts);
+                    if (updatedSa.getMaxStudents() <= curr) {
+                        advisorRegistrationService.autoRejectPendingForLecturerWhenQuotaFull(targetSemester.getId(), updatedSa.getTeacher().getId());
+                    }
+                }
+            }
             log.info("Đã đồng bộ hạn mức mới cho {} GVHD trong kỳ {}",
                     toUpdate.size(), targetSemester.getName());
         }
@@ -1123,6 +1131,7 @@ public class AdvisorServiceImpl implements AdvisorService {
         // Kiểm tra ràng buộc số lượng SV: Không thể giảm hạn mức xuống dưới số lượng SV
         // thực tế đang nhận
         Teacher teacher = advisor.getTeacher();
+        int currentStudents = 0;
         if (teacher != null && maxStudents != null && semester != null) {
             List<ThesisTopic> topics = thesisTopicService.getTopicsInSemesterWithDetails(semester.getId());
             Map<Long, Long> assignedTopicCounts = new HashMap<>();
@@ -1131,7 +1140,7 @@ public class AdvisorServiceImpl implements AdvisorService {
                     assignedTopicCounts.merge(t.getLecturer().getId(), 1L, Long::sum);
                 }
             }
-            int currentStudents = getCurrentStudentCount(semester, teacher.getId(), assignedTopicCounts);
+            currentStudents = getCurrentStudentCount(semester, teacher.getId(), assignedTopicCounts);
             if (maxStudents < currentStudents) {
                 throw new AppException(ErrorCode.ADVISOR_QUOTA_EXCEEDED,
                         String.format(
@@ -1143,6 +1152,12 @@ public class AdvisorServiceImpl implements AdvisorService {
         advisor.setMaxStudents(maxStudents);
         advisor.setAssignedBy(currentAccount);
         advisor = semesterAdvisorRepository.save(advisor);
+
+        // Khi TBM giảm max_students xuống bằng hoặc thấp hơn số suất đã dùng (giảng viên đã hết chỉ tiêu nhận thêm),
+        // hệ thống tự động từ chối các đơn PENDING còn lại và gửi thông báo theo quy định BR-09
+        if (teacher != null && semester != null && maxStudents != null && maxStudents <= currentStudents) {
+            advisorRegistrationService.autoRejectPendingForLecturerWhenQuotaFull(semester.getId(), teacher.getId());
+        }
 
         log.info(
                 "Cập nhật hạn mức GVHD thành công: người thực hiện = {} ({}), học kỳ = {} (id={}), giảng viên = {} (id={}), hạn mức mới = {}",

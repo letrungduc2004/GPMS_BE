@@ -27,6 +27,9 @@ import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
 import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
+import com.example.tlu_gpms_system.features.account.entity.Teacher;
+import com.example.tlu_gpms_system.features.notification.service.NotificationService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -36,6 +39,7 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.util.*;
 
+@Slf4j
 @Service
 public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationService {
 
@@ -47,6 +51,8 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
     private final AdvisorService advisorService;
     private final SemesterService semesterService;
     private final DeadlineCheckService deadlineCheckService;
+    private final NotificationService notificationService;
+
     // Dùng @Lazy cho AdvisorService để tránh vòng lặp phụ thuộc giữa Advisor và Registration
     public AdvisorRegistrationServiceImpl(
             AdvisorRegistrationRepository registrationRepository,
@@ -56,7 +62,8 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
             ThesisTopicService thesisTopicService,
             @Lazy AdvisorService advisorService,
             SemesterService semesterService,
-            DeadlineCheckService deadlineCheckService
+            DeadlineCheckService deadlineCheckService,
+            NotificationService notificationService
     ) {
         this.registrationRepository = registrationRepository;
         this.studentRepository = studentRepository;
@@ -66,6 +73,7 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
         this.advisorService = advisorService;
         this.semesterService = semesterService;
         this.deadlineCheckService = deadlineCheckService;
+        this.notificationService = notificationService;
     }
 
 
@@ -87,12 +95,31 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
     public AdvisorRegistrationResponse getCurrentRegistration() {
         Student student = getCurrentStudent();
         Semester semester = findOngoingSemester();
-        AdvisorRegistration registration =
-                findLatestRegistration(student, semester);
-        if (registration == null) {
+        boolean isLocked = Boolean.TRUE.equals(semester.getIsAdvisorAssignmentLocked());
+
+        List<AdvisorRegistration> history = registrationRepository
+                .findHistoryForStudentAndSemester(
+                        student.getId(),
+                        semester.getId()
+                );
+
+        // Khi chưa chốt danh sách, bỏ qua các đơn ASSIGNED_BY_HOD để lấy đúng đơn hợp lệ gần nhất của sinh viên
+        AdvisorRegistration latest = history.stream()
+                .filter(reg -> isLocked || reg.getStatus() != RegistrationStatus.ASSIGNED_BY_HOD)
+                .findFirst()
+                .orElse(null);
+
+        if (latest == null) {
             return null;
         }
-        return mapper.toResponse(registration);
+
+        AdvisorRegistrationResponse resp = mapper.toResponse(latest);
+        // Khi chưa chốt danh sách, đơn HOD_APPROVED vẫn hiển thị với trạng thái TEACHER_APPROVED ("GV đã chấp thuận")
+        if (!isLocked && latest.getStatus() == RegistrationStatus.HOD_APPROVED) {
+            resp.setStatus(RegistrationStatus.TEACHER_APPROVED.name());
+            resp.setStatusDescription(RegistrationStatus.TEACHER_APPROVED.getDescription());
+        }
+        return resp;
     }
 
     // =========================================================
@@ -106,13 +133,26 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
             UUID semesterPublicId) {
         Student student = getCurrentStudent();
         Semester semester = findSemester(semesterPublicId);
-        return registrationRepository
+        boolean isLocked = Boolean.TRUE.equals(semester.getIsAdvisorAssignmentLocked());
+
+        List<AdvisorRegistration> history = registrationRepository
                 .findHistoryForStudentAndSemester(
                         student.getId(),
                         semester.getId()
-                )
-                .stream()
-                .map(mapper::toResponse)
+                );
+
+        return history.stream()
+                // TH2: Khi chưa chốt danh sách, KHÔNG hiển thị đơn do TBM gán (ASSIGNED_BY_HOD)
+                .filter(reg -> isLocked || reg.getStatus() != RegistrationStatus.ASSIGNED_BY_HOD)
+                .map(reg -> {
+                    AdvisorRegistrationResponse resp = mapper.toResponse(reg);
+                    // TH1: Khi chưa chốt danh sách, đơn HOD_APPROVED vẫn hiển thị với trạng thái TEACHER_APPROVED ("GV đã chấp thuận")
+                    if (!isLocked && reg.getStatus() == RegistrationStatus.HOD_APPROVED) {
+                        resp.setStatus(RegistrationStatus.TEACHER_APPROVED.name());
+                        resp.setStatusDescription(RegistrationStatus.TEACHER_APPROVED.getDescription());
+                    }
+                    return resp;
+                })
                 .toList();
     }
 
@@ -801,5 +841,61 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
             return false;
         }
         return registrationRepository.existsByLecturerId(lecturerId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void autoRejectPendingForLecturerWhenQuotaFull(Long semesterId, Long lecturerId) {
+        if (semesterId == null || lecturerId == null) {
+            return;
+        }
+
+        List<AdvisorRegistration> pendingRegistrations =
+                registrationRepository.findAllWithDetailsBySemesterIdAndLecturerIdAndStatus(
+                        semesterId,
+                        lecturerId,
+                        RegistrationStatus.PENDING
+                );
+
+        if (pendingRegistrations == null || pendingRegistrations.isEmpty()) {
+            return;
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        Teacher teacher = pendingRegistrations.get(0).getLecturer();
+        String teacherName = formatTeacherName(teacher);
+        String message = teacherName != null
+                ? "Đơn đăng ký giảng viên hướng dẫn gửi tới " + teacherName
+                + " đã bị từ chối tự động do giảng viên đã đủ chỉ tiêu hướng dẫn trong học kỳ."
+                : "Đơn đăng ký giảng viên hướng dẫn của bạn đã bị từ chối tự động do giảng viên đã đủ chỉ tiêu hướng dẫn trong học kỳ.";
+
+        for (AdvisorRegistration pendingReg : pendingRegistrations) {
+            pendingReg.setStatus(RegistrationStatus.REJECTED);
+            pendingReg.setProcessedAt(now);
+        }
+
+        registrationRepository.saveAll(pendingRegistrations);
+
+        for (AdvisorRegistration pendingReg : pendingRegistrations) {
+            if (pendingReg.getStudent() == null || pendingReg.getStudent().getAccount() == null) {
+                continue;
+            }
+            try {
+                notificationService.pushNotification(message, pendingReg.getStudent().getAccount());
+            } catch (Exception e) {
+                log.error("Lỗi khi gửi thông báo từ chối tự động cho đơn {}: {}",
+                        pendingReg.getPublicId(), e.getMessage());
+            }
+        }
+    }
+
+    private String formatTeacherName(Teacher teacher) {
+        if (teacher == null || teacher.getAccount() == null) {
+            return null;
+        }
+        String first = teacher.getAccount().getFirstName() == null ? "" : teacher.getAccount().getFirstName().trim();
+        String last = teacher.getAccount().getLastName() == null ? "" : teacher.getAccount().getLastName().trim();
+        String fullName = (first + " " + last).trim();
+        return fullName.isEmpty() ? null : fullName;
     }
 }
