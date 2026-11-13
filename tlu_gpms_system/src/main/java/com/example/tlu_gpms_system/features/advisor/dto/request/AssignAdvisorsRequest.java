@@ -19,5 +19,7 @@ public class AssignAdvisorsRequest {
     @NotEmpty(message = "TEACHER_LIST_EMPTY")
     List<Long> teacherIds;
 
+    String semesterId;
+
     Integer maxStudentsPerTeacher;
 }
