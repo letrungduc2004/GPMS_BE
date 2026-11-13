@@ -7,18 +7,21 @@
 ## I. QUY TẮC CỐT LÕI & QUYỀN HẠN TRONG GIAI ĐOẠN 5 – 6
 
 1. **Phân quyền theo Ngành & theo từng Hội đồng:**
-   * **Trưởng ngành (`HEAD_OF_MAJOR`):** Quản lý toàn bộ trong phạm vi ngành phụ trách (`MajorScopeResolver`): tạo Hội đồng, lập lịch bảo vệ dự kiến, phân công thành viên, gán sinh viên cùng ngành vào Hội đồng và công bố Hội đồng (BR-09).
-   * **Chủ tịch (`CHAIRPERSON`) & Thư ký (`SECRETARY`):** Quyền gắn **động theo từng Hội đồng** qua bảng `defense_council_member`, không dựa vào role tĩnh toàn hệ thống. Chủ tịch/Thư ký của Hội đồng nào chỉ thao tác được với sinh viên thuộc **đúng Hội đồng đó** (phân công 2 GVPB theo BR-06, xếp/đổi lịch ca bảo vệ theo BR-10, bấm hoàn tất bảo vệ). Riêng **Thư ký** là người ghi và chốt biên bản bảo vệ.
+   * **Trưởng ngành (`HEAD_OF_MAJOR`):** Quản lý toàn bộ trong phạm vi ngành phụ trách (`MajorScopeResolver`): tạo Hội đồng, **ấn định lịch bảo vệ tổng thể của Hội đồng** (`defenseStartTime`, `defenseEndTime`, `location`), phân công thành viên, gán sinh viên cùng ngành vào Hội đồng và công bố Hội đồng (BR-09). Lịch bảo vệ chung này do TBM quyết định, Chủ tịch / Thư ký không có quyền thay đổi.
+   * **Chủ tịch (`CHAIRPERSON`) & Thư ký (`SECRETARY`):** Quyền gắn **động theo từng Hội đồng** qua bảng `defense_council_member`, không dựa vào role tĩnh toàn hệ thống. Chủ tịch/Thư ký của Hội đồng nào chỉ thao tác được với sinh viên thuộc **đúng Hội đồng đó** (phân công 2 GVPB theo BR-06, **tạo lịch chi tiết ca bảo vệ cho sinh viên** trong khung giờ do TBM quy định theo BR-10, bấm hoàn tất bảo vệ). Chủ tịch / Thư ký **tuyệt đối không có quyền thay đổi lịch bảo vệ tổng thể do TBM đã sắp đặt**. Riêng **Thư ký** là người ghi và chốt biên bản bảo vệ.
    * **Giảng viên hướng dẫn làm thành viên Hội đồng:** GVHD (chính hoặc phụ) **được phép** nằm trong Hội đồng có chứa sinh viên mình hướng dẫn. Khi bảo vệ, cả 5 thành viên (bao gồm GVHD) đều chấm phiếu `COUNCIL` độc lập; riêng ở bước phân công Phản biện vẫn cấm chọn GVHD chính & phụ (BR-06).
 2. **Đủ 5 thành viên & Đủ 5/5 phiếu Hội đồng:**
    * Khi TBM bấm **Công bố Hội đồng** (`DRAFT` $\rightarrow$ `PUBLISHED`), Hội đồng **bắt buộc phải có đủ đúng 5 thành viên**: `1 Chủ tịch + 1 Thư ký + 3 Ủy viên`.
    * Nhờ đủ 5 người, ngay cả khi GVHD chính và đồng GVHD đều có mặt trong Hội đồng, vẫn luôn còn ít nhất 3 thành viên khác để chọn đủ **2 Giảng viên phản biện**.
    * Điểm Hội đồng (`council_score`) và Điểm tổng kết (`final_score`) trong `thesis_score` **chỉ được tính khi có đủ 5/5 phiếu Hội đồng ở trạng thái `SUBMITTED`** (cùng 1 phiếu `ADVISOR` và 2 phiếu `EXAMINER`).
-3. **Mốc thời gian mở chấm điểm (`DeadlineType`):**
-   * Chấm Hướng dẫn (`ADVISOR`): kiểm soát theo `DeadlineType.ADVISOR_GRADING`.
-   * Chấm Phản biện (`EXAMINER`): kiểm soát theo `DeadlineType.EXAMINER_GRADING`.
-   * Chấm Hội đồng (`COUNCIL`): kiểm soát theo `DeadlineType.DEFENSE_SESSION`.
-   *(Chi tiết cơ chế chấm điểm xem tại [CauHinhRubikDiem.md](../screen/CauHinhRubikDiem.md)).*
+3. **Mốc thời gian quy định cho Giai đoạn 5 – 6 (các mốc trong bảng `semester_deadlines`):**
+   * **Mốc Phân công GVPB (`PHAN_CONG_GVPB`):** Chủ tịch / Thư ký thực hiện phân công 2 Giảng viên phản biện trong Hội đồng cho từng sinh viên. Thao tác phân công bắt buộc phải thực hiện trong thời gian của mốc này.
+   * **Mốc Hạn GVPB nộp bản mềm nhận xét phản biện (`GVPB_NOP_BAN_MEM_NHAN_XET`):** 
+     - Giảng viên phản biện chủ động tạo chi tiết lịch phản biện cho sinh viên (ghi rõ từng ngày sẽ có sinh viên nào tham gia phản biện, giờ và địa điểm).
+     - Giảng viên phản biện chấm điểm theo Rubric (phiếu `EXAMINER`), tải lên file bản mềm nhận xét phản biện và nộp phiếu điểm `SUBMITTED`.
+   * **Mốc Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN (`TO_CHUC_HOI_DONG_BAO_VE`):** Tổ chức bảo vệ trước Hội đồng, chấm phiếu `COUNCIL` và hoàn tất bảo vệ.
+   * **Mốc Hạn hoàn thiện hồ sơ sau bảo vệ (`HOAN_THIEN_HO_SO_SAU_BAO_VE`):** Sinh viên nộp bản báo cáo hoàn thiện sau bảo vệ.
+   *(Chi tiết cấu hình Rubric điểm xem tại [CauHinhRubikDiem.md](../screen/CauHinhRubikDiem.md)).*
 4. **Tái sử dụng module chấm điểm (`score_config`):**
    * Module `defense` **không** tạo lại bảng điểm. Toàn bộ điểm phản biện (`EXAMINER`) và điểm Hội đồng (`COUNCIL`) lưu ở `evaluation_sheet` + `evaluation_detail`, tổng hợp tự động vào `thesis_score`.
 
@@ -87,11 +90,14 @@
 
 ---
 
-### Bước 12: Phân công Giảng viên phản biện & Chấm điểm phản biện
+### Bước 12: Phân công Giảng viên phản biện, Lập lịch phản biện & Chấm điểm phản biện
 
-#### Pha 1: Chủ tịch / Thư ký phân công 2 Giảng viên phản biện & Lịch phản biện (`assignExaminers`)
+#### Pha 1: Chủ tịch / Thư ký phân công 2 Giảng viên phản biện cho sinh viên (`assignExaminers`)
 * **Actor:** Chủ tịch (`CHAIRPERSON`) hoặc Thư ký (`SECRETARY`) của Hội đồng.
-* **Input:** `defenseAssignmentId`, danh sách 2 suất phân công (`councilMemberId`, `examinerOrder` = 1 và 2, `reviewTime`, `reviewLocation`) và tùy chọn cập nhật `reviewStartTime`/`reviewEndTime` trên `DefenseCouncil`.
+* **Input:** `defenseAssignmentId`, danh sách 2 suất phân công (`councilMemberId1`, `councilMemberId2` tương ứng `examinerOrder` = 1 và 2).
+* **Ràng buộc mốc thời gian bắt buộc:**
+  * Thao tác Chủ tịch hoặc Thư ký phân công GVPB **bắt buộc phải nằm trong mốc thời gian "Phân công GVPB" (`PHAN_CONG_GVPB`)** theo ngành phụ trách của Hội đồng (`startDate <= now <= endDate` và mốc chưa ở trạng thái `COMPLETED`).
+  * Nếu nằm ngoài thời hạn này: hệ thống chặn thao tác và báo lỗi `EXAMINER_ASSIGNMENT_DEADLINE_CLOSED`.
 * **Luồng xử lý trong Service:**
   1. **Validate quyền hạn (BR-06):**
      * Kiểm tra giảng viên đăng nhập phải đang giữ vai trò `CHAIRPERSON` hoặc `SECRETARY` trong bảng `defense_council_member` của **đúng `defenseAssignment.council`**.
@@ -101,21 +107,46 @@
      * `defenseAssignment.defenseStatus == ASSIGNED_TO_COUNCIL`.
      * Phải chọn đủ **2 thành viên khác nhau** (`member1 != member2`) cùng thuộc `defenseAssignment.council`.
      * **Quy tắc BR-06:** Cả 2 thành viên được chọn **không được trùng với GVHD chính và đồng GVHD** (`teacherId != topic.lecturer.id` và `teacherId != topic.coLecturer.id` nếu có).
-     * Nếu thay đổi GVPB đã phân công trước đó: **chặn thay thế** nếu giảng viên đó đã nộp phiếu chấm `EXAMINER` (`EvaluationSheet.status == SUBMITTED`); nếu đang `DRAFT` thì xóa/hủy phiếu nháp cũ trước khi đổi.
+     * Nếu thay đổi GVPB đã phân công trước đó: **chặn thay thế** nếu giảng viên đó đã nộp phiếu chấm `EXAMINER` (`EvaluationSheet.status == SUBMITTED`) hoặc đã lên lịch phản biện; nếu đang `DRAFT` thì xóa/hủy phiếu nháp cũ trước khi đổi.
   3. **Thực thi:**
      * Lưu 2 bản ghi `ExaminerAssignment` (`examinerOrder = 1`, `examinerOrder = 2`).
-     * Gửi thông báo cho 2 GVPB và sinh viên.
+     * Gửi thông báo cho 2 GVPB được phân công và sinh viên.
 
-#### Pha 2: Giảng viên phản biện chấm điểm (`score_config` — `EvaluationType.EXAMINER`)
+#### Pha 2: Giảng viên phản biện tạo chi tiết Lịch phản biện cho sinh viên (`scheduleExaminerReview`)
+* **Actor:** Giảng viên phản biện (GVPB) được phân công.
+* **Input:** `examinerAssignmentId`, `reviewDate` (ngày phản biện), `reviewStartTime` (giờ bắt đầu), `reviewEndTime` (giờ kết thúc), `reviewLocation` (phòng / địa điểm phản biện), `note` (ghi chú / dặn dò cho sinh viên).
+* **Đặc tả nghiệp vụ:**
+  * Sau khi được Chủ tịch hoặc Thư ký phân công, GVPB xem danh sách các sinh viên mình phụ trách phản biện trong Hội đồng.
+  * GVPB chủ động sắp xếp và **tạo chi tiết lịch phản biện cho sinh viên**: Lịch này phải **ghi rõ nội dung từng ngày sẽ có sinh viên nào tham gia phản biện**, khung giờ bắt đầu - kết thúc, địa điểm/phòng phản biện và các yêu cầu chuẩn bị cho sinh viên.
+* **Ràng buộc mốc thời gian bắt buộc:**
+  * Việc Giảng viên phản biện gán lịch phản biện cho sinh viên **bắt buộc phải nằm trong mốc "Hạn GVPB nộp bản mềm nhận xét phản biện" (`GVPB_NOP_BAN_MEM_NHAN_XET`)** của học kỳ / ngành (`startDate <= now <= endDate` và mốc chưa `COMPLETED`).
+  * Nếu nằm ngoài mốc thời gian này: hệ thống chặn thao tác tạo hoặc chỉnh sửa lịch phản biện.
+* **Luồng xử lý trong Service:**
+  1. **Validate điều kiện:**
+     * Giảng viên đăng nhập phải đúng là GVPB được phân công của đề tài (`examinerAssignment.councilMember.teacher.id == currentTeacher.id`).
+     * `thesisTopic.status == IN_PROGRESS` và `thesisTopic.currentStage == STAGE_4_REPORT_APPROVED`.
+     * Kiểm tra `reviewStartTime < reviewEndTime`.
+     * Kiểm tra `reviewDate` nằm trong khoảng thời gian hợp lệ của mốc phản biện.
+  2. **Thực thi:**
+     * Cập nhật vào bản ghi `ExaminerAssignment`: `reviewDate`, `reviewStartTime`, `reviewEndTime`, `reviewLocation`, `note`, `scheduledAt = LocalDateTime.now()`.
+     * Gửi thông báo chi tiết lịch phản biện (ngày, giờ, địa điểm, tên GVPB) cho sinh viên để sinh viên chủ động tham gia buổi phản biện.
+
+#### Pha 3: Giảng viên phản biện chấm điểm & nộp bản mềm nhận xét (`reviewByExaminer` — `score_config` / `EvaluationType.EXAMINER`)
 * **Actor:** 2 Giảng viên phản biện được phân công.
+* **Ràng buộc mốc thời gian:**
+  * Nằm trong khoảng thời gian của mốc **"Hạn GVPB nộp bản mềm nhận xét phản biện" (`GVPB_NOP_BAN_MEM_NHAN_XET`)** của học kỳ / ngành.
 * **Luồng xử lý kết hợp giữa `score_config` và `defense`:**
   1. **Validate khi mở phiếu & nộp phiếu:**
      * Tồn tại bản ghi `ExaminerAssignment` khớp `thesisTopic` và `currentTeacher`.
      * `thesisTopic.status == IN_PROGRESS` và `thesisTopic.currentStage == STAGE_4_REPORT_APPROVED`.
-     * Thời điểm hiện tại nằm trong thời gian chấm của mốc **`DeadlineType.EXAMINER_GRADING`** của học kỳ (`isOpen`).
-     * Thực hiện chấm điểm từng tiêu chí (0–10, 1 chữ số thập phân), nhập nhận xét và nộp phiếu `SUBMITTED` theo đúng đặc tả tại [CauHinhRubikDiem.md](../screen/CauHinhRubikDiem.md).
+     * Sinh viên đã có lịch phản biện hoặc đã tham gia buổi phản biện theo lịch của GVPB.
+  2. **Thực hiện đánh giá:**
+     * Thực hiện chấm điểm từng tiêu chí theo Rubric (0–10, làm tròn 1 chữ số thập phân).
+     * Nhập nhận xét đánh giá phản biện.
+     * **Bắt buộc tải lên file bản mềm nhận xét phản biện** (file Word/PDF có chữ ký/nhận xét của GVPB).
+     * Nộp phiếu `SUBMITTED` theo đúng đặc tả tại [CauHinhRubikDiem.md](../screen/CauHinhRubikDiem.md).
 
-#### Pha 3: Tự động xét kết quả khi đủ 2 phiếu Phản biện đã nộp
+#### Pha 4: Tự động xét kết quả khi đủ 2 phiếu Phản biện đã nộp
 * **Trigger:** Ngay khi phiếu `EXAMINER` **thứ 2** chuyển sang `SUBMITTED` trong cùng transaction nộp phiếu:
   1. Tính `examinerScore = round1((totalScore_1 + totalScore_2) / 2)` (làm tròn `HALF_UP` 1 chữ số) và lưu vào `thesis_score.examiner_score`.
   2. **Rẽ nhánh kết quả (trên điểm đã làm tròn):**
@@ -123,7 +154,7 @@
        * `thesisScore.examinerPassed = true`.
        * `thesisTopic.currentStage = STAGE_5_REVIEW_PASSED` (Mở quyền Giai đoạn 6).
        * `defenseAssignment.defenseStatus = DefenseStatus.READY_FOR_DEFENSE`.
-       * Gửi thông báo chúc mừng sinh viên đủ điều kiện bảo vệ và báo Chủ tịch/Thư ký xếp ca.
+       * Gửi thông báo chúc mừng sinh viên đủ điều kiện bảo vệ và báo Chủ tịch/Thư ký xếp ca bảo vệ trước Hội đồng.
      * 👉 **Nếu KHÔNG ĐẠT (`examinerScore < 5.0`):**
        * `thesisScore.examinerPassed = false`.
        * `defenseAssignment.defenseStatus = DefenseStatus.FAILED_REVIEW`.
@@ -135,59 +166,66 @@
 
 ## PHẦN 7: GIAI ĐOẠN 6 - BẢO VỆ TRƯỚC HỘI ĐỒNG & TỔNG KẾT
 
-### Bước 13: Đổi lịch bảo vệ & Xếp ca bảo vệ cho sinh viên
+### Bước 13: Xếp ca bảo vệ chi tiết cho sinh viên (Chủ tịch / Thư ký)
 
-#### Pha 1: Chủ tịch / Thư ký đổi lịch bảo vệ tổng thể của Hội đồng (`updateCouncilSchedule` — BR-10)
-* **Actor:** Chủ tịch hoặc Thư ký của Hội đồng.
-* **Input:** `councilId`, `newDefenseStartTime`, `newDefenseEndTime`, `newLocation`.
-* **Luồng xử lý trong Service:**
-  1. **Validate:** Đúng `CHAIRPERSON` hoặc `SECRETARY` của `council`; `council.status == PUBLISHED`; `newDefenseStartTime < newDefenseEndTime` (và hợp lệ với mốc `DEFENSE_SESSION` nếu có).
-  2. **Thực thi:** Cập nhật lịch bảo vệ và địa điểm trên `DefenseCouncil`, gửi thông báo cập nhật lịch tới toàn bộ thành viên Hội đồng và sinh viên trong Hội đồng.
+> **Quy tắc phân quyền lịch bảo vệ (BR-10):**
+> * **Lịch bảo vệ tổng thể của Hội đồng (`defenseStartTime`, `defenseEndTime`, `location`):** Do ** Trưởng ngành (`HEAD_OF_MAJOR`)** quyết định và ấn định ngay từ Bước 11. **Chủ tịch và Thư ký tuyệt đối không có quyền thay đổi** lịch bảo vệ tổng thể này.
+> * **Quyền của Chủ tịch / Thư ký:** Chỉ được phép **tạo và sắp xếp lịch chi tiết từng ca bảo vệ cho sinh viên** trong Hội đồng (`scheduleDefenseSlot`), gồm: thứ tự ca bảo vệ (`slotOrder`), ngày, giờ bắt đầu - kết thúc ca bảo vệ và phòng bảo vệ cụ thể.
+> * **Ràng buộc khung thời gian:** Khung giờ ca bảo vệ chi tiết của từng sinh viên **bắt buộc phải nằm trọn trong khoảng thời gian bảo vệ chung của Hội đồng** do TBM đã ấn định (`council.defenseStartTime <= defenseStartTime < defenseEndTime <= council.defenseEndTime`).
 
-#### Pha 2: Chủ tịch / Thư ký xếp hoặc đổi ca bảo vệ riêng cho sinh viên (`scheduleDefenseSlot`)
-* **Actor:** Chủ tịch hoặc Thư ký của Hội đồng.
-* **Input:** `defenseAssignmentId`, `slotOrder`, `defenseStartTime`, `defenseEndTime`, `room` (tùy chọn; mặc định kế thừa `council.location`).
+#### Pha xử lý: Chủ tịch / Thư ký tạo ca bảo vệ chi tiết cho sinh viên (`scheduleDefenseSlot`)
+* **Actor:** Chủ tịch (`CHAIRPERSON`) hoặc Thư ký (`SECRETARY`) của Hội đồng.
+* **Input:** `defenseAssignmentId`, `slotOrder` (thứ tự ca: 1, 2, 3...), `defenseStartTime` (giờ bắt đầu ca), `defenseEndTime` (giờ kết thúc ca), `room` (phòng bảo vệ chi tiết; mặc định gợi ý từ `council.location`).
 * **Luồng xử lý trong Service:**
   1. **Validate điều kiện:**
-     * Đúng `CHAIRPERSON` hoặc `SECRETARY` của `defenseAssignment.council`.
+     * Đúng `CHAIRPERSON` hoặc `SECRETARY` trong `defense_council_member` của đúng `defenseAssignment.council`.
+     * `council.status == CouncilStatus.PUBLISHED`.
      * `thesisTopic.status == IN_PROGRESS` và `thesisTopic.currentStage >= STAGE_5_REVIEW_PASSED`.
-     * `defenseAssignment.defenseStatus` là `READY_FOR_DEFENSE` hoặc `SCHEDULED` (chặn xếp ca cho SV `FAILED_REVIEW` hoặc đã `COMPLETED`).
-     * `defenseStartTime < defenseEndTime`. Kiểm tra khung giờ ca mới **không bị chồng lấn** với ca của sinh viên khác trong cùng Hội đồng và không trùng `slotOrder`.
+     * `defenseAssignment.defenseStatus` là `READY_FOR_DEFENSE` hoặc `SCHEDULED` (chặn xếp ca cho sinh viên `FAILED_REVIEW` hoặc đã `COMPLETED`).
+     * **Ràng buộc với lịch do TBM ấn định:** 
+       * `defenseStartTime < defenseEndTime`.
+       * Ca bảo vệ chi tiết **phải nằm trọn trong thời gian bảo vệ tổng thể của Hội đồng**: `defenseStartTime >= council.defenseStartTime` và `defenseEndTime <= council.defenseEndTime`.
+     * Kiểm tra khung giờ ca mới **không bị chồng lấn** với ca của sinh viên khác trong cùng Hội đồng và không trùng `slotOrder`.
   2. **Thực thi:**
-     * Cập nhật `slotOrder`, `defenseStartTime`, `defenseEndTime`, `room`, `scheduledBy = currentTeacher`, `scheduledAt = now()`.
+     * Cập nhật `slotOrder`, `defenseStartTime`, `defenseEndTime`, `room`, `scheduledBy = currentTeacher`, `scheduledAt = LocalDateTime.now()`.
      * Cập nhật `defenseAssignment.defenseStatus = DefenseStatus.SCHEDULED`.
-     * Gửi thông báo lịch ca bảo vệ cho sinh viên và thành viên Hội đồng.
+     * Gửi thông báo lịch ca bảo vệ chi tiết (ngày, giờ, phòng bảo vệ, thứ tự ca) cho sinh viên và các thành viên Hội đồng.
 
 ---
 
-### Bước 14: Bảo vệ, Ghi biên bản, Chấm điểm Hội đồng & Hoàn tất bảo vệ
+### Bước 14: Bảo vệ, Chấm điểm Hội đồng, Ghi biên bản & Hoàn tất bảo vệ
 
-#### Pha 1: Thư ký ghi và chốt Biên bản bảo vệ (`saveDefenseMinutes` / `finalizeDefenseMinutes`)
-* **Actor:** Thư ký (`SECRETARY`) của Hội đồng.
-* **Input:** `defenseAssignmentId`, `presentationSummary`, `qaContent`, `councilConclusion`, `minutesFile` (URL file nếu đính kèm).
-* **Luồng xử lý trong Service:**
-  1. **Validate điều kiện:**
-     * Giảng viên đăng nhập phải giữ vai trò **`SECRETARY`** trong `defense_council_member` của đúng `defenseAssignment.council` (Chủ tịch hoặc Ủy viên không ghi thay Thư ký).
-     * `thesisTopic.status == IN_PROGRESS` và `thesisTopic.currentStage == STAGE_5_REVIEW_PASSED`.
-     * `defenseAssignment.defenseStatus == SCHEDULED` (hoặc `READY_FOR_DEFENSE`).
-     * Nếu biên bản đã `FINALIZED` thì chặn chỉnh sửa.
-  2. **Thực thi:**
-     * Tạo mới hoặc cập nhật `DefenseMinutes` (`status = DRAFT`).
-     * Khi Thư ký bấm **Chốt biên bản**: kiểm tra các nội dung bắt buộc (`presentationSummary`, `qaContent`, `councilConclusion`) không trống $\rightarrow$ chuyển `status = DefenseMinutesStatus.FINALIZED`, `finalizedAt = now()`.
-
-#### Pha 2: 5 Thành viên Hội đồng chấm điểm (`score_config` — `EvaluationType.COUNCIL`)
+#### Pha 1: 5 Thành viên Hội đồng chấm điểm (`score_config` — `EvaluationType.COUNCIL`)
 * **Actor:** Toàn bộ **5 thành viên Hội đồng** (Chủ tịch, Thư ký, 3 Ủy viên — bao gồm cả GVHD nếu có mặt trong Hội đồng).
+* **Ràng buộc mốc thời gian:**
+  * Thời điểm chấm điểm bảo vệ nằm trong mốc thời gian **"Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN" (`TO_CHUC_HOI_DONG_BAO_VE`)** của học kỳ / ngành.
 * **Luồng xử lý kết hợp giữa `score_config` và `defense`:**
   1. **Validate khi mở & nộp phiếu:**
      * Tồn tại bản ghi `DefenseCouncilMember` khớp `currentTeacher` và `defenseAssignment.council`.
      * `thesisTopic.status == IN_PROGRESS` và `thesisTopic.currentStage == STAGE_5_REVIEW_PASSED`.
-     * Thời điểm hiện tại nằm trong thời gian mở chấm của mốc **`DeadlineType.DEFENSE_SESSION`**.
-  2. **Tính điểm trên `ThesisScore` khi nộp phiếu `COUNCIL`:**
-     * Hệ thống đếm số phiếu `COUNCIL` trạng thái `SUBMITTED` của đề tài đó.
-     * Nếu **chưa đủ 5/5 phiếu**: `thesisScore.councilScore` và `thesisScore.finalScore` giữ `null` (*"Chưa có điểm"*).
-     * Khi **đủ 5/5 phiếu `COUNCIL` đã `SUBMITTED`**:
-       * Tính `councilScore = round1(sum(5 phiếu) / 5)`.
-       * Nếu đã có đủ `advisorScore != null` và `examinerScore != null`: tính `finalScore = round1((advisorScore + examinerScore + councilScore) / 3)`.
+     * Ca bảo vệ của sinh viên đã được lên lịch (`defenseAssignment.defenseStatus == SCHEDULED` hoặc `READY_FOR_DEFENSE`).
+  2. **Chấm điểm & Tính điểm trên `ThesisScore`:**
+     * Cả 5 thành viên Hội đồng chấm điểm độc lập theo phiếu Rubric Hội đồng (thang điểm 10, làm tròn 1 chữ số thập phân) và nộp phiếu `SUBMITTED`.
+     * Hệ thống đếm số phiếu `COUNCIL` trạng thái `SUBMITTED` của đề tài:
+       * Nếu **chưa đủ 5/5 phiếu**: `thesisScore.councilScore` và `thesisScore.finalScore` giữ `null` (*"Chưa có điểm"*).
+       * Khi **đủ 5/5 phiếu `COUNCIL` đã `SUBMITTED`**:
+         * Tính `councilScore = round1(sum(5 phiếu) / 5)`.
+         * Nếu đã có đủ `advisorScore != null` và `examinerScore != null`: tự động tính Điểm tổng kết:
+           $$\text{finalScore} = \text{round1}\left(\frac{\text{advisorScore} + \text{examinerScore} + \text{councilScore}}{3}\right)$$
+
+#### Pha 2: Thư ký ghi và chốt Biên bản bảo vệ (`saveDefenseMinutes` / `finalizeDefenseMinutes`)
+* **Actor:** Thư ký (`SECRETARY`) của Hội đồng.
+* **Thời điểm thực hiện:** Sau khi sinh viên bảo vệ và các thành viên Hội đồng đã chấm điểm, thống nhất ý kiến nhận xét chung.
+* **Input:** `defenseAssignmentId`, `presentationSummary`, `qaContent`, `councilConclusion`, `minutesFile` (URL file nếu đính kèm).
+* **Luồng xử lý trong Service:**
+  1. **Validate điều kiện:**
+     * Giảng viên đăng nhập phải giữ đúng vai trò **`SECRETARY`** trong `defense_council_member` của đúng `defenseAssignment.council` (Chủ tịch hoặc Ủy viên không ghi thay Thư ký).
+     * `thesisTopic.status == IN_PROGRESS` và `thesisTopic.currentStage == STAGE_5_REVIEW_PASSED`.
+     * `defenseAssignment.defenseStatus == SCHEDULED` (hoặc `READY_FOR_DEFENSE`).
+     * Nếu biên bản đã `FINALIZED` thì chặn chỉnh sửa.
+  2. **Thực thi:**
+     * Thư ký tạo mới hoặc cập nhật `DefenseMinutes` (`status = DRAFT`).
+     * Khi Thư ký bấm **Chốt biên bản**: kiểm tra các nội dung bắt buộc (`presentationSummary`, `qaContent`, `councilConclusion`) không được để trống $\rightarrow$ chuyển `status = DefenseMinutesStatus.FINALIZED`, `finalizedAt = LocalDateTime.now()`.
 
 #### Pha 3: Chủ tịch / Thư ký bấm nút "Hoàn tất bảo vệ" (`completeDefense`)
 * **Actor:** Chủ tịch (`CHAIRPERSON`) hoặc Thư ký (`SECRETARY`) của Hội đồng.
@@ -221,10 +259,11 @@
 | Bước | Hành động | Bảng tác động | Trạng thái trên `defense_*` | Trạng thái trên `thesis_topic` / `thesis_score` |
 | :---: | :--- | :--- | :--- | :--- |
 | **11** | TBM tạo HĐ, gán 5 TV & gán SV, Công bố HĐ | `defense_council`<br>`defense_council_member`<br>`defense_assignment` | `Council`: `DRAFT` $\rightarrow$ `PUBLISHED` (khi đủ 5 TV)<br>`Assignment`: `ASSIGNED_TO_COUNCIL` | Giữ `STAGE_4_REPORT_APPROVED`, `IN_PROGRESS` |
-| **12** | Chủ tịch/Thư ký phân công 2 GVPB & lịch PB | `examiner_assignment` | Tạo 2 bản ghi (`order = 1, 2`) thuộc `council_member`, khác GVHD chính & phụ | Giữ `STAGE_4_REPORT_APPROVED`, `IN_PROGRESS` |
-| **12** | 2 GVPB chấm & nộp đủ 2 phiếu `EXAMINER` ($\ge 5.0$) | `evaluation_sheet`<br>`thesis_score`<br>`defense_assignment`<br>`thesis_topic` | `Assignment`: `READY_FOR_DEFENSE` | `examinerPassed = true`<br>👉 Nhảy mốc: **`STAGE_5_REVIEW_PASSED`** |
-| **12** | 2 GVPB chấm & nộp đủ 2 phiếu `EXAMINER` ($< 5.0$) | `evaluation_sheet`<br>`thesis_score`<br>`defense_assignment`<br>`thesis_topic` | `Assignment`: `FAILED_REVIEW` | `examinerPassed = false`<br>👉 **`status = DISQUALIFIED`** |
-| **13** | Chủ tịch/Thư ký đổi lịch / xếp ca bảo vệ | `defense_council`<br>`defense_assignment` | `Assignment`: `SCHEDULED` (có `slotOrder`, giờ, phòng) | Giữ `STAGE_5_REVIEW_PASSED`, `IN_PROGRESS` |
-| **14** | Thư ký ghi & chốt biên bản bảo vệ | `defense_minutes` | `Minutes`: `DRAFT` $\rightarrow$ `FINALIZED` | Giữ `STAGE_5_REVIEW_PASSED`, `IN_PROGRESS` |
-| **14** | 5 TVHĐ chấm & nộp đủ 5/5 phiếu `COUNCIL` | `evaluation_sheet`<br>`thesis_score` | Chờ Chủ tịch/Thư ký xác nhận | Khi đủ 5/5 HĐ (+ 1 HD + 2 PB): tính `councilScore` và `finalScore` |
-| **14** | Chủ tịch/Thư ký bấm **"Hoàn tất bảo vệ"** | `defense_assignment`<br>`thesis_topic`<br>`defense_council` | `Assignment`: `COMPLETED` (lưu `completedBy`, `completedAt`)<br>`Council`: `COMPLETED` (nếu xong hết SV) | 👉 **`STAGE_6_DEFENSE_COMPLETED`**<br>👉 **`status = COMPLETED`** |
+| **12a** | Chủ tịch/Thư ký phân công 2 GVPB cho SV *(mốc `PHAN_CONG_GVPB`)* | `examiner_assignment` | Tạo 2 bản ghi (`order = 1, 2`) thuộc `council_member`, khác GVHD chính & phụ | Giữ `STAGE_4_REPORT_APPROVED`, `IN_PROGRESS` |
+| **12b** | GVPB tạo chi tiết lịch phản biện cho SV *(mốc `GVPB_NOP_BAN_MEM_NHAN_XET`)* | `examiner_assignment` | Cập nhật ngày, giờ, phòng phản biện, ghi rõ từng ngày có SV nào tham gia | Giữ `STAGE_4_REPORT_APPROVED`, `IN_PROGRESS` |
+| **12c** | 2 GVPB chấm & nộp đủ 2 phiếu `EXAMINER` ($\ge 5.0$) *(mốc `GVPB_NOP_BAN_MEM_NHAN_XET`)* | `evaluation_sheet`<br>`thesis_score`<br>`defense_assignment`<br>`thesis_topic` | `Assignment`: `READY_FOR_DEFENSE` | `examinerPassed = true`<br>👉 Nhảy mốc: **`STAGE_5_REVIEW_PASSED`** |
+| **12d** | 2 GVPB chấm & nộp đủ 2 phiếu `EXAMINER` ($< 5.0$) | `evaluation_sheet`<br>`thesis_score`<br>`defense_assignment`<br>`thesis_topic` | `Assignment`: `FAILED_REVIEW` | `examinerPassed = false`<br>👉 **`status = DISQUALIFIED`** |
+| **13** | Chủ tịch/Thư ký tạo ca bảo vệ chi tiết cho SV *(trong khung lịch do TBM ấn định)* | `defense_assignment` | `Assignment`: `SCHEDULED` (lưu `slotOrder`, ca, ngày, giờ, phòng) | Giữ `STAGE_5_REVIEW_PASSED`, `IN_PROGRESS` |
+| **14a** | 5 TVHĐ chấm & nộp đủ 5/5 phiếu `COUNCIL` *(mốc `TO_CHUC_HOI_DONG_BAO_VE`)* | `evaluation_sheet`<br>`thesis_score` | Chờ Thư ký chốt biên bản & hoàn tất bảo vệ | Khi đủ 5/5 HĐ (+ 1 HD + 2 PB): tự động tính `councilScore` và `finalScore` |
+| **14b** | Thư ký ghi & chốt biên bản bảo vệ | `defense_minutes` | `Minutes`: `DRAFT` $\rightarrow$ `FINALIZED` | Lưu biên bản chính thức của ca bảo vệ |
+| **14c** | Chủ tịch/Thư ký bấm **"Hoàn tất bảo vệ"** | `defense_assignment`<br>`thesis_topic`<br>`defense_council` | `Assignment`: `COMPLETED` (lưu `completedBy`, `completedAt`)<br>`Council`: `COMPLETED` (nếu xong hết SV) | 👉 **`STAGE_6_DEFENSE_COMPLETED`**<br>👉 **`status = COMPLETED`** |
