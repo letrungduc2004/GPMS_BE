@@ -107,30 +107,39 @@ Tài liệu gồm các phần:
 * **Actor:** Sinh viên & GVHD.
 * **Bảng tác động:** `thesis_topic`, `topic_title_history`.
 
+#### 0. Cơ chế kích hoạt và chuyển mốc khi TBM khóa danh sách GVHD (Đã chuẩn hóa)
+* **Thời điểm kích hoạt:** Khi Trưởng bộ môn bấm **"Khóa / Chốt danh sách giảng viên hướng dẫn"** ở cuối Giai đoạn 1 (`toggleLockAssignment` hoặc `finalizeSupervisors`).
+* **Quy tắc chuyển mốc:** **100% sinh viên được chốt danh sách GVHD đều được chuyển thẳng lên `STAGE_2_TOPIC_CONFIRMED`** (kể cả sinh viên đã có tên đề tài hay chưa có tên đề tài / do TBM phân công trực tiếp), chính thức hoàn thành Giai đoạn 1 và mở quyền vào Giai đoạn 2:
+  * **Trường hợp A (Đã có tên đề tài từ đơn đăng ký ban đầu):**
+    * Hệ thống tự động đồng bộ `thesis_topic.name = advisor_registration.topic_name`.
+    * Sinh viên vào thẳng Giai đoạn 2 với tên đề tài chính thức hiện hữu. Nếu cần điều chỉnh tên, sinh viên sử dụng chức năng **"Xin đổi tên đề tài"** (`POST /topic/change-title`) gửi cho GVHD duyệt.
+  * **Trường hợp B (Chưa có tên đề tài - sinh viên do TBM phân công trực tiếp):**
+    * `thesis_topic.name` ban đầu để `null`, nhưng mốc tiến trình **vẫn được chuyển thẳng lên `STAGE_2_TOPIC_CONFIRMED`**.
+    * Khi sinh viên vào màn hình Giai đoạn 2, hệ thống nhận diện chưa có tên chính thức (`name == null`) và mở form **"Chốt tên đề tài chính thức (Lần đầu)"** (`POST /topic/confirm-title`).
+
 #### 1. Thao tác chốt tên đề tài chính thức (Lần đầu)
 * **Điều kiện tiên quyết:**
   * `thesis_topic.status == IN_PROGRESS`.
-  * `thesis_topic.current_stage == STAGE_1_ADVISOR_ASSIGNED`.
+  * `thesis_topic.current_stage == STAGE_2_TOPIC_CONFIRMED` (hoặc `STAGE_1_ADVISOR_ASSIGNED`).
   * Đề tài chưa có tên chính thức (`thesis_topic.name == null`).
   * Kiểm tra không có yêu cầu nào khác của đề tài này đang ở trạng thái `PENDING` trong `topic_title_history` (chống gửi trùng lặp).
 * **Quy trình:**
-  1. Sinh viên chỉ nhập tên đề tài chính thức (không nhập mô tả, vì `thesis_topic` không còn field `description`) trong thời gian nộp của mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` (Quy tắc chung). Sinh viên có thể gửi tên trước, sau hoặc cùng lúc với việc nộp đề cương (GĐ 3). Tên chờ xác nhận được lưu vào `topic_title_history`, `thesis_topic.name` chưa đổi:
-     * `old_name`: `thesis_topic.name` (`null` vì đề tài chưa có tên chính thức).
+  1. Sinh viên nhập tên đề tài chính thức qua API `POST /topic/confirm-title` (không nhập mô tả, vì `thesis_topic` không còn field `description`) trong thời gian nộp của mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` (Quy tắc chung). Sinh viên có thể gửi tên trước, sau hoặc cùng lúc với việc nộp đề cương (GĐ 3). Tên chờ xác nhận được lưu vào `topic_title_history`, `thesis_topic.name` chưa đổi:
+     * `old_name`: `null` (vì đề tài chưa có tên chính thức).
      * `new_name`: Tên sinh viên nhập.
      * `status`: `PENDING`, `requested_at` = `LocalDateTime.now()`.
-  2. GVHD của đề tài xác nhận hoặc từ chối giống Pha 2 ở mục 2 bên dưới, nhưng phải trong khoảng `start_date <= now <= end_date` của mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` và mốc chưa `COMPLETED` (được xử lý cả khi mốc đang `EXTENDED`). Chỉ sau khi GVHD xác nhận, tên đề tài mới được chốt.
+  2. GVHD chính của đề tài xác nhận hoặc từ chối qua API `PUT /topic/title-request/{publicId}/review`, trong khoảng `start_date <= now <= end_date` của mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` và mốc chưa `COMPLETED` (được xử lý cả khi mốc đang `EXTENDED`). Chỉ sau khi GVHD xác nhận, tên đề tài mới được chốt.
      * Từ chối trong thời gian nộp (mốc chưa `EXTENDED`): sinh viên nhập lại tên khác.
      * Từ chối trong thời gian chấm (mốc `EXTENDED`): sinh viên không được gửi lại; Job ở lần quét kế tiếp (tối đa 5 phút) áp dụng quy tắc "không có tên được xác nhận" ở mục hết hạn bên dưới.
-* **Biến động trạng thái (khi GVHD xác nhận):**
+* **Biến động trạng thái (khi GVHD xác nhận `APPROVED`):**
   * `topic_title_history.status` = `APPROVED`.
   * `thesis_topic.name` = `history.getNewName()`.
-  * 👉 `thesis_topic.current_stage` chuyển từ `STAGE_1_ADVISOR_ASSIGNED` $\rightarrow$ `STAGE_2_TOPIC_CONFIRMED` (Hoàn thành Giai đoạn 2). Đây là điều kiện để GV nhận xét được duyệt ĐẠT đề cương (GĐ 3 Pha 3); sinh viên không cần chờ bước này mới được nộp đề cương.
+  * 👉 `thesis_topic.current_stage` = `STAGE_2_TOPIC_CONFIRMED`. Đây là điều kiện để GV nhận xét được duyệt ĐẠT đề cương (GĐ 3 Pha 3); sinh viên không cần chờ bước này mới được nộp đề cương.
 * **Khi hết hạn chốt tên (Job chạy khi mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` đã đóng với sinh viên: quá `end_date`, hoặc TBM chuyển sang `EXTENDED` / `COMPLETED`; xem Quy tắc chung):**
-  * **Phạm vi quét:** các đề tài trong học kỳ (học kỳ đang `ONGOING`) có `thesis_topic.status == IN_PROGRESS`, `current_stage == STAGE_1_ADVISOR_ASSIGNED` và `name == null` (chưa có tên chính thức).
+  * **Phạm vi quét:** Các đề tài trong học kỳ (học kỳ đang `ONGOING`) có `thesis_topic.status == IN_PROGRESS`, chưa có tên chính thức (`thesis_topic.name == null`), và ở mốc `STAGE_1_ADVISOR_ASSIGNED` hoặc `STAGE_2_TOPIC_CONFIRMED`.
   * 👉 **Bỏ qua bản `PENDING` (Ưu tiên cao nhất):** Sinh viên đã gửi tên mới đúng hạn nhưng GVHD chưa xác nhận (`topic_title_history.status = PENDING`) thì Job **bỏ qua hoàn toàn, sinh viên KHÔNG bị loại** (đồng nhất với quy tắc ở GĐ 3 và GĐ 4). GVHD xác nhận hoặc từ chối trong thời gian chấm theo Quy tắc chung; hết `end_date` mà còn `PENDING` thì TBM bắt buộc lùi `end_date` và giữ mốc ở `EXTENDED`.
   * 👉 **Xử lý các trường hợp không có tên được xác nhận** (sinh viên không gửi tên, hoặc tên đã bị GVHD từ chối mà sinh viên không gửi lại, và không còn bản `PENDING`):
-    * `current_stage` đứng yên ở `STAGE_1_ADVISOR_ASSIGNED`, hệ thống chuyển `thesis_topic.status = DISQUALIFIED`, `disqualificationReason = "Không chốt tên đề tài đúng hạn"`. Sinh viên dừng đồ án trong kỳ này.
-    * **Không** dùng tên đề tài dự kiến ở đơn đăng ký GVHD (`advisor_registration.topic_name`) để tự chốt tên (đã chốt).
+    * Hệ thống chuyển `thesis_topic.status = DISQUALIFIED`, `disqualificationReason = "Không chốt tên đề tài đúng hạn"`. Sinh viên dừng đồ án trong kỳ này.
     * Gửi **thông báo trên hệ thống** (không gửi email) cho sinh viên của từng đề tài bị loại.
   * **Thứ tự 2 Job khi cùng mốc đóng:** Job chốt tên (mục này) chạy **trước** Job đề cương (GĐ 3 Pha 4). Đề tài đã bị loại vì không chốt tên thì Job đề cương bỏ qua (chỉ quét đề tài `IN_PROGRESS`), nên lý do loại không bị ghi đè.
 
@@ -138,11 +147,11 @@ Tài liệu gồm các phần:
 * **Pha 1: Sinh viên gửi yêu cầu xin đổi tên đề tài**
   1. **Validate điều kiện:**
      * `thesis_topic.status == IN_PROGRESS`.
-     * `thesis_topic.current_stage == STAGE_2_TOPIC_CONFIRMED` (đã có tên chính thức và đề cương **chưa** được duyệt ĐẠT).
+     * `thesis_topic.current_stage == STAGE_2_TOPIC_CONFIRMED` (đã có tên chính thức `thesis_topic.name != null` và đề cương **chưa** được duyệt ĐẠT).
      * **Không được đổi tên sau khi đề cương đã `APPROVED`** (đã chốt): đề tài đã lên `STAGE_3_OUTLINE_APPROVED` trở đi thì chặn, kể cả khi mốc còn trong thời gian nộp. Dùng mã lỗi `TOPIC_STAGE_INVALID_FOR_TITLE`.
      * Mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` đang trong thời gian nộp (Quy tắc chung). Mốc đã đóng thì không đổi tên được nữa.
      * Kiểm tra không có yêu cầu nào khác của đề tài này đang ở trạng thái `PENDING` (chống spam / gửi trùng lặp).
-  2. **Thực thi:** Tạo mới 1 bản ghi vào bảng `topic_title_history`:
+  2. **Thực thi:** Gọi API `POST /topic/change-title`, tạo mới 1 bản ghi vào bảng `topic_title_history`:
      * `thesis_topic_id`: ID của đề tài.
      * `old_name`: `thesis_topic.name` (tên đề tài hiện tại).
      * `new_name`: Tên đề tài mới sinh viên đề xuất.
@@ -151,7 +160,7 @@ Tài liệu gồm các phần:
      * `thesis_topic.name` **vẫn giữ nguyên tên cũ** trong thời gian chờ GVHD xét duyệt.
 
 * **Pha 2: GVHD xem xét và Phê duyệt / Từ chối**
-  1. **Validate quyền hạn:** Giảng viên thực hiện phải đúng là GVHD của đề tài (`teacher.id == thesis_topic.lecturer_id`).
+  1. **Validate quyền hạn:** Giảng viên thực hiện phải đúng là GVHD chính của đề tài (`teacher.id == thesis_topic.lecturer_id`). Đồng hướng dẫn (`coLecturer`) chỉ có quyền xem.
   2. **Trường hợp Phê duyệt (`APPROVED`):**
      * Cập nhật bản ghi `topic_title_history`:
        * `status = APPROVED`.
@@ -171,48 +180,48 @@ Tài liệu gồm các phần:
 
 ## PHẦN 4: GIAI ĐOẠN 3 - NỘP & THẨM ĐỊNH ĐỀ CƯƠNG
 
-* **Điều kiện tiên quyết:** `thesis_topic.status == IN_PROGRESS` và `thesis_topic.current_stage` là `STAGE_1_ADVISOR_ASSIGNED` hoặc `STAGE_2_TOPIC_CONFIRMED` (chưa có đề cương `APPROVED`). Sinh viên **không cần** chốt tên xong mới được nộp đề cương; tên chỉ là điều kiện để GV nhận xét duyệt ĐẠT (Pha 3).
+* **Điều kiện tiên quyết:** `thesis_topic.status == IN_PROGRESS` và `thesis_topic.current_stage == STAGE_2_TOPIC_CONFIRMED` (chưa có đề cương `APPROVED`). Sinh viên **không cần** chốt tên xong mới được nộp đề cương; tên chỉ là điều kiện để GV nhận xét duyệt ĐẠT (Pha 3).
 * **Bảng tác động:** `thesis_outline`, `thesis_outline_history`, `thesis_topic`.
 
 ### Luồng hoạt động khi code Service (4 Pha chuẩn)
 
 #### Pha 1: Trưởng bộ môn phân công Giảng viên nhận xét (`assignCommentingLecturerManual` / `distributeCommentingLecturersEqually`)
 * **Actor:** Trưởng bộ môn (`ADMIN`, `HEAD_OF_MAJOR` hoặc quyền `ASSIGN_OUTLINE_REVIEWER`).
-* **Code:** `features/assignment/service/impl/CommentingAssignmentServiceImpl.java`, có 2 cách phân công:
-  * **Phân công thủ công:** `POST /api/v1/assignments/commenting-lecturers/manual`. Input: `commentingLecturerId` (hoặc `commentingLecturerPublicId`), danh sách đề tài / sinh viên `studentOrTopicIds` (hoặc `publicIds`). Một GV nhận xét được gán cho nhiều đề tài trong một lần gọi.
-  * **Chia đều tự động:** `POST /api/v1/assignments/commenting-lecturers/auto-distribute`. Input: `semesterId`, `departmentId` (có trong request nhưng code hiện **chưa dùng** để lọc), `preview` (`true`: chỉ trả kết quả xem trước, không lưu).
-* **Chỗ lưu:** GV nhận xét lưu ở `thesis_topic.commenting_lecturer_id` (`ThesisTopic.commentingLecturer`), là thông tin của đề tài, giữ nguyên qua các lần nộp lại đề cương.
-* **Quan hệ với GĐ 2:** chốt tên / đổi tên (GĐ 2) và nộp đề cương (GĐ 3) dùng chung mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` và diễn ra song song (xem Quy tắc chung). Đề tài chưa có GV nhận xét thì sinh viên bị chặn nộp đề cương, nên TBM cần phân công GV nhận xét trước khi mở mốc.
+* **Code:** `features/outline/service/impl/CommentingAssignmentServiceImpl.java`, có 2 cách phân công:
+  * **Phân công thủ công:** `POST /api/v1/assignments/commenting-lecturers/manual` (hoặc alias `/api/v1/outlines/commenting-lecturers/manual`). Input: `commentingLecturerId` (hoặc `commentingLecturerPublicId`), danh sách đề tài / sinh viên `studentOrTopicIds` (hoặc `publicIds`). Một GV nhận xét được gán cho nhiều đề tài trong một lần gọi.
+  * **Chia đều tự động:** `POST /api/v1/assignments/commenting-lecturers/auto-distribute` (hoặc alias `/api/v1/outlines/commenting-lecturers/auto-distribute`). Input: `semesterId`, `departmentId` (lọc theo bộ môn quản lý), `preview` (`true`: chỉ trả kết quả xem trước, không lưu; `false`: lưu CSDL).
+* **Chỗ lưu:** GV nhận xét lưu trực tiếp ở **`thesis_outline.commenting_lecture_id`** (field `ThesisOutline.reviewer`, FK tới `teacher.id`). Cột `commenting_lecturer_id` trong bảng `thesis_topic` đã được **loại bỏ hoàn toàn**.
+* **Khởi tạo bản ghi đề cương:** Khi TBM phân công GVNX (cả thủ công lẫn tự động), nếu đề tài chưa có bản ghi `ThesisOutline`, hệ thống sẽ **tự động khởi tạo bản ghi `ThesisOutline`** gắn với `topic` và gán `reviewer` để giữ chỗ. Khi sinh viên nộp bài đề cương sau đó, đề cương đã sẵn sàng có GVNX phụ trách mà không bị báo lỗi thiếu GVNX.
+* **Quan hệ với GĐ 2:** Chốt tên / đổi tên (GĐ 2) và nộp đề cương (GĐ 3) dùng chung mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` và diễn ra song song (xem Quy tắc chung). Đề tài chưa có GV nhận xét thì sinh viên bị chặn nộp đề cương, nên TBM cần phân công GV nhận xét trước khi mở mốc.
 * **Luồng xử lý trong Service:**
   1. **Validate điều kiện:**
-     * **Quy tắc BR-05:** Giảng viên nhận xét **không được trùng** với GVHD chính hoặc GVHD đồng hướng dẫn của đề tài (`commentingLecturer != topic.lecturer`, `commentingLecturer != topic.coLecturer`). Vi phạm thì báo `COMMENTING_LECTURER_CONFLICT_WITH_SUPERVISOR` (thủ công) hoặc `NO_VALID_COMMENTING_LECTURER_AVAILABLE` (tự động).
-     * Chia đều tự động chỉ lấy đề tài trong học kỳ có `status == IN_PROGRESS` và chưa có GV nhận xét. Ứng viên là các GV đang hoạt động trong học kỳ (`SemesterAdvisor`). Mỗi đề tài được gán cho GV hợp lệ đang có ít đề tài nhận xét nhất.
+     * **Quy tắc BR-05:** Giảng viên nhận xét **không được trùng** với GVHD chính hoặc GV đồng hướng dẫn của đề tài (`commentingLecturer != topic.lecturer`, `commentingLecturer != topic.coLecturer`). Vi phạm thì báo `COMMENTING_LECTURER_CONFLICT_WITH_SUPERVISOR` (thủ công) hoặc `NO_VALID_COMMENTING_LECTURER_AVAILABLE` (tự động).
+     * Chia đều tự động chỉ lấy đề tài trong học kỳ có `status == IN_PROGRESS` và chưa có GV nhận xét. Ứng viên là các GV đang hoạt động trong học kỳ (`SemesterAdvisor`).
+     * Thuật toán Min-Workload Greedy kết hợp sắp xếp đề tài có GVHD đông sinh viên trước để giải quyết ràng buộc BR-05 tối ưu nhất.
   2. **Thực thi:**
-     * Gán `topic.commentingLecturer` rồi lưu `thesis_topic`.
-     * **Không tạo** bản ghi `ThesisOutline`. Nếu sinh viên đã nộp đề cương (đã có `ThesisOutline`) thì đồng bộ `outline.reviewer` theo GV nhận xét mới.
-     * `ThesisOutline` chỉ được tạo ở lần nộp đầu tiên (Pha 2): `reviewer` lấy từ `outline.reviewer`, nếu chưa có thì lấy `topic.commentingLecturer`. Đề tài chưa có GV nhận xét thì báo `OUTLINE_REVIEWER_NOT_ASSIGNED`.
+     * Cập nhật `outline.reviewer = commentingTeacher` và lưu vào bảng `thesis_outline`.
 * **Điều kiện đề tài khi phân công (đã chốt):**
-  * Cả 2 cách chỉ phân công cho đề tài có `thesis_topic.status == IN_PROGRESS` (chưa bị loại). **Không** yêu cầu `currentStage`: TBM được phân công sớm, kể cả khi đề tài còn ở `STAGE_1_ADVISOR_ASSIGNED` (sinh viên chưa chốt tên).
-  * Phân công thủ công: chỉ cần 1 đề tài trong danh sách không ở `IN_PROGRESS` là báo `TOPIC_NOT_IN_PROGRESS` và không phân công đề tài nào. Chia đều tự động chỉ lấy đề tài `IN_PROGRESS` (`findUnassignedTopicsBySemesterId`).
-* **Thông báo (đã chốt):** **Không** gửi thông báo cho GV nhận xét hay sinh viên khi phân công (cả 2 cách). Code hiện đúng như vậy.
+  * Cả 2 cách chỉ phân công cho đề tài có `thesis_topic.status == IN_PROGRESS` (chưa bị loại).
+* **Thông báo (đã chốt):** **Không** gửi thông báo cho GV nhận xét hay sinh viên khi phân công (cả 2 cách).
 
 #### Pha 2: Sinh viên nộp đề cương (`submitOutline`)
 * **Actor:** Sinh viên thực hiện đề tài.
-* **Input:** `topicId`, `file` (MultipartFile - đề cương Word/PDF), `submissionNote` (ghi chú nộp bài).
+* **Input:** `file` (MultipartFile - đề cương Word/PDF), `submissionNote` (ghi chú nộp bài), `title` (tiêu đề đề cương tùy chọn).
 * **Luồng xử lý trong Service:**
   1. **Validate điều kiện:**
      * Sinh viên đăng nhập đúng là người sở hữu đề tài (`topic.student.id == currentStudentId`).
      * `thesis_topic.status == IN_PROGRESS` (chặn mọi thao tác nộp của sinh viên đã bị `DISQUALIFIED`).
-     * `currentStage` là `STAGE_1_ADVISOR_ASSIGNED` hoặc `STAGE_2_TOPIC_CONFIRMED` (không yêu cầu đã chốt tên). Lưu ý: `thesis_topic.name` có thể còn `null`, các chỗ dùng tên (thông báo, hiển thị) phải xử lý trường hợp này.
-     * **Kiểm tra Deadline:** mốc đang trong thời gian nộp (`start_date <= now <= end_date`, mốc không ở `EXTENDED` / `COMPLETED`). Mốc lấy theo mục "Cách các thao tác GĐ 2–4 tìm mốc"; lần nộp đầu gán mốc vào `ThesisOutline.deadline`.
-     * **Trạng thái cho phép:** chưa có bản ghi `ThesisOutline` (chưa nộp lần nào, lần nộp này sẽ tạo bản ghi), `PENDING` (nộp đè trước khi GV chấm), hoặc `REQUEST_CHANGES` (nộp bản sửa). Sinh viên được nộp lại nhiều lần miễn là còn hạn. Chặn nếu đã `APPROVED` hoặc `REJECTED`.
+     * `currentStage == STAGE_2_TOPIC_CONFIRMED` (đã hoàn tất chốt GVHD ở GĐ 1). Lưu ý: `thesis_topic.name` có thể còn `null` nếu chưa chốt tên, các chỗ dùng tên (thông báo, hiển thị) xử lý fallback theo tên đề cương hoặc "Sinh viên".
+     * Đề tài đã có GVNX được phân công (`outline != null && outline.reviewer != null`).
+     * **Kiểm tra Deadline:** mốc đang trong thời gian nộp (`start_date <= now <= end_date`, mốc không ở `EXTENDED` / `COMPLETED`).
+     * **Trạng thái cho phép:** `ThesisOutline` có `status == null` (chưa nộp bản nội dung), `PENDING` (nộp đè trước khi GV chấm), hoặc `REQUEST_CHANGES` (nộp bản sửa). Sinh viên được nộp lại nhiều lần miễn là còn hạn. Chặn nếu đã `APPROVED` hoặc `REJECTED`.
      * **Validate file tải lên:** File không rỗng; chỉ nhận định dạng `.doc`, `.docx`, `.pdf`; dung lượng `< 10 MB`.
   2. **Thực thi (Upload & Lưu vết Lịch sử):**
      * Upload file lên Cloudinary $\rightarrow$ nhận về chuỗi đường dẫn URL (`fileUrl`).
      * **Tạo bản ghi mới trong `ThesisOutlineHistory`**:
        * Lưu `outlineHistoryFile = fileUrl`, `submissionNote = submissionNote`, `status = OutlineStatus.PENDING`, `submittedAt = LocalDateTime.now()`.
      * **Cập nhật bản ghi chính `ThesisOutline`**:
-       * Cập nhật `outlineFile = fileUrl`, `status = OutlineStatus.PENDING`, `submittedAt = LocalDateTime.now()`.
+       * Cập nhật `outlineFile = fileUrl`, `title = resolvedTitle`, `status = OutlineStatus.PENDING`, `submittedAt = LocalDateTime.now()`.
      * Gửi thông báo đến GV nhận xét có bài nộp mới.
 
 #### Pha 3: Giảng viên nhận xét thẩm định & Cho kết quả (`reviewOutline`)

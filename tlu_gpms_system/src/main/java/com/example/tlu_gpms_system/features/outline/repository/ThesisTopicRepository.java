@@ -123,7 +123,7 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
             @Param("semesterId") Long semesterId
     );
 
-    // Tìm các đề tài đang ở GĐ1 (đã gán GVHD), chưa có tên chính thức và IN_PROGRESS trong học kỳ (dùng cho Job quét deadline chốt tên)
+    // Tìm các đề tài cần quét hạn chốt tên chính thức (STAGE_1 hoặc STAGE_2 mà chưa có tên chính thức) và IN_PROGRESS trong học kỳ
     @Query("""
             SELECT t FROM ThesisTopic t
             JOIN FETCH t.student s
@@ -131,7 +131,8 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
             JOIN FETCH t.semester se
             LEFT JOIN FETCH t.advisorRegistration ar
             WHERE se.id = :semesterId
-              AND t.currentStage = com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_1_ADVISOR_ASSIGNED
+              AND (t.currentStage = com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_1_ADVISOR_ASSIGNED
+                   OR t.currentStage = com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_2_TOPIC_CONFIRMED)
               AND t.status = com.example.tlu_gpms_system.features.outline.enums.TopicStatus.IN_PROGRESS
               AND t.name IS NULL
             """)

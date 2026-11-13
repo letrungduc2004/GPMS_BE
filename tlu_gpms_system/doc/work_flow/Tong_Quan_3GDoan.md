@@ -268,11 +268,10 @@
 | **GĐ 1** | TBM phân công GV cho SV bị TBM từ chối (INSERT đơn mới, case 2) | `advisor_registration` | *Chưa có* | `status = ASSIGNED_BY_HOD`<br>`topic_name` chép từ đơn `HOD_REJECTED` | `STAGE_1_REGISTERING_ADVISOR` |
 | **GĐ 1** | TBM phân công GV cho SV không có đơn nào được duyệt (INSERT đơn mới, case 3) | `advisor_registration` | *Chưa có* | `status = ASSIGNED_BY_HOD`<br>`topic_name = NULL` | `STAGE_1_REGISTERING_ADVISOR` |
 | **GĐ 1** | TBM đổi GV trên đơn do TBM tạo | `advisor_registration` | `ASSIGNED_BY_HOD` | Giữ nguyên `ASSIGNED_BY_HOD`<br>Đổi `lecturer_id` | `STAGE_1_REGISTERING_ADVISOR` |
-| **GĐ 1** | TBM chốt & công bố danh sách | `advisor_registration`<br>`thesis_topic` | `TEACHER_APPROVED`<br>`ASSIGNED_BY_HOD` | `TEACHER_APPROVED` → `HOD_APPROVED`<br>`ASSIGNED_BY_HOD` giữ nguyên<br>Gán `lecturer_id` (và `co_lecturer_id` nếu có GV phụ) | 👉 Nhảy mốc: **`STAGE_1_ADVISOR_ASSIGNED`** |
-| **GĐ 2** | SV gửi tên, GVHD xác nhận | `topic_title_history`<br>`thesis_topic` | `name = NULL` | History `PENDING` → `APPROVED`<br>`name = "Tên chính thức"` | 👉 Nhảy mốc: **`STAGE_2_TOPIC_CONFIRMED`** |
-| **GĐ 2** | Hết hạn chốt tên, SV không gửi tên, có tên dự kiến | `thesis_topic` | `name = NULL` | `name = advisor_registration.topic_name` | 👉 Nhảy mốc: **`STAGE_2_TOPIC_CONFIRMED`** |
-| **GĐ 2** | Hết hạn chốt tên, SV không gửi tên, không có tên dự kiến | `thesis_topic` | `IN_PROGRESS` | `status = DISQUALIFIED` | Đứng yên `STAGE_1_ADVISOR_ASSIGNED` |
-| **GĐ 2** | Hết hạn chốt tên, tên đang chờ GVHD xác nhận | `topic_title_history` | `PENDING` | Giữ nguyên `PENDING` (Job bỏ qua, GVHD xử lý trong thời gian chấm) | Giữ nguyên `STAGE_1_ADVISOR_ASSIGNED` |
+| **GĐ 1** | TBM chốt & khóa danh sách GVHD | `advisor_registration`<br>`thesis_topic` | `TEACHER_APPROVED`<br>`ASSIGNED_BY_HOD` | `TEACHER_APPROVED` → `HOD_APPROVED`<br>`ASSIGNED_BY_HOD` giữ nguyên<br>Gán `lecturer_id` (và `co_lecturer_id` nếu có GV phụ)<br>Đồng bộ `name` nếu có từ đơn | 👉 100% sinh viên chuyển thẳng: **`STAGE_2_TOPIC_CONFIRMED`** |
+| **GĐ 2** | SV chưa có tên gửi tên, GVHD xác nhận | `topic_title_history`<br>`thesis_topic` | `name = NULL` | History `PENDING` → `APPROVED`<br>`name = "Tên chính thức"` | Giữ/chốt **`STAGE_2_TOPIC_CONFIRMED`** |
+| **GĐ 2** | Hết hạn chốt tên, SV không gửi tên và không có PENDING | `thesis_topic` | `name = NULL` | `status = DISQUALIFIED` | Dừng ở `STAGE_2_TOPIC_CONFIRMED` |
+| **GĐ 2** | Hết hạn chốt tên, tên đang chờ GVHD xác nhận | `topic_title_history` | `PENDING` | Giữ nguyên `PENDING` (Job bỏ qua, GVHD xử lý trong thời gian chấm) | Giữ nguyên `STAGE_2_TOPIC_CONFIRMED` |
 | **GĐ 2+** | SV xin đổi tên & GV duyệt | `topic_title_history`<br>`thesis_topic` | `status = PENDING` | `status = APPROVED` (cập nhật `name` mới)<br>hoặc `REJECTED` (giữ `name` cũ) | Giữ nguyên mốc hiện tại |
 | **GĐ 3** | SV nộp / nộp lại đề cương | `thesis_outline` | Chưa có trạng thái<br>`PENDING`<br>`REQUEST_CHANGES` | `status = PENDING` | `STAGE_2_TOPIC_CONFIRMED` |
 | **GĐ 3** | GV nhận xét yêu cầu chỉnh sửa (thời gian nộp) | `thesis_outline` | `PENDING` | `status = REQUEST_CHANGES` | Giữ nguyên `STAGE_2_TOPIC_CONFIRMED` |
