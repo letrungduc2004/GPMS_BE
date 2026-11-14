@@ -236,6 +236,9 @@ public class ThesisReportServiceImpl implements ThesisReportService {
         if (plagiarismRate.isNaN() || plagiarismRate.isInfinite() || plagiarismRate < 0.0 || plagiarismRate > 100.0) {
             throw new AppException(ErrorCode.PLAGIARISM_RATE_INVALID);
         }
+        if (decision == FinalReportStatus.APPROVED && plagiarismRate > 35.0) {
+            throw new AppException(ErrorCode.PLAGIARISM_RATE_EXCEEDED);
+        }
         DocumentFileValidator.validateDocumentFile(
                 plagiarismFile,
                 ErrorCode.REPORT_FILE_EMPTY,

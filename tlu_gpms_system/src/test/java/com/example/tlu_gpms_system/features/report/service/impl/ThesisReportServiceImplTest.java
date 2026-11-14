@@ -1362,5 +1362,28 @@ class ThesisReportServiceImplTest {
         verify(thesisTopicService).save(stage3Topic);
         verify(notificationService).pushNotification(contains("đã bị đình chỉ"), eq(studentAccount));
     }
+
+    @Test
+    @UnitTestCase(
+            id = "UTC440",
+            method = "reviewFinalReport",
+            type = Type.ABNORMAL,
+            precondition = "GVHD chính đăng nhập; báo cáo PENDING; đã nộp phiếu tiến độ",
+            input = "finalReportPublicId = <uuid>; plagiarismRate = 35.1 (vượt quá 35%); plagiarismFile = turnitin.pdf; decision = APPROVED",
+            exception = "AppException: PLAGIARISM_RATE_EXCEEDED (\"Tỷ lệ đạo văn vượt quá 35%, không đủ điều kiện phê duyệt Đạt\")"
+    )
+    void UTC440_reviewFinalReport_approvedWithPlagiarismRateExceeded_throwAppException() {
+        assertThatThrownBy(() -> thesisReportService.reviewFinalReport(
+                pendingFinalReport.getPublicId(),
+                35.1,
+                validPdfFile,
+                FinalReportStatus.APPROVED,
+                "Đạt"
+        ))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.PLAGIARISM_RATE_EXCEEDED);
+        verify(thesisFinalReportRepository, never()).save(any());
+    }
 }
 
