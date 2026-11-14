@@ -89,6 +89,8 @@ public interface AdvisorService {
 
     SemesterAdvisor ensureSemesterAdvisor(Long semesterId, UUID teacherPublicId);
 
+    Integer resolveQuota(com.example.tlu_gpms_system.features.account.entity.Teacher teacher, com.example.tlu_gpms_system.features.semester.entity.Semester semester, Integer requestedQuota);
+
     /**
      * Loại bỏ giảng viên khỏi danh sách GVHD của học kỳ.
      * Ràng buộc: Giảng viên chưa có sinh viên đăng ký hoặc được phân công hướng dẫn trong kỳ.

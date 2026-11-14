@@ -481,6 +481,22 @@ public enum ErrorCode {
         PLAGIARISM_REPORT_STUDENT_ID_MISMATCH(4000, "Cảnh báo nhầm tài liệu! File báo cáo PDF có mã sinh viên không khớp với sinh viên đang duyệt.", HttpStatus.BAD_REQUEST),
         PDF_FILE_EMPTY(4000, "File PDF rỗng!", HttpStatus.BAD_REQUEST),
         PLAGIARISM_REPORT_INTERNAL_INCONSISTENCY(4000, "Phát hiện bất thường trong file PDF: 'Điểm trùng lặp' ở phần thông tin không khớp với biểu đồ kết quả!", HttpStatus.BAD_REQUEST),
+
+        // DEFENSE COUNCIL (3101 - 3120)
+        COUNCIL_NOT_FOUND(3101, "Không tìm thấy Hội đồng bảo vệ", HttpStatus.NOT_FOUND),
+        COUNCIL_CANNOT_BE_MODIFIED(3102, "Không thể thay đổi thành viên của Hội đồng đã kết thúc hoặc đã hủy", HttpStatus.CONFLICT),
+        COUNCIL_CHAIRPERSON_LIMIT_EXCEEDED(3103, "Hội đồng chỉ được có tối đa 1 Chủ tịch", HttpStatus.BAD_REQUEST),
+        COUNCIL_SECRETARY_LIMIT_EXCEEDED(3104, "Hội đồng chỉ được có tối đa 1 Thư ký", HttpStatus.BAD_REQUEST),
+        COUNCIL_MEMBER_LIMIT_EXCEEDED(3105, "Hội đồng chỉ được có tối đa 3 Ủy viên", HttpStatus.BAD_REQUEST),
+        COUNCIL_DUPLICATE_TEACHER(3106, "Một giảng viên không thể giữ nhiều vai trò trong cùng một Hội đồng", HttpStatus.BAD_REQUEST),
+        COUNCIL_DATES_INVALID(3107, "Ngày kết thúc bảo vệ phải sau ngày bắt đầu bảo vệ", HttpStatus.BAD_REQUEST),
+        TOPIC_NOT_ELIGIBLE_FOR_DEFENSE(3108, "Đề tài sinh viên chưa đạt điều kiện báo cáo để ra bảo vệ", HttpStatus.CONFLICT),
+        TOPIC_STUDENT_SUSPENDED(3109, "Sinh viên đang bị đình chỉ trong học kỳ này", HttpStatus.CONFLICT),
+        TOPIC_ALREADY_ASSIGNED_TO_COUNCIL(3110, "Đề tài đã được gán vào một Hội đồng khác", HttpStatus.CONFLICT),
+        DEFENSE_ASSIGNMENT_NOT_FOUND(3111, "Không tìm thấy phân công sinh viên trong Hội đồng", HttpStatus.NOT_FOUND),
+        DEFENSE_ASSIGNMENT_CANNOT_REMOVE(3112, "Chỉ có thể gỡ sinh viên khi chưa phát sinh chấm điểm phản biện hoặc xếp ca bảo vệ", HttpStatus.CONFLICT),
+        TOPIC_MAJOR_SEMESTER_MISMATCH(3113, "Đề tài không thuộc ngành hoặc học kỳ của Hội đồng", HttpStatus.BAD_REQUEST),
+        COUNCIL_NAME_OR_CODE_EXIST(3114, "Mã hội đồng đã tồn tại trong học kỳ", HttpStatus.CONFLICT),
         ;
 
         // Info code

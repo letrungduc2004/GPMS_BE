@@ -70,17 +70,44 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
             return Collections.emptyList();
         }
 
-        Map<Long, Long> advisedStudentCountMap = countAdvisedStudentsPerLecturer(semester.getId());
-
-        // 2. Đếm tải công việc (COUNT group by) tránh N+1 Query từ bảng thesis_outline
-        List<Tuple> countTuples = thesisOutlineRepository.countCommentingStudentsByLecturer(semester.getId());
+        // Tải toàn bộ đề tài trong học kỳ để đếm chính xác số lượng SV hướng dẫn và SV đang nhận xét
+        List<ThesisTopic> allSemesterTopics = thesisTopicRepository.findAllWithAllDetailsBySemesterId(semester.getId());
+        Map<Long, Long> advisedStudentCountMap = new HashMap<>();
         Map<Long, Long> workloadMap = new HashMap<>();
-        for (Tuple tuple : countTuples) {
-            Long lecturerId = tuple.get("lecturerId", Long.class);
-            Long count = tuple.get("topicCount", Long.class);
-            if (lecturerId != null && count != null) {
-                workloadMap.put(lecturerId, count);
+
+        if (allSemesterTopics != null) {
+            for (ThesisTopic t : allSemesterTopics) {
+                if (t.getStudent() != null) {
+                    if (t.getLecturer() != null && t.getLecturer().getId() != null) {
+                        advisedStudentCountMap.merge(t.getLecturer().getId(), 1L, Long::sum);
+                    }
+                    if (t.getCoLecturer() != null && t.getCoLecturer().getId() != null) {
+                        advisedStudentCountMap.merge(t.getCoLecturer().getId(), 1L, Long::sum);
+                    }
+                }
+                if (t.getOutline() != null && t.getOutline().getReviewer() != null) {
+                    Long reviewerId = t.getOutline().getReviewer().getId();
+                    if (reviewerId != null) {
+                        workloadMap.merge(reviewerId, 1L, Long::sum);
+                    }
+                }
             }
+        }
+
+        // 2. Bổ sung tải công việc từ thesisOutlineRepository nếu có bản ghi trực tiếp
+        try {
+            List<Tuple> countTuples = thesisOutlineRepository.countCommentingStudentsByLecturer(semester.getId());
+            if (countTuples != null) {
+                for (Tuple tuple : countTuples) {
+                    Long lecturerId = tuple.get("lecturerId", Long.class);
+                    Long count = tuple.get("topicCount", Long.class);
+                    if (lecturerId != null && count != null) {
+                        workloadMap.put(lecturerId, Math.max(workloadMap.getOrDefault(lecturerId, 0L), count));
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // Tránh lỗi truy vấn phụ làm gián đoạn API
         }
 
         // 3. Map sang DTO: Chỉ lấy GVHD có số sinh viên hướng dẫn > 0
@@ -268,18 +295,35 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
             throw new AppException(ErrorCode.NO_UNASSIGNED_STUDENTS_TO_DISTRIBUTE);
         }
 
-        // 3. Khởi tạo tải công việc hiện tại của từng giảng viên từ bảng thesis_outline
-        List<Tuple> countTuples = thesisOutlineRepository.countCommentingStudentsByLecturer(semester.getId());
+        // 3. Khởi tạo tải công việc hiện tại của từng giảng viên từ các đề tài trong kỳ
+        List<ThesisTopic> allSemesterTopics = thesisTopicRepository.findAllWithAllDetailsBySemesterId(semester.getId());
         Map<Long, Integer> workloadMap = new HashMap<>();
         for (Teacher t : eligibleLecturers) {
             workloadMap.put(t.getId(), 0);
         }
-        for (Tuple tuple : countTuples) {
-            Long teacherId = tuple.get("lecturerId", Long.class);
-            Long count = tuple.get("topicCount", Long.class);
-            if (teacherId != null && count != null && workloadMap.containsKey(teacherId)) {
-                workloadMap.put(teacherId, count.intValue());
+        if (allSemesterTopics != null) {
+            for (ThesisTopic t : allSemesterTopics) {
+                if (t.getOutline() != null && t.getOutline().getReviewer() != null) {
+                    Long reviewerId = t.getOutline().getReviewer().getId();
+                    if (reviewerId != null && workloadMap.containsKey(reviewerId)) {
+                        workloadMap.put(reviewerId, workloadMap.get(reviewerId) + 1);
+                    }
+                }
             }
+        }
+        try {
+            List<Tuple> countTuples = thesisOutlineRepository.countCommentingStudentsByLecturer(semester.getId());
+            if (countTuples != null) {
+                for (Tuple tuple : countTuples) {
+                    Long teacherId = tuple.get("lecturerId", Long.class);
+                    Long count = tuple.get("topicCount", Long.class);
+                    if (teacherId != null && count != null && workloadMap.containsKey(teacherId)) {
+                        workloadMap.put(teacherId, Math.max(workloadMap.get(teacherId), count.intValue()));
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // Không để lỗi đếm phụ làm hỏng quy trình chia đều
         }
 
         // 4. Thuật toán phân công chia đều cân bằng tải (Min-Workload Greedy kết hợp Priority theo tần suất GVHD)
