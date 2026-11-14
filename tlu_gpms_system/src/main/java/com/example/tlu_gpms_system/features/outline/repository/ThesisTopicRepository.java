@@ -265,4 +265,58 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
             ORDER BY t.id ASC
             """)
     List<ThesisTopic> findUnassignedTopicsBySemesterId(@Param("semesterId") Long semesterId);
+
+    // Lấy danh sách đề tài đủ điều kiện bảo vệ (STAGE_4_REPORT_APPROVED, không đình chỉ/hủy) theo kỳ và ngành
+    @Query(value = """
+            SELECT t FROM ThesisTopic t
+            JOIN FETCH t.student s
+            JOIN FETCH s.account sa
+            JOIN FETCH s.major sm
+            LEFT JOIN FETCH t.lecturer l
+            LEFT JOIN FETCH l.account la
+            LEFT JOIN FETCH l.academicTitle lat
+            WHERE t.semester.id = :semesterId
+              AND s.major.id = :majorId
+              AND t.currentStage = com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_4_REPORT_APPROVED
+              AND t.status NOT IN (com.example.tlu_gpms_system.features.outline.enums.TopicStatus.DISQUALIFIED, com.example.tlu_gpms_system.features.outline.enums.TopicStatus.CANCELLED)
+              AND ((:assigned = true AND EXISTS (
+                   SELECT 1 FROM DefenseAssignment da WHERE da.thesisTopic.id = t.id
+              )) OR (:assigned = false AND NOT EXISTS (
+                   SELECT 1 FROM DefenseAssignment da WHERE da.thesisTopic.id = t.id
+              )))
+            """,
+            countQuery = """
+            SELECT COUNT(t) FROM ThesisTopic t
+            JOIN t.student s
+            WHERE t.semester.id = :semesterId
+              AND s.major.id = :majorId
+              AND t.currentStage = com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_4_REPORT_APPROVED
+              AND t.status NOT IN (com.example.tlu_gpms_system.features.outline.enums.TopicStatus.DISQUALIFIED, com.example.tlu_gpms_system.features.outline.enums.TopicStatus.CANCELLED)
+              AND ((:assigned = true AND EXISTS (
+                   SELECT 1 FROM DefenseAssignment da WHERE da.thesisTopic.id = t.id
+              )) OR (:assigned = false AND NOT EXISTS (
+                   SELECT 1 FROM DefenseAssignment da WHERE da.thesisTopic.id = t.id
+              )))
+            """)
+    org.springframework.data.domain.Page<ThesisTopic> findEligibleTopicsForDefense(
+            @Param("semesterId") Long semesterId,
+            @Param("majorId") Long majorId,
+            @Param("assigned") boolean assigned,
+            org.springframework.data.domain.Pageable pageable
+    );
+
+    // Đếm số sinh viên đủ điều kiện nhưng chưa được gán vào hội đồng
+    @Query("""
+            SELECT COUNT(t) FROM ThesisTopic t
+            JOIN t.student s
+            WHERE t.semester.id = :semesterId
+              AND s.major.id = :majorId
+              AND t.currentStage = com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_4_REPORT_APPROVED
+              AND t.status NOT IN (com.example.tlu_gpms_system.features.outline.enums.TopicStatus.DISQUALIFIED, com.example.tlu_gpms_system.features.outline.enums.TopicStatus.CANCELLED)
+              AND NOT EXISTS (SELECT 1 FROM DefenseAssignment da WHERE da.thesisTopic.id = t.id)
+            """)
+    long countWaitingTopicsForDefense(
+            @Param("semesterId") Long semesterId,
+            @Param("majorId") Long majorId
+    );
 }

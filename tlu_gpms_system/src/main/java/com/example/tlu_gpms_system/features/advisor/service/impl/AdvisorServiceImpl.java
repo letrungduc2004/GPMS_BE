@@ -570,7 +570,10 @@ public class AdvisorServiceImpl implements AdvisorService {
     public List<AdvisorTitleQuotaDTO> getAdvisorTitleQuotas(String semesterId, String majorIdParam) {
         Semester sem = findSemesterSafely(semesterId);
         Major targetMajor = resolveTargetMajor(majorIdParam);
+        return findQuotasForMajor(sem, targetMajor);
+    }
 
+    private List<AdvisorTitleQuotaDTO> findQuotasForMajor(Semester sem, Major targetMajor) {
         List<AdvisorTitleQuota> entities = Collections.emptyList();
         if (targetMajor != null) {
             if (sem != null) {
@@ -818,9 +821,11 @@ public class AdvisorServiceImpl implements AdvisorService {
             semesterAdvisorRepository.saveAll(toUpdate);
             for (SemesterAdvisor updatedSa : toUpdate) {
                 if (updatedSa.getTeacher() != null && updatedSa.getMaxStudents() != null) {
-                    int curr = getCurrentStudentCount(targetSemester, updatedSa.getTeacher().getId(), assignedTopicCounts);
+                    int curr = getCurrentStudentCount(targetSemester, updatedSa.getTeacher().getId(),
+                            assignedTopicCounts);
                     if (updatedSa.getMaxStudents() <= curr) {
-                        advisorRegistrationService.autoRejectPendingForLecturerWhenQuotaFull(targetSemester.getId(), updatedSa.getTeacher().getId());
+                        advisorRegistrationService.autoRejectPendingForLecturerWhenQuotaFull(targetSemester.getId(),
+                                updatedSa.getTeacher().getId());
                     }
                 }
             }
@@ -862,16 +867,12 @@ public class AdvisorServiceImpl implements AdvisorService {
     /**
      * Xác định số lượng sinh viên hướng dẫn tối đa cho giảng viên trong học kỳ.
      */
-    private Integer resolveQuota(Teacher teacher, Semester semester, Integer requestedQuota) {
+    @Override
+    public Integer resolveQuota(Teacher teacher, Semester semester, Integer requestedQuota) {
         if (requestedQuota != null && requestedQuota >= 0) {
             return requestedQuota;
         }
-        String majorIdParam = (teacher != null && teacher.getMajor() != null && teacher.getMajor().getId() != null)
-                ? String.valueOf(teacher.getMajor().getId())
-                : null;
-        List<AdvisorTitleQuotaDTO> quotas = getAdvisorTitleQuotas(
-                semester != null ? String.valueOf(semester.getId()) : null,
-                majorIdParam);
+        List<AdvisorTitleQuotaDTO> quotas = findQuotasForMajor(semester, teacher != null ? teacher.getMajor() : null);
         return resolveQuotaWithQuotas(teacher, quotas, requestedQuota);
     }
 
@@ -1031,7 +1032,8 @@ public class AdvisorServiceImpl implements AdvisorService {
                         entityManager.createNativeQuery(
                                 "INSERT IGNORE INTO user_role (user_id, role_name) VALUES (:userId, :roleName)")
                                 .setParameter("userId", userId)
-                                .setParameter("roleName", com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name())
+                                .setParameter("roleName",
+                                        com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name())
                                 .executeUpdate();
                     }
                     entityManager.refresh(account);
@@ -1042,7 +1044,8 @@ public class AdvisorServiceImpl implements AdvisorService {
                 if (account.getRoles() == null) {
                     account.setRoles(new HashSet<>());
                 }
-                account.getRoles().removeIf(r -> com.example.tlu_gpms_system.common.enums.Role.LECTURER.name().equalsIgnoreCase(r.getName()));
+                account.getRoles().removeIf(r -> com.example.tlu_gpms_system.common.enums.Role.LECTURER.name()
+                        .equalsIgnoreCase(r.getName()));
                 account.getRoles().add(supervisorRole);
                 accountRepository.save(account);
             }
@@ -1059,9 +1062,11 @@ public class AdvisorServiceImpl implements AdvisorService {
                     if (deleted > 0) {
                         entityManager.refresh(account);
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                }
             } else if (account.getRoles() != null) {
-                account.getRoles().removeIf(r -> com.example.tlu_gpms_system.common.enums.Role.LECTURER.name().equalsIgnoreCase(r.getName()));
+                account.getRoles().removeIf(r -> com.example.tlu_gpms_system.common.enums.Role.LECTURER.name()
+                        .equalsIgnoreCase(r.getName()));
                 accountRepository.save(account);
             }
         }
@@ -1110,7 +1115,8 @@ public class AdvisorServiceImpl implements AdvisorService {
             if (account.getRoles() == null) {
                 account.setRoles(new HashSet<>());
             }
-            account.getRoles().removeIf(r -> com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name().equalsIgnoreCase(r.getName()));
+            account.getRoles().removeIf(
+                    r -> com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name().equalsIgnoreCase(r.getName()));
             account.getRoles().add(lecturerRole);
             accountRepository.save(account);
         }
@@ -1261,8 +1267,10 @@ public class AdvisorServiceImpl implements AdvisorService {
         advisor.setAssignedBy(currentAccount);
         advisor = semesterAdvisorRepository.save(advisor);
 
-        // Khi TBM giảm max_students xuống bằng hoặc thấp hơn số suất đã dùng (giảng viên đã hết chỉ tiêu nhận thêm),
-        // hệ thống tự động từ chối các đơn PENDING còn lại và gửi thông báo theo quy định BR-09
+        // Khi TBM giảm max_students xuống bằng hoặc thấp hơn số suất đã dùng (giảng
+        // viên đã hết chỉ tiêu nhận thêm),
+        // hệ thống tự động từ chối các đơn PENDING còn lại và gửi thông báo theo quy
+        // định BR-09
         if (teacher != null && semester != null && maxStudents != null && maxStudents <= currentStudents) {
             advisorRegistrationService.autoRejectPendingForLecturerWhenQuotaFull(semester.getId(), teacher.getId());
         }
@@ -1378,15 +1386,21 @@ public class AdvisorServiceImpl implements AdvisorService {
             SemesterAdvisor sa = saOpt.get();
             if (sa.getStatus() == ActiveStatus.INACTIVE) {
                 sa.setStatus(ActiveStatus.ACTIVE);
-                return semesterAdvisorRepository.save(sa);
             }
-            return sa;
+            if (sa.getTeacher() != null && sa.getTeacher().getAccount() != null) {
+                promoteLecturerToSupervisor(sa.getTeacher().getAccount());
+            }
+            return semesterAdvisorRepository.save(sa);
         }
 
         Semester semester = semesterRepository.findById(semesterId)
                 .orElseThrow(() -> new AppException(ErrorCode.SEMESTER_NOT_FOUND));
         Teacher teacher = teacherRepository.findByPublicId(teacherPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
+
+        if (teacher.getAccount() != null) {
+            promoteLecturerToSupervisor(teacher.getAccount());
+        }
 
         Account currentAccount = authenticationService.getAccountInfo();
         Integer defaultQuota = resolveQuota(teacher, semester, null);
@@ -1431,6 +1445,11 @@ public class AdvisorServiceImpl implements AdvisorService {
         validateSemesterEditable(semester);
 
         Teacher teacher = advisor.getTeacher();
+        MajorScope scope = majorScopeResolver.current();
+        if (!scope.all() && teacher != null && teacher.getMajor() != null && !scope.allows(teacher.getMajor())) {
+            throw new AppException(ErrorCode.TEACHER_MANAGED_BY_OTHER_MAJOR);
+        }
+
         Long teacherId = teacher != null ? teacher.getId() : null;
 
         if (teacherId != null) {

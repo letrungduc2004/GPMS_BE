@@ -120,7 +120,10 @@ public interface ThesisOutlineRepository extends JpaRepository<ThesisOutline, Lo
                         FROM ThesisOutline o
                         WHERE o.thesisTopic.semester.id = :semesterId
                           AND o.reviewer IS NOT NULL
-                          AND o.thesisTopic.status = com.example.tlu_gpms_system.features.outline.enums.TopicStatus.IN_PROGRESS
+                          AND (o.thesisTopic.status IS NULL OR o.thesisTopic.status NOT IN (
+                                com.example.tlu_gpms_system.features.outline.enums.TopicStatus.DISQUALIFIED,
+                                com.example.tlu_gpms_system.features.outline.enums.TopicStatus.CANCELLED
+                          ))
                         GROUP BY o.reviewer.id
                         """)
         List<Tuple> countCommentingStudentsByLecturer(@Param("semesterId") Long semesterId);

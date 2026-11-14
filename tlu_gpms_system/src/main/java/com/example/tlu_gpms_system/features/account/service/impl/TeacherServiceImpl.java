@@ -909,6 +909,11 @@ public class TeacherServiceImpl implements TeacherService {
     public void deleteTeacher(String id) {
         Teacher teacher = findTeacherByIdentifier(id);
 
+        MajorScope scope = currentWriteScope();
+        if (!scope.all() && teacher.getMajor() != null && !scope.allows(teacher.getMajor())) {
+            throw new AppException(ErrorCode.TEACHER_MANAGED_BY_OTHER_MAJOR);
+        }
+
         // 1. Kiểm tra ràng buộc đề tài (ThesisTopic)
         if (thesisTopicService.hasTopicsWithTeacher(teacher.getId())) {
             throw new AppException(ErrorCode.TEACHER_HAS_ASSIGNED_STUDENTS);

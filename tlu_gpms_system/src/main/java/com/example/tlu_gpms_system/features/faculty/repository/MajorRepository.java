@@ -24,6 +24,8 @@ public interface MajorRepository extends JpaRepository<Major, Long> {
 
     Optional<Major> findByPublicId(UUID publicId);
 
+    Optional<Major> findByCode(String code);
+
     boolean existsByCode(String code);
 
     boolean existsByCodeAndIdNot(String code, Long id);
