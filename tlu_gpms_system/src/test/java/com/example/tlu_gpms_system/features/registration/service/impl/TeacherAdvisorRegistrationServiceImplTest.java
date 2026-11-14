@@ -334,6 +334,7 @@ class TeacherAdvisorRegistrationServiceImplTest {
         assertThat(response.getStatus()).isEqualTo("TEACHER_APPROVED");
         assertThat(response.getProcessedAt()).isNotNull();
         verify(registrationRepository).save(pendingRegistration);
+        verify(notificationService).pushNotification(any(), eq(studentAccount));
     }
 
     @Test
@@ -361,6 +362,7 @@ class TeacherAdvisorRegistrationServiceImplTest {
                 teacherRegistrationService.approveRegistration(pendingRegistration.getPublicId());
 
         assertThat(response.getStatus()).isEqualTo("TEACHER_APPROVED");
+        verify(notificationService).pushNotification(any(), eq(studentAccount));
     }
 
     @Test
@@ -754,9 +756,9 @@ class TeacherAdvisorRegistrationServiceImplTest {
         assertThat(otherPending2.getStatus()).isEqualTo(RegistrationStatus.REJECTED);
         assertThat(otherPending2.getProcessedAt()).isNotNull();
         verify(registrationRepository).saveAll(List.of(otherPending1, otherPending2));
+        verify(notificationService).pushNotification(any(), eq(studentAccount));
         verify(notificationService).pushNotification(any(), eq(otherStudentAcc1));
         verify(notificationService).pushNotification(any(), eq(otherStudentAcc2));
-        verify(notificationService, never()).pushNotification(any(), eq(studentAccount));
     }
 
     @Test
@@ -831,6 +833,28 @@ class TeacherAdvisorRegistrationServiceImplTest {
         teacherRegistrationService.processExpiredAdvisorRegistrationDeadlines();
 
         verify(registrationRepository, never()).saveAll(any());
+        verify(notificationService, never()).pushNotification(any(), any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC356", method = "approveRegistration", type = Type.ABNORMAL,
+            precondition = "Đơn đăng ký có student.account = null",
+            input = "publicId = 44444444-4444-4444-4444-444444444444",
+            exception = "AppException: STUDENT_NOT_FOUND (\"Không tìm thấy tài khoản sinh viên để gửi thông báo\")")
+    void UTC356_approveRegistration_studentAccountMissing_throwAppException() {
+        student.setAccount(null);
+        given(authenticationService.getAccountInfo()).willReturn(teacherAccount);
+        given(teacherService.findTeacherByEmail(teacherAccount.getEmail())).willReturn(Optional.of(teacher));
+        given(registrationRepository.findByPublicIdAndLecturerId(
+                pendingRegistration.getPublicId(), teacher.getId()))
+                .willReturn(Optional.of(pendingRegistration));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
+
+        assertThatThrownBy(() -> teacherRegistrationService.approveRegistration(pendingRegistration.getPublicId()))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.STUDENT_NOT_FOUND);
         verify(notificationService, never()).pushNotification(any(), any());
     }
 }

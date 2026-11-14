@@ -84,7 +84,7 @@ class TeacherServiceImplTest {
 
     private Major ktpmMajor;
     private Major cnthMajor;
-    private Role supervisorRole;
+    private Role lecturerRole;
     private AcademicTitle ths;
     private AcademicTitle ts;
     private AcademicTitle pgs;
@@ -94,8 +94,8 @@ class TeacherServiceImplTest {
     void setUp() {
         ktpmMajor = Major.builder().id(1L).code("7480103").name("Kỹ thuật phần mềm").build();
         cnthMajor = Major.builder().id(2L).code("7480201").name("Công nghệ thông tin").build();
-        supervisorRole = new Role();
-        supervisorRole.setName("SUPERVISOR");
+        lecturerRole = new Role();
+        lecturerRole.setName("LECTURER");
 
         lenient().when(majorScopeResolver.current()).thenReturn(MajorScope.allMajors());
 
@@ -132,12 +132,12 @@ class TeacherServiceImplTest {
 
     // ================================= THÊM THỦ CÔNG =================================
     @Test
-    @DisplayName("Thêm thủ công GV trong trường thành công: tạo mới Account (SUPERVISOR, status=true) và Teacher")
+    @DisplayName("Thêm thủ công GV trong trường thành công: tạo mới Account (LECTURER, status=true) và Teacher")
     void createTeacher_internal_success() {
         when(majorService.getAllMajorEntities()).thenReturn(List.of(ktpmMajor, cnthMajor));
         when(accountRepository.findAllByEmailIn(anyCollection())).thenReturn(Collections.emptyList());
         when(accountRepository.findAllByPhoneIn(anyCollection())).thenReturn(Collections.emptyList());
-        when(roleRepository.findById("SUPERVISOR")).thenReturn(Optional.of(supervisorRole));
+        when(roleRepository.findById("LECTURER")).thenReturn(Optional.of(lecturerRole));
 
         TeacherCreationRequest request = TeacherCreationRequest.builder()
                 .firstName("Nguyễn Văn")
@@ -177,7 +177,7 @@ class TeacherServiceImplTest {
         when(majorService.getAllMajorEntities()).thenReturn(List.of(ktpmMajor, cnthMajor));
         when(accountRepository.findAllByEmailIn(anyCollection())).thenReturn(Collections.emptyList());
         when(accountRepository.findAllByPhoneIn(anyCollection())).thenReturn(Collections.emptyList());
-        when(roleRepository.findById("SUPERVISOR")).thenReturn(Optional.of(supervisorRole));
+        when(roleRepository.findById("LECTURER")).thenReturn(Optional.of(lecturerRole));
 
         TeacherCreationRequest request = TeacherCreationRequest.builder()
                 .firstName("Trần")
@@ -230,7 +230,7 @@ class TeacherServiceImplTest {
     void createTeacher_tbm_externalTeacher_success() {
         when(majorScopeResolver.current()).thenReturn(MajorScope.of(Set.of(1L)));
         when(majorService.getAllMajorEntities()).thenReturn(List.of(ktpmMajor, cnthMajor));
-        when(roleRepository.findById("SUPERVISOR")).thenReturn(Optional.of(supervisorRole));
+        when(roleRepository.findById("LECTURER")).thenReturn(Optional.of(lecturerRole));
 
         TeacherCreationRequest request = TeacherCreationRequest.builder()
                 .firstName("Dương")
@@ -289,7 +289,7 @@ class TeacherServiceImplTest {
         when(accountRepository.findAllByEmailIn(anyCollection())).thenReturn(List.of(existingAccount));
         when(teacherRepository.findAllByAccountIdIn(anyCollection())).thenReturn(List.of(existingTeacher));
         when(accountRepository.findAllByPhoneIn(anyCollection())).thenReturn(List.of(existingAccount));
-        when(roleRepository.findById("SUPERVISOR")).thenReturn(Optional.of(supervisorRole));
+        when(roleRepository.findById("LECTURER")).thenReturn(Optional.of(lecturerRole));
 
         TeacherCreationRequest request = TeacherCreationRequest.builder()
                 .firstName("Nguyễn Văn")
@@ -332,7 +332,7 @@ class TeacherServiceImplTest {
         when(accountRepository.findAllByEmailIn(anyCollection())).thenReturn(List.of(existingAccount));
         when(teacherRepository.findAllByAccountIdIn(anyCollection())).thenReturn(List.of(existingTeacher));
         when(accountRepository.findAllByPhoneIn(anyCollection())).thenReturn(List.of(existingAccount));
-        when(roleRepository.findById("SUPERVISOR")).thenReturn(Optional.of(supervisorRole));
+        when(roleRepository.findById("LECTURER")).thenReturn(Optional.of(lecturerRole));
 
         TeacherCreationRequest request = TeacherCreationRequest.builder()
                 .firstName("Nguyễn Văn")
@@ -362,7 +362,7 @@ class TeacherServiceImplTest {
         when(majorService.getAllMajorEntities()).thenReturn(List.of(ktpmMajor, cnthMajor));
         when(accountRepository.findAllByEmailIn(anyCollection())).thenReturn(Collections.emptyList());
         when(accountRepository.findAllByPhoneIn(anyCollection())).thenReturn(Collections.emptyList());
-        when(roleRepository.findById("SUPERVISOR")).thenReturn(Optional.of(supervisorRole));
+        when(roleRepository.findById("LECTURER")).thenReturn(Optional.of(lecturerRole));
 
         List<String[]> dataRows = List.of(
                 new String[]{"Nguyễn Văn", "An", "an.nv@tlu.edu.vn", "0987654321", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm", "ThS."},
@@ -390,7 +390,7 @@ class TeacherServiceImplTest {
         when(majorService.getAllMajorEntities()).thenReturn(List.of(ktpmMajor, cnthMajor));
         when(accountRepository.findAllByEmailIn(anyCollection())).thenReturn(Collections.emptyList());
         when(accountRepository.findAllByPhoneIn(anyCollection())).thenReturn(Collections.emptyList());
-        when(roleRepository.findById("SUPERVISOR")).thenReturn(Optional.of(supervisorRole));
+        when(roleRepository.findById("LECTURER")).thenReturn(Optional.of(lecturerRole));
 
         List<String[]> dataRows = List.of(
                 // Dòng 1: Ngành KTPM (thuộc scope TBM) -> Hợp lệ
@@ -565,7 +565,7 @@ class TeacherServiceImplTest {
         when(majorService.getAllMajorEntities()).thenReturn(List.of(ktpmMajor));
         when(accountRepository.findAllByEmailIn(anyCollection())).thenReturn(Collections.emptyList());
         when(accountRepository.findAllByPhoneIn(anyCollection())).thenReturn(Collections.emptyList());
-        when(roleRepository.findById("SUPERVISOR")).thenReturn(Optional.of(supervisorRole));
+        when(roleRepository.findById("LECTURER")).thenReturn(Optional.of(lecturerRole));
 
         TeacherCreationResult result = teacherService.createTeacher(req);
 
@@ -595,7 +595,7 @@ class TeacherServiceImplTest {
 
         when(accountRepository.findAllByEmailIn(anyCollection())).thenReturn(Collections.emptyList());
         when(accountRepository.findAllByPhoneIn(anyCollection())).thenReturn(Collections.emptyList());
-        when(roleRepository.findById("SUPERVISOR")).thenReturn(Optional.of(supervisorRole));
+        when(roleRepository.findById("LECTURER")).thenReturn(Optional.of(lecturerRole));
 
         TeacherCreationResult result = teacherService.createTeacher(req);
 

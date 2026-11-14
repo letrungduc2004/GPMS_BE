@@ -38,6 +38,9 @@ public enum ErrorCode {
         // CLOUDINARY_SERVICE
         CLOUDINARY_SERVICE_FAIL(4000, "Lưu thất bại", HttpStatus.BAD_REQUEST),
 
+        // AI SERVICE
+        AI_SERVICE_TIMEOUT(4000, "Mạng rớt & AI timeout. Hãy thử lại", HttpStatus.BAD_REQUEST),
+
         // FIELD VALIDATION
         // ACCOUNT
         USER_NOT_FOUND(4000, "Tài khoản của bạn không tồn tại", HttpStatus.NOT_FOUND),
@@ -467,6 +470,17 @@ public enum ErrorCode {
         FINAL_REPORT_DECISION_INVALID_IN_GRADING_PERIOD(3099,
                         "Trong thời gian gia hạn chấm chỉ được chọn Đạt (APPROVED) hoặc Không đạt (REJECTED)",
                         HttpStatus.BAD_REQUEST),
+
+        // SCAN VÀ ĐỐI CHIẾU BÁO CÁO TRÙNG LẶP (PDF SCANNER)
+        PLAGIARISM_REPORT_FILE_REQUIRED(4000, "Vui lòng tải lên file PDF báo cáo kiểm tra trùng lặp!", HttpStatus.BAD_REQUEST),
+        PLAGIARISM_REPORT_DATA_NOT_FOUND(4000, "Không tìm thấy dữ liệu tỷ lệ trùng lặp hợp lệ trên trang 1 của tài liệu. Vui lòng kiểm tra lại đúng mẫu báo cáo PDF!", HttpStatus.BAD_REQUEST),
+        PLAGIARISM_SCORE_MISMATCH(4000, "Số liệu không khớp! Tỷ lệ trùng lặp bạn nhập khác với kết quả trong file báo cáo PDF. Vui lòng kiểm tra lại tài liệu!", HttpStatus.BAD_REQUEST),
+        PLAGIARISM_RATE_EXCEEDED(4000, "Tỷ lệ trùng lặp trong báo cáo vượt quá ngưỡng cho phép (tối đa 35%). Đồ án không đủ điều kiện duyệt!", HttpStatus.BAD_REQUEST),
+        EXPECTED_STUDENT_ID_REQUIRED(4000, "Mã sinh viên cần đối chiếu (expectedStudentId) không được để trống!", HttpStatus.BAD_REQUEST),
+        PLAGIARISM_REPORT_STUDENT_ID_NOT_FOUND(4000, "Không tìm thấy Mã sinh viên hợp lệ trong mục 'Tên tài liệu' của file báo cáo PDF (Quy chuẩn: Lop_MSV_HoTen)!", HttpStatus.BAD_REQUEST),
+        PLAGIARISM_REPORT_STUDENT_ID_MISMATCH(4000, "Cảnh báo nhầm tài liệu! File báo cáo PDF có mã sinh viên không khớp với sinh viên đang duyệt.", HttpStatus.BAD_REQUEST),
+        PDF_FILE_EMPTY(4000, "File PDF rỗng!", HttpStatus.BAD_REQUEST),
+        PLAGIARISM_REPORT_INTERNAL_INCONSISTENCY(4000, "Phát hiện bất thường trong file PDF: 'Điểm trùng lặp' ở phần thông tin không khớp với biểu đồ kết quả!", HttpStatus.BAD_REQUEST),
         ;
 
         // Info code

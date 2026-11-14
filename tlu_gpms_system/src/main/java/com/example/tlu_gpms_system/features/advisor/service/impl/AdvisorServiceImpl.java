@@ -39,6 +39,8 @@ import com.example.tlu_gpms_system.features.outline.service.ThesisTopicService;
 import com.example.tlu_gpms_system.features.registration.service.AdvisorRegistrationService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.repository.SemesterRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -86,6 +88,9 @@ public class AdvisorServiceImpl implements AdvisorService {
     private final MajorScopeResolver majorScopeResolver;
     private final ThesisTopicService thesisTopicService;
     private final AdvisorRegistrationService advisorRegistrationService;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     /**
      * Phân công danh sách giảng viên làm Giảng viên hướng dẫn (GVHD) cho một học
@@ -146,6 +151,7 @@ public class AdvisorServiceImpl implements AdvisorService {
 
         List<SemesterAdvisor> toSave = new ArrayList<>();
         for (Teacher teacher : teachers) {
+            promoteLecturerToSupervisor(teacher.getAccount());
             Integer maxStudents = resolveQuota(teacher, semester, requestedMax);
             SemesterAdvisor advisor = existingMap.get(teacher.getId());
             if (advisor != null) {
@@ -308,6 +314,8 @@ public class AdvisorServiceImpl implements AdvisorService {
                 return null;
             }
 
+            promoteLecturerToSupervisor(account);
+
             String rowCode = row.getTeacherCode() != null ? row.getTeacherCode().trim() : "";
             boolean updated = false;
             if (!rowCode.isEmpty() && (teacher.getTeacherCode() == null || teacher.getTeacherCode().isBlank())) {
@@ -381,8 +389,8 @@ public class AdvisorServiceImpl implements AdvisorService {
                     .build();
         }
 
-        ensureSupervisorRole(account);
         account = accountRepository.save(account);
+        promoteLecturerToSupervisor(account);
 
         String rowCode = row.getTeacherCode() != null && !row.getTeacherCode().isBlank()
                 ? row.getTeacherCode().trim()
@@ -808,6 +816,14 @@ public class AdvisorServiceImpl implements AdvisorService {
         }
         if (!toUpdate.isEmpty()) {
             semesterAdvisorRepository.saveAll(toUpdate);
+            for (SemesterAdvisor updatedSa : toUpdate) {
+                if (updatedSa.getTeacher() != null && updatedSa.getMaxStudents() != null) {
+                    int curr = getCurrentStudentCount(targetSemester, updatedSa.getTeacher().getId(), assignedTopicCounts);
+                    if (updatedSa.getMaxStudents() <= curr) {
+                        advisorRegistrationService.autoRejectPendingForLecturerWhenQuotaFull(targetSemester.getId(), updatedSa.getTeacher().getId());
+                    }
+                }
+            }
             log.info("Đã đồng bộ hạn mức mới cho {} GVHD trong kỳ {}",
                     toUpdate.size(), targetSemester.getName());
         }
@@ -978,25 +994,125 @@ public class AdvisorServiceImpl implements AdvisorService {
     }
 
     /**
-     * Đảm bảo tài khoản giảng viên được gán vai trò {@code SUPERVISOR} (Người hướng
-     * dẫn).
+     * Sửa role trực tiếp lên bản ghi LECTURER thành SUPERVISOR trong user_role
+     * (không tạo mới bản ghi).
+     * 
      */
-    private void ensureSupervisorRole(Account account) {
-        if (account.getRoles() == null) {
-            account.setRoles(new HashSet<>());
+    private void promoteLecturerToSupervisor(Account account) {
+        if (account == null || account.getId() == null) {
+            return;
         }
-        boolean hasSupervisor = account.getRoles().stream()
+        Long userId = account.getId();
+
+        Role supervisorRole = roleRepository.findById(com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name())
+                .orElseGet(() -> {
+                    Role r = new Role();
+                    r.setName(com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name());
+                    r.setDescription("Giảng viên hướng dẫn");
+                    return roleRepository.save(r);
+                });
+
+        boolean hasSupervisor = account.getRoles() != null && account.getRoles().stream()
                 .anyMatch(r -> com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name()
                         .equalsIgnoreCase(r.getName()));
+
         if (!hasSupervisor) {
-            Role role = roleRepository.findById(com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name())
-                    .orElseGet(() -> {
-                        Role r = new Role();
-                        r.setName(com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name());
-                        r.setDescription("Giảng viên hướng dẫn");
-                        return roleRepository.save(r);
-                    });
-            account.getRoles().add(role);
+            if (entityManager != null) {
+                try {
+                    entityManager.flush();
+                    int updated = entityManager.createNativeQuery(
+                            "UPDATE user_role SET role_name = :newRole WHERE user_id = :userId AND role_name = :oldRole")
+                            .setParameter("newRole", com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name())
+                            .setParameter("oldRole", com.example.tlu_gpms_system.common.enums.Role.LECTURER.name())
+                            .setParameter("userId", userId)
+                            .executeUpdate();
+
+                    if (updated == 0) {
+                        entityManager.createNativeQuery(
+                                "INSERT IGNORE INTO user_role (user_id, role_name) VALUES (:userId, :roleName)")
+                                .setParameter("userId", userId)
+                                .setParameter("roleName", com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name())
+                                .executeUpdate();
+                    }
+                    entityManager.refresh(account);
+                } catch (Exception ex) {
+                    log.warn("Không thể update trực tiếp user_role: {}", ex.getMessage());
+                }
+            } else {
+                if (account.getRoles() == null) {
+                    account.setRoles(new HashSet<>());
+                }
+                account.getRoles().removeIf(r -> com.example.tlu_gpms_system.common.enums.Role.LECTURER.name().equalsIgnoreCase(r.getName()));
+                account.getRoles().add(supervisorRole);
+                accountRepository.save(account);
+            }
+        } else {
+            // Đã có SUPERVISOR, nếu còn bản ghi LECTURER thì xóa LECTURER trực tiếp
+            if (entityManager != null) {
+                try {
+                    entityManager.flush();
+                    int deleted = entityManager.createNativeQuery(
+                            "DELETE FROM user_role WHERE user_id = :userId AND role_name = :roleName")
+                            .setParameter("userId", userId)
+                            .setParameter("roleName", com.example.tlu_gpms_system.common.enums.Role.LECTURER.name())
+                            .executeUpdate();
+                    if (deleted > 0) {
+                        entityManager.refresh(account);
+                    }
+                } catch (Exception ignored) {}
+            } else if (account.getRoles() != null) {
+                account.getRoles().removeIf(r -> com.example.tlu_gpms_system.common.enums.Role.LECTURER.name().equalsIgnoreCase(r.getName()));
+                accountRepository.save(account);
+            }
+        }
+    }
+
+    /**
+     * Set lại role từ SUPERVISOR về lại LECTURER trong user_role khi xóa GVHD khỏi
+     * kỳ.
+     */
+    private void demoteSupervisorToLecturer(Account account) {
+        if (account == null || account.getId() == null) {
+            return;
+        }
+        Long userId = account.getId();
+
+        Role lecturerRole = roleRepository.findById(com.example.tlu_gpms_system.common.enums.Role.LECTURER.name())
+                .orElseGet(() -> {
+                    Role r = new Role();
+                    r.setName(com.example.tlu_gpms_system.common.enums.Role.LECTURER.name());
+                    r.setDescription("Giáo viên");
+                    return roleRepository.save(r);
+                });
+
+        if (entityManager != null) {
+            try {
+                entityManager.flush();
+                int updated = entityManager.createNativeQuery(
+                        "UPDATE user_role SET role_name = :newRole WHERE user_id = :userId AND role_name = :oldRole")
+                        .setParameter("newRole", com.example.tlu_gpms_system.common.enums.Role.LECTURER.name())
+                        .setParameter("oldRole", com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name())
+                        .setParameter("userId", userId)
+                        .executeUpdate();
+
+                if (updated == 0) {
+                    entityManager.createNativeQuery(
+                            "INSERT IGNORE INTO user_role (user_id, role_name) VALUES (:userId, :roleName)")
+                            .setParameter("userId", userId)
+                            .setParameter("roleName", com.example.tlu_gpms_system.common.enums.Role.LECTURER.name())
+                            .executeUpdate();
+                }
+                entityManager.refresh(account);
+            } catch (Exception ex) {
+                log.warn("Không thể update trực tiếp user_role: {}", ex.getMessage());
+            }
+        } else {
+            if (account.getRoles() == null) {
+                account.setRoles(new HashSet<>());
+            }
+            account.getRoles().removeIf(r -> com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name().equalsIgnoreCase(r.getName()));
+            account.getRoles().add(lecturerRole);
+            accountRepository.save(account);
         }
     }
 
@@ -1123,6 +1239,7 @@ public class AdvisorServiceImpl implements AdvisorService {
         // Kiểm tra ràng buộc số lượng SV: Không thể giảm hạn mức xuống dưới số lượng SV
         // thực tế đang nhận
         Teacher teacher = advisor.getTeacher();
+        int currentStudents = 0;
         if (teacher != null && maxStudents != null && semester != null) {
             List<ThesisTopic> topics = thesisTopicService.getTopicsInSemesterWithDetails(semester.getId());
             Map<Long, Long> assignedTopicCounts = new HashMap<>();
@@ -1131,7 +1248,7 @@ public class AdvisorServiceImpl implements AdvisorService {
                     assignedTopicCounts.merge(t.getLecturer().getId(), 1L, Long::sum);
                 }
             }
-            int currentStudents = getCurrentStudentCount(semester, teacher.getId(), assignedTopicCounts);
+            currentStudents = getCurrentStudentCount(semester, teacher.getId(), assignedTopicCounts);
             if (maxStudents < currentStudents) {
                 throw new AppException(ErrorCode.ADVISOR_QUOTA_EXCEEDED,
                         String.format(
@@ -1143,6 +1260,12 @@ public class AdvisorServiceImpl implements AdvisorService {
         advisor.setMaxStudents(maxStudents);
         advisor.setAssignedBy(currentAccount);
         advisor = semesterAdvisorRepository.save(advisor);
+
+        // Khi TBM giảm max_students xuống bằng hoặc thấp hơn số suất đã dùng (giảng viên đã hết chỉ tiêu nhận thêm),
+        // hệ thống tự động từ chối các đơn PENDING còn lại và gửi thông báo theo quy định BR-09
+        if (teacher != null && semester != null && maxStudents != null && maxStudents <= currentStudents) {
+            advisorRegistrationService.autoRejectPendingForLecturerWhenQuotaFull(semester.getId(), teacher.getId());
+        }
 
         log.info(
                 "Cập nhật hạn mức GVHD thành công: người thực hiện = {} ({}), học kỳ = {} (id={}), giảng viên = {} (id={}), hạn mức mới = {}",
@@ -1336,6 +1459,10 @@ public class AdvisorServiceImpl implements AdvisorService {
         }
 
         semesterAdvisorRepository.delete(advisor);
+
+        if (teacher != null && teacher.getAccount() != null) {
+            demoteSupervisorToLecturer(teacher.getAccount());
+        }
 
         log.info("Người dùng {} ({}) đã loại bỏ GVHD {} (id={}) khỏi học kỳ {} (id={})",
                 currentAccount.getEmail(), currentAccount.getId(),

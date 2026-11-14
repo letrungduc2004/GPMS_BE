@@ -110,7 +110,9 @@ public class AdvisorController {
             @RequestParam(name = "semesterId", required = false) String paramSemesterId,
             @RequestBody @Valid AssignAdvisorsRequest request
     ) {
-        String semesterId = pathSemesterId != null ? pathSemesterId : paramSemesterId;
+        String semesterId = pathSemesterId != null
+                ? pathSemesterId
+                : (paramSemesterId != null ? paramSemesterId : (request != null ? request.getSemesterId() : null));
         advisorService.assignAdvisors(semesterId, request);
         return APIResponse.<Void>builder()
                 .code(1000)

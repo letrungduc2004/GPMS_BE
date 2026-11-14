@@ -25,7 +25,7 @@ erDiagram
 | Enum | Giá trị | Diễn giải |
 | :--- | :--- | :--- |
 | **`CouncilStatus`** | `DRAFT` | Mới tạo nháp, TBM đang thêm thành viên & gán sinh viên |
-| | `PUBLISHED` | Đã công bố chính thức (**đủ 5 thành viên**), mở quyền cho Chủ tịch/Thư ký phân công GVPB & xếp lịch |
+| | `PUBLISHED` | Đã công bố chính thức (**đủ 5 thành viên**), mở quyền cho Chủ tịch/Thư ký phân công GVPB & tạo ca bảo vệ chi tiết cho sinh viên |
 | | `COMPLETED` | Toàn bộ đề tài trong Hội đồng đã hoàn tất bảo vệ hoặc dừng ở phản biện |
 | | `CANCELLED` | Hủy Hội đồng (chỉ khi chưa phát sinh phân công/chấm điểm) |
 | **`CouncilMemberRole`** | `CHAIRPERSON` | Chủ tịch Hội đồng (tối đa 1 người/Hội đồng) |
@@ -52,9 +52,9 @@ erDiagram
 | `major` | `Major` | `@ManyToOne`, Not Null | Ngành của Hội đồng (khớp ngành sinh viên) |
 | `code` | `String (50)` | Not Null | Mã hội đồng (VD: `HD-KTPM-01`). `UK(semester_id, code)` |
 | `name` | `String (255)` | Not Null | Tên hội đồng |
-| `location` | `String (255)` | Nullable | Phòng / địa điểm bảo vệ mặc định của Hội đồng |
-| `defense_start_time` | `LocalDateTime` | Nullable | Ngày giờ bắt đầu bảo vệ tổng thể của Hội đồng |
-| `defense_end_time` | `LocalDateTime` | Nullable | Ngày giờ kết thúc bảo vệ dự kiến của Hội đồng |
+| `location` | `String (255)` | Nullable | Địa điểm bảo vệ chung của Hội đồng do TBM ấn định (Chủ tịch / Thư ký không được đổi) |
+| `defense_start_time` | `LocalDateTime` | Nullable | Ngày giờ bắt đầu bảo vệ tổng thể của Hội đồng do TBM ấn định |
+| `defense_end_time` | `LocalDateTime` | Nullable | Ngày giờ kết thúc bảo vệ tổng thể của Hội đồng do TBM ấn định |
 | `review_start_time` | `LocalDateTime` | Nullable | Ngày giờ bắt đầu phản biện của Hội đồng |
 | `review_end_time` | `LocalDateTime` | Nullable | Ngày giờ kết thúc phản biện dự kiến của Hội đồng |
 | `status` | `CouncilStatus` | VARCHAR, Not Null | Mặc định `DRAFT` |
@@ -96,8 +96,8 @@ erDiagram
 | `room` | `String (255)` | Nullable | Phòng bảo vệ ca này (kế thừa từ `council.location` hoặc ghi đè) |
 | `assigned_by` | `Account` | `@ManyToOne`, Not Null | TBM gán đề tài vào Hội đồng |
 | `assigned_at` | `LocalDateTime` | Not Null | Thời điểm gán |
-| `scheduled_by` | `Teacher` | `@ManyToOne`, Nullable | Chủ tịch / Thư ký xếp hoặc đổi ca bảo vệ |
-| `scheduled_at` | `LocalDateTime` | Nullable | Thời điểm xếp/đổi ca |
+| `scheduled_by` | `Teacher` | `@ManyToOne`, Nullable | Chủ tịch / Thư ký tạo ca bảo vệ chi tiết cho sinh viên (trong khung lịch do TBM ấn định) |
+| `scheduled_at` | `LocalDateTime` | Nullable | Thời điểm Chủ tịch / Thư ký tạo ca bảo vệ chi tiết |
 | `completed_by` | `Teacher` | `@ManyToOne`, Nullable | Chủ tịch / Thư ký bấm nút **"Hoàn tất bảo vệ"** |
 | `completed_at` | `LocalDateTime` | Nullable | Thời điểm bấm hoàn tất bảo vệ |
 
@@ -116,8 +116,12 @@ erDiagram
 | `defense_assignment` | `DefenseAssignment` | `@ManyToOne`, Not Null | Thuộc phân công Hội đồng nào |
 | `council_member` | `DefenseCouncilMember` | `@ManyToOne`, Not Null | Thành viên HĐ làm GVPB (bảo đảm BR-06) |
 | `examiner_order` | `Integer` | Not Null (`1` hoặc `2`) | Suất Phản biện 1 / Phản biện 2 |
-| `review_time` | `LocalDateTime` | Nullable | Lịch phản biện cụ thể (ngày giờ hẹn/hạn đọc phản biện) |
-| `review_location` | `String (255)` | Nullable | Địa điểm phản biện (nếu có) |
+| `review_date` | `LocalDate` | Nullable | Ngày sinh viên tham gia phản biện |
+| `review_start_time` | `LocalTime` | Nullable | Giờ bắt đầu ca phản biện của sinh viên |
+| `review_end_time` | `LocalTime` | Nullable | Giờ kết thúc dự kiến ca phản biện |
+| `review_location` | `String (255)` | Nullable | Phòng / địa điểm phản biện |
+| `review_note` | `String (TEXT)` | Nullable | Ghi chú, dặn dò của GVPB cho sinh viên |
+| `scheduled_at` | `LocalDateTime` | Nullable | Thời điểm GVPB tạo / cập nhật lịch phản biện |
 | `assigned_by` | `Teacher` | `@ManyToOne`, Not Null | Chủ tịch hoặc Thư ký Hội đồng phân công |
 | `assigned_at` | `LocalDateTime` | Not Null | Thời điểm phân công |
 

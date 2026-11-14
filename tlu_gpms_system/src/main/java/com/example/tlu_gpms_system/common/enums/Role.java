@@ -9,5 +9,6 @@ public enum Role {
     SUPERVISOR, // Hướng dẫn
     EXAMINER, // Phản biện
     COMMENTING_LECTURER, // Nhận xét
-    STUDENT
+    STUDENT,
+    LECTURER // Giảng viên
 }

@@ -861,4 +861,35 @@ class AdvisorServiceImplTest {
         assertThat(response).isNotNull();
         assertThat(sa2.getMaxStudents()).isEqualTo(15);
     }
+
+    // =========================================================================
+    // 22. updateAdvisorQuota_quotaFull_triggersAutoReject
+    // =========================================================================
+
+    @Test
+    @UnitTestCase(id = "UTC022", method = "updateAdvisorQuota", type = Type.NORMAL,
+            precondition = "TBM giam han muc maxStudents xuong bang so luong SV giang vien dang huong dan",
+            input = "semesterId = '1', teacherId = '10', maxStudents = 5 (bang currentStudents = 5)",
+            returns = "Cap nhat thanh cong va tu dong kich hoat autoRejectPendingForLecturerWhenQuotaFull")
+    void updateAdvisorQuota_quotaFull_triggersAutoReject() {
+        Teacher teacher = createTeacher(10L, "advisor10@tlu.edu.vn", "GV10", true);
+        SemesterAdvisor sa = SemesterAdvisor.builder()
+                .id(50L)
+                .semester(ongoingSemester)
+                .teacher(teacher)
+                .maxStudents(8)
+                .build();
+
+        when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
+        when(semesterAdvisorRepository.findById(10L)).thenReturn(Optional.empty());
+        when(semesterAdvisorRepository.findBySemesterIdAndTeacherId(1L, 10L)).thenReturn(Optional.of(sa));
+        when(semesterAdvisorRepository.save(any(SemesterAdvisor.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(advisorRegistrationService.countUsedQuotaByLecturer(1L, 10L)).thenReturn(5L);
+
+        var result = advisorService.updateAdvisorQuota("1", "10", 5);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getMaxStudents()).isEqualTo(5);
+        verify(advisorRegistrationService).autoRejectPendingForLecturerWhenQuotaFull(1L, 10L);
+    }
 }

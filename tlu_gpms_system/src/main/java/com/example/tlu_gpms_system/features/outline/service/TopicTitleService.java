@@ -23,7 +23,8 @@ public interface TopicTitleService {
     // Sinh viên xem thông tin đề tài và lịch sử chốt / đổi tên của mình
     StudentTopicOverviewResponse getMyTopicAndHistory(UUID semesterPublicId);
 
-    // Giảng viên (chính hoặc đồng hướng dẫn) xem danh sách yêu cầu của sinh viên mình hướng dẫn
+    // Giảng viên (chính hoặc đồng hướng dẫn) xem danh sách yêu cầu của sinh viên
+    // mình hướng dẫn
     List<TopicTitleHistoryResponse> getRequestsForSupervisor(UUID semesterPublicId, TopicTitleChangeStatus status);
 
     // Giảng viên (chính hoặc đồng hướng dẫn) xem lịch sử tên của một đề tài cụ thể
@@ -32,4 +33,3 @@ public interface TopicTitleService {
     // Scheduled task tự động quét các đề tài hết hạn chốt tên
     void processExpiredTopicConfirmationDeadlines();
 }
-

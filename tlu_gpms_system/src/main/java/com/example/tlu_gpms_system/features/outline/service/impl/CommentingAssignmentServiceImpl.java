@@ -1,8 +1,12 @@
 package com.example.tlu_gpms_system.features.outline.service.impl;
 
+import com.example.tlu_gpms_system.common.enums.Role;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
+import com.example.tlu_gpms_system.features.account.entity.Account;
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
+import com.example.tlu_gpms_system.features.account.repository.AccountRepository;
+import com.example.tlu_gpms_system.features.account.repository.RoleRepository;
 import com.example.tlu_gpms_system.features.account.repository.TeacherRepository;
 import com.example.tlu_gpms_system.features.advisor.entity.SemesterAdvisor;
 import com.example.tlu_gpms_system.features.advisor.service.AdvisorService;
@@ -21,8 +25,11 @@ import com.example.tlu_gpms_system.features.outline.repository.ThesisTopicReposi
 import com.example.tlu_gpms_system.features.outline.service.CommentingAssignmentService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Tuple;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +40,7 @@ import java.util.stream.Collectors;
 /**
  * Service xử lý logic Phân công Giảng viên Nhận xét (commenting_lecturer).
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CommentingAssignmentServiceImpl implements CommentingAssignmentService {
@@ -44,6 +52,11 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
     private final ThesisOutlineRepository thesisOutlineRepository;
     private final CommentingLecturerMapping commentingLecturerMapping;
     private final MajorScopeResolver majorScopeResolver;
+    private final RoleRepository roleRepository;
+    private final AccountRepository accountRepository;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Override
     @PreAuthorize("hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR') or hasAuthority('ASSIGN_OUTLINE_REVIEWER')")
@@ -51,11 +64,13 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
     public List<CommentingLecturerResponseDTO> getCommentingLecturersWithWorkload(String semesterId) {
         Semester semester = semesterService.resolveSemesterEntity(semesterId);
 
-        // 1. Lấy danh sách GVHD trong học kỳ (đối tượng commenting_lecturer lấy từ supervisors)
+        // 1. Lấy danh sách GVHD trong học kỳ (đối tượng commenting_lecturer lấy từ supervisors có số SV hướng dẫn > 0)
         List<SemesterAdvisor> activeAdvisors = advisorService.getActiveSemesterAdvisors(semester.getId());
         if (activeAdvisors == null || activeAdvisors.isEmpty()) {
             return Collections.emptyList();
         }
+
+        Map<Long, Long> advisedStudentCountMap = countAdvisedStudentsPerLecturer(semester.getId());
 
         // 2. Đếm tải công việc (COUNT group by) tránh N+1 Query từ bảng thesis_outline
         List<Tuple> countTuples = thesisOutlineRepository.countCommentingStudentsByLecturer(semester.getId());
@@ -68,14 +83,17 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
             }
         }
 
-        // 3. Map sang DTO
+        // 3. Map sang DTO: Chỉ lấy GVHD có số sinh viên hướng dẫn > 0
         List<CommentingLecturerResponseDTO> results = new ArrayList<>();
         Set<Long> seenTeacherIds = new HashSet<>();
         for (SemesterAdvisor sa : activeAdvisors) {
             Teacher teacher = sa.getTeacher();
             if (teacher != null && seenTeacherIds.add(teacher.getId())) {
-                Long count = workloadMap.getOrDefault(teacher.getId(), 0L);
-                results.add(commentingLecturerMapping.toLecturerDto(teacher, count));
+                long advisedCount = advisedStudentCountMap.getOrDefault(teacher.getId(), 0L);
+                if (advisedCount > 0) {
+                    Long count = workloadMap.getOrDefault(teacher.getId(), 0L);
+                    results.add(commentingLecturerMapping.toLecturerDto(teacher, count));
+                }
             }
         }
 
@@ -180,6 +198,8 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
             ThesisOutline outline = topic.getOutline() != null
                     ? topic.getOutline()
                     : existingOutlineMap.get(topic.getId());
+            Teacher oldReviewer = outline != null ? outline.getReviewer() : null;
+
             if (outline != null) {
                 outline.setReviewer(commentingTeacher);
             } else {
@@ -191,6 +211,12 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
                         .build();
             }
             outlinesToSave.add(outline);
+
+            if (oldReviewer != null && !oldReviewer.getId().equals(commentingTeacher.getId())) {
+                reassignCommentingLecturerRole(oldReviewer, commentingTeacher);
+            } else if (oldReviewer == null) {
+                ensureCommentingLecturerRole(commentingTeacher);
+            }
         }
 
         thesisOutlineRepository.saveAll(outlinesToSave);
@@ -207,17 +233,24 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
 
         Semester semester = semesterService.resolveSemesterEntity(request.getSemesterId());
 
-        // 1. Lấy danh sách giảng viên hợp lệ (supervisors đang active trong kỳ)
+        // 1. Lấy danh sách giảng viên hợp lệ (supervisors đang active trong kỳ có số sinh viên hướng dẫn > 0)
         List<SemesterAdvisor> activeAdvisors = advisorService.getActiveSemesterAdvisors(semester.getId());
         if (activeAdvisors == null || activeAdvisors.isEmpty()) {
             throw new AppException(ErrorCode.NO_VALID_COMMENTING_LECTURER_AVAILABLE);
         }
 
+        Map<Long, Long> advisedStudentCountMap = countAdvisedStudentsPerLecturer(semester.getId());
+
         List<Teacher> eligibleLecturers = activeAdvisors.stream()
                 .map(SemesterAdvisor::getTeacher)
                 .filter(Objects::nonNull)
+                .filter(t -> advisedStudentCountMap.getOrDefault(t.getId(), 0L) > 0)
                 .distinct()
                 .collect(Collectors.toList());
+
+        if (eligibleLecturers.isEmpty()) {
+            throw new AppException(ErrorCode.NO_VALID_COMMENTING_LECTURER_AVAILABLE);
+        }
 
         if (eligibleLecturers.size() < 2) {
             // Nếu chỉ có 1 giảng viên thì không thể phân công hợp lệ khi giảng viên đó chính là GVHD
@@ -315,6 +348,8 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
                 ThesisOutline outline = topic.getOutline() != null
                         ? topic.getOutline()
                         : existingOutlineMap.get(topic.getId());
+                Teacher oldReviewer = outline != null ? outline.getReviewer() : null;
+
                 if (outline != null) {
                     outline.setReviewer(chosenTeacher);
                 } else {
@@ -326,11 +361,156 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
                             .build();
                 }
                 outlinesToSave.add(outline);
+
+                if (oldReviewer != null && !oldReviewer.getId().equals(chosenTeacher.getId())) {
+                    reassignCommentingLecturerRole(oldReviewer, chosenTeacher);
+                } else if (oldReviewer == null) {
+                    ensureCommentingLecturerRole(chosenTeacher);
+                }
             }
             thesisOutlineRepository.saveAll(outlinesToSave);
         }
 
         return previewResults;
+    }
+
+    /**
+     * Khi phân công lại giáo viên nhận xét: sửa thẳng ID account trên bản ghi commenting_lecture trong user_role.
+     */
+    private void reassignCommentingLecturerRole(Teacher oldTeacher, Teacher newTeacher) {
+        if (newTeacher == null || newTeacher.getAccount() == null || newTeacher.getAccount().getId() == null) {
+            return;
+        }
+        if (oldTeacher == null || oldTeacher.getAccount() == null || oldTeacher.getAccount().getId() == null) {
+            ensureCommentingLecturerRole(newTeacher);
+            return;
+        }
+        Account oldAccount = oldTeacher.getAccount();
+        Account newAccount = newTeacher.getAccount();
+        if (oldAccount.getId().equals(newAccount.getId())) {
+            ensureCommentingLecturerRole(newTeacher);
+            return;
+        }
+
+        Long oldUserId = oldAccount.getId();
+        Long newUserId = newAccount.getId();
+
+        com.example.tlu_gpms_system.features.account.entity.Role commentingRole = roleRepository
+                .findById(Role.COMMENTING_LECTURER.name())
+                .orElseGet(() -> {
+                    com.example.tlu_gpms_system.features.account.entity.Role r = new com.example.tlu_gpms_system.features.account.entity.Role();
+                    r.setName(Role.COMMENTING_LECTURER.name());
+                    r.setDescription("Giảng viên nhận xét");
+                    return roleRepository.save(r);
+                });
+
+        if (entityManager != null) {
+            try {
+                entityManager.flush();
+                // Sửa thẳng id account trên bản ghi commenting_lecture trong user_role từ oldUserId sang newUserId
+                int updated = entityManager.createNativeQuery(
+                        "UPDATE user_role SET user_id = :newUserId WHERE user_id = :oldUserId AND role_name = :roleName")
+                        .setParameter("newUserId", newUserId)
+                        .setParameter("oldUserId", oldUserId)
+                        .setParameter("roleName", Role.COMMENTING_LECTURER.name())
+                        .executeUpdate();
+
+                if (updated == 0) {
+                    // Nếu trước đó chưa có bản ghi cũ để update thì insert cho newUserId
+                    entityManager.createNativeQuery(
+                            "INSERT IGNORE INTO user_role (user_id, role_name) VALUES (:userId, :roleName)")
+                            .setParameter("userId", newUserId)
+                            .setParameter("roleName", Role.COMMENTING_LECTURER.name())
+                            .executeUpdate();
+                }
+
+                entityManager.refresh(oldAccount);
+                entityManager.refresh(newAccount);
+            } catch (Exception ex) {
+                // Nếu update bị trùng do newUserId đã có role COMMENTING_LECTURER sẵn trong DB
+                try {
+                    entityManager.createNativeQuery(
+                            "DELETE FROM user_role WHERE user_id = :oldUserId AND role_name = :roleName")
+                            .setParameter("oldUserId", oldUserId)
+                            .setParameter("roleName", Role.COMMENTING_LECTURER.name())
+                            .executeUpdate();
+                    entityManager.refresh(oldAccount);
+                    entityManager.refresh(newAccount);
+                } catch (Exception ignored) {}
+            }
+        } else {
+            if (oldAccount.getRoles() != null) {
+                oldAccount.getRoles().removeIf(r -> Role.COMMENTING_LECTURER.name().equalsIgnoreCase(r.getName()));
+                accountRepository.save(oldAccount);
+            }
+            if (newAccount.getRoles() == null) {
+                newAccount.setRoles(new HashSet<>());
+            }
+            newAccount.getRoles().add(commentingRole);
+            accountRepository.save(newAccount);
+        }
+    }
+
+    private void ensureCommentingLecturerRole(Teacher teacher) {
+        if (teacher == null || teacher.getAccount() == null || teacher.getAccount().getId() == null) {
+            return;
+        }
+        Account account = teacher.getAccount();
+        Long userId = account.getId();
+
+        com.example.tlu_gpms_system.features.account.entity.Role commentingRole = roleRepository
+                .findById(Role.COMMENTING_LECTURER.name())
+                .orElseGet(() -> {
+                    com.example.tlu_gpms_system.features.account.entity.Role r = new com.example.tlu_gpms_system.features.account.entity.Role();
+                    r.setName(Role.COMMENTING_LECTURER.name());
+                    r.setDescription("Giảng viên nhận xét");
+                    return roleRepository.save(r);
+                });
+
+        boolean hasRole = account.getRoles() != null && account.getRoles().stream()
+                .anyMatch(r -> Role.COMMENTING_LECTURER.name().equalsIgnoreCase(r.getName()));
+        if (!hasRole) {
+            if (entityManager != null) {
+                try {
+                    entityManager.flush();
+                    entityManager.createNativeQuery(
+                            "INSERT IGNORE INTO user_role (user_id, role_name) VALUES (:userId, :roleName)")
+                            .setParameter("userId", userId)
+                            .setParameter("roleName", Role.COMMENTING_LECTURER.name())
+                            .executeUpdate();
+                    entityManager.refresh(account);
+                } catch (Exception ex) {
+                    log.warn("Không thể insert user_role: {}", ex.getMessage());
+                }
+            } else {
+                if (account.getRoles() == null) {
+                    account.setRoles(new HashSet<>());
+                }
+                account.getRoles().add(commentingRole);
+                accountRepository.save(account);
+            }
+        }
+    }
+
+    /**
+     * Đếm số sinh viên đang được hướng dẫn (GVHD chính hoặc GV đồng hướng dẫn) của từng giảng viên trong học kỳ.
+     */
+    private Map<Long, Long> countAdvisedStudentsPerLecturer(Long semesterId) {
+        List<ThesisTopic> allSemesterTopics = thesisTopicRepository.findAllWithAllDetailsBySemesterId(semesterId);
+        Map<Long, Long> advisedCountMap = new HashMap<>();
+        if (allSemesterTopics != null) {
+            for (ThesisTopic t : allSemesterTopics) {
+                if (t.getStudent() != null) {
+                    if (t.getLecturer() != null && t.getLecturer().getId() != null) {
+                        advisedCountMap.merge(t.getLecturer().getId(), 1L, Long::sum);
+                    }
+                    if (t.getCoLecturer() != null && t.getCoLecturer().getId() != null) {
+                        advisedCountMap.merge(t.getCoLecturer().getId(), 1L, Long::sum);
+                    }
+                }
+            }
+        }
+        return advisedCountMap;
     }
 
     private MajorScope resolveCurrentScope() {
