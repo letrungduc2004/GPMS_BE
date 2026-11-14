@@ -77,6 +77,13 @@
 			<scope>provided</scope>
 		</dependency>
 
+		<!-- Apache PDFBox 3.x: Đọc text PDF và xuất trang PDF ra ảnh -->
+		<dependency>
+			<groupId>org.apache.pdfbox</groupId>
+			<artifactId>pdfbox</artifactId>
+			<version>3.0.2</version>
+		</dependency>
+
 
 		<!-- Ma hoa mat khau Bcrypt -->
 		<!--        <dependency>-->

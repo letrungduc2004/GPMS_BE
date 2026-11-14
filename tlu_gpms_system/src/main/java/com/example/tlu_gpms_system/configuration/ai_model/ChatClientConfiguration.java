@@ -12,13 +12,7 @@ import org.springframework.context.annotation.Configuration;
 public class ChatClientConfiguration {
 
     @Bean
-    public ChatClient chatClientConfig(ChatClient.Builder builder, JdbcChatMemoryRepository chatMemoryRepository) {
-        ChatMemory chatMemory = MessageWindowChatMemory.builder()
-                .chatMemoryRepository(chatMemoryRepository)
-                .maxMessages(20)
-                .build();
-
-        return builder.defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
-                .build();
+    public ChatClient chatClientConfig(ChatClient.Builder builder) {
+        return builder.build();
     }
 }

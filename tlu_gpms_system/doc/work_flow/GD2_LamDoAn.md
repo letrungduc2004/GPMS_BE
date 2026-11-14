@@ -350,7 +350,23 @@ Tài liệu gồm các phần:
      * **Kiểm tra hạn chấm:** `start_date <= now <= end_date` và mốc chưa `COMPLETED` (mốc lấy từ `ThesisFinalReport.deadline`). Quá `end_date` thì chặn, TBM phải lùi `end_date` (giữ `EXTENDED`).
      * `decision` hợp lệ với khoảng thời gian hiện tại như mô tả ở Input.
      * **Validate tỷ lệ đạo văn (`plagiarismRate`, đã chốt):** Bắt buộc nhập; phải nằm trong khoảng `0 <= plagiarismRate <= 100` (%). Bỏ trống hoặc ngoài khoảng thì chặn.
+     * **Quy tắc tỷ lệ đạo văn tối đa 35% (đã chốt):**
+       * Báo cáo chỉ đủ điều kiện duyệt **ĐẠT (`APPROVED`)** khi **`plagiarismRate <= 35.0%`**.
+       * Nếu **`plagiarismRate > 35.0%`**: Hệ thống **tuyệt đối KHÔNG CHO PHÉP chọn `APPROVED`**. Nếu GVHD cố tình chọn `APPROVED`, hệ thống chặn lại và báo lỗi `PLAGIARISM_RATE_EXCEEDED` *(Tỷ lệ đạo văn vượt quá 35%, không đủ điều kiện phê duyệt Đạt)*.
+       * Khi `plagiarismRate > 35.0%`:
+         * *Trong thời gian nhận bài (mốc chưa `EXTENDED`):* GVHD chọn **`REQUEST_CHANGES`** (Yêu cầu chỉnh sửa), hệ thống cho phép sinh viên chỉnh sửa lại bài để giảm tỷ lệ trùng lặp và **nộp lại báo cáo**. Sinh viên được nộp lại nhiều lần miễn là còn trong thời hạn nộp của mốc.
+         * *Trong thời gian chấm (mốc `EXTENDED`):* Do sinh viên không còn quyền nộp lại, nếu tỷ lệ đạo văn quá 35% thì GVHD chỉ được chọn **`REJECTED`** (Không đạt).
      * **Validate file check trùng (`plagiarismFile`, đã chốt):** Bắt buộc tải lên. File không rỗng; chỉ nhận định dạng `.doc`, `.docx`, `.pdf`; dung lượng `< 10 MB`.
+     * **Cơ chế tự động đọc file và đối chiếu tỷ lệ trùng lặp (`PlagiarismReportExtractorService`):**
+       Để đảm bảo tính trung thực, khách quan và loại trừ triệt để sai sót thao tác (GVHD nhập nhầm số liệu hoặc tải nhầm file báo cáo của sinh viên khác), hệ thống tích hợp module kiểm tra và đối chiếu tự động file PDF báo cáo kiểm tra trùng lặp:
+       * **Kiến trúc bóc tách 2 tầng (Hybrid Engine):**
+         * *Tầng 1 - Apache PDFBox + Regex (Xử lý chính, 99% trường hợp):* Đọc text layer ở Trang 1 của file PDF, nhận diện tiêu đề báo cáo chuẩn, bóc tách điểm trùng lặp và mã sinh viên siêu tốc (vài mili-giây, hoàn toàn miễn phí và bảo mật nội bộ).
+         * *Tầng 2 - Spring AI Vision Fallback (Xử lý file scan/ảnh chụp):* Nếu file PDF không có text layer (ảnh chụp/scan), hệ thống tự động render Trang 1 thành ảnh và gọi Multimodal ChatClient để trích xuất dữ liệu. Nếu AI gặp sự cố mạng hoặc timeout, hệ thống trả về lỗi `AI_SERVICE_TIMEOUT` (*Mạng rớt & AI timeout. Hãy thử lại*).
+       * **Các ràng buộc đối chiếu khắt khe:**
+         1. *Kiểm tra tính toàn vẹn & chống gian lận file:* So khớp điểm số ở mục thông tin và biểu đồ kết quả trên Trang 1. Nếu có sự sai lệch giữa hai vị trí $\rightarrow$ chặn và báo lỗi `PLAGIARISM_REPORT_INTERNAL_INCONSISTENCY`.
+         2. *Đối chiếu 1-1 giữa tỷ lệ GVHD nhập và tỷ lệ thực tế trong file PDF:* Tỷ lệ `plagiarismRate` GVHD nhập phải khớp hoàn toàn với tỷ lệ trích xuất được từ file báo cáo (sai số cho phép $< 0.01\%$). Nếu không khớp, hệ thống chặn lại và báo lỗi `PLAGIARISM_SCORE_MISMATCH`.
+         3. *Kiểm tra ngưỡng tối đa 35%:* Điểm số bóc tách từ file báo cáo không được vượt quá `35.0%`. Nếu vượt quá $\rightarrow$ báo lỗi `PLAGIARISM_RATE_EXCEEDED`.
+         4. *Đối chiếu Mã sinh viên (Chống nộp nhầm file của sinh viên khác):* Hệ thống bóc tách mã sinh viên từ mục *Tên tài liệu* trên báo cáo PDF (quy chuẩn `Lop_MSV_HoTen`) và đối chiếu với mã sinh viên của đề tài đang duyệt (`expectedStudentId`). Nếu không tìm thấy MSV hoặc MSV không khớp $\rightarrow$ báo lỗi `PLAGIARISM_REPORT_STUDENT_ID_NOT_FOUND` hoặc `PLAGIARISM_REPORT_STUDENT_ID_MISMATCH`.
      * **Điều kiện tiên quyết (đã chốt):** GVHD phải **đã nộp Phiếu theo dõi tiến độ** (`ThesisProgressReport`) cho đề tài. Chưa nộp thì **chặn mọi quyết định** (`APPROVED`, `REQUEST_CHANGES`, `REJECTED`), báo `PROGRESS_REPORT_NOT_SUBMITTED`.
   2. **Thực thi cập nhật kết quả:**
      * Upload file kết quả quét đạo văn $\rightarrow$ lấy chuỗi URL `plagiarismUrl`.
@@ -361,15 +377,18 @@ Tài liệu gồm các phần:
        
   3. **Rẽ nhánh trạng thái đồ án:**
      * 👉 **Nếu Duyệt ĐẠT (`APPROVED`):**
+       * Điều kiện: `plagiarismRate <= 35.0%` và nội dung báo cáo đạt yêu cầu.
        * Tự động nâng mốc tiến trình đề tài: 
          `thesis_topic.currentStage = STAGE_4_REPORT_APPROVED`.
        * Sinh viên hoàn thành GĐ 4, **đủ điều kiện chuyển sang GĐ 5 (Thành lập Hội đồng & phân công GV phản biện)**.
      * 👉 **Nếu Chưa đạt / Yêu cầu chỉnh sửa (`REQUEST_CHANGES`):**
+       * Áp dụng khi `plagiarismRate > 35.0%` hoặc nội dung chuyên môn cần sửa chữa bổ sung (trong thời gian nhận bài).
        * Mốc tiến trình giữ nguyên `STAGE_3_OUTLINE_APPROVED`.
-       * Sinh viên nhận thông báo kèm tỷ lệ đạo văn và nhận xét để sửa lại bài và nộp lại, được nộp nhiều lần miễn là còn hạn Deadline.
+       * Sinh viên nhận thông báo kèm tỷ lệ đạo văn, file kết quả quét và nhận xét để sửa lại bài và nộp lại; được nộp lại nhiều lần miễn là còn hạn Deadline.
      * 👉 **Nếu KHÔNG ĐẠT (`REJECTED`, chỉ trong thời gian chấm):**
+       * Áp dụng khi `plagiarismRate > 35.0%` hoặc nội dung không đạt yêu cầu mà không còn thời gian nộp lại.
        * Chuyển `thesis_topic.status = DISQUALIFIED`, `disqualificationReason = "Không hoàn thành phê duyệt báo cáo đúng hạn"`.
-       * Sinh viên bị dừng đồ án, không được phân công ra phản biện ở Giai đoạn 5.
+       * Sinh viên bị dừng đồ án (coi như trượt đồ án trong kỳ này), không được phân công ra phản biện ở Giai đoạn 5.
   4. **Gửi thông báo:** Cả 3 kết quả (`APPROVED`, `REQUEST_CHANGES`, `REJECTED`) đều gửi **thông báo trên hệ thống** cho sinh viên (real-time qua SSE bằng `NotificationService`), **không gửi email**. Nội dung nêu kết quả báo cáo, tỷ lệ đạo văn và nhận xét của GVHD.
 
 #### Pha 4: Job tự động quét khi hết hạn Deadline Báo cáo (Scheduled Task)
@@ -379,10 +398,10 @@ Tài liệu gồm các phần:
   2. **Thứ tự kiểm tra ưu tiên:**
      * 👉 **Ưu tiên 1 - Bỏ qua bản `PENDING` (Không xử lý, không bị loại):**
        Nếu sinh viên đã nộp báo cáo đúng hạn và đang ở trạng thái `PENDING` thì Job **bỏ qua hoàn toàn, sinh viên KHÔNG bị loại** (kể cả khi GVHD chưa nộp Phiếu theo dõi tiến độ). Trách nhiệm nộp phiếu và chấm bài thuộc về GVHD, thực hiện trong thời gian chấm (Pha 1, Pha 3); hết `end_date` mà còn `PENDING` thì TBM bắt buộc lùi `end_date` và giữ mốc ở `EXTENDED`.
-     * 👉 **Ưu tiên 2 - Xử lý vi phạm kỷ luật (`DISQUALIFIED`):**
-       Chỉ áp dụng với các đề tài:
-       - Sinh viên không nộp báo cáo Final trước hạn (`thesis_final_report == null`), HOẶC
-       - Báo cáo đang ở `REQUEST_CHANGES` mà sinh viên không nộp lại bản sửa trước khi hết hạn.
+     * 👉 **Ưu tiên 2 - Xử lý vi phạm kỷ luật (`DISQUALIFIED` - Trượt đồ án):**
+       Chỉ áp dụng với các đề tài vi phạm:
+       - Sinh viên không nộp báo cáo Final trước hạn (`thesis_final_report == null` hoặc `status == null`), HOẶC
+       - Báo cáo đang ở `REQUEST_CHANGES` (do tỷ lệ đạo văn quá 35% hoặc do nội dung chưa đạt mà sinh viên không nộp lại bản sửa trước khi hết hạn).
   3. **Thực thi (với đề tài vi phạm):**
      * Nếu báo cáo đang ở `REQUEST_CHANGES`: tự động chuyển `ThesisFinalReport.status = FinalReportStatus.REJECTED`.
      * Chuyển trạng thái đề tài: `thesis_topic.status = DISQUALIFIED`.
@@ -425,6 +444,16 @@ Tài liệu gồm các phần:
 | `FINAL_REPORT_DECISION_NULL` | 4000 | `BAD_REQUEST` | Vui lòng chọn kết quả thẩm định báo cáo | Pha 3 |
 | `PLAGIARISM_RATE_REQUIRED` | 4000 | `BAD_REQUEST` | Vui lòng nhập tỷ lệ đạo văn | Pha 3 |
 | `PLAGIARISM_RATE_INVALID` | 4000 | `BAD_REQUEST` | Tỷ lệ đạo văn phải nằm trong khoảng 0% đến 100% | Pha 3 |
+| `PLAGIARISM_RATE_EXCEEDED` | 4000 | `BAD_REQUEST` | Tỷ lệ đạo văn vượt quá 35%, không đủ điều kiện phê duyệt Đạt | Pha 3 |
+| `PLAGIARISM_REPORT_FILE_REQUIRED` | 4000 | `BAD_REQUEST` | Vui lòng tải lên file PDF báo cáo kiểm tra trùng lặp! | Pha 3 |
+| `PLAGIARISM_REPORT_DATA_NOT_FOUND` | 4000 | `BAD_REQUEST` | Không tìm thấy dữ liệu tỷ lệ trùng lặp hợp lệ trên trang 1 của tài liệu. Vui lòng kiểm tra lại đúng mẫu báo cáo PDF! | Pha 3 |
+| `PLAGIARISM_SCORE_MISMATCH` | 4000 | `BAD_REQUEST` | Số liệu không khớp! Tỷ lệ trùng lặp bạn nhập khác với kết quả trong file báo cáo PDF. Vui lòng kiểm tra lại tài liệu! | Pha 3 |
+| `EXPECTED_STUDENT_ID_REQUIRED` | 4000 | `BAD_REQUEST` | Mã sinh viên cần đối chiếu (expectedStudentId) không được để trống! | Pha 3 |
+| `PLAGIARISM_REPORT_STUDENT_ID_NOT_FOUND` | 4000 | `BAD_REQUEST` | Không tìm thấy Mã sinh viên hợp lệ trong mục 'Tên tài liệu' của file báo cáo PDF (Quy chuẩn: Lop_MSV_HoTen)! | Pha 3 |
+| `PLAGIARISM_REPORT_STUDENT_ID_MISMATCH` | 4000 | `BAD_REQUEST` | Cảnh báo nhầm tài liệu! File báo cáo PDF có mã sinh viên không khớp với sinh viên đang duyệt. | Pha 3 |
+| `PDF_FILE_EMPTY` | 4000 | `BAD_REQUEST` | File PDF rỗng! | Pha 3 |
+| `PLAGIARISM_REPORT_INTERNAL_INCONSISTENCY` | 4000 | `BAD_REQUEST` | Phát hiện bất thường trong file PDF: 'Điểm trùng lặp' ở phần thông tin không khớp với biểu đồ kết quả! | Pha 3 |
+| `AI_SERVICE_TIMEOUT` | 4000 | `BAD_REQUEST` | Mạng rớt & AI timeout. Hãy thử lại | Pha 3 |
 | `THESIS_FINAL_REPORT_NOT_FOUND` | 3089 | `NOT_FOUND` | Không tìm thấy báo cáo Final của đề tài | Pha 3, API xem |
 | `REPORT_STAGE_INVALID` | 3090 | `CONFLICT` | Đề tài chưa được duyệt đề cương hoặc không ở giai đoạn làm báo cáo | Pha 1, 2 |
 | `FINAL_REPORT_ALREADY_FINALIZED` | 3091 | `CONFLICT` | Báo cáo đã được phê duyệt hoặc đã có kết quả cuối cùng, không thể nộp lại | Pha 2 |
