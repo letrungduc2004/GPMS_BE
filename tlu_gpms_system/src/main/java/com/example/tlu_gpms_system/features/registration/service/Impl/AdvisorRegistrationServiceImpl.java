@@ -691,7 +691,7 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
                 String lastName = account.getLastName() == null
                         ? ""
                         : account.getLastName();
-                mentorName = (lastName + " " + firstName).trim();
+                mentorName = (firstName + " " + lastName).trim();
             }
             // Tên đề tài ưu tiên lấy từ ThesisTopic.name (đã chốt ở GĐ2);
             // nếu chưa chốt chính thức thì fallback sang tên đề tài của đơn đăng ký đã được duyệt.
