@@ -138,6 +138,8 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         String resolvedTitle = resolveOutlineTitle(normalizedTitle, targetOutline, topic);
         String normalizedNote = normalizeOptionalText(submissionNote);
 
+        boolean isPendingBefore = targetOutline.getStatus() == OutlineStatus.PENDING;
+
         targetOutline.setOutlineFile(fileUrl);
         targetOutline.setTitle(resolvedTitle);
         targetOutline.setStatus(OutlineStatus.PENDING);
@@ -145,14 +147,40 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         ThesisOutline persistedOutline = thesisOutlineRepository.save(targetOutline);
         ThesisOutline historyOutline = persistedOutline != null ? persistedOutline : targetOutline;
 
-        ThesisOutlineHistory history = ThesisOutlineHistory.builder()
-                .thesisOutline(historyOutline)
-                .outlineHistoryFile(fileUrl)
-                .submissionNote(normalizedNote)
-                .submittedAt(now)
-                .status(OutlineStatus.PENDING)
-                .build();
-        thesisOutlineHistoryRepository.save(history);
+        // Phương án B: Nếu nộp đè khi đang PENDING thì cập nhật vào bản ghi history PENDING gần nhất
+        // Nếu nộp lần đầu (status == null) hoặc nộp lại bản sửa (status == REQUEST_CHANGES) thì tạo mới
+        if (isPendingBefore && historyOutline.getId() != null) {
+            Optional<ThesisOutlineHistory> pendingHistoryOpt = thesisOutlineHistoryRepository
+                    .findFirstByThesisOutlineIdAndStatusOrderBySubmittedAtDesc(
+                            historyOutline.getId(),
+                            OutlineStatus.PENDING
+                    );
+            if (pendingHistoryOpt.isPresent()) {
+                ThesisOutlineHistory pendingHistory = pendingHistoryOpt.get();
+                pendingHistory.setOutlineHistoryFile(fileUrl);
+                pendingHistory.setSubmissionNote(normalizedNote);
+                pendingHistory.setSubmittedAt(now);
+                thesisOutlineHistoryRepository.save(pendingHistory);
+            } else {
+                ThesisOutlineHistory history = ThesisOutlineHistory.builder()
+                        .thesisOutline(historyOutline)
+                        .outlineHistoryFile(fileUrl)
+                        .submissionNote(normalizedNote)
+                        .submittedAt(now)
+                        .status(OutlineStatus.PENDING)
+                        .build();
+                thesisOutlineHistoryRepository.save(history);
+            }
+        } else {
+            ThesisOutlineHistory history = ThesisOutlineHistory.builder()
+                    .thesisOutline(historyOutline)
+                    .outlineHistoryFile(fileUrl)
+                    .submissionNote(normalizedNote)
+                    .submittedAt(now)
+                    .status(OutlineStatus.PENDING)
+                    .build();
+            thesisOutlineHistoryRepository.save(history);
+        }
 
         if (assignedReviewer.getAccount() != null) {
             notificationService.pushNotification(

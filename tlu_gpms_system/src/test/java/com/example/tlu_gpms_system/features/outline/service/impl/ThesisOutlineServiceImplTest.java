@@ -335,6 +335,52 @@ class ThesisOutlineServiceImplTest {
     }
 
     @Test
+    @UnitTestCase(id = "UTC446", method = "submitOutline", type = Type.NORMAL,
+            precondition = "Đề cương đang PENDING (chưa chấm), còn hạn nộp bài",
+            input = "file = de_cuong_gpms.pdf; submissionNote = \"Bản nộp đè\"; title = \"Đề cương nộp lại\"",
+            returns = "void; cập nhật đè vào bản ghi history PENDING hiện tại thay vì tạo mới")
+    void UTC446_submitOutline_resubmitWhilePending_updatesExistingPendingHistory() {
+        assignedOutline.setStatus(OutlineStatus.PENDING);
+        assignedOutline.setOutlineFile("https://res.cloudinary.com/demo/initial.pdf");
+
+        ThesisOutlineHistory existingPendingHistory = ThesisOutlineHistory.builder()
+                .id(101L)
+                .thesisOutline(assignedOutline)
+                .outlineHistoryFile("https://res.cloudinary.com/demo/initial.pdf")
+                .submissionNote("Bản nộp đầu")
+                .status(OutlineStatus.PENDING)
+                .submittedAt(LocalDateTime.now().minusHours(2))
+                .build();
+
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
+        given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(stage2Topic));
+        given(thesisOutlineRepository.findByThesisTopicId(stage2Topic.getId()))
+                .willReturn(Optional.of(assignedOutline));
+        given(cloudinaryFunction.uploadFile(validFile))
+                .willReturn("https://res.cloudinary.com/demo/overwrite.pdf");
+        given(thesisOutlineHistoryRepository.findFirstByThesisOutlineIdAndStatusOrderBySubmittedAtDesc(
+                assignedOutline.getId(),
+                OutlineStatus.PENDING
+        )).willReturn(Optional.of(existingPendingHistory));
+
+        thesisOutlineService.submitOutline(validFile, "Bản nộp đè", "Đề cương nộp lại");
+
+        ArgumentCaptor<ThesisOutlineHistory> historyCaptor = ArgumentCaptor.forClass(ThesisOutlineHistory.class);
+        verify(thesisOutlineHistoryRepository).save(historyCaptor.capture());
+        ThesisOutlineHistory savedHistory = historyCaptor.getValue();
+        assertThat(savedHistory.getId()).isEqualTo(101L);
+        assertThat(savedHistory.getOutlineHistoryFile()).isEqualTo("https://res.cloudinary.com/demo/overwrite.pdf");
+        assertThat(savedHistory.getSubmissionNote()).isEqualTo("Bản nộp đè");
+        assertThat(savedHistory.getStatus()).isEqualTo(OutlineStatus.PENDING);
+
+        assertThat(assignedOutline.getTitle()).isEqualTo("Đề cương nộp lại");
+        assertThat(assignedOutline.getStatus()).isEqualTo(OutlineStatus.PENDING);
+        assertThat(assignedOutline.getOutlineFile()).isEqualTo("https://res.cloudinary.com/demo/overwrite.pdf");
+    }
+
+    @Test
     @UnitTestCase(id = "UTC358", method = "submitOutline", type = Type.ABNORMAL,
             precondition = "File truyền lên rỗng (0 byte)",
             input = "file = empty MockMultipartFile; submissionNote = null; title = null",
