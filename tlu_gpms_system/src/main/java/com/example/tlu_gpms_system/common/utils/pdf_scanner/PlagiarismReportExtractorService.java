@@ -34,7 +34,7 @@ import java.util.regex.Pattern;
 public class PlagiarismReportExtractorService {
 
     private final ChatClient chatClient;
-    
+
     // Các mẫu Regex bám sát báo cáo KiểmTraTàiLiệu
     private static final Pattern REPORT_TITLE_PATTERN = Pattern.compile("BÁO CÁO KIỂM TRA TRÙNG LẶP", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern DOC_NAME_PATTERN = Pattern.compile("Tên tài liệu:\\s*([^\\r\\n]+)");
