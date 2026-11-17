@@ -1,11 +1,14 @@
 package com.example.tlu_gpms_system.features.semester.service;
 
 import com.example.tlu_gpms_system.common.dto.PageResponse;
+import com.example.tlu_gpms_system.features.semester.dto.request.SemesterEvaluationTemplateRequest;
 import com.example.tlu_gpms_system.features.semester.dto.request.SemesterRequest;
+import com.example.tlu_gpms_system.features.semester.dto.response.SemesterEvaluationTemplateResponse;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterResponse;
 import com.example.tlu_gpms_system.features.semester.dto.request.SemesterConfigRequest;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterConfigResponse;
-import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationType;
+import com.example.tlu_gpms_system.features.score_config.entity.EvaluationTemplate;
+import com.example.tlu_gpms_system.features.score_config.enums.EvaluationType;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import org.springframework.data.domain.Pageable;
 
@@ -39,6 +42,17 @@ public interface SemesterService {
      */
     SemesterConfigResponse updateSemesterConfig(SemesterConfigRequest request);
 
+    /**
+     * B1 - Rubric của học kỳ theo 3 loại phiếu (hướng dẫn / phản biện / hội đồng), kèm cờ canChange.
+     */
+    List<SemesterEvaluationTemplateResponse> getEvaluationTemplates(UUID publicId);
+
+    /**
+     * B2 - Đổi tay rubric của học kỳ cho một loại phiếu: học kỳ chưa có phiếu chấm loại đó,
+     * rubric đã áp dụng (không phải Nháp) và cùng loại phiếu.
+     */
+    void changeEvaluationTemplate(UUID publicId, SemesterEvaluationTemplateRequest request);
+
     // ----- Dùng nội bộ cho feature khác (account), không gắn quyền: method gọi tới đã kiểm tra quyền -----
 
     /**
@@ -61,9 +75,20 @@ public interface SemesterService {
 
     /**
      * Gán lại rubric loại type cho các học kỳ có start_date >= fromDate và chưa có phiếu chấm loại đó,
-     * theo rubric có hiệu lực tại start_date của từng kỳ. Gọi sau khi Áp dụng / Đổi ngày / Hủy áp dụng rubric.
+     * theo rubric có hiệu lực tại start_date của từng kỳ. Gọi sau khi Áp dụng / Đổi ngày rubric.
      * Phía score_config inject SemesterService bằng @Lazy vì SemesterServiceImpl đã phụ thuộc EvaluationTemplateService.
      */
     void reassignEvaluationTemplates(EvaluationType type, LocalDate fromDate);
+
+    /**
+     * Chỉ các học kỳ đang trỏ tới rubric oldTemplateId (cột loại type) được chuyển sang newTemplate (có thể null).
+     * Học kỳ khác giữ nguyên, kể cả rubric Trưởng ngành đã gán tay. Gọi khi Hủy áp dụng rubric.
+     */
+    void replaceEvaluationTemplate(EvaluationType type, Long oldTemplateId, EvaluationTemplate newTemplate);
+
+    /**
+     * Các học kỳ có start_date >= fromDate (chỉ đọc). Dùng cho hộp thoại xem trước khi Áp dụng / Đổi ngày rubric.
+     */
+    List<Semester> findSemesterEntitiesStartingFrom(LocalDate fromDate);
 }
 

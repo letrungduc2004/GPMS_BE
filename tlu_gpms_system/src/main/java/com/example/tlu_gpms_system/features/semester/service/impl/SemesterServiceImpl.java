@@ -4,12 +4,15 @@ import com.example.tlu_gpms_system.common.dto.PageResponse;
 import com.example.tlu_gpms_system.common.enums.SemesterStatus;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
-import com.example.tlu_gpms_system.features.score_config.entity.rubric.EvaluationTemplate;
-import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationType;
+import com.example.tlu_gpms_system.features.score_config.entity.EvaluationTemplate;
+import com.example.tlu_gpms_system.features.score_config.enums.EvaluationType;
+import com.example.tlu_gpms_system.features.score_config.enums.TemplateDisplayStatus;
 import com.example.tlu_gpms_system.features.score_config.service.EvaluationTemplateService;
 import com.example.tlu_gpms_system.features.semester.dto.request.SemesterConfigRequest;
+import com.example.tlu_gpms_system.features.semester.dto.request.SemesterEvaluationTemplateRequest;
 import com.example.tlu_gpms_system.features.semester.dto.request.SemesterRequest;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterConfigResponse;
+import com.example.tlu_gpms_system.features.semester.dto.response.SemesterEvaluationTemplateResponse;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterResponse;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.entity.SemesterConfig;
@@ -27,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -370,6 +374,56 @@ public class SemesterServiceImpl implements SemesterService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('HEAD_OF_MAJOR')")
+    public List<SemesterEvaluationTemplateResponse> getEvaluationTemplates(UUID publicId) {
+        Semester semester = getSemesterEntity(publicId);
+        List<SemesterEvaluationTemplateResponse> result = new ArrayList<>();
+        for (EvaluationType type : EvaluationType.values()) {
+            EvaluationTemplate template = getTemplate(semester, type);
+            TemplateDisplayStatus status = evaluationTemplateService.resolveDisplayStatus(template);
+            result.add(SemesterEvaluationTemplateResponse.builder()
+                    .evaluationType(type)
+                    .evaluationTypeName(type.getDescription())
+                    .templatePublicId(template != null ? template.getPublicId() : null)
+                    .templateName(template != null ? template.getName() : null)
+                    .effectiveFrom(template != null ? template.getEffectiveFrom() : null)
+                    .effectiveTo(template != null ? template.getEffectiveTo() : null)
+                    .displayStatus(status)
+                    .displayStatusName(status != null ? status.getDescription() : null)
+                    .canChange(!evaluationTemplateService.hasSheets(semester.getId(), type))
+                    .build());
+        }
+        return result;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @PreAuthorize("hasRole('HEAD_OF_MAJOR')")
+    public void changeEvaluationTemplate(UUID publicId, SemesterEvaluationTemplateRequest request) {
+        Semester semester = getSemesterEntity(publicId);
+        EvaluationType type = request.getEvaluationType();
+        if (evaluationTemplateService.hasSheets(semester.getId(), type)) {
+            throw new AppException(ErrorCode.SEMESTER_TEMPLATE_LOCKED);
+        }
+        EvaluationTemplate template = evaluationTemplateService.getTemplateEntity(request.getTemplatePublicId());
+        if (template.getType() != type) {
+            throw new AppException(ErrorCode.EVALUATION_TEMPLATE_TYPE_MISMATCH);
+        }
+        // Rubric Nháp chưa có ngày áp dụng, chưa chốt nội dung -> không cho gán vào học kỳ
+        if (template.getEffectiveFrom() == null) {
+            throw new AppException(ErrorCode.EVALUATION_TEMPLATE_NOT_APPLIED);
+        }
+        EvaluationTemplate current = getTemplate(semester, type);
+        if (current != null && current.getId().equals(template.getId())) {
+            return;
+        }
+        setTemplate(semester, type, template);
+        semesterRepository.save(semester);
+        logTemplateChange(semester, type, current, template);
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public void reassignEvaluationTemplates(EvaluationType type, LocalDate fromDate) {
         if (type == null || fromDate == null) {
@@ -388,6 +442,25 @@ public class SemesterServiceImpl implements SemesterService {
                 semesterRepository.save(s);
                 logTemplateChange(s, type, current, effective);
             }
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void replaceEvaluationTemplate(EvaluationType type, Long oldTemplateId, EvaluationTemplate newTemplate) {
+        if (type == null || oldTemplateId == null) {
+            return;
+        }
+        // Chỉ đụng tới kỳ đang trỏ tới rubric bị hủy; không quét lại theo ngày để không ghi đè rubric gán tay của kỳ khác.
+        // Không bỏ qua kỳ đã có phiếu: rubric bị hủy chắc chắn chưa có phiếu, và kỳ không được trỏ tới rubric Nháp.
+        for (Semester s : semesterRepository.findByEvaluationTemplateId(oldTemplateId)) {
+            EvaluationTemplate current = getTemplate(s, type);
+            if (current == null || !oldTemplateId.equals(current.getId())) {
+                continue;
+            }
+            setTemplate(s, type, newTemplate);
+            semesterRepository.save(s);
+            logTemplateChange(s, type, current, newTemplate);
         }
     }
 
@@ -496,6 +569,15 @@ public class SemesterServiceImpl implements SemesterService {
                         config.getTerm2StartDay(), config.getTerm2StartMonth(),
                         config.getTerm2EndDay(), config.getTerm2EndMonth()))
                 .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Semester> findSemesterEntitiesStartingFrom(LocalDate fromDate) {
+        if (fromDate == null) {
+            return List.of();
+        }
+        return semesterRepository.findByStartDateGreaterThanEqual(fromDate);
     }
 
     @Override

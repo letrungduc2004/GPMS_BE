@@ -88,7 +88,8 @@ Trong đó:
   * **Điểm Phản biện < 5.0:** **tự động** chuyển `thesis_topic.status = DISQUALIFIED` và ghi `disqualification_reason`.
 
 ### 5. Thời gian chấm điểm
-* Dùng 2 loại mốc trong `DeadlineType`: `ADVISOR_GRADING` (**chấm hướng dẫn**) và `EXAMINER_GRADING` (**chấm phản biện**). Trưởng ngành đặt các mốc này như các deadline khác.
+* **Chấm hướng dẫn** dùng mốc có sẵn `NOP_BAO_CAO_VA_PHIEU_THEO_DOI` ("Hạn nộp báo cáo ĐATN & Phiếu theo dõi") trong `semester_deadlines` của học kỳ. Ngoài hạn thì chặn chấm; TBM muốn cho chấm tiếp thì gia hạn mốc này. Chi tiết: [ChamDiemHuongDan.md](ChamDiemHuongDan.md) mục BR-ADV-02.
+* **Chấm phản biện** dùng mốc `EXAMINER_GRADING` (chưa có trong code, chốt khi làm phiếu phản biện). Trưởng ngành đặt mốc này như các deadline khác.
 * Phiếu hội đồng chấm trong thời gian của mốc `DEFENSE_SESSION`.
 * Ngoài thời gian chấm của loại phiếu tương ứng, hệ thống không cho tạo, sửa hoặc nộp phiếu.
 * Không cho chấm đề tài có `status` là `DISQUALIFIED` hoặc `CANCELLED`.
@@ -326,7 +327,7 @@ Các quy tắc (service kiểm tra, xét **theo từng loại phiếu**):
 
 * Module **Hội đồng** (thành lập hội đồng, phân công thành viên, gán sinh viên) chưa được xây dựng.
 * Chức năng **phân công Giảng viên phản biện** chưa được xây dựng.
-* *(Đã bổ sung `ADVISOR_GRADING` và `EXAMINER_GRADING` vào `DeadlineType`)*
+* *(Phiếu `ADVISOR` dùng mốc có sẵn `NOP_BAO_CAO_VA_PHIEU_THEO_DOI`, không cần thêm loại mốc mới. Mốc `EXAMINER_GRADING` chưa có trong code)*
 * $\rightarrow$ Phiếu `ADVISOR` có thể làm trước. Phiếu `EXAMINER` và `COUNCIL` chỉ chấm được sau khi có các module trên, vì cần biết giảng viên nào được phân công chấm.
 
 ---
