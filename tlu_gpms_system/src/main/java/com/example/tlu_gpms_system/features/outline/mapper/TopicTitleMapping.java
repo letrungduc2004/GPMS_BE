@@ -98,7 +98,7 @@ public interface TopicTitleMapping {
         }
         String first = account.getFirstName() == null ? "" : account.getFirstName().trim();
         String last = account.getLastName() == null ? "" : account.getLastName().trim();
-        String full = (last + " " + first).trim();
+        String full = (first + " " + last).trim();
         return full.isEmpty() ? null : full;
     }
 }

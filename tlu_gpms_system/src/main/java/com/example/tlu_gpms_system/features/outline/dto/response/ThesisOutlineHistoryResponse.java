@@ -27,6 +27,7 @@ public class ThesisOutlineHistoryResponse {
     UUID reviewerPublicId;
     String reviewerName;
     String reviewFeedback;
+    String advisorFeedback;
     LocalDateTime reviewedAt;
 }
 

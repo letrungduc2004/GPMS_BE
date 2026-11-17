@@ -472,6 +472,9 @@ public enum ErrorCode {
                         HttpStatus.BAD_REQUEST),
 
         // SCAN VÀ ĐỐI CHIẾU BÁO CÁO TRÙNG LẶP (PDF SCANNER)
+        DOCUMENT_FILE_NAME_INVALID(4000,
+                        "Tên file không đúng định dạng! Vui lòng đổi tên file theo định dạng Tenlop_MaSV_HoVaTen (VD: DHKTPM17A_22110001_NguyenVanAn.pdf)",
+                        HttpStatus.BAD_REQUEST),
         PLAGIARISM_REPORT_FILE_REQUIRED(4000, "Vui lòng tải lên file PDF báo cáo kiểm tra trùng lặp!", HttpStatus.BAD_REQUEST),
         PLAGIARISM_REPORT_DATA_NOT_FOUND(4000, "Không tìm thấy dữ liệu tỷ lệ trùng lặp hợp lệ trên trang 1 của tài liệu. Vui lòng kiểm tra lại đúng mẫu báo cáo PDF!", HttpStatus.BAD_REQUEST),
         PLAGIARISM_SCORE_MISMATCH(4000, "Số liệu không khớp! Tỷ lệ trùng lặp bạn nhập khác với kết quả trong file báo cáo PDF. Vui lòng kiểm tra lại tài liệu!", HttpStatus.BAD_REQUEST),

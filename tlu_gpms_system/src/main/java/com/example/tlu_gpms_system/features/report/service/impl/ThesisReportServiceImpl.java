@@ -117,6 +117,7 @@ public class ThesisReportServiceImpl implements ThesisReportService {
                 ErrorCode.REPORT_FILE_INVALID_FORMAT,
                 ErrorCode.REPORT_FILE_TOO_LARGE
         );
+        PlagiarismReportExtractorService.validateDocumentFileName(file);
 
         String fileUrl = cloudinaryFunction.uploadFile(file);
 
@@ -153,6 +154,7 @@ public class ThesisReportServiceImpl implements ThesisReportService {
                 ErrorCode.REPORT_FILE_INVALID_FORMAT,
                 ErrorCode.REPORT_FILE_TOO_LARGE
         );
+        PlagiarismReportExtractorService.validateDocumentFileName(file);
 
         Account account = getCurrentAccount();
         Semester semester = findOngoingSemester();
@@ -250,6 +252,7 @@ public class ThesisReportServiceImpl implements ThesisReportService {
                 ErrorCode.REPORT_FILE_INVALID_FORMAT,
                 ErrorCode.REPORT_FILE_TOO_LARGE
         );
+        PlagiarismReportExtractorService.validateDocumentFileName(plagiarismFile);
 
         Teacher currentTeacher = getCurrentTeacher();
         ThesisFinalReport report = findFinalReportByPublicId(finalReportPublicId);

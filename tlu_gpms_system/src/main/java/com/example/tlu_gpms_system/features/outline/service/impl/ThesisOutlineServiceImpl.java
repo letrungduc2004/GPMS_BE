@@ -3,6 +3,7 @@ package com.example.tlu_gpms_system.features.outline.service.impl;
 import com.example.tlu_gpms_system.common.enums.SemesterStatus;
 import com.example.tlu_gpms_system.common.utils.cloudinary.CloudinaryFunction;
 import com.example.tlu_gpms_system.common.utils.file.DocumentFileValidator;
+import com.example.tlu_gpms_system.common.utils.pdf_scanner.PlagiarismReportExtractorService;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -79,6 +80,7 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
                 ErrorCode.OUTLINE_FILE_INVALID_FORMAT,
                 ErrorCode.OUTLINE_FILE_TOO_LARGE
         );
+        PlagiarismReportExtractorService.validateDocumentFileName(file);
         String normalizedTitle = normalizeOptionalTitle(title);
 
         Account account = getCurrentAccount();
@@ -139,6 +141,26 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         String normalizedNote = normalizeOptionalText(submissionNote);
 
         boolean isPendingBefore = targetOutline.getStatus() == OutlineStatus.PENDING;
+
+        // Nếu nộp lại sau khi có kết quả (REQUEST_CHANGES) hoặc lần đầu,
+        // nếu lần nộp trước có advisorFeedback mà history trước chưa có, đồng bộ vào history trước đó
+        if (!isPendingBefore && targetOutline.getId() != null && targetOutline.getAdvisorFeedback() != null) {
+            thesisOutlineHistoryRepository
+                    .findFirstByThesisOutlineIdOrderBySubmittedAtDesc(targetOutline.getId())
+                    .ifPresent(previousHistory -> {
+                        if (previousHistory.getAdvisorFeedback() == null) {
+                            previousHistory.setAdvisorFeedback(targetOutline.getAdvisorFeedback());
+                            thesisOutlineHistoryRepository.save(previousHistory);
+                        }
+                    });
+        }
+
+        // Khi nộp lại bản mới (!isPendingBefore), reset nhận xét thẩm định & góp ý cũ trên đề cương chính
+        if (!isPendingBefore) {
+            targetOutline.setAdvisorFeedback(null);
+            targetOutline.setReviewFeedback(null);
+            targetOutline.setReviewedAt(null);
+        }
 
         targetOutline.setOutlineFile(fileUrl);
         targetOutline.setTitle(resolvedTitle);
@@ -300,8 +322,18 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         validateGradingWindowOpen(deadline, now);
 
         // Nhận xét của GVHD chỉ mang tính góp ý, không đổi trạng thái hay mốc tiến trình
-        outline.setAdvisorFeedback(request.getFeedback().trim());
+        String trimmedFeedback = request.getFeedback().trim();
+        outline.setAdvisorFeedback(trimmedFeedback);
         thesisOutlineRepository.save(outline);
+
+        if (outline.getId() != null) {
+            thesisOutlineHistoryRepository
+                    .findFirstByThesisOutlineIdOrderBySubmittedAtDesc(outline.getId())
+                    .ifPresent(latestHistory -> {
+                        latestHistory.setAdvisorFeedback(trimmedFeedback);
+                        thesisOutlineHistoryRepository.save(latestHistory);
+                    });
+        }
 
         if (topic.getStudent() != null && topic.getStudent().getAccount() != null) {
             notificationService.pushNotification(

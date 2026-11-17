@@ -277,13 +277,13 @@ class ThesisReportServiceImplTest {
 
         validPdfFile = new MockMultipartFile(
                 "file",
-                "report.pdf",
+                "DHKTPM17A_2151060001_NguyenVanAn.pdf",
                 "application/pdf",
                 "noi-dung-bao-cao".getBytes(StandardCharsets.UTF_8)
         );
         validDocxFile = new MockMultipartFile(
                 "file",
-                "report.docx",
+                "DHKTPM17A_2151060001_NguyenVanAn.docx",
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 "noi-dung-bao-cao-docx".getBytes(StandardCharsets.UTF_8)
         );
@@ -594,7 +594,12 @@ class ThesisReportServiceImplTest {
     )
     void UTC413_submitFinalReport_fileSizeJustBelow10Mb_succeed() {
         byte[] boundaryBytes = new byte[10 * 1024 * 1024 - 1];
-        MockMultipartFile boundaryFile = new MockMultipartFile("file", "boundary.pdf", "application/pdf", boundaryBytes);
+        MockMultipartFile boundaryFile = new MockMultipartFile(
+                "file",
+                "DHKTPM17A_2151060001_NguyenVanAn.pdf",
+                "application/pdf",
+                boundaryBytes
+        );
         given(authenticationService.getAccountInfo()).willReturn(studentAccount);
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicService.getTopicByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))

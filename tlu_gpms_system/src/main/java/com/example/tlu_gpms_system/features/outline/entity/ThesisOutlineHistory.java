@@ -66,6 +66,10 @@ public class ThesisOutlineHistory {
     @Column(name = "review_feedback", columnDefinition = "TEXT")
     String reviewFeedback;
 
+    // Ý kiến nhận xét/góp ý của GVHD ở lần nộp này
+    @Column(name = "advisor_feedback", columnDefinition = "TEXT")
+    String advisorFeedback;
+
     // Thời điểm GV nhận xét lần nộp này
     @Column(name = "reviewed_at")
     LocalDateTime reviewedAt;
