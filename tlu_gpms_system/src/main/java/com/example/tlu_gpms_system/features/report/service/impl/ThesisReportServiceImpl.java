@@ -3,6 +3,7 @@ package com.example.tlu_gpms_system.features.report.service.impl;
 import com.example.tlu_gpms_system.common.enums.SemesterStatus;
 import com.example.tlu_gpms_system.common.utils.cloudinary.CloudinaryFunction;
 import com.example.tlu_gpms_system.common.utils.file.DocumentFileValidator;
+import com.example.tlu_gpms_system.common.utils.pdf_scanner.PlagiarismReportExtractorService;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -33,11 +34,13 @@ import com.example.tlu_gpms_system.features.report.service.ThesisReportService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -48,6 +51,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ThesisReportServiceImpl implements ThesisReportService {
@@ -65,6 +69,7 @@ public class ThesisReportServiceImpl implements ThesisReportService {
     private final DeadlineCheckService deadlineCheckService;
     private final NotificationService notificationService;
     private final CloudinaryFunction cloudinaryFunction;
+    private final PlagiarismReportExtractorService plagiarismReportExtractorService;
 
     // =========================================================
     // 1. GVHD CHÍNH NỘP PHIẾU THEO DÕI TIẾN ĐỘ (PHA 1)
@@ -112,6 +117,7 @@ public class ThesisReportServiceImpl implements ThesisReportService {
                 ErrorCode.REPORT_FILE_INVALID_FORMAT,
                 ErrorCode.REPORT_FILE_TOO_LARGE
         );
+        PlagiarismReportExtractorService.validateDocumentFileName(file);
 
         String fileUrl = cloudinaryFunction.uploadFile(file);
 
@@ -148,6 +154,7 @@ public class ThesisReportServiceImpl implements ThesisReportService {
                 ErrorCode.REPORT_FILE_INVALID_FORMAT,
                 ErrorCode.REPORT_FILE_TOO_LARGE
         );
+        PlagiarismReportExtractorService.validateDocumentFileName(file);
 
         Account account = getCurrentAccount();
         Semester semester = findOngoingSemester();
@@ -236,12 +243,16 @@ public class ThesisReportServiceImpl implements ThesisReportService {
         if (plagiarismRate.isNaN() || plagiarismRate.isInfinite() || plagiarismRate < 0.0 || plagiarismRate > 100.0) {
             throw new AppException(ErrorCode.PLAGIARISM_RATE_INVALID);
         }
+        if (decision == FinalReportStatus.APPROVED && plagiarismRate > 35.0) {
+            throw new AppException(ErrorCode.PLAGIARISM_RATE_EXCEEDED);
+        }
         DocumentFileValidator.validateDocumentFile(
                 plagiarismFile,
                 ErrorCode.REPORT_FILE_EMPTY,
                 ErrorCode.REPORT_FILE_INVALID_FORMAT,
                 ErrorCode.REPORT_FILE_TOO_LARGE
         );
+        PlagiarismReportExtractorService.validateDocumentFileName(plagiarismFile);
 
         Teacher currentTeacher = getCurrentTeacher();
         ThesisFinalReport report = findFinalReportByPublicId(finalReportPublicId);
@@ -274,6 +285,23 @@ public class ThesisReportServiceImpl implements ThesisReportService {
         // Điều kiện tiên quyết: GVHD phải đã nộp Phiếu theo dõi tiến độ trước khi ra quyết định
         if (!thesisProgressReportRepository.existsByThesisTopicId(topic.getId())) {
             throw new AppException(ErrorCode.PROGRESS_REPORT_NOT_SUBMITTED);
+        }
+
+        // Tự động bóc tách và đối chiếu file PDF báo cáo kiểm tra trùng lặp
+        String expectedStudentCode = (topic.getStudent() != null) ? topic.getStudent().getStudentCode() : null;
+        if (expectedStudentCode == null || expectedStudentCode.isBlank()) {
+            throw new AppException(ErrorCode.EXPECTED_STUDENT_ID_REQUIRED);
+        }
+
+        try {
+            plagiarismReportExtractorService.verifyAndValidateStrict(
+                    plagiarismFile,
+                    plagiarismRate,
+                    expectedStudentCode
+            );
+        } catch (IOException e) {
+            log.error("Lỗi khi đọc file PDF báo cáo kiểm tra trùng lặp: ", e);
+            throw new AppException(ErrorCode.REPORT_FILE_INVALID_FORMAT);
         }
 
         String plagiarismUrl = cloudinaryFunction.uploadFile(plagiarismFile);

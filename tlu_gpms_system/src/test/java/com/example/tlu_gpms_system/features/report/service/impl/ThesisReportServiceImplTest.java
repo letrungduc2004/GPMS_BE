@@ -2,6 +2,7 @@ package com.example.tlu_gpms_system.features.report.service.impl;
 
 import com.example.tlu_gpms_system.common.enums.SemesterStatus;
 import com.example.tlu_gpms_system.common.utils.cloudinary.CloudinaryFunction;
+import com.example.tlu_gpms_system.common.utils.pdf_scanner.PlagiarismReportExtractorService;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -44,6 +45,7 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -57,6 +59,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -95,6 +98,9 @@ class ThesisReportServiceImplTest {
 
     @Mock
     private CloudinaryFunction cloudinaryFunction;
+
+    @Mock
+    private PlagiarismReportExtractorService plagiarismReportExtractorService;
 
     @InjectMocks
     private ThesisReportServiceImpl thesisReportService;
@@ -271,13 +277,13 @@ class ThesisReportServiceImplTest {
 
         validPdfFile = new MockMultipartFile(
                 "file",
-                "report.pdf",
+                "DHKTPM17A_2151060001_NguyenVanAn.pdf",
                 "application/pdf",
                 "noi-dung-bao-cao".getBytes(StandardCharsets.UTF_8)
         );
         validDocxFile = new MockMultipartFile(
                 "file",
-                "report.docx",
+                "DHKTPM17A_2151060001_NguyenVanAn.docx",
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 "noi-dung-bao-cao-docx".getBytes(StandardCharsets.UTF_8)
         );
@@ -588,7 +594,12 @@ class ThesisReportServiceImplTest {
     )
     void UTC413_submitFinalReport_fileSizeJustBelow10Mb_succeed() {
         byte[] boundaryBytes = new byte[10 * 1024 * 1024 - 1];
-        MockMultipartFile boundaryFile = new MockMultipartFile("file", "boundary.pdf", "application/pdf", boundaryBytes);
+        MockMultipartFile boundaryFile = new MockMultipartFile(
+                "file",
+                "DHKTPM17A_2151060001_NguyenVanAn.pdf",
+                "application/pdf",
+                boundaryBytes
+        );
         given(authenticationService.getAccountInfo()).willReturn(studentAccount);
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicService.getTopicByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
@@ -1361,6 +1372,159 @@ class ThesisReportServiceImplTest {
         verify(thesisFinalReportRepository).save(pendingFinalReport);
         verify(thesisTopicService).save(stage3Topic);
         verify(notificationService).pushNotification(contains("đã bị đình chỉ"), eq(studentAccount));
+    }
+
+    @Test
+    @UnitTestCase(
+            id = "UTC440",
+            method = "reviewFinalReport",
+            type = Type.ABNORMAL,
+            precondition = "GVHD chính đăng nhập; báo cáo PENDING; đã nộp phiếu tiến độ",
+            input = "finalReportPublicId = <uuid>; plagiarismRate = 35.1 (vượt quá 35%); plagiarismFile = turnitin.pdf; decision = APPROVED",
+            exception = "AppException: PLAGIARISM_RATE_EXCEEDED (\"Tỷ lệ đạo văn vượt quá 35%, không đủ điều kiện phê duyệt Đạt\")"
+    )
+    void UTC440_reviewFinalReport_approvedWithPlagiarismRateExceeded_throwAppException() {
+        assertThatThrownBy(() -> thesisReportService.reviewFinalReport(
+                pendingFinalReport.getPublicId(),
+                35.1,
+                validPdfFile,
+                FinalReportStatus.APPROVED,
+                "Đạt"
+        ))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.PLAGIARISM_RATE_EXCEEDED);
+        verify(thesisFinalReportRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(
+            id = "UTC441",
+            method = "reviewFinalReport",
+            type = Type.ABNORMAL,
+            precondition = "GVHD chính đăng nhập; báo cáo PENDING; đã nộp phiếu tiến độ; file PDF quét trùng lặp có điểm lệch với số GVHD nhập",
+            input = "finalReportPublicId = <uuid>; plagiarismRate = 15.0; plagiarismFile = turnitin.pdf (bên trong PDF ghi 25.0); decision = APPROVED",
+            exception = "AppException: PLAGIARISM_SCORE_MISMATCH (\"Số liệu không khớp! Tỷ lệ trùng lặp bạn nhập khác với kết quả trong file báo cáo PDF\")"
+    )
+    void UTC441_reviewFinalReport_plagiarismScoreMismatch_throwAppException() throws Exception {
+        given(authenticationService.getAccountInfo()).willReturn(mainTeacherAccount);
+        given(teacherService.findTeacherByEmail(mainTeacherAccount.getEmail())).willReturn(Optional.of(mainTeacher));
+        given(thesisFinalReportRepository.findByPublicId(pendingFinalReport.getPublicId()))
+                .willReturn(Optional.of(pendingFinalReport));
+        given(thesisProgressReportRepository.existsByThesisTopicId(stage3Topic.getId())).willReturn(true);
+        willThrow(new AppException(ErrorCode.PLAGIARISM_SCORE_MISMATCH))
+                .given(plagiarismReportExtractorService)
+                .verifyAndValidateStrict(validPdfFile, 15.0, "2151060001");
+
+        assertThatThrownBy(() -> thesisReportService.reviewFinalReport(
+                pendingFinalReport.getPublicId(),
+                15.0,
+                validPdfFile,
+                FinalReportStatus.APPROVED,
+                "Đạt"
+        ))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.PLAGIARISM_SCORE_MISMATCH);
+        verify(cloudinaryFunction, never()).uploadFile(any());
+        verify(thesisFinalReportRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(
+            id = "UTC442",
+            method = "reviewFinalReport",
+            type = Type.ABNORMAL,
+            precondition = "GVHD chính đăng nhập; báo cáo PENDING; đã nộp phiếu tiến độ; file PDF có mã sinh viên khác với đề tài",
+            input = "finalReportPublicId = <uuid>; plagiarismRate = 12.0; plagiarismFile = turnitin.pdf (chứa MSV khác); decision = APPROVED",
+            exception = "AppException: PLAGIARISM_REPORT_STUDENT_ID_MISMATCH (\"Cảnh báo nhầm tài liệu! File báo cáo PDF có mã sinh viên không khớp với sinh viên đang duyệt\")"
+    )
+    void UTC442_reviewFinalReport_studentIdMismatch_throwAppException() throws Exception {
+        given(authenticationService.getAccountInfo()).willReturn(mainTeacherAccount);
+        given(teacherService.findTeacherByEmail(mainTeacherAccount.getEmail())).willReturn(Optional.of(mainTeacher));
+        given(thesisFinalReportRepository.findByPublicId(pendingFinalReport.getPublicId()))
+                .willReturn(Optional.of(pendingFinalReport));
+        given(thesisProgressReportRepository.existsByThesisTopicId(stage3Topic.getId())).willReturn(true);
+        willThrow(new AppException(ErrorCode.PLAGIARISM_REPORT_STUDENT_ID_MISMATCH))
+                .given(plagiarismReportExtractorService)
+                .verifyAndValidateStrict(validPdfFile, 12.0, "2151060001");
+
+        assertThatThrownBy(() -> thesisReportService.reviewFinalReport(
+                pendingFinalReport.getPublicId(),
+                12.0,
+                validPdfFile,
+                FinalReportStatus.APPROVED,
+                "Đạt"
+        ))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.PLAGIARISM_REPORT_STUDENT_ID_MISMATCH);
+        verify(cloudinaryFunction, never()).uploadFile(any());
+        verify(thesisFinalReportRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(
+            id = "UTC443",
+            method = "reviewFinalReport",
+            type = Type.ABNORMAL,
+            precondition = "GVHD chính đăng nhập; báo cáo PENDING; đã nộp phiếu tiến độ; extractor ném IOException khi đọc file PDF hỏng",
+            input = "finalReportPublicId = <uuid>; plagiarismRate = 10.0; plagiarismFile = corrupt.pdf; decision = APPROVED",
+            exception = "AppException: REPORT_FILE_INVALID_FORMAT (\"Định dạng file không hợp lệ\")"
+    )
+    void UTC443_reviewFinalReport_extractorIoException_throwAppException() throws Exception {
+        given(authenticationService.getAccountInfo()).willReturn(mainTeacherAccount);
+        given(teacherService.findTeacherByEmail(mainTeacherAccount.getEmail())).willReturn(Optional.of(mainTeacher));
+        given(thesisFinalReportRepository.findByPublicId(pendingFinalReport.getPublicId()))
+                .willReturn(Optional.of(pendingFinalReport));
+        given(thesisProgressReportRepository.existsByThesisTopicId(stage3Topic.getId())).willReturn(true);
+        willThrow(new IOException("PDF corrupted"))
+                .given(plagiarismReportExtractorService)
+                .verifyAndValidateStrict(validPdfFile, 10.0, "2151060001");
+
+        assertThatThrownBy(() -> thesisReportService.reviewFinalReport(
+                pendingFinalReport.getPublicId(),
+                10.0,
+                validPdfFile,
+                FinalReportStatus.APPROVED,
+                "Đạt"
+        ))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.REPORT_FILE_INVALID_FORMAT);
+        verify(cloudinaryFunction, never()).uploadFile(any());
+        verify(thesisFinalReportRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(
+            id = "UTC444",
+            method = "reviewFinalReport",
+            type = Type.ABNORMAL,
+            precondition = "GVHD chính đăng nhập; báo cáo PENDING; đề tài không có mã sinh viên hợp lệ",
+            input = "finalReportPublicId = <uuid>; topic.student.studentCode = null; decision = APPROVED",
+            exception = "AppException: EXPECTED_STUDENT_ID_REQUIRED (\"Mã sinh viên cần đối chiếu không được để trống\")"
+    )
+    void UTC444_reviewFinalReport_studentCodeMissing_throwAppException() {
+        student.setStudentCode(null);
+        given(authenticationService.getAccountInfo()).willReturn(mainTeacherAccount);
+        given(teacherService.findTeacherByEmail(mainTeacherAccount.getEmail())).willReturn(Optional.of(mainTeacher));
+        given(thesisFinalReportRepository.findByPublicId(pendingFinalReport.getPublicId()))
+                .willReturn(Optional.of(pendingFinalReport));
+        given(thesisProgressReportRepository.existsByThesisTopicId(stage3Topic.getId())).willReturn(true);
+
+        assertThatThrownBy(() -> thesisReportService.reviewFinalReport(
+                pendingFinalReport.getPublicId(),
+                10.0,
+                validPdfFile,
+                FinalReportStatus.APPROVED,
+                "Đạt"
+        ))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.EXPECTED_STUDENT_ID_REQUIRED);
+        verify(cloudinaryFunction, never()).uploadFile(any());
+        verify(thesisFinalReportRepository, never()).save(any());
     }
 }
 
