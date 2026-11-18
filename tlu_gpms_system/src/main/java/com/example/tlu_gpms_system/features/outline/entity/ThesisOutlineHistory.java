@@ -44,6 +44,7 @@ public class ThesisOutlineHistory {
     @Column(name = "outline_history_file", nullable = false)
     String outlineHistoryFile;
 
+    //
     // Ghi chú của sinh viên khi nộp lần này
     @Column(name = "submission_note", columnDefinition = "TEXT")
     String submissionNote;

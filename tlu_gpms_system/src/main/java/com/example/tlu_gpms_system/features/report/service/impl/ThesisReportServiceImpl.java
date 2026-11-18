@@ -198,19 +198,54 @@ public class ThesisReportServiceImpl implements ThesisReportService {
             targetReport.setDeadline(deadline);
         }
 
+        boolean isPendingBefore = targetReport.getStatus() == FinalReportStatus.PENDING;
+
+        // Nếu nộp lần đầu (status == null) hoặc nộp lại sau khi bị yêu cầu sửa (status == REQUEST_CHANGES),
+        // reset kết quả thẩm định cũ trên bản ghi báo cáo chính (lịch sử lượt cũ đã lưu trong ThesisFinalReportHistory)
+        if (!isPendingBefore) {
+            targetReport.setPlagiarismRate(null);
+            targetReport.setPlagiarismFile(null);
+            targetReport.setSupervisorFeedback(null);
+            targetReport.setReviewedAt(null);
+        }
+
         targetReport.setFinalReportFile(fileUrl);
         targetReport.setStatus(FinalReportStatus.PENDING);
         targetReport.setSubmittedAt(now);
         ThesisFinalReport persistedReport = thesisFinalReportRepository.save(targetReport);
         ThesisFinalReport historyReport = persistedReport != null ? persistedReport : targetReport;
 
-        ThesisFinalReportHistory history = ThesisFinalReportHistory.builder()
-                .finalReport(historyReport)
-                .finalHistoryFile(fileUrl)
-                .status(FinalReportStatus.PENDING)
-                .submittedAt(now)
-                .build();
-        thesisFinalReportHistoryRepository.save(history);
+        // Nếu nộp lại khi đơn đang PENDING -> cập nhật ngay trên bản ghi lịch sử PENDING hiện tại
+        // Nếu nộp lần đầu hoặc nộp lại sau REQUEST_CHANGES -> tạo bản ghi lịch sử mới
+        if (isPendingBefore && historyReport.getId() != null) {
+            Optional<ThesisFinalReportHistory> pendingHistoryOpt = thesisFinalReportHistoryRepository
+                    .findFirstByFinalReportIdAndStatusOrderBySubmittedAtDescIdDesc(
+                            historyReport.getId(),
+                            FinalReportStatus.PENDING
+                    );
+            if (pendingHistoryOpt.isPresent()) {
+                ThesisFinalReportHistory pendingHistory = pendingHistoryOpt.get();
+                pendingHistory.setFinalHistoryFile(fileUrl);
+                pendingHistory.setSubmittedAt(now);
+                thesisFinalReportHistoryRepository.save(pendingHistory);
+            } else {
+                ThesisFinalReportHistory history = ThesisFinalReportHistory.builder()
+                        .finalReport(historyReport)
+                        .finalHistoryFile(fileUrl)
+                        .status(FinalReportStatus.PENDING)
+                        .submittedAt(now)
+                        .build();
+                thesisFinalReportHistoryRepository.save(history);
+            }
+        } else {
+            ThesisFinalReportHistory history = ThesisFinalReportHistory.builder()
+                    .finalReport(historyReport)
+                    .finalHistoryFile(fileUrl)
+                    .status(FinalReportStatus.PENDING)
+                    .submittedAt(now)
+                    .build();
+            thesisFinalReportHistoryRepository.save(history);
+        }
 
         if (topic.getLecturer() != null && topic.getLecturer().getAccount() != null) {
             notificationService.pushNotification(
