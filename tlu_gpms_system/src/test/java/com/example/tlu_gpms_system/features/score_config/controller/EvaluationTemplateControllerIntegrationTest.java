@@ -37,6 +37,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -48,7 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Integration test A1 (danh sách), A2 (chi tiết), A3 (tạo), A4 (nhân bản), A5 (lưu cây), A6 (xóa),
- * A7 (xem trước), A8 (áp dụng), A9 (đổi ngày), A10 (hủy áp dụng) của /evaluation-template.
+ * A7 (xem trước), A8 (áp dụng), A9 (sửa khoảng học kỳ), A10 (hủy áp dụng) của /evaluation-template.
  * Mỗi test tự tạo tài khoản, rubric, học kỳ trong transaction của test và rollback khi xong.
  * Danh sách A1 có thể lẫn rubric có sẵn trong DB nên chỉ kiểm tra các rubric do test tạo (lọc theo publicId).
  */
@@ -96,11 +97,14 @@ class EvaluationTemplateControllerIntegrationTest {
         return new Cookie("access_token", authenticationService.createToken(account));
     }
 
-    private EvaluationTemplate createTemplate(String name, LocalDate effectiveFrom, Account updatedBy) {
+    // fromSemester = null -> rubric Nháp
+    private EvaluationTemplate createTemplate(String name, Semester fromSemester, Semester toSemester,
+                                              Account updatedBy) {
         return templateRepository.save(EvaluationTemplate.builder()
                 .name(name)
                 .type(TYPE)
-                .effectiveFrom(effectiveFrom)
+                .fromSemester(fromSemester)
+                .toSemester(toSemester)
                 .createdBy(updatedBy)
                 .updatedBy(updatedBy)
                 .build());
@@ -125,7 +129,7 @@ class EvaluationTemplateControllerIntegrationTest {
 
     // Nháp hợp lệ: 2 nhóm, 60% + 25% + 15% = 100%
     private EvaluationTemplate createValidDraft(Account head) {
-        EvaluationTemplate template = createTemplate("IT Nháp hợp lệ", null, head);
+        EvaluationTemplate template = createTemplate("IT Nháp hợp lệ", null, null, head);
         EvaluationCriteriaGroup g1 = createGroup(template, 1, "Nội dung");
         createCriteria(g1, 1, "Kết quả thực hiện", "60.00");
         EvaluationCriteriaGroup g2 = createGroup(template, 2, "Trình bày");
@@ -136,24 +140,24 @@ class EvaluationTemplateControllerIntegrationTest {
 
     // Nháp chưa hợp lệ: nhóm 1 có 90%, nhóm 2 chưa có tiêu chí
     private EvaluationTemplate createInvalidDraft(Account head) {
-        EvaluationTemplate template = createTemplate("IT Nháp thiếu", null, head);
+        EvaluationTemplate template = createTemplate("IT Nháp thiếu", null, null, head);
         EvaluationCriteriaGroup g1 = createGroup(template, 1, "Nội dung");
         createCriteria(g1, 1, "Kết quả thực hiện", "90.00");
         createGroup(template, 2, "Nhóm trống");
         return template;
     }
 
-    // Rubric đang áp dụng (từ 30 ngày trước), có 1 học kỳ trỏ tới
+    // Rubric đang áp dụng: "Từ kỳ" = "Đến kỳ" = 1 học kỳ đang diễn ra, học kỳ đó trỏ tới rubric
     private EvaluationTemplate createActiveWithSemester(Account head) {
-        EvaluationTemplate template = createTemplate("IT Đang áp dụng", LocalDate.now().minusDays(30), head);
-        EvaluationCriteriaGroup g1 = createGroup(template, 1, "Toàn bộ");
-        createCriteria(g1, 1, "Tổng hợp", "100.00");
-        semesterRepository.save(Semester.builder()
+        Semester current = semesterRepository.save(Semester.builder()
                 .name("IT-SEMESTER-" + UUID.randomUUID())
                 .startDate(LocalDate.now().minusDays(20))
                 .endDate(LocalDate.now().plusDays(100))
-                .examinerTemplate(template)
                 .build());
+        EvaluationTemplate template = createTemplate("IT Đang áp dụng", current, current, head);
+        EvaluationCriteriaGroup g1 = createGroup(template, 1, "Toàn bộ");
+        createCriteria(g1, 1, "Tổng hợp", "100.00");
+        current.setExaminerTemplate(template);
         return template;
     }
 
@@ -275,7 +279,8 @@ class EvaluationTemplateControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.canEdit").value(true))
                 .andExpect(jsonPath("$.data.canApply").value(true))
                 .andExpect(jsonPath("$.data.applyBlockedReason").value(nullValue()))
-                .andExpect(jsonPath("$.data.canChangeEffectiveFrom").value(false))
+                .andExpect(jsonPath("$.data.canChangeFromSemester").value(false))
+                .andExpect(jsonPath("$.data.canChangeToSemester").value(false))
                 .andExpect(jsonPath("$.data.canCancelApply").value(false))
                 .andExpect(jsonPath("$.data.canDelete").value(true))
                 .andExpect(jsonPath("$.data.createdByName").value("Kiểm Thử Trưởng Ngành"))
@@ -310,22 +315,44 @@ class EvaluationTemplateControllerIntegrationTest {
 
     @Test
     @Transactional
-    @DisplayName("A2 - Rubric đang áp dụng: chỉ đọc, đếm đúng số học kỳ")
-    void getDetail_active_returnReadOnlyFlags() throws Exception {
+    @DisplayName("A2 - Rubric đang áp dụng chưa có phiếu: vẫn sửa / đổi kỳ / hủy áp dụng được, đếm đúng số học kỳ")
+    void getDetail_activeNoSheets_returnEditableFlags() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate active = createActiveWithSemester(head);
+        Semester current = active.getFromSemester();
 
         mockMvc.perform(get("/evaluation-template/{publicId}", active.getPublicId()).cookie(loginAs(head)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.displayStatus").value("ACTIVE"))
-                .andExpect(jsonPath("$.data.effectiveFrom").value(
-                        LocalDate.now().minusDays(30).format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy"))))
+                .andExpect(jsonPath("$.data.fromSemester.publicId").value(current.getPublicId().toString()))
+                .andExpect(jsonPath("$.data.fromSemester.name").value(current.getName()))
+                .andExpect(jsonPath("$.data.toSemester.publicId").value(current.getPublicId().toString()))
                 .andExpect(jsonPath("$.data.semesterCount").value(1))
                 .andExpect(jsonPath("$.data.sheetCount").value(0))
-                .andExpect(jsonPath("$.data.canEdit").value(false))
+                .andExpect(jsonPath("$.data.canEdit").value(true))
                 .andExpect(jsonPath("$.data.canApply").value(false))
                 .andExpect(jsonPath("$.data.applyBlockedReason").value(nullValue()))
-                .andExpect(jsonPath("$.data.canChangeEffectiveFrom").value(false))
+                .andExpect(jsonPath("$.data.canChangeFromSemester").value(true))
+                .andExpect(jsonPath("$.data.canChangeToSemester").value(true))
+                .andExpect(jsonPath("$.data.canCancelApply").value(true))
+                .andExpect(jsonPath("$.data.canDelete").value(false));
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("A2 - Rubric hết áp dụng: chỉ được xem")
+    void getDetail_expired_returnReadOnlyFlags() throws Exception {
+        Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
+        Semester ended = createEndedSemester();
+        EvaluationTemplate expired = createTemplate("IT Hết áp dụng", ended, ended, head);
+
+        mockMvc.perform(get("/evaluation-template/{publicId}", expired.getPublicId()).cookie(loginAs(head)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.displayStatus").value("EXPIRED"))
+                .andExpect(jsonPath("$.data.canEdit").value(false))
+                .andExpect(jsonPath("$.data.canApply").value(false))
+                .andExpect(jsonPath("$.data.canChangeFromSemester").value(false))
+                .andExpect(jsonPath("$.data.canChangeToSemester").value(false))
                 .andExpect(jsonPath("$.data.canCancelApply").value(false))
                 .andExpect(jsonPath("$.data.canDelete").value(false));
     }
@@ -402,7 +429,8 @@ class EvaluationTemplateControllerIntegrationTest {
         EvaluationTemplate saved = templateRepository.findByPublicId(publicId).orElseThrow();
         assertThat(saved.getName()).isEqualTo("IT Rubric mới");
         assertThat(saved.getType()).isEqualTo(TYPE);
-        assertThat(saved.getEffectiveFrom()).isNull();
+        assertThat(saved.getFromSemester()).isNull();
+        assertThat(saved.getToSemester()).isNull();
         assertThat(saved.getCreatedBy().getId()).isEqualTo(head.getId());
         assertThat(saved.getUpdatedBy().getId()).isEqualTo(head.getId());
     }
@@ -481,7 +509,7 @@ class EvaluationTemplateControllerIntegrationTest {
     @DisplayName("A5 - Đổi thứ tự, chuyển nhóm, thêm, xóa nhóm / tiêu chí: 200, cây đúng, version tăng")
     void update_reorderAddRemove_return200() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        EvaluationTemplate template = createTemplate("IT Nháp sửa", null, head);
+        EvaluationTemplate template = createTemplate("IT Nháp sửa", null, null, head);
         EvaluationCriteriaGroup g1 = createGroup(template, 1, "Nội dung");
         EvaluationCriteria c1 = createCriteria(g1, 1, "Kết quả thực hiện", "60.00");
         EvaluationCriteriaGroup g2 = createGroup(template, 2, "Trình bày");
@@ -528,7 +556,7 @@ class EvaluationTemplateControllerIntegrationTest {
     @DisplayName("A5 - Được lưu khi tổng trọng số chưa đủ 100%: 200")
     void update_totalNot100_return200() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        EvaluationTemplate template = createTemplate("IT Nháp", null, head);
+        EvaluationTemplate template = createTemplate("IT Nháp", null, null, head);
 
         mockMvc.perform(put("/evaluation-template/{publicId}", template.getPublicId()).cookie(loginAs(head))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -555,14 +583,15 @@ class EvaluationTemplateControllerIntegrationTest {
 
     @Test
     @Transactional
-    @DisplayName("A5 - Sửa rubric đang áp dụng: 409, code 3102")
-    void update_active_return409() throws Exception {
+    @DisplayName("A5 - Sửa rubric Hết áp dụng: 409, code 3102")
+    void update_expired_return409() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        EvaluationTemplate active = createActiveWithSemester(head);
+        Semester ended = createEndedSemester();
+        EvaluationTemplate expired = createApplied("IT Hết áp dụng", ended, ended, head);
 
-        mockMvc.perform(put("/evaluation-template/{publicId}", active.getPublicId()).cookie(loginAs(head))
+        mockMvc.perform(put("/evaluation-template/{publicId}", expired.getPublicId()).cookie(loginAs(head))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(updateBody("IT Đang áp dụng", 0, List.of()))))
+                        .content(json(updateBody("IT Hết áp dụng", 0, List.of()))))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(3102));
     }
@@ -643,23 +672,30 @@ class EvaluationTemplateControllerIntegrationTest {
 
     // ===================== Hàm phụ cho A7 - A10 =====================
 
-    private static final java.time.format.DateTimeFormatter DMY = java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy");
-
     /**
-     * Ngày gốc ở xa trong tương lai, sau mọi rubric cùng loại đã có trong DB,
-     * để rubric do test tạo luôn là mới nhất và không có học kỳ thật nào bắt đầu sau ngày này.
+     * Ngày gốc ở xa trong tương lai, sau mọi học kỳ đã có trong DB, để học kỳ do test tạo
+     * là các học kỳ duy nhất từ ngày này trở đi.
+     * Rubric cùng loại có sẵn trong DB mà chưa có "Đến kỳ" sẽ phủ mọi học kỳ tương lai và gây lỗi trùng khoảng,
+     * nên trong transaction của test (rollback khi xong) tạm đặt "Đến kỳ" của chúng = "Từ kỳ".
      */
-    private LocalDate baseDate() {
-        LocalDate latest = templateRepository.findFirstByTypeAndEffectiveFromIsNotNullOrderByEffectiveFromDesc(TYPE)
-                .map(EvaluationTemplate::getEffectiveFrom)
+    private LocalDate prepareFutureBase() {
+        for (EvaluationTemplate existing : templateRepository.findAll()) {
+            if (existing.getType() == TYPE && existing.getFromSemester() != null && existing.getToSemester() == null) {
+                existing.setToSemester(existing.getFromSemester());
+            }
+        }
+        LocalDate latest = semesterRepository.findAll().stream()
+                .map(Semester::getStartDate)
+                .filter(java.util.Objects::nonNull)
+                .max(LocalDate::compareTo)
                 .orElse(LocalDate.now());
         LocalDate from = latest.isAfter(LocalDate.now()) ? latest : LocalDate.now();
         return from.plusDays(1000);
     }
 
-    // Rubric đã áp dụng hợp lệ (100%) từ ngày effectiveFrom
-    private EvaluationTemplate createApplied(String name, LocalDate effectiveFrom, Account head) {
-        EvaluationTemplate template = createTemplate(name, effectiveFrom, head);
+    // Rubric đã áp dụng hợp lệ (100%) cho khoảng [fromSemester, toSemester]
+    private EvaluationTemplate createApplied(String name, Semester fromSemester, Semester toSemester, Account head) {
+        EvaluationTemplate template = createTemplate(name, fromSemester, toSemester, head);
         EvaluationCriteriaGroup group = createGroup(template, 1, "Toàn bộ");
         createCriteria(group, 1, "Tổng hợp", "100.00");
         return template;
@@ -674,46 +710,64 @@ class EvaluationTemplateControllerIntegrationTest {
                 .build());
     }
 
-    private String effectiveFromBody(LocalDate date) throws Exception {
+    // Học kỳ đã kết thúc (bắt đầu 400 ngày trước, kết thúc 280 ngày trước)
+    private Semester createEndedSemester() {
+        return createSemester(LocalDate.now().minusDays(400), null);
+    }
+
+    private void pointTo(EvaluationTemplate template, Semester... semesters) {
+        for (Semester semester : semesters) {
+            semester.setExaminerTemplate(template);
+        }
+    }
+
+    private String rangeBody(Semester fromSemester, Semester toSemester) throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("effectiveFrom", date == null ? null : date.toString());
+        body.put("fromSemesterId", fromSemester == null ? null : fromSemester.getPublicId());
+        body.put("toSemesterId", toSemester == null ? null : toSemester.getPublicId());
         return json(body);
+    }
+
+    private EvaluationTemplate examinerTemplateOf(Semester semester) {
+        return semesterRepository.findById(semester.getId()).orElseThrow().getExaminerTemplate();
     }
 
     // ===================== A7 - Xem trước =====================
 
     @Test
     @Transactional
-    @DisplayName("A7 - Xem trước Áp dụng rubric Nháp: rubric liền trước đóng ở from - 1, đếm học kỳ chuyển sang")
-    void previewApply_draft_return200WithCounts() throws Exception {
+    @DisplayName("A7 - Xem trước Áp dụng rubric Nháp: trả khoảng kỳ và các học kỳ sẽ được gán, không ghi dữ liệu")
+    void previewApply_draft_return200WithSemesters() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        LocalDate base = baseDate();
-        EvaluationTemplate previous = createApplied("IT Rubric trước", base.minusDays(500), head);
+        LocalDate base = prepareFutureBase();
         EvaluationTemplate draft = createValidDraft(head);
-        createSemester(base.plusDays(10), previous);
+        Semester s1 = createSemester(base, null);
+        Semester s2 = createSemester(base.plusDays(150), null);
+        createSemester(base.plusDays(300), null);
 
         mockMvc.perform(get("/evaluation-template/{publicId}/apply-preview", draft.getPublicId())
-                        .param("effectiveFrom", base.toString())
+                        .param("fromSemesterId", s1.getPublicId().toString())
+                        .param("toSemesterId", s2.getPublicId().toString())
                         .cookie(loginAs(head)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1000))
-                .andExpect(jsonPath("$.data.effectiveFrom").value(base.format(DMY)))
-                .andExpect(jsonPath("$.data.closingTemplatePublicId").value(previous.getPublicId().toString()))
-                .andExpect(jsonPath("$.data.closingTemplateName").value("IT Rubric trước"))
-                .andExpect(jsonPath("$.data.closingTemplateEffectiveFrom").value(base.minusDays(500).format(DMY)))
-                .andExpect(jsonPath("$.data.closingTemplateEffectiveTo").value(base.minusDays(1).format(DMY)))
-                .andExpect(jsonPath("$.data.assignedSemesterCount").value(1))
-                .andExpect(jsonPath("$.data.keptSemesterCount").value(0));
+                .andExpect(jsonPath("$.data.fromSemester.publicId").value(s1.getPublicId().toString()))
+                .andExpect(jsonPath("$.data.fromSemester.name").value(s1.getName()))
+                .andExpect(jsonPath("$.data.toSemester.publicId").value(s2.getPublicId().toString()))
+                .andExpect(jsonPath("$.data.assignedSemesters.length()").value(2))
+                .andExpect(jsonPath("$.data.assignedSemesters[0].publicId").value(s1.getPublicId().toString()))
+                .andExpect(jsonPath("$.data.assignedSemesters[1].publicId").value(s2.getPublicId().toString()))
+                .andExpect(jsonPath("$.data.releasedSemesters.length()").value(0));
 
         // Xem trước không được ghi dữ liệu
-        assertThat(draft.getEffectiveFrom()).isNull();
-        assertThat(previous.getEffectiveTo()).isNull();
+        assertThat(draft.getFromSemester()).isNull();
+        assertThat(examinerTemplateOf(s1)).isNull();
     }
 
     @Test
     @Transactional
-    @DisplayName("A7 - Thiếu effectiveFrom: 400, code 4000")
-    void previewApply_missingDate_return400() throws Exception {
+    @DisplayName("A7 - Thiếu fromSemesterId: 400, code 4000")
+    void previewApply_missingFromSemester_return400() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate draft = createValidDraft(head);
 
@@ -724,49 +778,72 @@ class EvaluationTemplateControllerIntegrationTest {
 
     @Test
     @Transactional
-    @DisplayName("A7 - Xem trước rubric đang áp dụng: 409, code 3110")
-    void previewApply_active_return409() throws Exception {
+    @DisplayName("A7 - Xem trước rubric Hết áp dụng: 409, code 3127")
+    void previewApply_expired_return409() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        EvaluationTemplate active = createActiveWithSemester(head);
+        Semester ended = createEndedSemester();
+        EvaluationTemplate expired = createApplied("IT Hết áp dụng", ended, ended, head);
 
-        mockMvc.perform(get("/evaluation-template/{publicId}/apply-preview", active.getPublicId())
-                        .param("effectiveFrom", baseDate().toString())
+        mockMvc.perform(get("/evaluation-template/{publicId}/apply-preview", expired.getPublicId())
+                        .param("fromSemesterId", ended.getPublicId().toString())
                         .cookie(loginAs(head)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(3110));
+                .andExpect(jsonPath("$.code").value(3127));
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("A7 - Xem trước Hủy áp dụng: trả các học kỳ thuộc khoảng sẽ không còn rubric")
+    void previewCancelApply_scheduled_return200() throws Exception {
+        Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
+        LocalDate base = prepareFutureBase();
+        Semester s1 = createSemester(base, null);
+        Semester s2 = createSemester(base.plusDays(150), null);
+        EvaluationTemplate scheduled = createApplied("IT Sắp áp dụng", s1, null, head);
+        pointTo(scheduled, s1, s2);
+
+        mockMvc.perform(get("/evaluation-template/{publicId}/cancel-apply-preview", scheduled.getPublicId())
+                        .cookie(loginAs(head)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.releasedSemesters.length()").value(2))
+                .andExpect(jsonPath("$.data.releasedSemesters[0].publicId").value(s1.getPublicId().toString()))
+                .andExpect(jsonPath("$.data.releasedSemesters[1].publicId").value(s2.getPublicId().toString()));
     }
 
     // ===================== A8 - Áp dụng =====================
 
     @Test
     @Transactional
-    @DisplayName("A8 - Áp dụng rubric Nháp: thành Sắp áp dụng, đóng rubric liền trước, học kỳ chuyển sang rubric mới")
+    @DisplayName("A8 - Áp dụng rubric Nháp cho [Từ kỳ, Đến kỳ]: thành Sắp áp dụng, học kỳ trong khoảng trỏ tới rubric")
     void apply_validDraft_return200() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        LocalDate base = baseDate();
-        EvaluationTemplate previous = createApplied("IT Rubric trước", base.minusDays(500), head);
+        LocalDate base = prepareFutureBase();
         EvaluationTemplate draft = createValidDraft(head);
-        Semester before = createSemester(base.minusDays(100), previous);
-        Semester after = createSemester(base.plusDays(10), previous);
+        Semester s1 = createSemester(base, null);
+        Semester s2 = createSemester(base.plusDays(150), null);
+        Semester outside = createSemester(base.plusDays(300), null);
 
         mockMvc.perform(post("/evaluation-template/{publicId}/apply", draft.getPublicId()).cookie(loginAs(head))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(effectiveFromBody(base)))
+                        .content(rangeBody(s1, s2)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1000))
                 .andExpect(jsonPath("$.message").value("Áp dụng thành công"));
 
-        assertThat(templateRepository.findByPublicId(draft.getPublicId()).orElseThrow().getEffectiveFrom()).isEqualTo(base);
-        assertThat(templateRepository.findByPublicId(previous.getPublicId()).orElseThrow().getEffectiveTo())
-                .isEqualTo(base.minusDays(1));
-        assertThat(semesterRepository.findById(after.getId()).orElseThrow().getExaminerTemplate().getId())
-                .isEqualTo(draft.getId());
-        assertThat(semesterRepository.findById(before.getId()).orElseThrow().getExaminerTemplate().getId())
-                .isEqualTo(previous.getId());
+        EvaluationTemplate applied = templateRepository.findByPublicId(draft.getPublicId()).orElseThrow();
+        assertThat(applied.getFromSemester().getId()).isEqualTo(s1.getId());
+        assertThat(applied.getToSemester().getId()).isEqualTo(s2.getId());
+        assertThat(examinerTemplateOf(s1).getId()).isEqualTo(draft.getId());
+        assertThat(examinerTemplateOf(s2).getId()).isEqualTo(draft.getId());
+        assertThat(examinerTemplateOf(outside)).isNull();
 
         mockMvc.perform(get("/evaluation-template/{publicId}", draft.getPublicId()).cookie(loginAs(head)))
                 .andExpect(jsonPath("$.data.displayStatus").value("SCHEDULED"))
-                .andExpect(jsonPath("$.data.canChangeEffectiveFrom").value(true))
+                .andExpect(jsonPath("$.data.fromSemester.publicId").value(s1.getPublicId().toString()))
+                .andExpect(jsonPath("$.data.toSemester.publicId").value(s2.getPublicId().toString()))
+                .andExpect(jsonPath("$.data.canChangeFromSemester").value(true))
+                .andExpect(jsonPath("$.data.canChangeToSemester").value(true))
                 .andExpect(jsonPath("$.data.canCancelApply").value(true));
     }
 
@@ -776,42 +853,69 @@ class EvaluationTemplateControllerIntegrationTest {
     void apply_invalidTree_return400() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate invalid = createInvalidDraft(head);
+        Semester semester = createSemester(prepareFutureBase(), null);
 
         mockMvc.perform(post("/evaluation-template/{publicId}/apply", invalid.getPublicId()).cookie(loginAs(head))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(effectiveFromBody(baseDate())))
+                        .content(rangeBody(semester, null)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(3103));
     }
 
     @Test
     @Transactional
-    @DisplayName("A8 - Ngày áp dụng ở quá khứ: 400, code 3104")
-    void apply_pastDate_return400() throws Exception {
+    @DisplayName("A8 - \"Từ kỳ\" là học kỳ đã kết thúc: 400, code 3123")
+    void apply_fromSemesterEnded_return400() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate draft = createValidDraft(head);
+        Semester ended = createEndedSemester();
 
         mockMvc.perform(post("/evaluation-template/{publicId}/apply", draft.getPublicId()).cookie(loginAs(head))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(effectiveFromBody(LocalDate.now().minusDays(1))))
+                        .content(rangeBody(ended, null)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(3104));
+                .andExpect(jsonPath("$.code").value(3123));
     }
 
     @Test
     @Transactional
-    @DisplayName("A8 - Ngày áp dụng không sau ngày của rubric mới nhất: 400, code 3104")
-    void apply_notAfterLatest_return400() throws Exception {
+    @DisplayName("A8 - \"Đến kỳ\" bắt đầu trước \"Từ kỳ\": 400, code 3124")
+    void apply_toBeforeFrom_return400() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        LocalDate base = baseDate();
-        createApplied("IT Rubric mới nhất", base, head);
+        LocalDate base = prepareFutureBase();
+        EvaluationTemplate draft = createValidDraft(head);
+        Semester early = createSemester(base, null);
+        Semester late = createSemester(base.plusDays(150), null);
+
+        mockMvc.perform(post("/evaluation-template/{publicId}/apply", draft.getPublicId()).cookie(loginAs(head))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rangeBody(late, early)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(3124));
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("A8 - Khoảng kỳ trùng với rubric khác cùng loại: 409, code 3125, message nêu tên rubric bị trùng")
+    void apply_overlap_return409() throws Exception {
+        Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
+        LocalDate base = prepareFutureBase();
+        Semester s1 = createSemester(base, null);
+        Semester s2 = createSemester(base.plusDays(150), null);
+        EvaluationTemplate existing = createApplied("IT Rubric có sẵn", s1, s2, head);
+        pointTo(existing, s1, s2);
         EvaluationTemplate draft = createValidDraft(head);
 
         mockMvc.perform(post("/evaluation-template/{publicId}/apply", draft.getPublicId()).cookie(loginAs(head))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(effectiveFromBody(base)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(3104));
+                        .content(rangeBody(s2, null)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(3125))
+                .andExpect(jsonPath("$.message").value(containsString("IT Rubric có sẵn")));
+
+        // Không tự cắt rubric kia, học kỳ vẫn giữ rubric cũ
+        assertThat(draft.getFromSemester()).isNull();
+        assertThat(examinerTemplateOf(s2).getId()).isEqualTo(existing.getId());
     }
 
     @Test
@@ -823,21 +927,21 @@ class EvaluationTemplateControllerIntegrationTest {
 
         mockMvc.perform(post("/evaluation-template/{publicId}/apply", active.getPublicId()).cookie(loginAs(head))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(effectiveFromBody(baseDate())))
+                        .content(rangeBody(active.getFromSemester(), null)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(3107));
     }
 
     @Test
     @Transactional
-    @DisplayName("A8 - Thiếu effectiveFrom trong body: 400, code 4000")
-    void apply_missingDate_return400() throws Exception {
+    @DisplayName("A8 - Thiếu fromSemesterId trong body: 400, code 4000")
+    void apply_missingFromSemester_return400() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate draft = createValidDraft(head);
 
         mockMvc.perform(post("/evaluation-template/{publicId}/apply", draft.getPublicId()).cookie(loginAs(head))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(effectiveFromBody(null)))
+                        .content(rangeBody(null, null)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(4000));
     }
@@ -849,112 +953,136 @@ class EvaluationTemplateControllerIntegrationTest {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         Account student = createAccount("STUDENT", "Sinh Viên");
         EvaluationTemplate draft = createValidDraft(head);
+        Semester semester = createSemester(prepareFutureBase(), null);
 
         mockMvc.perform(post("/evaluation-template/{publicId}/apply", draft.getPublicId()).cookie(loginAs(student))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(effectiveFromBody(baseDate())))
+                        .content(rangeBody(semester, null)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(2001));
     }
 
-    // ===================== A9 - Đổi ngày áp dụng =====================
+    // ===================== A9 - Sửa khoảng học kỳ áp dụng =====================
 
     @Test
     @Transactional
-    @DisplayName("A9 - Dời ngày muộn hơn: rubric trước đóng ở ngày mới - 1, học kỳ ở giữa quay về rubric trước")
-    void changeEffectiveFrom_later_return200() throws Exception {
+    @DisplayName("A9 - Đặt \"Đến kỳ\" cho rubric chưa có kỳ kết thúc: học kỳ rời khoảng về null, học kỳ trong khoảng giữ nguyên")
+    void changeSemesterRange_setToSemester_return200() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        LocalDate base = baseDate();
-        EvaluationTemplate previous = createApplied("IT Rubric trước", base.minusDays(500), head);
-        previous.setEffectiveTo(base.minusDays(1));
-        EvaluationTemplate scheduled = createApplied("IT Sắp áp dụng", base, head);
-        Semester middle = createSemester(base.plusDays(10), scheduled);
-        Semester late = createSemester(base.plusDays(30), scheduled);
-        LocalDate newFrom = base.plusDays(20);
+        LocalDate base = prepareFutureBase();
+        Semester s1 = createSemester(base, null);
+        Semester s2 = createSemester(base.plusDays(150), null);
+        Semester s3 = createSemester(base.plusDays(300), null);
+        EvaluationTemplate scheduled = createApplied("IT Sắp áp dụng", s1, null, head);
+        pointTo(scheduled, s1, s2, s3);
 
-        mockMvc.perform(patch("/evaluation-template/{publicId}/effective-from", scheduled.getPublicId())
+        mockMvc.perform(patch("/evaluation-template/{publicId}/semester-range", scheduled.getPublicId())
                         .cookie(loginAs(head))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(effectiveFromBody(newFrom)))
+                        .content(rangeBody(s1, s2)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1000))
                 .andExpect(jsonPath("$.message").value("Cập nhật thành công"));
 
-        assertThat(templateRepository.findByPublicId(scheduled.getPublicId()).orElseThrow().getEffectiveFrom())
-                .isEqualTo(newFrom);
-        assertThat(templateRepository.findByPublicId(previous.getPublicId()).orElseThrow().getEffectiveTo())
-                .isEqualTo(newFrom.minusDays(1));
-        assertThat(semesterRepository.findById(middle.getId()).orElseThrow().getExaminerTemplate().getId())
-                .isEqualTo(previous.getId());
-        assertThat(semesterRepository.findById(late.getId()).orElseThrow().getExaminerTemplate().getId())
-                .isEqualTo(scheduled.getId());
+        EvaluationTemplate changed = templateRepository.findByPublicId(scheduled.getPublicId()).orElseThrow();
+        assertThat(changed.getFromSemester().getId()).isEqualTo(s1.getId());
+        assertThat(changed.getToSemester().getId()).isEqualTo(s2.getId());
+        assertThat(examinerTemplateOf(s1).getId()).isEqualTo(scheduled.getId());
+        assertThat(examinerTemplateOf(s2).getId()).isEqualTo(scheduled.getId());
+        assertThat(examinerTemplateOf(s3)).isNull();
     }
 
     @Test
     @Transactional
-    @DisplayName("A9 - Đổi ngày rubric không phải mới nhất: 409, code 3105")
-    void changeEffectiveFrom_notLatest_return409() throws Exception {
+    @DisplayName("A9 - Dời \"Từ kỳ\" muộn hơn: học kỳ đầu rời khoảng về null, học kỳ mới vào khoảng được gán")
+    void changeSemesterRange_moveFromLater_return200() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        LocalDate base = baseDate();
-        EvaluationTemplate older = createApplied("IT Rubric cũ hơn", base.minusDays(500), head);
-        older.setEffectiveTo(base.minusDays(1));
-        createApplied("IT Rubric mới nhất", base, head);
+        LocalDate base = prepareFutureBase();
+        Semester s1 = createSemester(base, null);
+        Semester s2 = createSemester(base.plusDays(150), null);
+        Semester s3 = createSemester(base.plusDays(300), null);
+        EvaluationTemplate scheduled = createApplied("IT Sắp áp dụng", s1, s2, head);
+        pointTo(scheduled, s1, s2);
 
-        mockMvc.perform(patch("/evaluation-template/{publicId}/effective-from", older.getPublicId())
+        mockMvc.perform(patch("/evaluation-template/{publicId}/semester-range", scheduled.getPublicId())
                         .cookie(loginAs(head))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(effectiveFromBody(base.minusDays(400))))
+                        .content(rangeBody(s2, s3)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000));
+
+        assertThat(examinerTemplateOf(s1)).isNull();
+        assertThat(examinerTemplateOf(s2).getId()).isEqualTo(scheduled.getId());
+        assertThat(examinerTemplateOf(s3).getId()).isEqualTo(scheduled.getId());
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("A9 - Sửa khoảng kỳ của rubric Nháp: 409, code 3127")
+    void changeSemesterRange_draft_return409() throws Exception {
+        Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
+        EvaluationTemplate draft = createValidDraft(head);
+        Semester semester = createSemester(prepareFutureBase(), null);
+
+        mockMvc.perform(patch("/evaluation-template/{publicId}/semester-range", draft.getPublicId())
+                        .cookie(loginAs(head))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rangeBody(semester, null)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(3105));
+                .andExpect(jsonPath("$.code").value(3127));
     }
 
     @Test
     @Transactional
-    @DisplayName("A9 - Đổi ngày rubric đang áp dụng: 409, code 3110")
-    void changeEffectiveFrom_active_return409() throws Exception {
+    @DisplayName("A9 - Kéo dài khoảng kỳ chồng lên rubric khác cùng loại: 409, code 3125")
+    void changeSemesterRange_overlap_return409() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        EvaluationTemplate active = createActiveWithSemester(head);
+        LocalDate base = prepareFutureBase();
+        Semester s1 = createSemester(base, null);
+        Semester s2 = createSemester(base.plusDays(150), null);
+        Semester s3 = createSemester(base.plusDays(300), null);
+        EvaluationTemplate first = createApplied("IT Rubric trước", s1, s1, head);
+        createApplied("IT Rubric sau", s2, null, head);
 
-        mockMvc.perform(patch("/evaluation-template/{publicId}/effective-from", active.getPublicId())
+        mockMvc.perform(patch("/evaluation-template/{publicId}/semester-range", first.getPublicId())
                         .cookie(loginAs(head))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(effectiveFromBody(baseDate())))
+                        .content(rangeBody(s1, s3)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(3110));
+                .andExpect(jsonPath("$.code").value(3125))
+                .andExpect(jsonPath("$.message").value(containsString("IT Rubric sau")));
     }
 
     @Test
     @Transactional
-    @DisplayName("A9 - Ngày mới không sau ngày của rubric liền trước: 400, code 3104")
-    void changeEffectiveFrom_notAfterPrevious_return400() throws Exception {
+    @DisplayName("A9 - \"Đến kỳ\" bắt đầu trước \"Từ kỳ\": 400, code 3124")
+    void changeSemesterRange_toBeforeFrom_return400() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        LocalDate base = baseDate();
-        EvaluationTemplate previous = createApplied("IT Rubric trước", base.minusDays(500), head);
-        previous.setEffectiveTo(base.minusDays(1));
-        EvaluationTemplate scheduled = createApplied("IT Sắp áp dụng", base, head);
+        LocalDate base = prepareFutureBase();
+        Semester s1 = createSemester(base, null);
+        Semester s2 = createSemester(base.plusDays(150), null);
+        EvaluationTemplate scheduled = createApplied("IT Sắp áp dụng", s2, null, head);
 
-        mockMvc.perform(patch("/evaluation-template/{publicId}/effective-from", scheduled.getPublicId())
+        mockMvc.perform(patch("/evaluation-template/{publicId}/semester-range", scheduled.getPublicId())
                         .cookie(loginAs(head))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(effectiveFromBody(base.minusDays(500))))
+                        .content(rangeBody(s2, s1)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(3104));
+                .andExpect(jsonPath("$.code").value(3124));
     }
 
     // ===================== A10 - Hủy áp dụng =====================
 
     @Test
     @Transactional
-    @DisplayName("A10 - Hủy áp dụng: rubric về Nháp, mở lại rubric trước, học kỳ (kể cả gán tay trước ngày) về rubric trước")
+    @DisplayName("A10 - Hủy áp dụng: rubric về Nháp, học kỳ trong khoảng về null, không tự gán rubric khác")
     void cancelApply_scheduled_return200() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        LocalDate base = baseDate();
-        EvaluationTemplate previous = createApplied("IT Rubric trước", base.minusDays(500), head);
-        previous.setEffectiveTo(base.minusDays(1));
-        EvaluationTemplate scheduled = createApplied("IT Sắp áp dụng", base, head);
-        Semester after = createSemester(base.plusDays(10), scheduled);
-        // Học kỳ bắt đầu trước ngày áp dụng nhưng được gán tay (B2) sang rubric này
-        Semester manual = createSemester(base.minusDays(50), scheduled);
+        LocalDate base = prepareFutureBase();
+        Semester s1 = createSemester(base, null);
+        Semester s2 = createSemester(base.plusDays(150), null);
+        EvaluationTemplate scheduled = createApplied("IT Sắp áp dụng", s1, s2, head);
+        pointTo(scheduled, s1, s2);
 
         mockMvc.perform(post("/evaluation-template/{publicId}/cancel-apply", scheduled.getPublicId())
                         .cookie(loginAs(head)))
@@ -963,39 +1091,34 @@ class EvaluationTemplateControllerIntegrationTest {
                 .andExpect(jsonPath("$.message").value("Hủy áp dụng thành công"));
 
         EvaluationTemplate cancelled = templateRepository.findByPublicId(scheduled.getPublicId()).orElseThrow();
-        assertThat(cancelled.getEffectiveFrom()).isNull();
-        assertThat(cancelled.getEffectiveTo()).isNull();
-        assertThat(templateRepository.findByPublicId(previous.getPublicId()).orElseThrow().getEffectiveTo()).isNull();
-        assertThat(semesterRepository.findById(after.getId()).orElseThrow().getExaminerTemplate().getId())
-                .isEqualTo(previous.getId());
-        assertThat(semesterRepository.findById(manual.getId()).orElseThrow().getExaminerTemplate().getId())
-                .isEqualTo(previous.getId());
+        assertThat(cancelled.getFromSemester()).isNull();
+        assertThat(cancelled.getToSemester()).isNull();
+        assertThat(examinerTemplateOf(s1)).isNull();
+        assertThat(examinerTemplateOf(s2)).isNull();
     }
 
     @Test
     @Transactional
-    @DisplayName("A10 - Hủy áp dụng rubric Nháp: 409, code 3110")
+    @DisplayName("A10 - Hủy áp dụng rubric Nháp: 409, code 3127")
     void cancelApply_draft_return409() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate draft = createValidDraft(head);
 
         mockMvc.perform(post("/evaluation-template/{publicId}/cancel-apply", draft.getPublicId()).cookie(loginAs(head)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(3110));
+                .andExpect(jsonPath("$.code").value(3127));
     }
 
     @Test
     @Transactional
-    @DisplayName("A10 - Hủy áp dụng rubric không phải mới nhất: 409, code 3105")
-    void cancelApply_notLatest_return409() throws Exception {
+    @DisplayName("A10 - Hủy áp dụng rubric Hết áp dụng: 409, code 3127")
+    void cancelApply_expired_return409() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        LocalDate base = baseDate();
-        EvaluationTemplate older = createApplied("IT Rubric cũ hơn", base.minusDays(500), head);
-        older.setEffectiveTo(base.minusDays(1));
-        createApplied("IT Rubric mới nhất", base, head);
+        Semester ended = createEndedSemester();
+        EvaluationTemplate expired = createApplied("IT Hết áp dụng", ended, ended, head);
 
-        mockMvc.perform(post("/evaluation-template/{publicId}/cancel-apply", older.getPublicId()).cookie(loginAs(head)))
+        mockMvc.perform(post("/evaluation-template/{publicId}/cancel-apply", expired.getPublicId()).cookie(loginAs(head)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(3105));
+                .andExpect(jsonPath("$.code").value(3127));
     }
 }

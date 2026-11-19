@@ -4,7 +4,6 @@ import com.example.tlu_gpms_system.common.dto.APIResponse;
 import com.example.tlu_gpms_system.common.dto.PageResponse;
 import com.example.tlu_gpms_system.features.semester.dto.request.SemesterConfigRequest;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterConfigResponse;
-import com.example.tlu_gpms_system.features.semester.dto.request.SemesterEvaluationTemplateRequest;
 import com.example.tlu_gpms_system.features.semester.dto.request.SemesterRequest;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterEvaluationTemplateResponse;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterResponse;
@@ -104,19 +103,6 @@ public class SemesterController {
         return APIResponse.<List<SemesterEvaluationTemplateResponse>>builder()
                 .code(1000)
                 .data(semesterService.getEvaluationTemplates(id))
-                .build();
-    }
-
-    // B2 - Đổi tay rubric của học kỳ cho một loại phiếu
-    @PutMapping("/semester/{id}/evaluation-template")
-    public APIResponse<Void> changeEvaluationTemplate(
-            @PathVariable("id") UUID id,
-            @RequestBody @Valid SemesterEvaluationTemplateRequest request
-    ) {
-        semesterService.changeEvaluationTemplate(id, request);
-        return APIResponse.<Void>builder()
-                .code(1000)
-                .message("Cập nhật thành công")
                 .build();
     }
 

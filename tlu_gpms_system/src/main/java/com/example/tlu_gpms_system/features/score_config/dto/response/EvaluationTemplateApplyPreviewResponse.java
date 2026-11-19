@@ -1,13 +1,15 @@
 package com.example.tlu_gpms_system.features.score_config.dto.response;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
-import java.time.LocalDate;
-import java.util.UUID;
+import java.util.ArrayList;
+import java.util.List;
 
-// Số liệu cho hộp thoại xác nhận Áp dụng / Đổi ngày áp dụng rubric (A7)
+/**
+ * Số liệu cho hộp thoại xác nhận Áp dụng / Sửa kỳ áp dụng / Hủy áp dụng rubric (A7).
+ * Khoảng kỳ vi phạm R1–R3, R5 thì API xem trước trả lỗi giống khi lưu.
+ */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -16,25 +18,17 @@ import java.util.UUID;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class EvaluationTemplateApplyPreviewResponse {
 
-    // Ngày áp dụng đang xem trước
-    @JsonFormat(pattern = "dd-MM-yyyy")
-    LocalDate effectiveFrom;
+    // Khoảng kỳ đang xem trước; Hủy áp dụng thì cả 2 đều null
+    TemplateSemesterResponse fromSemester;
 
-    // Rubric liền trước cùng loại sẽ bị đóng (null nếu chưa có rubric nào áp dụng)
-    UUID closingTemplatePublicId;
+    // null = chưa xác định kỳ kết thúc
+    TemplateSemesterResponse toSemester;
 
-    String closingTemplateName;
+    // Học kỳ sẽ chuyển sang dùng rubric này (đang trống hoặc mới vào khoảng), sắp theo start_date tăng dần
+    @Builder.Default
+    List<TemplateSemesterResponse> assignedSemesters = new ArrayList<>();
 
-    @JsonFormat(pattern = "dd-MM-yyyy")
-    LocalDate closingTemplateEffectiveFrom;
-
-    // Ngày kết thúc mới của rubric liền trước = effectiveFrom - 1 ngày
-    @JsonFormat(pattern = "dd-MM-yyyy")
-    LocalDate closingTemplateEffectiveTo;
-
-    // Số học kỳ bắt đầu từ effectiveFrom, chưa có phiếu chấm loại này -> sẽ dùng rubric này
-    long assignedSemesterCount;
-
-    // Số học kỳ bắt đầu từ effectiveFrom nhưng đã có phiếu chấm loại này -> giữ rubric cũ
-    long keptSemesterCount;
+    // Học kỳ đang dùng rubric này nhưng rời khỏi khoảng -> không còn rubric, sắp theo start_date tăng dần
+    @Builder.Default
+    List<TemplateSemesterResponse> releasedSemesters = new ArrayList<>();
 }

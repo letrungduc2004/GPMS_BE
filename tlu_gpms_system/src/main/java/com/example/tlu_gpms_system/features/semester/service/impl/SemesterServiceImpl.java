@@ -4,12 +4,12 @@ import com.example.tlu_gpms_system.common.dto.PageResponse;
 import com.example.tlu_gpms_system.common.enums.SemesterStatus;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
+import com.example.tlu_gpms_system.features.score_config.dto.response.TemplateSemesterResponse;
 import com.example.tlu_gpms_system.features.score_config.entity.EvaluationTemplate;
 import com.example.tlu_gpms_system.features.score_config.enums.EvaluationType;
 import com.example.tlu_gpms_system.features.score_config.enums.TemplateDisplayStatus;
 import com.example.tlu_gpms_system.features.score_config.service.EvaluationTemplateService;
 import com.example.tlu_gpms_system.features.semester.dto.request.SemesterConfigRequest;
-import com.example.tlu_gpms_system.features.semester.dto.request.SemesterEvaluationTemplateRequest;
 import com.example.tlu_gpms_system.features.semester.dto.request.SemesterRequest;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterConfigResponse;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterEvaluationTemplateResponse;
@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -43,7 +44,7 @@ public class SemesterServiceImpl implements SemesterService {
     private final SemesterRepository semesterRepository;
     private final SemesterConfigRepository semesterConfigRepository;
     private final SemesterMapping semesterMapping;
-    // Feature score_config: tra rubric hiệu lực theo ngày và kiểm tra học kỳ đã có phiếu chấm chưa
+    // Feature score_config: tra rubric có khoảng học kỳ chứa học kỳ và kiểm tra học kỳ đã có phiếu chấm chưa
     private final EvaluationTemplateService evaluationTemplateService;
 
     @Override
@@ -387,11 +388,10 @@ public class SemesterServiceImpl implements SemesterService {
                     .evaluationTypeName(type.getDescription())
                     .templatePublicId(template != null ? template.getPublicId() : null)
                     .templateName(template != null ? template.getName() : null)
-                    .effectiveFrom(template != null ? template.getEffectiveFrom() : null)
-                    .effectiveTo(template != null ? template.getEffectiveTo() : null)
+                    .fromSemester(template != null ? toTemplateSemester(template.getFromSemester()) : null)
+                    .toSemester(template != null ? toTemplateSemester(template.getToSemester()) : null)
                     .displayStatus(status)
                     .displayStatusName(status != null ? status.getDescription() : null)
-                    .canChange(!evaluationTemplateService.hasSheets(semester.getId(), type))
                     .build());
         }
         return result;
@@ -399,73 +399,53 @@ public class SemesterServiceImpl implements SemesterService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @PreAuthorize("hasRole('HEAD_OF_MAJOR')")
-    public void changeEvaluationTemplate(UUID publicId, SemesterEvaluationTemplateRequest request) {
-        Semester semester = getSemesterEntity(publicId);
-        EvaluationType type = request.getEvaluationType();
-        if (evaluationTemplateService.hasSheets(semester.getId(), type)) {
-            throw new AppException(ErrorCode.SEMESTER_TEMPLATE_LOCKED);
-        }
-        EvaluationTemplate template = evaluationTemplateService.getTemplateEntity(request.getTemplatePublicId());
-        if (template.getType() != type) {
-            throw new AppException(ErrorCode.EVALUATION_TEMPLATE_TYPE_MISMATCH);
-        }
-        // Rubric Nháp chưa có ngày áp dụng, chưa chốt nội dung -> không cho gán vào học kỳ
-        if (template.getEffectiveFrom() == null) {
-            throw new AppException(ErrorCode.EVALUATION_TEMPLATE_NOT_APPLIED);
-        }
-        EvaluationTemplate current = getTemplate(semester, type);
-        if (current != null && current.getId().equals(template.getId())) {
+    public void syncEvaluationTemplate(EvaluationType type, EvaluationTemplate template,
+                                       Collection<Long> assignSemesterIds, Collection<Long> clearSemesterIds) {
+        if (type == null || template == null) {
             return;
         }
-        setTemplate(semester, type, template);
-        semesterRepository.save(semester);
-        logTemplateChange(semester, type, current, template);
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void reassignEvaluationTemplates(EvaluationType type, LocalDate fromDate) {
-        if (type == null || fromDate == null) {
-            return;
-        }
-        List<Semester> semesters = semesterRepository.findByStartDateGreaterThanEqual(fromDate);
-        for (Semester s : semesters) {
-            if (evaluationTemplateService.hasSheets(s.getId(), type)) {
-                continue;
-            }
-            EvaluationTemplate effective = evaluationTemplateService
-                    .findEffectiveTemplate(type, s.getStartDate()).orElse(null);
-            EvaluationTemplate current = getTemplate(s, type);
-            if (current != effective) {
-                setTemplate(s, type, effective);
+        // Kỳ thuộc khoảng của rubric -> trỏ tới rubric này
+        if (assignSemesterIds != null && !assignSemesterIds.isEmpty()) {
+            for (Semester s : semesterRepository.findAllById(assignSemesterIds)) {
+                EvaluationTemplate current = getTemplate(s, type);
+                if (isSameTemplate(current, template) || isLockedBySheets(s, type, current, template)) {
+                    continue;
+                }
+                setTemplate(s, type, template);
                 semesterRepository.save(s);
-                logTemplateChange(s, type, current, effective);
+                logTemplateChange(s, type, current, template);
             }
         }
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void replaceEvaluationTemplate(EvaluationType type, Long oldTemplateId, EvaluationTemplate newTemplate) {
-        if (type == null || oldTemplateId == null) {
-            return;
-        }
-        // Chỉ đụng tới kỳ đang trỏ tới rubric bị hủy; không quét lại theo ngày để không ghi đè rubric gán tay của kỳ khác.
-        // Không bỏ qua kỳ đã có phiếu: rubric bị hủy chắc chắn chưa có phiếu, và kỳ không được trỏ tới rubric Nháp.
-        for (Semester s : semesterRepository.findByEvaluationTemplateId(oldTemplateId)) {
-            EvaluationTemplate current = getTemplate(s, type);
-            if (current == null || !oldTemplateId.equals(current.getId())) {
-                continue;
+        // Kỳ rời khỏi khoảng -> null; kỳ đang trỏ tới rubric khác giữ nguyên, không tự gán rubric khác
+        if (clearSemesterIds != null && !clearSemesterIds.isEmpty()) {
+            for (Semester s : semesterRepository.findAllById(clearSemesterIds)) {
+                EvaluationTemplate current = getTemplate(s, type);
+                if (!isSameTemplate(current, template) || isLockedBySheets(s, type, current, null)) {
+                    continue;
+                }
+                setTemplate(s, type, null);
+                semesterRepository.save(s);
+                logTemplateChange(s, type, current, null);
             }
-            setTemplate(s, type, newTemplate);
-            semesterRepository.save(s);
-            logTemplateChange(s, type, current, newTemplate);
         }
     }
 
     /**
-     * Gán cả 3 rubric cho học kỳ mới: rubric từng loại có hiệu lực tại start_date, không có thì để null.
+     * Học kỳ đã có phiếu chấm loại type thì giữ nguyên rubric đang dùng. Bình thường không xảy ra vì score_config đã
+     * chặn kỳ có phiếu rời khỏi khoảng (R5); gặp thì ghi WARN để truy vết dữ liệu lệch.
+     */
+    private boolean isLockedBySheets(Semester semester, EvaluationType type,
+                                     EvaluationTemplate current, EvaluationTemplate target) {
+        if (!evaluationTemplateService.hasSheets(semester.getId(), type)) {
+            return false;
+        }
+        log.warn("Học kỳ '{}' đã có phiếu chấm {}, giữ nguyên rubric '{}', không đổi sang '{}'",
+                semester.getName(), type, templateName(current), templateName(target));
+        return true;
+    }
+
+    /**
+     * Gán cả 3 rubric cho học kỳ mới: rubric từng loại có khoảng học kỳ chứa kỳ này, không có thì để null.
      */
     private void assignEffectiveTemplates(Semester semester) {
         for (EvaluationType type : EvaluationType.values()) {
@@ -474,7 +454,7 @@ public class SemesterServiceImpl implements SemesterService {
     }
 
     /**
-     * Gán lại rubric theo start_date cho các loại học kỳ chưa có phiếu chấm. Loại đã có phiếu giữ nguyên rubric cũ.
+     * Gán lại rubric theo start_date mới cho các loại học kỳ chưa có phiếu chấm. Loại đã có phiếu giữ nguyên rubric cũ.
      */
     private void reassignTemplatesWithoutSheets(Semester semester) {
         for (EvaluationType type : EvaluationType.values()) {
@@ -484,34 +464,54 @@ public class SemesterServiceImpl implements SemesterService {
             EvaluationTemplate current = getTemplate(semester, type);
             assignEffectiveTemplate(semester, type);
             EvaluationTemplate assigned = getTemplate(semester, type);
-            if (current != assigned) {
+            if (!isSameTemplate(current, assigned)) {
                 logTemplateChange(semester, type, current, assigned);
             }
         }
     }
 
     /**
-     * Ghi log khi gán lại làm đổi rubric của học kỳ. Đang có rubric (có thể do Trưởng ngành gán tay) mà bị thay
-     * thì ghi WARN để truy vết, vì lựa chọn thủ công không được bảo vệ khỏi gán lại tự động.
+     * Ghi log khi rubric của học kỳ thay đổi. Đang có rubric mà bị thay thì ghi WARN để truy vết.
      */
     private void logTemplateChange(Semester semester, EvaluationType type,
                                    EvaluationTemplate oldTemplate, EvaluationTemplate newTemplate) {
-        String newName = newTemplate != null ? newTemplate.getName() : "chưa có rubric";
         if (oldTemplate != null) {
             log.warn("Gán lại rubric {} cho học kỳ '{}': '{}' -> '{}'",
-                    type, semester.getName(), oldTemplate.getName(), newName);
+                    type, semester.getName(), oldTemplate.getName(), templateName(newTemplate));
         } else {
-            log.info("Gán rubric {} cho học kỳ '{}': {}", type, semester.getName(), newName);
+            log.info("Gán rubric {} cho học kỳ '{}': {}", type, semester.getName(), templateName(newTemplate));
         }
     }
 
     private void assignEffectiveTemplate(Semester semester, EvaluationType type) {
-        EvaluationTemplate effective = evaluationTemplateService
-                .findEffectiveTemplate(type, semester.getStartDate()).orElse(null);
+        EvaluationTemplate effective = evaluationTemplateService.findEffectiveTemplate(type, semester).orElse(null);
         if (effective == null) {
-            log.warn("Học kỳ '{}' chưa có rubric {} áp dụng tại ngày {}", semester.getName(), type, semester.getStartDate());
+            log.warn("Học kỳ '{}' không thuộc khoảng học kỳ của rubric {} nào", semester.getName(), type);
         }
         setTemplate(semester, type, effective);
+    }
+
+    // So theo id: rubric lấy qua quan hệ LAZY có thể là proxy, không so bằng ==
+    private boolean isSameTemplate(EvaluationTemplate a, EvaluationTemplate b) {
+        if (a == null || b == null) {
+            return a == b;
+        }
+        return a.getId() != null && a.getId().equals(b.getId());
+    }
+
+    private String templateName(EvaluationTemplate template) {
+        return template != null ? template.getName() : "chưa có rubric";
+    }
+
+    // "Từ kỳ" / "Đến kỳ" rút gọn của rubric; null = chưa xác định
+    private TemplateSemesterResponse toTemplateSemester(Semester semester) {
+        if (semester == null) {
+            return null;
+        }
+        return TemplateSemesterResponse.builder()
+                .publicId(semester.getPublicId())
+                .name(semester.getName())
+                .build();
     }
 
     private EvaluationTemplate getTemplate(Semester semester, EvaluationType type) {

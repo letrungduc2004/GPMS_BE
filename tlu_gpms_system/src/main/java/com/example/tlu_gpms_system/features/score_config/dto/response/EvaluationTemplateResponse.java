@@ -7,7 +7,6 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,11 +28,9 @@ public class EvaluationTemplateResponse {
     String name;
     EvaluationType type;
 
-    @JsonFormat(pattern = "dd-MM-yyyy")
-    LocalDate effectiveFrom;
-
-    @JsonFormat(pattern = "dd-MM-yyyy")
-    LocalDate effectiveTo;
+    // "Từ kỳ" (null = Nháp) và "Đến kỳ" (null = chưa xác định)
+    TemplateSemesterResponse fromSemester;
+    TemplateSemesterResponse toSemester;
 
     TemplateDisplayStatus displayStatus;
     String displayStatusName;
@@ -53,7 +50,9 @@ public class EvaluationTemplateResponse {
     Boolean canApply;
     // Lý do chưa áp dụng được (VD "Tổng trọng số hiện là 90%, cần đúng 100%"); null khi áp dụng được
     String applyBlockedReason;
-    Boolean canChangeEffectiveFrom;
+    // Sửa "Từ kỳ" chỉ khi chưa có phiếu; sửa "Đến kỳ" khi rubric chưa hết áp dụng
+    Boolean canChangeFromSemester;
+    Boolean canChangeToSemester;
     Boolean canCancelApply;
     Boolean canDelete;
 

@@ -5,7 +5,6 @@ import com.example.tlu_gpms_system.features.account.entity.Role;
 import com.example.tlu_gpms_system.features.account.repository.AccountRepository;
 import com.example.tlu_gpms_system.features.account.repository.RoleRepository;
 import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
-import com.example.tlu_gpms_system.features.grade_capstone.service.evaluation_sheet.EvaluationSheetService;
 import com.example.tlu_gpms_system.features.score_config.entity.EvaluationTemplate;
 import com.example.tlu_gpms_system.features.score_config.enums.EvaluationType;
 import com.example.tlu_gpms_system.features.score_config.repository.EvaluationTemplateRepository;
@@ -19,32 +18,24 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.SpyBean;
-import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Integration test B1 (xem rubric của học kỳ) và B2 (đổi tay rubric của học kỳ) của /semester/{id}/evaluation-template.
+ * Integration test B1 (xem rubric của học kỳ) của GET /semester/{id}/evaluation-template.
+ * Rubric gán cho học kỳ theo khoảng học kỳ áp dụng (fromSemester / toSemester), không còn API đổi tay rubric (B2).
  * Mỗi test tự tạo tài khoản, rubric, học kỳ trong transaction của test và rollback khi xong.
- * Tình huống "học kỳ đã có phiếu chấm" giả lập bằng cách stub EvaluationSheetService.existsBySemesterAndType
- * (tạo phiếu chấm thật cần đề tài, giảng viên... không thuộc phạm vi test này).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -67,12 +58,9 @@ class SemesterEvaluationTemplateIntegrationTest {
     @Autowired
     private SemesterRepository semesterRepository;
 
-    @SpyBean
-    private EvaluationSheetService evaluationSheetService;
-
     // ===================== Dữ liệu test =====================
 
-    // Ngày rất xa trong tương lai để không đụng rubric có sẵn trong DB
+    // Ngày rất xa trong tương lai để không đụng học kỳ có sẵn trong DB
     private LocalDate baseDate() {
         return LocalDate.now().plusYears(60);
     }
@@ -94,86 +82,108 @@ class SemesterEvaluationTemplateIntegrationTest {
         return new Cookie("access_token", authenticationService.createToken(account));
     }
 
-    private EvaluationTemplate createTemplate(String name, EvaluationType type, LocalDate effectiveFrom, Account head) {
-        return templateRepository.save(EvaluationTemplate.builder()
+    // Học kỳ tương lai, chưa gán rubric nào
+    private Semester createSemester(LocalDate start) {
+        return semesterRepository.save(Semester.builder()
+                .name("IT-SEMESTER-" + UUID.randomUUID())
+                .startDate(start)
+                .endDate(start.plusDays(120))
+                .build());
+    }
+
+    // Rubric phản biện áp dụng từ fromSemester đến toSemester (toSemester null = chưa xác định kỳ kết thúc),
+    // đồng thời gán rubric cho học kỳ fromSemester
+    private EvaluationTemplate createExaminerTemplate(String name, Semester fromSemester, Semester toSemester, Account head) {
+        EvaluationTemplate template = templateRepository.save(EvaluationTemplate.builder()
                 .name(name)
-                .type(type)
-                .effectiveFrom(effectiveFrom)
+                .type(TYPE)
+                .fromSemester(fromSemester)
+                .toSemester(toSemester)
                 .createdBy(head)
                 .updatedBy(head)
                 .build());
-    }
-
-    // Học kỳ chỉ có rubric phản biện, 2 loại còn lại chưa có
-    private Semester createSemester(EvaluationTemplate examinerTemplate) {
-        return semesterRepository.save(Semester.builder()
-                .name("IT-SEMESTER-" + UUID.randomUUID())
-                .startDate(baseDate().plusDays(10))
-                .endDate(baseDate().plusDays(150))
-                .examinerTemplate(examinerTemplate)
-                .build());
-    }
-
-    private String body(EvaluationType type, UUID templatePublicId) throws Exception {
-        Map<String, Object> map = new LinkedHashMap<>();
-        map.put("evaluationType", type);
-        map.put("templatePublicId", templatePublicId);
-        return objectMapper.writeValueAsString(map);
+        fromSemester.setExaminerTemplate(template);
+        semesterRepository.save(fromSemester);
+        return template;
     }
 
     private String url(Semester semester) {
         return "/semester/" + semester.getPublicId() + "/evaluation-template";
     }
 
+    private JsonNode getData(Semester semester, Account account) throws Exception {
+        String json = mockMvc.perform(get(url(semester)).cookie(loginAs(account)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return objectMapper.readTree(json).get("data");
+    }
+
+    // Field null có thể bị ẩn khỏi JSON hoặc trả null, cả 2 đều coi là "không có"
+    private boolean isAbsent(JsonNode node, String field) {
+        return node.path(field).isMissingNode() || node.get(field).isNull();
+    }
+
     // ===================== B1 - Xem rubric của học kỳ =====================
 
     @Test
     @Transactional
-    @DisplayName("B1 - Trưởng ngành xem: 200, đủ 3 loại phiếu theo thứ tự, loại chưa có rubric để null, canChange = true")
+    @DisplayName("B1 - Trưởng ngành xem: 200, đủ 3 loại phiếu theo thứ tự, có khoảng học kỳ, loại chưa có rubric để null")
     void getEvaluationTemplates_headOfMajor_return3Rows() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        EvaluationTemplate examiner = createTemplate("IT Phản biện", TYPE, baseDate(), head);
-        Semester semester = createSemester(examiner);
+        Semester semester = createSemester(baseDate());
+        Semester toSemester = createSemester(baseDate().plusDays(200));
+        EvaluationTemplate examiner = createExaminerTemplate("IT Phản biện", semester, toSemester, head);
 
-        String json = mockMvc.perform(get(url(semester)).cookie(loginAs(head)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(1000))
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-
-        JsonNode data = objectMapper.readTree(json).get("data");
+        JsonNode data = getData(semester, head);
         assertThat(data).hasSize(3);
         assertThat(data.get(0).get("evaluationType").asText()).isEqualTo("ADVISOR");
         assertThat(data.get(1).get("evaluationType").asText()).isEqualTo("EXAMINER");
         assertThat(data.get(2).get("evaluationType").asText()).isEqualTo("COUNCIL");
 
         JsonNode row = data.get(1);
+        assertThat(row.get("evaluationTypeName").asText()).isNotBlank();
         assertThat(row.get("templatePublicId").asText()).isEqualTo(examiner.getPublicId().toString());
         assertThat(row.get("templateName").asText()).isEqualTo("IT Phản biện");
+        assertThat(row.get("fromSemester").get("publicId").asText()).isEqualTo(semester.getPublicId().toString());
+        assertThat(row.get("fromSemester").get("name").asText()).isEqualTo(semester.getName());
+        assertThat(row.get("toSemester").get("publicId").asText()).isEqualTo(toSemester.getPublicId().toString());
         assertThat(row.get("displayStatus").asText()).isEqualTo("SCHEDULED");
         assertThat(row.get("displayStatusName").asText()).isEqualTo("Sắp áp dụng");
-        assertThat(row.get("canChange").asBoolean()).isTrue();
+        assertThat(row.has("canChange")).isFalse();
 
-        assertThat(data.get(0).get("templatePublicId").isNull()).isTrue();
-        assertThat(data.get(0).get("displayStatus").isNull()).isTrue();
-        assertThat(data.get(0).get("canChange").asBoolean()).isTrue();
+        // Loại chưa có rubric: các field rubric không có giá trị
+        JsonNode empty = data.get(0);
+        assertThat(isAbsent(empty, "templatePublicId")).isTrue();
+        assertThat(isAbsent(empty, "fromSemester")).isTrue();
+        assertThat(isAbsent(empty, "displayStatus")).isTrue();
     }
 
     @Test
     @Transactional
-    @DisplayName("B1 - Học kỳ đã có phiếu phản biện: canChange của EXAMINER = false, loại khác vẫn true")
-    void getEvaluationTemplates_hasSheets_canChangeFalse() throws Exception {
+    @DisplayName("B1 - Rubric chưa xác định kỳ kết thúc: toSemester = null")
+    void getEvaluationTemplates_openEnded_toSemesterNull() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        Semester semester = createSemester(createTemplate("IT Phản biện", TYPE, baseDate(), head));
-        doReturn(true).when(evaluationSheetService).existsBySemesterAndType(eq(semester.getId()), eq(TYPE));
+        Semester semester = createSemester(baseDate());
+        createExaminerTemplate("IT Phản biện", semester, null, head);
 
-        String json = mockMvc.perform(get(url(semester)).cookie(loginAs(head)))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        JsonNode row = getData(semester, head).get(1);
+        assertThat(row.get("fromSemester").get("publicId").asText()).isEqualTo(semester.getPublicId().toString());
+        assertThat(isAbsent(row, "toSemester")).isTrue();
+    }
 
-        JsonNode data = objectMapper.readTree(json).get("data");
-        assertThat(data.get(1).get("canChange").asBoolean()).isFalse();
-        assertThat(data.get(0).get("canChange").asBoolean()).isTrue();
-        assertThat(data.get(2).get("canChange").asBoolean()).isTrue();
+    @Test
+    @Transactional
+    @DisplayName("B1 - Học kỳ không có rubric nào: 200, cả 3 dòng đều không có rubric")
+    void getEvaluationTemplates_noTemplate_return3EmptyRows() throws Exception {
+        Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
+        Semester semester = createSemester(baseDate());
+
+        JsonNode data = getData(semester, head);
+        assertThat(data).hasSize(3);
+        for (JsonNode row : data) {
+            assertThat(isAbsent(row, "templatePublicId")).isTrue();
+        }
     }
 
     @Test
@@ -192,7 +202,7 @@ class SemesterEvaluationTemplateIntegrationTest {
     @DisplayName("B1 - Sinh viên xem: 403")
     void getEvaluationTemplates_student_return403() throws Exception {
         Account student = createAccount("STUDENT", "Sinh Viên");
-        Semester semester = createSemester(null);
+        Semester semester = createSemester(baseDate());
 
         mockMvc.perform(get(url(semester)).cookie(loginAs(student)))
                 .andExpect(status().isForbidden())
@@ -205,157 +215,5 @@ class SemesterEvaluationTemplateIntegrationTest {
         mockMvc.perform(get("/semester/" + UUID.randomUUID() + "/evaluation-template"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(2000));
-    }
-
-    // ===================== B2 - Đổi tay rubric của học kỳ =====================
-
-    @Test
-    @Transactional
-    @DisplayName("B2 - Đổi sang rubric đã áp dụng cùng loại: 200, học kỳ trỏ tới rubric mới")
-    void changeEvaluationTemplate_valid_return200() throws Exception {
-        Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        EvaluationTemplate oldTemplate = createTemplate("IT Phản biện cũ", TYPE, baseDate(), head);
-        EvaluationTemplate newTemplate = createTemplate("IT Phản biện mới", TYPE, baseDate().plusDays(30), head);
-        Semester semester = createSemester(oldTemplate);
-
-        mockMvc.perform(put(url(semester)).cookie(loginAs(head))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body(TYPE, newTemplate.getPublicId())))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(1000))
-                .andExpect(jsonPath("$.message").value("Cập nhật thành công"));
-
-        Semester reloaded = semesterRepository.findById(semester.getId()).orElseThrow();
-        assertThat(reloaded.getExaminerTemplate().getId()).isEqualTo(newTemplate.getId());
-    }
-
-    @Test
-    @Transactional
-    @DisplayName("B2 - Gán rubric cho loại học kỳ chưa có (Hội đồng): 200")
-    void changeEvaluationTemplate_emptyType_return200() throws Exception {
-        Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        EvaluationTemplate council = createTemplate("IT Hội đồng", EvaluationType.COUNCIL, baseDate(), head);
-        Semester semester = createSemester(null);
-
-        mockMvc.perform(put(url(semester)).cookie(loginAs(head))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body(EvaluationType.COUNCIL, council.getPublicId())))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(1000));
-
-        Semester reloaded = semesterRepository.findById(semester.getId()).orElseThrow();
-        assertThat(reloaded.getCouncilTemplate().getId()).isEqualTo(council.getId());
-    }
-
-    @Test
-    @Transactional
-    @DisplayName("B2 - Học kỳ đã có phiếu loại này: 409 SEMESTER_TEMPLATE_LOCKED, rubric giữ nguyên")
-    void changeEvaluationTemplate_hasSheets_return409() throws Exception {
-        Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        EvaluationTemplate oldTemplate = createTemplate("IT Phản biện cũ", TYPE, baseDate(), head);
-        EvaluationTemplate newTemplate = createTemplate("IT Phản biện mới", TYPE, baseDate().plusDays(30), head);
-        Semester semester = createSemester(oldTemplate);
-        doReturn(true).when(evaluationSheetService).existsBySemesterAndType(eq(semester.getId()), eq(TYPE));
-
-        mockMvc.perform(put(url(semester)).cookie(loginAs(head))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body(TYPE, newTemplate.getPublicId())))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(3111));
-
-        Semester reloaded = semesterRepository.findById(semester.getId()).orElseThrow();
-        assertThat(reloaded.getExaminerTemplate().getId()).isEqualTo(oldTemplate.getId());
-    }
-
-    @Test
-    @Transactional
-    @DisplayName("B2 - Rubric khác loại phiếu: 400 EVALUATION_TEMPLATE_TYPE_MISMATCH")
-    void changeEvaluationTemplate_typeMismatch_return400() throws Exception {
-        Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        EvaluationTemplate advisor = createTemplate("IT Hướng dẫn", EvaluationType.ADVISOR, baseDate(), head);
-        Semester semester = createSemester(null);
-
-        mockMvc.perform(put(url(semester)).cookie(loginAs(head))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body(TYPE, advisor.getPublicId())))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(3112));
-    }
-
-    @Test
-    @Transactional
-    @DisplayName("B2 - Rubric Nháp: 400 EVALUATION_TEMPLATE_NOT_APPLIED")
-    void changeEvaluationTemplate_draft_return400() throws Exception {
-        Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        EvaluationTemplate draft = createTemplate("IT Nháp", TYPE, null, head);
-        Semester semester = createSemester(null);
-
-        mockMvc.perform(put(url(semester)).cookie(loginAs(head))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body(TYPE, draft.getPublicId())))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(3114));
-    }
-
-    @Test
-    @Transactional
-    @DisplayName("B2 - Rubric không tồn tại: 404 EVALUATION_TEMPLATE_NOT_FOUND")
-    void changeEvaluationTemplate_templateNotFound_return404() throws Exception {
-        Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        Semester semester = createSemester(null);
-
-        mockMvc.perform(put(url(semester)).cookie(loginAs(head))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body(TYPE, UUID.randomUUID())))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value(3101));
-    }
-
-    @Test
-    @Transactional
-    @DisplayName("B2 - Học kỳ không tồn tại: 404 SEMESTER_NOT_FOUND")
-    void changeEvaluationTemplate_semesterNotFound_return404() throws Exception {
-        Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        EvaluationTemplate template = createTemplate("IT Phản biện", TYPE, baseDate(), head);
-
-        mockMvc.perform(put("/semester/" + UUID.randomUUID() + "/evaluation-template").cookie(loginAs(head))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body(TYPE, template.getPublicId())))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value(4041));
-    }
-
-    @Test
-    @Transactional
-    @DisplayName("B2 - Thiếu loại phiếu và rubric: 400 mã 4000")
-    void changeEvaluationTemplate_missingFields_return400() throws Exception {
-        Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        Semester semester = createSemester(null);
-
-        mockMvc.perform(put(url(semester)).cookie(loginAs(head))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(4000));
-    }
-
-    @Test
-    @Transactional
-    @DisplayName("B2 - Sinh viên đổi rubric: 403, rubric giữ nguyên")
-    void changeEvaluationTemplate_student_return403() throws Exception {
-        Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
-        Account student = createAccount("STUDENT", "Sinh Viên");
-        EvaluationTemplate oldTemplate = createTemplate("IT Phản biện cũ", TYPE, baseDate(), head);
-        EvaluationTemplate newTemplate = createTemplate("IT Phản biện mới", TYPE, baseDate().plusDays(30), head);
-        Semester semester = createSemester(oldTemplate);
-
-        mockMvc.perform(put(url(semester)).cookie(loginAs(student))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body(TYPE, newTemplate.getPublicId())))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(2001));
-
-        Semester reloaded = semesterRepository.findById(semester.getId()).orElseThrow();
-        assertThat(reloaded.getExaminerTemplate().getId()).isEqualTo(oldTemplate.getId());
     }
 }

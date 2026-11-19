@@ -7,7 +7,6 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -24,11 +23,9 @@ public class EvaluationTemplateSummaryResponse {
     String name;
     EvaluationType type;
 
-    @JsonFormat(pattern = "dd-MM-yyyy")
-    LocalDate effectiveFrom;
-
-    @JsonFormat(pattern = "dd-MM-yyyy")
-    LocalDate effectiveTo;
+    // "Từ kỳ" (null = Nháp) và "Đến kỳ" (null = chưa xác định)
+    TemplateSemesterResponse fromSemester;
+    TemplateSemesterResponse toSemester;
 
     TemplateDisplayStatus displayStatus;
     String displayStatusName;

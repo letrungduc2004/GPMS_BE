@@ -1,7 +1,7 @@
 package com.example.tlu_gpms_system.features.score_config.service;
 
 import com.example.tlu_gpms_system.features.score_config.dto.request.EvaluationTemplateCreationRequest;
-import com.example.tlu_gpms_system.features.score_config.dto.request.EvaluationTemplateEffectiveFromRequest;
+import com.example.tlu_gpms_system.features.score_config.dto.request.EvaluationTemplateSemesterRangeRequest;
 import com.example.tlu_gpms_system.features.score_config.dto.request.EvaluationTemplateUpdateRequest;
 import com.example.tlu_gpms_system.features.score_config.dto.response.EvaluationTemplateApplyPreviewResponse;
 import com.example.tlu_gpms_system.features.score_config.dto.response.EvaluationTemplateResponse;
@@ -10,8 +10,8 @@ import com.example.tlu_gpms_system.features.score_config.entity.EvaluationCriter
 import com.example.tlu_gpms_system.features.score_config.entity.EvaluationTemplate;
 import com.example.tlu_gpms_system.features.score_config.enums.EvaluationType;
 import com.example.tlu_gpms_system.features.score_config.enums.TemplateDisplayStatus;
+import com.example.tlu_gpms_system.features.semester.entity.Semester;
 
-import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -23,7 +23,7 @@ public interface EvaluationTemplateService {
     // ----- API cấu hình rubric (Trưởng ngành) -----
 
     /**
-     * A1 - Danh sách rubric của một loại phiếu: Nháp ở đầu, sau đó ngày áp dụng giảm dần.
+     * A1 - Danh sách rubric của một loại phiếu: Nháp ở đầu, sau đó "Từ kỳ" bắt đầu muộn nhất đứng trước.
      */
     List<EvaluationTemplateSummaryResponse> getAll(EvaluationType type);
 
@@ -43,8 +43,8 @@ public interface EvaluationTemplateService {
     UUID clone(UUID publicId);
 
     /**
-     * A5 - Lưu tên + toàn bộ cây nhóm / tiêu chí. Chỉ khi Nháp hoặc Sắp áp dụng chưa có phiếu chấm.
-     * Được lưu khi tổng trọng số chưa đủ 100% hoặc có nhóm trống (chỉ chặn khi Áp dụng).
+     * A5 - Lưu tên + toàn bộ cây nhóm / tiêu chí. Chỉ khi Nháp, hoặc đã áp dụng (chưa hết áp dụng) mà chưa có phiếu chấm.
+     * Nháp được lưu dở dang (tổng chưa đủ 100% / có nhóm trống); rubric đã áp dụng thì sau khi sửa vẫn phải hợp lệ.
      */
     void update(UUID publicId, EvaluationTemplateUpdateRequest request);
 
@@ -54,43 +54,48 @@ public interface EvaluationTemplateService {
     void delete(UUID publicId);
 
     /**
-     * A7 - Xem trước khi Áp dụng (rubric Nháp) hoặc Đổi ngày áp dụng (rubric Sắp áp dụng mới nhất):
-     * rubric liền trước sẽ đóng ngày nào, bao nhiêu học kỳ chuyển sang rubric này, bao nhiêu học kỳ giữ rubric cũ.
+     * A7 - Xem trước khi Áp dụng (rubric Nháp) hoặc Sửa kỳ áp dụng (rubric Sắp áp dụng / Đang áp dụng)
+     * với khoảng [fromSemesterId, toSemesterId] (toSemesterId null = chưa xác định kỳ kết thúc):
+     * học kỳ nào sẽ chuyển sang rubric này, học kỳ nào sẽ không còn rubric.
+     * Kiểm tra R1–R3, R5 giống khi lưu, vi phạm thì trả lỗi tương ứng.
      */
-    EvaluationTemplateApplyPreviewResponse previewApply(UUID publicId, LocalDate effectiveFrom);
+    EvaluationTemplateApplyPreviewResponse previewApply(UUID publicId, UUID fromSemesterId, UUID toSemesterId);
 
     /**
-     * A8 - Áp dụng rubric Nháp từ ngày effectiveFrom: đóng rubric liền trước ở effectiveFrom - 1, gán lại học kỳ.
+     * A7' - Xem trước Hủy áp dụng: các học kỳ sẽ không còn rubric sau khi hủy.
      */
-    void apply(UUID publicId, EvaluationTemplateEffectiveFromRequest request);
+    EvaluationTemplateApplyPreviewResponse previewCancelApply(UUID publicId);
 
     /**
-     * A9 - Đổi ngày áp dụng của rubric Sắp áp dụng mới nhất, chưa có phiếu chấm.
+     * A8 - Áp dụng rubric Nháp (đủ 100%, nhóm nào cũng có tiêu chí) cho khoảng học kỳ [Từ kỳ, Đến kỳ],
+     * gán rubric cho mọi học kỳ thuộc khoảng.
      */
-    void changeEffectiveFrom(UUID publicId, EvaluationTemplateEffectiveFromRequest request);
+    void apply(UUID publicId, EvaluationTemplateSemesterRangeRequest request);
 
     /**
-     * A10 - Hủy áp dụng rubric Sắp áp dụng mới nhất, chưa có phiếu chấm: quay về Nháp, mở lại rubric liền trước.
+     * A9 - Sửa khoảng học kỳ của rubric Sắp áp dụng / Đang áp dụng.
+     * "Từ kỳ" chỉ đổi được khi rubric chưa có phiếu chấm; kỳ đã có phiếu không được rời khoảng (R5).
+     */
+    void changeSemesterRange(UUID publicId, EvaluationTemplateSemesterRangeRequest request);
+
+    /**
+     * A10 - Hủy áp dụng rubric Sắp áp dụng / Đang áp dụng chưa có phiếu chấm: quay về Nháp,
+     * các học kỳ đang trỏ tới rubric này về null (không tự gán rubric khác).
      */
     void cancelApply(UUID publicId);
 
     // ----- Dùng nội bộ cho feature khác (semester), không gắn quyền: method gọi tới đã kiểm tra quyền -----
 
     /**
-     * Rubric loại type có hiệu lực tại ngày date (thường là start_date của học kỳ).
-     * Rỗng nếu chưa có rubric nào áp dụng vào ngày đó.
+     * Rubric loại type đã áp dụng có khoảng học kỳ chứa học kỳ semester (so theo start_date).
+     * Rỗng nếu kỳ không thuộc khoảng của rubric nào (R4). Dùng khi tạo học kỳ mới hoặc sửa start_date.
      */
-    Optional<EvaluationTemplate> findEffectiveTemplate(EvaluationType type, LocalDate date);
+    Optional<EvaluationTemplate> findEffectiveTemplate(EvaluationType type, Semester semester);
 
     /**
      * Học kỳ đã có phiếu chấm loại type chưa. Đã có thì không được đổi rubric loại đó của học kỳ.
      */
     boolean hasSheets(Long semesterId, EvaluationType type);
-
-    /**
-     * Lấy entity rubric theo publicId, không có -> EVALUATION_TEMPLATE_NOT_FOUND. Dùng cho B2 (gán tay rubric cho học kỳ).
-     */
-    EvaluationTemplate getTemplateEntity(UUID publicId);
 
     /**
      * Trạng thái hiển thị của rubric tính theo ngày hôm nay (Nháp / Sắp áp dụng / Đang áp dụng / Hết áp dụng).

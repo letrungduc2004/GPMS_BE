@@ -8,7 +8,7 @@ import com.example.tlu_gpms_system.features.grade_capstone.service.evaluation_sh
 import com.example.tlu_gpms_system.features.score_config.dto.request.EvaluationCriteriaGroupRequest;
 import com.example.tlu_gpms_system.features.score_config.dto.request.EvaluationCriteriaRequest;
 import com.example.tlu_gpms_system.features.score_config.dto.request.EvaluationTemplateCreationRequest;
-import com.example.tlu_gpms_system.features.score_config.dto.request.EvaluationTemplateEffectiveFromRequest;
+import com.example.tlu_gpms_system.features.score_config.dto.request.EvaluationTemplateSemesterRangeRequest;
 import com.example.tlu_gpms_system.features.score_config.dto.request.EvaluationTemplateUpdateRequest;
 import com.example.tlu_gpms_system.features.score_config.dto.response.EvaluationCriteriaGroupResponse;
 import com.example.tlu_gpms_system.features.score_config.dto.response.EvaluationTemplateApplyPreviewResponse;
@@ -91,10 +91,31 @@ class EvaluationTemplateServiceImplTest {
         return Account.builder().id(5L).firstName("Nguyễn Văn").lastName("A").build();
     }
 
-    private static EvaluationTemplate template(long id, LocalDate from, LocalDate to) {
+    private static Semester semester(long id, String name, LocalDate start, LocalDate end) {
+        return Semester.builder().id(id).name(name).startDate(start).endDate(end).build();
+    }
+
+    // Dựng rubric theo ngày: "Từ kỳ" bắt đầu fromStart, "Đến kỳ" kết thúc toEnd (null = chưa có)
+    private static EvaluationTemplate template(long id, LocalDate fromStart, LocalDate toEnd) {
+        Semester from = fromStart == null ? null : semester(100 + id, "Từ kỳ", fromStart, fromStart.plusDays(1));
+        Semester to = toEnd == null ? null : semester(200 + id, "Đến kỳ", toEnd.minusDays(1), toEnd);
+        return templateOf(id, from, to);
+    }
+
+    // Dựng rubric với học kỳ cụ thể (đặt tên khác template để tránh nhập nhằng khi truyền null)
+    private static EvaluationTemplate templateOf(long id, Semester from, Semester to) {
         return EvaluationTemplate.builder()
                 .id(id).name("Rubric HD").type(EvaluationType.ADVISOR)
-                .effectiveFrom(from).effectiveTo(to).version(1L).build();
+                .fromSemester(from).toSemester(to).version(1L).build();
+    }
+
+    // Cây rubric hợp lệ để áp dụng: 1 nhóm, 1 tiêu chí 100%
+    private void stubReadyTree(EvaluationTemplate template) {
+        EvaluationCriteriaGroup g1 = group(11L, template, 1, "Nội dung");
+        when(evaluationCriteriaRepository.findByTemplateId(template.getId()))
+                .thenReturn(List.of(criteria(101L, g1, 1, "Kết quả", "100")));
+        when(evaluationCriteriaGroupRepository.findByTemplateIdOrderByDisplayOrderAsc(template.getId()))
+                .thenReturn(List.of(g1));
     }
 
     private static EvaluationCriteriaGroup group(long id, EvaluationTemplate template, int order, String name) {
@@ -122,8 +143,11 @@ class EvaluationTemplateServiceImplTest {
         return EvaluationCriteriaRequest.builder().publicId(publicId).name(name).weight(new BigDecimal(weight)).build();
     }
 
-    private static EvaluationTemplateEffectiveFromRequest fromRequest(LocalDate from) {
-        return EvaluationTemplateEffectiveFromRequest.builder().effectiveFrom(from).build();
+    private static final UUID FROM_ID = UUID.randomUUID();
+    private static final UUID TO_ID = UUID.randomUUID();
+
+    private static EvaluationTemplateSemesterRangeRequest rangeRequest(UUID from, UUID to) {
+        return EvaluationTemplateSemesterRangeRequest.builder().fromSemesterId(from).toSemesterId(to).build();
     }
 
     private static List<Object[]> semesterCountRow(long templateId, long count) {
@@ -136,39 +160,40 @@ class EvaluationTemplateServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC361", method = "findEffectiveTemplate", type = Type.NORMAL,
-            precondition = "evaluationTemplateRepository.findEffective(ADVISOR, 2027-02-01) trả rubric \"Rubric HD 2027\"",
-            input = "type = ADVISOR; date = 2027-02-01",
+            precondition = "evaluationTemplateRepository.findCoveringSemesterStart(ADVISOR, 2027-02-01) trả rubric \"Rubric HD 2027\"",
+            input = "type = ADVISOR; semester = HK2 2026-2027 (bắt đầu 2027-02-01)",
             returns = "Optional chứa rubric \"Rubric HD 2027\"")
     void UTC361_findEffectiveTemplate_found_returnTemplate() {
         EvaluationTemplate rubric = EvaluationTemplate.builder()
                 .id(1L).type(EvaluationType.ADVISOR).name("Rubric HD 2027").build();
-        when(evaluationTemplateRepository.findEffective(EvaluationType.ADVISOR, LocalDate.of(2027, 2, 1)))
+        Semester hk2 = semester(1L, "HK2 2026-2027", LocalDate.of(2027, 2, 1), LocalDate.of(2027, 6, 30));
+        when(evaluationTemplateRepository.findCoveringSemesterStart(EvaluationType.ADVISOR, LocalDate.of(2027, 2, 1)))
                 .thenReturn(Optional.of(rubric));
 
         Optional<EvaluationTemplate> result =
-                evaluationTemplateService.findEffectiveTemplate(EvaluationType.ADVISOR, LocalDate.of(2027, 2, 1));
+                evaluationTemplateService.findEffectiveTemplate(EvaluationType.ADVISOR, hk2);
 
         assertThat(result).containsSame(rubric);
     }
 
     @Test
     @UnitTestCase(id = "UTC362", method = "findEffectiveTemplate", type = Type.NORMAL,
-            precondition = "Chưa có rubric EXAMINER nào hiệu lực tại 2027-02-01 (findEffective trả rỗng)",
-            input = "type = EXAMINER; date = 2027-02-01",
+            precondition = "Chưa có rubric EXAMINER nào có khoảng kỳ chứa HK2 2026-2027 (findCoveringSemesterStart trả rỗng)",
+            input = "type = EXAMINER; semester = HK2 2026-2027 (bắt đầu 2027-02-01)",
             returns = "Optional rỗng")
     void UTC362_findEffectiveTemplate_notFound_returnEmpty() {
-        when(evaluationTemplateRepository.findEffective(EvaluationType.EXAMINER, LocalDate.of(2027, 2, 1)))
+        Semester hk2 = semester(1L, "HK2 2026-2027", LocalDate.of(2027, 2, 1), LocalDate.of(2027, 6, 30));
+        when(evaluationTemplateRepository.findCoveringSemesterStart(EvaluationType.EXAMINER, LocalDate.of(2027, 2, 1)))
                 .thenReturn(Optional.empty());
 
-        assertThat(evaluationTemplateService.findEffectiveTemplate(EvaluationType.EXAMINER, LocalDate.of(2027, 2, 1)))
-                .isEmpty();
+        assertThat(evaluationTemplateService.findEffectiveTemplate(EvaluationType.EXAMINER, hk2)).isEmpty();
     }
 
     @Test
     @UnitTestCase(id = "UTC363", method = "findEffectiveTemplate", type = Type.ABNORMAL,
-            input = "type = COUNCIL; date = null",
+            input = "type = COUNCIL; semester = null",
             returns = "Optional rỗng; không truy vấn repository")
-    void UTC363_findEffectiveTemplate_nullDate_returnEmpty() {
+    void UTC363_findEffectiveTemplate_nullSemester_returnEmpty() {
         assertThat(evaluationTemplateService.findEffectiveTemplate(EvaluationType.COUNCIL, null)).isEmpty();
 
         verifyNoInteractions(evaluationTemplateRepository);
@@ -273,9 +298,9 @@ class EvaluationTemplateServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC483", method = "getDetail", type = Type.NORMAL,
-            precondition = "Rubric Sắp áp dụng (áp dụng từ hôm nay + 10), là rubric mới nhất cùng loại, chưa có phiếu; 1 nhóm có 1 tiêu chí 100%",
+            precondition = "Rubric Sắp áp dụng (Từ kỳ bắt đầu hôm nay + 10, Đến kỳ chưa xác định), chưa có phiếu; 1 nhóm có 1 tiêu chí 100%",
             input = "publicId = <uuid rubric>",
-            returns = "displayStatus SCHEDULED; canEdit true, canApply false, applyBlockedReason null, canChangeEffectiveFrom true, canCancelApply true, canDelete false; nhóm có maxScore 10")
+            returns = "displayStatus SCHEDULED; canEdit true, canApply false, applyBlockedReason null, canChangeFromSemester true, canChangeToSemester true, canCancelApply true, canDelete false; nhóm có maxScore 10")
     void UTC483_getDetail_scheduledLatest_returnFlags() {
         EvaluationTemplate scheduled = template(1L, TODAY.plusDays(10), null);
         EvaluationCriteriaGroup g1 = group(11L, scheduled, 1, "Nội dung");
@@ -285,8 +310,6 @@ class EvaluationTemplateServiceImplTest {
         when(evaluationCriteriaRepository.findByTemplateId(1L)).thenReturn(List.of(c1));
         when(evaluationTemplateRepository.countSemestersByTemplateIds(List.of(1L))).thenReturn(List.of());
         when(evaluationSheetService.countByTemplateIds(List.of(1L))).thenReturn(Map.of());
-        when(evaluationTemplateRepository.findFirstByTypeAndEffectiveFromIsNotNullOrderByEffectiveFromDesc(EvaluationType.ADVISOR))
-                .thenReturn(Optional.of(scheduled));
         when(evaluationTemplateMapping.toResponse(scheduled)).thenReturn(new EvaluationTemplateResponse());
         when(evaluationTemplateMapping.toGroupResponse(g1)).thenReturn(new EvaluationCriteriaGroupResponse());
         when(evaluationTemplateMapping.toListCriteriaResponse(List.of(c1))).thenReturn(List.of());
@@ -297,7 +320,8 @@ class EvaluationTemplateServiceImplTest {
         assertThat(result.getCanEdit()).isTrue();
         assertThat(result.getCanApply()).isFalse();
         assertThat(result.getApplyBlockedReason()).isNull();
-        assertThat(result.getCanChangeEffectiveFrom()).isTrue();
+        assertThat(result.getCanChangeFromSemester()).isTrue();
+        assertThat(result.getCanChangeToSemester()).isTrue();
         assertThat(result.getCanCancelApply()).isTrue();
         assertThat(result.getCanDelete()).isFalse();
         assertThat(result.getGroups()).hasSize(1);
@@ -306,7 +330,7 @@ class EvaluationTemplateServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC484", method = "getDetail", type = Type.BOUNDARY,
-            precondition = "Rubric Nháp chưa có nhóm tiêu chí nào; chưa có rubric nào đã áp dụng cùng loại",
+            precondition = "Rubric Nháp chưa có nhóm tiêu chí nào",
             input = "publicId = <uuid rubric>",
             returns = "displayStatus DRAFT; canEdit true, canApply false, canDelete true, groups rỗng",
             log = "applyBlockedReason = \"Rubric chưa có nhóm tiêu chí nào\"")
@@ -317,8 +341,6 @@ class EvaluationTemplateServiceImplTest {
         when(evaluationCriteriaRepository.findByTemplateId(1L)).thenReturn(List.of());
         when(evaluationTemplateRepository.countSemestersByTemplateIds(List.of(1L))).thenReturn(List.of());
         when(evaluationSheetService.countByTemplateIds(List.of(1L))).thenReturn(Map.of());
-        when(evaluationTemplateRepository.findFirstByTypeAndEffectiveFromIsNotNullOrderByEffectiveFromDesc(EvaluationType.ADVISOR))
-                .thenReturn(Optional.empty());
         when(evaluationTemplateMapping.toResponse(draft)).thenReturn(new EvaluationTemplateResponse());
 
         EvaluationTemplateResponse result = evaluationTemplateService.getDetail(TEMPLATE_ID);
@@ -337,7 +359,7 @@ class EvaluationTemplateServiceImplTest {
     @UnitTestCase(id = "UTC485", method = "create", type = Type.NORMAL,
             precondition = "getAccountInfo trả tài khoản TBM id 5; repository.save trả lại entity được lưu",
             input = "request = {type: ADVISOR, name: \"  Rubric   HD  2027 \"}",
-            returns = "publicId của rubric mới; entity lưu có name \"Rubric HD 2027\" (đã chuẩn hóa), createdBy = updatedBy = tài khoản hiện tại, effectiveFrom null (Nháp)")
+            returns = "publicId của rubric mới; entity lưu có name \"Rubric HD 2027\" (đã chuẩn hóa), createdBy = updatedBy = tài khoản hiện tại, fromSemester null (Nháp)")
     void UTC485_create_validRequest_saveDraft() {
         EvaluationTemplateCreationRequest request = EvaluationTemplateCreationRequest.builder()
                 .type(EvaluationType.ADVISOR).name("  Rubric   HD  2027 ").build();
@@ -355,7 +377,7 @@ class EvaluationTemplateServiceImplTest {
         assertThat(saved.getName()).isEqualTo("Rubric HD 2027");
         assertThat(saved.getCreatedBy()).isSameAs(current);
         assertThat(saved.getUpdatedBy()).isSameAs(current);
-        assertThat(saved.getEffectiveFrom()).isNull();
+        assertThat(saved.getFromSemester()).isNull();
         assertThat(result).isEqualTo(saved.getPublicId());
     }
 
@@ -419,8 +441,8 @@ class EvaluationTemplateServiceImplTest {
         EvaluationTemplate copy = templateCaptor.getValue();
         assertThat(copy.getName()).isEqualTo("Rubric HD (bản sao)");
         assertThat(copy.getType()).isEqualTo(EvaluationType.ADVISOR);
-        assertThat(copy.getEffectiveFrom()).isNull();
-        assertThat(copy.getEffectiveTo()).isNull();
+        assertThat(copy.getFromSemester()).isNull();
+        assertThat(copy.getToSemester()).isNull();
         assertThat(copy.getCreatedBy()).isSameAs(current);
         assertThat(result).isEqualTo(copy.getPublicId()).isNotEqualTo(source.getPublicId());
 
@@ -464,12 +486,12 @@ class EvaluationTemplateServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC490", method = "update", type = Type.ABNORMAL,
-            precondition = "Rubric Đang áp dụng (áp dụng từ hôm nay - 10)",
+            precondition = "Rubric Hết áp dụng (Từ kỳ bắt đầu hôm nay - 60, Đến kỳ kết thúc hôm qua), chưa có phiếu",
             input = "publicId = <uuid rubric>; request = {name: \"Rubric HD\", version: 1, groups: []}",
-            exception = "AppException: EVALUATION_TEMPLATE_NOT_EDITABLE (\"Chỉ được sửa nội dung rubric Nháp hoặc rubric Sắp áp dụng chưa có phiếu chấm. Muốn thay đổi, hãy nhân bản để tạo rubric mới\")")
-    void UTC490_update_activeTemplate_throwAppException() {
+            exception = "AppException: EVALUATION_TEMPLATE_NOT_EDITABLE (\"Chỉ được sửa nội dung rubric Nháp, hoặc rubric đã áp dụng (chưa hết áp dụng) mà chưa có phiếu chấm. Muốn thay đổi, hãy nhân bản để tạo rubric mới\")")
+    void UTC490_update_expiredTemplate_throwAppException() {
         when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID))
-                .thenReturn(Optional.of(template(1L, TODAY.minusDays(10), null)));
+                .thenReturn(Optional.of(template(1L, TODAY.minusDays(60), TODAY.minusDays(1))));
         when(evaluationSheetService.existsByTemplate(1L)).thenReturn(false);
 
         assertThatThrownBy(() -> evaluationTemplateService.update(TEMPLATE_ID, updateRequest("Rubric HD", 1L)))
@@ -483,7 +505,7 @@ class EvaluationTemplateServiceImplTest {
     @UnitTestCase(id = "UTC491", method = "update", type = Type.ABNORMAL,
             precondition = "Rubric Sắp áp dụng (từ hôm nay + 10) nhưng đã có phiếu chấm dùng",
             input = "publicId = <uuid rubric>; request = {name: \"Rubric HD\", version: 1, groups: []}",
-            exception = "AppException: EVALUATION_TEMPLATE_NOT_EDITABLE (\"Chỉ được sửa nội dung rubric Nháp hoặc rubric Sắp áp dụng chưa có phiếu chấm. Muốn thay đổi, hãy nhân bản để tạo rubric mới\")")
+            exception = "AppException: EVALUATION_TEMPLATE_NOT_EDITABLE (\"Chỉ được sửa nội dung rubric Nháp, hoặc rubric đã áp dụng (chưa hết áp dụng) mà chưa có phiếu chấm. Muốn thay đổi, hãy nhân bản để tạo rubric mới\")")
     void UTC491_update_scheduledWithSheets_throwAppException() {
         when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID))
                 .thenReturn(Optional.of(template(1L, TODAY.plusDays(10), null)));
@@ -841,324 +863,365 @@ class EvaluationTemplateServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC503", method = "previewApply", type = Type.NORMAL,
-            precondition = "Rubric Nháp; rubric mới nhất cùng loại \"Rubric cũ\" áp dụng từ hôm nay - 30; có 2 học kỳ bắt đầu từ ngày chọn, 1 kỳ đã có phiếu chấm",
-            input = "publicId = <uuid rubric>; effectiveFrom = hôm nay + 5",
-            returns = "closingTemplateName \"Rubric cũ\", closingTemplateEffectiveTo = hôm nay + 4, assignedSemesterCount 1, keptSemesterCount 1")
-    void UTC503_previewApply_withPrevious_returnCounts() {
+            precondition = "Rubric Nháp hợp lệ (1 nhóm, 1 tiêu chí 100%); không trùng kỳ với rubric khác; có 3 học kỳ bắt đầu từ \"Từ kỳ\": HK2 2026-2027, HK1 2027-2028, HK2 2027-2028",
+            input = "publicId = <uuid rubric>; fromSemesterId = <HK2 2026-2027 (sắp diễn ra)>; toSemesterId = <HK1 2027-2028>",
+            returns = "assignedSemesters = [HK2 2026-2027, HK1 2027-2028] (sắp theo start_date); releasedSemesters rỗng; không khóa rubric")
+    void UTC503_previewApply_draftWithRange_returnAssignedSemesters() {
         EvaluationTemplate draft = template(1L, null, null);
-        EvaluationTemplate previous = template(2L, TODAY.minusDays(30), null);
-        previous.setName("Rubric cũ");
-        LocalDate from = TODAY.plusDays(5);
+        Semester from = semester(2L, "HK2 2026-2027", TODAY.plusDays(10), TODAY.plusDays(100));
+        Semester to = semester(3L, "HK1 2027-2028", TODAY.plusDays(101), TODAY.plusDays(200));
+        Semester outside = semester(4L, "HK2 2027-2028", TODAY.plusDays(201), TODAY.plusDays(300));
         when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(draft));
-        when(evaluationTemplateRepository.findByTypeAndEffectiveFromIsNotNullOrderByEffectiveFromDesc(EvaluationType.ADVISOR))
-                .thenReturn(List.of(previous));
+        stubReadyTree(draft);
         when(semesterServiceProvider.getObject()).thenReturn(semesterService);
-        when(semesterService.findSemesterEntitiesStartingFrom(from)).thenReturn(List.of(
-                Semester.builder().id(21L).build(), Semester.builder().id(22L).build()));
-        when(evaluationSheetService.existsBySemesterAndType(21L, EvaluationType.ADVISOR)).thenReturn(true);
-        when(evaluationSheetService.existsBySemesterAndType(22L, EvaluationType.ADVISOR)).thenReturn(false);
+        when(semesterService.getSemesterEntity(FROM_ID)).thenReturn(from);
+        when(semesterService.getSemesterEntity(TO_ID)).thenReturn(to);
+        when(semesterService.findSemesterEntitiesStartingFrom(from.getStartDate())).thenReturn(List.of(outside, to, from));
 
-        EvaluationTemplateApplyPreviewResponse result = evaluationTemplateService.previewApply(TEMPLATE_ID, from);
+        evaluationTemplateService.previewApply(TEMPLATE_ID, FROM_ID, TO_ID);
 
-        assertThat(result.getEffectiveFrom()).isEqualTo(from);
-        assertThat(result.getClosingTemplatePublicId()).isEqualTo(previous.getPublicId());
-        assertThat(result.getClosingTemplateName()).isEqualTo("Rubric cũ");
-        assertThat(result.getClosingTemplateEffectiveFrom()).isEqualTo(TODAY.minusDays(30));
-        assertThat(result.getClosingTemplateEffectiveTo()).isEqualTo(from.minusDays(1));
-        assertThat(result.getAssignedSemesterCount()).isEqualTo(1L);
-        assertThat(result.getKeptSemesterCount()).isEqualTo(1L);
+        verify(evaluationTemplateRepository).findOverlapping(EvaluationType.ADVISOR, 1L, from.getStartDate(), to.getStartDate());
+        verify(evaluationTemplateMapping).toListSemesterResponse(List.of(from, to));
+        verify(evaluationTemplateMapping).toListSemesterResponse(List.of());
+        verify(evaluationTemplateRepository, never()).lockAllByType(any());
     }
 
     @Test
     @UnitTestCase(id = "UTC504", method = "previewApply", type = Type.BOUNDARY,
-            precondition = "Rubric Nháp; chưa có rubric nào đã áp dụng cùng loại; không có học kỳ nào bắt đầu từ hôm nay",
-            input = "publicId = <uuid rubric>; effectiveFrom = hôm nay",
-            returns = "Hợp lệ; các trường closingTemplate* = null; assignedSemesterCount 0, keptSemesterCount 0")
-    void UTC504_previewApply_fromTodayNoPrevious_returnEmptyClosing() {
-        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(template(1L, null, null)));
-        when(evaluationTemplateRepository.findByTypeAndEffectiveFromIsNotNullOrderByEffectiveFromDesc(EvaluationType.ADVISOR))
-                .thenReturn(List.of());
+            precondition = "Rubric Nháp hợp lệ; \"Từ kỳ\" là học kỳ đang diễn ra (bắt đầu hôm nay - 30, kết thúc hôm nay + 60); sau đó còn 1 học kỳ",
+            input = "publicId = <uuid rubric>; fromSemesterId = <học kỳ đang diễn ra>; toSemesterId = null (chưa xác định)",
+            returns = "assignedSemesters = [kỳ đang diễn ra, kỳ sau] (Đến kỳ trống = mọi kỳ từ Từ kỳ trở đi); kiểm tra trùng kỳ với Đến kỳ null")
+    void UTC504_previewApply_currentSemesterNoTo_returnAllLaterSemesters() {
+        EvaluationTemplate draft = template(1L, null, null);
+        Semester current = semester(1L, "HK1 2026-2027", TODAY.minusDays(30), TODAY.plusDays(60));
+        Semester next = semester(2L, "HK2 2026-2027", TODAY.plusDays(61), TODAY.plusDays(150));
+        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(draft));
+        stubReadyTree(draft);
         when(semesterServiceProvider.getObject()).thenReturn(semesterService);
-        when(semesterService.findSemesterEntitiesStartingFrom(TODAY)).thenReturn(List.of());
+        when(semesterService.getSemesterEntity(FROM_ID)).thenReturn(current);
+        when(semesterService.findSemesterEntitiesStartingFrom(current.getStartDate())).thenReturn(List.of(current, next));
 
-        EvaluationTemplateApplyPreviewResponse result = evaluationTemplateService.previewApply(TEMPLATE_ID, TODAY);
+        evaluationTemplateService.previewApply(TEMPLATE_ID, FROM_ID, null);
 
-        assertThat(result.getClosingTemplatePublicId()).isNull();
-        assertThat(result.getClosingTemplateName()).isNull();
-        assertThat(result.getClosingTemplateEffectiveTo()).isNull();
-        assertThat(result.getAssignedSemesterCount()).isZero();
-        assertThat(result.getKeptSemesterCount()).isZero();
+        verify(evaluationTemplateRepository).findOverlapping(EvaluationType.ADVISOR, 1L, current.getStartDate(), null);
+        verify(evaluationTemplateMapping).toListSemesterResponse(List.of(current, next));
     }
 
     @Test
     @UnitTestCase(id = "UTC505", method = "previewApply", type = Type.BOUNDARY,
-            precondition = "Rubric Nháp; chưa có rubric nào đã áp dụng cùng loại",
-            input = "publicId = <uuid rubric>; effectiveFrom = hôm qua",
-            exception = "AppException: EVALUATION_TEMPLATE_EFFECTIVE_FROM_INVALID (\"Ngày áp dụng không được ở quá khứ và phải sau ngày áp dụng của rubric mới nhất cùng loại\")")
-    void UTC505_previewApply_fromYesterday_throwAppException() {
-        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(template(1L, null, null)));
-        when(evaluationTemplateRepository.findByTypeAndEffectiveFromIsNotNullOrderByEffectiveFromDesc(EvaluationType.ADVISOR))
-                .thenReturn(List.of());
+            precondition = "Rubric Nháp hợp lệ; \"Từ kỳ\" là học kỳ đã kết thúc hôm qua",
+            input = "publicId = <uuid rubric>; fromSemesterId = <học kỳ kết thúc hôm qua>; toSemesterId = null",
+            exception = "AppException: EVALUATION_TEMPLATE_FROM_SEMESTER_ENDED (\"\"Từ kỳ\" phải là học kỳ chưa kết thúc\")")
+    void UTC505_previewApply_fromSemesterEnded_throwAppException() {
+        EvaluationTemplate draft = template(1L, null, null);
+        Semester ended = semester(4L, "HK2 2025-2026", TODAY.minusDays(150), TODAY.minusDays(1));
+        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(draft));
+        stubReadyTree(draft);
+        when(semesterServiceProvider.getObject()).thenReturn(semesterService);
+        when(semesterService.getSemesterEntity(FROM_ID)).thenReturn(ended);
 
-        assertThatThrownBy(() -> evaluationTemplateService.previewApply(TEMPLATE_ID, TODAY.minusDays(1)))
+        assertThatThrownBy(() -> evaluationTemplateService.previewApply(TEMPLATE_ID, FROM_ID, null))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_EFFECTIVE_FROM_INVALID);
-        verifyNoInteractions(semesterServiceProvider);
+                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_FROM_SEMESTER_ENDED);
     }
 
     @Test
     @UnitTestCase(id = "UTC506", method = "previewApply", type = Type.ABNORMAL,
-            precondition = "Rubric Sắp áp dụng (từ hôm nay + 10) nhưng không phải mới nhất (có rubric khác áp dụng từ hôm nay + 20)",
-            input = "publicId = <uuid rubric>; effectiveFrom = hôm nay + 15",
-            exception = "AppException: EVALUATION_TEMPLATE_NOT_LATEST (\"Chỉ được đổi ngày hoặc hủy áp dụng rubric mới nhất của loại phiếu này\")")
-    void UTC506_previewApply_scheduledNotLatest_throwAppException() {
-        EvaluationTemplate scheduled = template(1L, TODAY.plusDays(10), TODAY.plusDays(19));
-        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(scheduled));
-        when(evaluationTemplateRepository.findByTypeAndEffectiveFromIsNotNullOrderByEffectiveFromDesc(EvaluationType.ADVISOR))
-                .thenReturn(List.of(template(2L, TODAY.plusDays(20), null), scheduled));
+            precondition = "Rubric Nháp hợp lệ; rubric \"Rubric cũ\" cùng loại áp dụng từ HK1 2026-2027, Đến kỳ chưa xác định (findOverlapping trả rubric này)",
+            input = "publicId = <uuid rubric>; fromSemesterId = <HK2 2026-2027>; toSemesterId = null",
+            exception = "AppException: EVALUATION_TEMPLATE_SEMESTER_OVERLAP, message nêu tên \"Rubric cũ\" và khoảng (HK1 2026-2027 → chưa xác định)")
+    void UTC506_previewApply_overlapOtherTemplate_throwAppException() {
+        EvaluationTemplate draft = template(1L, null, null);
+        Semester from = semester(2L, "HK2 2026-2027", TODAY.plusDays(10), TODAY.plusDays(100));
+        EvaluationTemplate other = templateOf(2L,
+                semester(1L, "HK1 2026-2027", TODAY.minusDays(30), TODAY.plusDays(9)), null);
+        other.setName("Rubric cũ");
+        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(draft));
+        stubReadyTree(draft);
+        when(semesterServiceProvider.getObject()).thenReturn(semesterService);
+        when(semesterService.getSemesterEntity(FROM_ID)).thenReturn(from);
+        when(evaluationTemplateRepository.findOverlapping(EvaluationType.ADVISOR, 1L, from.getStartDate(), null))
+                .thenReturn(List.of(other));
 
-        assertThatThrownBy(() -> evaluationTemplateService.previewApply(TEMPLATE_ID, TODAY.plusDays(15)))
+        assertThatThrownBy(() -> evaluationTemplateService.previewApply(TEMPLATE_ID, FROM_ID, null))
                 .isInstanceOf(AppException.class)
+                .hasMessageContaining("Rubric cũ")
+                .hasMessageContaining("HK1 2026-2027 → chưa xác định")
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_NOT_LATEST);
+                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_SEMESTER_OVERLAP);
     }
 
     @Test
     @UnitTestCase(id = "UTC507", method = "previewApply", type = Type.ABNORMAL,
-            precondition = "Rubric Nháp; chưa có rubric nào đã áp dụng cùng loại",
-            input = "publicId = <uuid rubric>; effectiveFrom = null",
-            exception = "AppException: EVALUATION_EFFECTIVE_FROM_NULL (\"Vui lòng chọn ngày áp dụng\")")
-    void UTC507_previewApply_nullFrom_throwAppException() {
-        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(template(1L, null, null)));
-        when(evaluationTemplateRepository.findByTypeAndEffectiveFromIsNotNullOrderByEffectiveFromDesc(EvaluationType.ADVISOR))
-                .thenReturn(List.of());
+            precondition = "Rubric Nháp hợp lệ",
+            input = "publicId = <uuid rubric>; fromSemesterId = null; toSemesterId = null",
+            exception = "AppException: EVALUATION_FROM_SEMESTER_NULL (\"Vui lòng chọn \"Từ kỳ\"\")")
+    void UTC507_previewApply_nullFromSemester_throwAppException() {
+        EvaluationTemplate draft = template(1L, null, null);
+        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(draft));
+        stubReadyTree(draft);
 
-        assertThatThrownBy(() -> evaluationTemplateService.previewApply(TEMPLATE_ID, null))
+        assertThatThrownBy(() -> evaluationTemplateService.previewApply(TEMPLATE_ID, null, null))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.EVALUATION_EFFECTIVE_FROM_NULL);
+                .isEqualTo(ErrorCode.EVALUATION_FROM_SEMESTER_NULL);
+        verifyNoInteractions(semesterServiceProvider);
     }
 
     // ===== apply (A8) =====
 
     @Test
     @UnitTestCase(id = "UTC508", method = "apply", type = Type.ABNORMAL,
-            precondition = "Rubric Đang áp dụng (từ hôm nay - 10)",
-            input = "publicId = <uuid rubric>; request = {effectiveFrom: hôm nay + 5}",
+            precondition = "Rubric Đang áp dụng (Từ kỳ bắt đầu hôm nay - 10)",
+            input = "publicId = <uuid rubric>; request = {fromSemesterId: <uuid>, toSemesterId: null}",
             exception = "AppException: EVALUATION_TEMPLATE_NOT_DRAFT (\"Chỉ được xóa hoặc áp dụng rubric Nháp\")")
     void UTC508_apply_activeTemplate_throwAppException() {
         when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID))
                 .thenReturn(Optional.of(template(1L, TODAY.minusDays(10), null)));
 
-        assertThatThrownBy(() -> evaluationTemplateService.apply(TEMPLATE_ID, fromRequest(TODAY.plusDays(5))))
+        assertThatThrownBy(() -> evaluationTemplateService.apply(TEMPLATE_ID, rangeRequest(FROM_ID, null)))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_NOT_DRAFT);
-        verify(evaluationTemplateRepository, never()).lockAppliedByType(any());
+        verify(evaluationTemplateRepository, never()).lockAllByType(any());
+        verifyNoInteractions(semesterServiceProvider);
     }
 
     @Test
     @UnitTestCase(id = "UTC509", method = "apply", type = Type.ABNORMAL,
             precondition = "Rubric Nháp chưa có nhóm tiêu chí nào",
-            input = "publicId = <uuid rubric>; request = {effectiveFrom: hôm nay + 5}",
+            input = "publicId = <uuid rubric>; request = {fromSemesterId: <uuid>, toSemesterId: null}",
             exception = "AppException: EVALUATION_TEMPLATE_NOT_READY_TO_APPLY (\"Rubric chưa đủ điều kiện áp dụng: tổng trọng số phải đúng 100% và mỗi nhóm có ít nhất 1 tiêu chí\")")
     void UTC509_apply_emptyTree_throwAppException() {
         when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(template(1L, null, null)));
         when(evaluationCriteriaRepository.findByTemplateId(1L)).thenReturn(List.of());
         when(evaluationCriteriaGroupRepository.findByTemplateIdOrderByDisplayOrderAsc(1L)).thenReturn(List.of());
 
-        assertThatThrownBy(() -> evaluationTemplateService.apply(TEMPLATE_ID, fromRequest(TODAY.plusDays(5))))
+        assertThatThrownBy(() -> evaluationTemplateService.apply(TEMPLATE_ID, rangeRequest(FROM_ID, null)))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_NOT_READY_TO_APPLY);
-        verify(evaluationTemplateRepository, never()).lockAppliedByType(any());
+        verify(evaluationTemplateRepository, never()).lockAllByType(any());
     }
 
     @Test
-    @UnitTestCase(id = "UTC510", method = "apply", type = Type.BOUNDARY,
-            precondition = "Rubric Nháp hợp lệ (1 nhóm, 1 tiêu chí 100%); rubric mới nhất cùng loại áp dụng từ hôm nay + 10",
-            input = "publicId = <uuid rubric>; request = {effectiveFrom: hôm nay + 10} (trùng ngày rubric trước)",
-            exception = "AppException: EVALUATION_TEMPLATE_EFFECTIVE_FROM_INVALID (\"Ngày áp dụng không được ở quá khứ và phải sau ngày áp dụng của rubric mới nhất cùng loại\")")
-    void UTC510_apply_sameDateAsPrevious_throwAppException() {
+    @UnitTestCase(id = "UTC510", method = "apply", type = Type.ABNORMAL,
+            precondition = "Rubric Nháp hợp lệ; \"Đến kỳ\" HK2 2026-2027 bắt đầu trước \"Từ kỳ\" HK1 2027-2028",
+            input = "publicId = <uuid rubric>; request = {fromSemesterId: <HK1 2027-2028>, toSemesterId: <HK2 2026-2027>}",
+            exception = "AppException: EVALUATION_TEMPLATE_SEMESTER_RANGE_INVALID (\"\"Đến kỳ\" không được bắt đầu trước \"Từ kỳ\"\")")
+    void UTC510_apply_toBeforeFrom_throwAppException() {
         EvaluationTemplate draft = template(1L, null, null);
-        EvaluationCriteriaGroup g1 = group(11L, draft, 1, "Nội dung");
-        EvaluationTemplate previous = template(2L, TODAY.plusDays(10), null);
+        Semester from = semester(3L, "HK1 2027-2028", TODAY.plusDays(101), TODAY.plusDays(200));
+        Semester to = semester(2L, "HK2 2026-2027", TODAY.plusDays(10), TODAY.plusDays(100));
         when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(draft));
-        when(evaluationCriteriaRepository.findByTemplateId(1L)).thenReturn(List.of(criteria(101L, g1, 1, "Kết quả", "100")));
-        when(evaluationCriteriaGroupRepository.findByTemplateIdOrderByDisplayOrderAsc(1L)).thenReturn(List.of(g1));
-        when(evaluationTemplateRepository.lockAppliedByType(EvaluationType.ADVISOR)).thenReturn(List.of(previous));
+        stubReadyTree(draft);
+        when(semesterServiceProvider.getObject()).thenReturn(semesterService);
+        when(semesterService.getSemesterEntity(FROM_ID)).thenReturn(from);
+        when(semesterService.getSemesterEntity(TO_ID)).thenReturn(to);
 
-        assertThatThrownBy(() -> evaluationTemplateService.apply(TEMPLATE_ID, fromRequest(TODAY.plusDays(10))))
+        assertThatThrownBy(() -> evaluationTemplateService.apply(TEMPLATE_ID, rangeRequest(FROM_ID, TO_ID)))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_EFFECTIVE_FROM_INVALID);
-        assertThat(previous.getEffectiveTo()).isNull();
+                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_SEMESTER_RANGE_INVALID);
+        assertThat(draft.getFromSemester()).isNull();
         verify(evaluationTemplateRepository, never()).flush();
     }
 
     @Test
     @UnitTestCase(id = "UTC511", method = "apply", type = Type.NORMAL,
-            precondition = "Rubric Nháp hợp lệ (1 nhóm, 1 tiêu chí 100%); rubric mới nhất cùng loại áp dụng từ hôm nay - 30",
-            input = "publicId = <uuid rubric>; request = {effectiveFrom: hôm nay + 5}",
-            returns = "void; rubric trước kết thúc hôm nay + 4; rubric này effectiveFrom = hôm nay + 5, effectiveTo null, updatedBy = tài khoản hiện tại; flush rồi gọi reassignEvaluationTemplates(ADVISOR, hôm nay + 5)")
-    void UTC511_apply_withPrevious_closePreviousAndReassign() {
+            precondition = "Rubric Nháp hợp lệ (1 nhóm, 1 tiêu chí 100%); không trùng kỳ; các học kỳ từ \"Từ kỳ\": HK2 2026-2027 (id 2), HK1 2027-2028 (id 3), HK2 2027-2028 (id 4)",
+            input = "publicId = <uuid rubric>; request = {fromSemesterId: <HK2 2026-2027>, toSemesterId: <HK1 2027-2028>}",
+            returns = "void; rubric có fromSemester = HK2 2026-2027, toSemester = HK1 2027-2028, updatedBy = tài khoản hiện tại; khóa rubric cùng loại, flush rồi gọi syncEvaluationTemplate(ADVISOR, rubric, [2, 3], [])")
+    void UTC511_apply_validRange_assignSemesters() {
         EvaluationTemplate draft = template(1L, null, null);
-        EvaluationCriteriaGroup g1 = group(11L, draft, 1, "Nội dung");
-        EvaluationTemplate previous = template(2L, TODAY.minusDays(30), null);
-        LocalDate from = TODAY.plusDays(5);
+        Semester from = semester(2L, "HK2 2026-2027", TODAY.plusDays(10), TODAY.plusDays(100));
+        Semester to = semester(3L, "HK1 2027-2028", TODAY.plusDays(101), TODAY.plusDays(200));
+        Semester outside = semester(4L, "HK2 2027-2028", TODAY.plusDays(201), TODAY.plusDays(300));
         Account current = account();
         when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(draft));
-        when(evaluationCriteriaRepository.findByTemplateId(1L)).thenReturn(List.of(criteria(101L, g1, 1, "Kết quả", "100")));
-        when(evaluationCriteriaGroupRepository.findByTemplateIdOrderByDisplayOrderAsc(1L)).thenReturn(List.of(g1));
-        when(evaluationTemplateRepository.lockAppliedByType(EvaluationType.ADVISOR)).thenReturn(List.of(previous));
-        when(authenticationService.getAccountInfo()).thenReturn(current);
+        stubReadyTree(draft);
         when(semesterServiceProvider.getObject()).thenReturn(semesterService);
+        when(semesterService.getSemesterEntity(FROM_ID)).thenReturn(from);
+        when(semesterService.getSemesterEntity(TO_ID)).thenReturn(to);
+        when(semesterService.findSemesterEntitiesStartingFrom(from.getStartDate())).thenReturn(List.of(from, to, outside));
+        when(authenticationService.getAccountInfo()).thenReturn(current);
 
-        evaluationTemplateService.apply(TEMPLATE_ID, fromRequest(from));
+        evaluationTemplateService.apply(TEMPLATE_ID, rangeRequest(FROM_ID, TO_ID));
 
-        assertThat(previous.getEffectiveTo()).isEqualTo(from.minusDays(1));
-        assertThat(draft.getEffectiveFrom()).isEqualTo(from);
-        assertThat(draft.getEffectiveTo()).isNull();
+        assertThat(draft.getFromSemester()).isSameAs(from);
+        assertThat(draft.getToSemester()).isSameAs(to);
         assertThat(draft.getUpdatedBy()).isSameAs(current);
         InOrder inOrder = inOrder(evaluationTemplateRepository, semesterService);
+        inOrder.verify(evaluationTemplateRepository).lockAllByType(EvaluationType.ADVISOR);
         inOrder.verify(evaluationTemplateRepository).flush();
-        inOrder.verify(semesterService).reassignEvaluationTemplates(EvaluationType.ADVISOR, from);
+        inOrder.verify(semesterService).syncEvaluationTemplate(EvaluationType.ADVISOR, draft, List.of(2L, 3L), List.of());
     }
 
     @Test
     @UnitTestCase(id = "UTC512", method = "apply", type = Type.BOUNDARY,
-            precondition = "Rubric Nháp hợp lệ; chưa có rubric nào đã áp dụng cùng loại",
-            input = "publicId = <uuid rubric>; request = {effectiveFrom: hôm nay}",
-            returns = "void; rubric có effectiveFrom = hôm nay (Đang áp dụng); gọi reassignEvaluationTemplates(ADVISOR, hôm nay)")
-    void UTC512_apply_fromTodayNoPrevious_applyTemplate() {
+            precondition = "Rubric Nháp hợp lệ; \"Từ kỳ\" là học kỳ đang diễn ra (id 1); sau đó còn học kỳ id 2",
+            input = "publicId = <uuid rubric>; request = {fromSemesterId: <học kỳ đang diễn ra>, toSemesterId: null}",
+            returns = "void; rubric chuyển sang Đang áp dụng, toSemester null; gọi syncEvaluationTemplate(ADVISOR, rubric, [1, 2], [])")
+    void UTC512_apply_currentSemesterNoTo_becomeActive() {
         EvaluationTemplate draft = template(1L, null, null);
-        EvaluationCriteriaGroup g1 = group(11L, draft, 1, "Nội dung");
+        Semester current = semester(1L, "HK1 2026-2027", TODAY.minusDays(30), TODAY.plusDays(60));
+        Semester next = semester(2L, "HK2 2026-2027", TODAY.plusDays(61), TODAY.plusDays(150));
         when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(draft));
-        when(evaluationCriteriaRepository.findByTemplateId(1L)).thenReturn(List.of(criteria(101L, g1, 1, "Kết quả", "100")));
-        when(evaluationCriteriaGroupRepository.findByTemplateIdOrderByDisplayOrderAsc(1L)).thenReturn(List.of(g1));
-        when(evaluationTemplateRepository.lockAppliedByType(EvaluationType.ADVISOR)).thenReturn(List.of());
-        when(authenticationService.getAccountInfo()).thenReturn(account());
+        stubReadyTree(draft);
         when(semesterServiceProvider.getObject()).thenReturn(semesterService);
+        when(semesterService.getSemesterEntity(FROM_ID)).thenReturn(current);
+        when(semesterService.findSemesterEntitiesStartingFrom(current.getStartDate())).thenReturn(List.of(current, next));
+        when(authenticationService.getAccountInfo()).thenReturn(account());
 
-        evaluationTemplateService.apply(TEMPLATE_ID, fromRequest(TODAY));
+        evaluationTemplateService.apply(TEMPLATE_ID, rangeRequest(FROM_ID, null));
 
-        assertThat(draft.getEffectiveFrom()).isEqualTo(TODAY);
-        verify(semesterService).reassignEvaluationTemplates(EvaluationType.ADVISOR, TODAY);
+        assertThat(draft.getFromSemester()).isSameAs(current);
+        assertThat(draft.getToSemester()).isNull();
+        assertThat(evaluationTemplateService.resolveDisplayStatus(draft)).isEqualTo(TemplateDisplayStatus.ACTIVE);
+        verify(semesterService).syncEvaluationTemplate(EvaluationType.ADVISOR, draft, List.of(1L, 2L), List.of());
     }
 
-    // ===== changeEffectiveFrom (A9) =====
+    // ===== changeSemesterRange (A9) =====
 
     @Test
-    @UnitTestCase(id = "UTC513", method = "changeEffectiveFrom", type = Type.ABNORMAL,
-            precondition = "Rubric Đang áp dụng (từ hôm nay - 10), là rubric mới nhất",
-            input = "publicId = <uuid rubric>; request = {effectiveFrom: hôm nay + 5}",
-            exception = "AppException: EVALUATION_TEMPLATE_NOT_SCHEDULED (\"Chỉ được đổi ngày hoặc hủy áp dụng rubric chưa đến ngày áp dụng\")")
-    void UTC513_changeEffectiveFrom_active_throwAppException() {
-        EvaluationTemplate active = template(1L, TODAY.minusDays(10), null);
-        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(active));
-        when(evaluationTemplateRepository.lockAppliedByType(EvaluationType.ADVISOR)).thenReturn(List.of(active));
+    @UnitTestCase(id = "UTC513", method = "changeSemesterRange", type = Type.ABNORMAL,
+            precondition = "Rubric Nháp (chưa áp dụng)",
+            input = "publicId = <uuid rubric>; request = {fromSemesterId: <uuid>, toSemesterId: null}",
+            exception = "AppException: EVALUATION_TEMPLATE_NOT_APPLIED_STATUS")
+    void UTC513_changeSemesterRange_draft_throwAppException() {
+        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(template(1L, null, null)));
 
-        assertThatThrownBy(() -> evaluationTemplateService.changeEffectiveFrom(TEMPLATE_ID, fromRequest(TODAY.plusDays(5))))
+        assertThatThrownBy(() -> evaluationTemplateService.changeSemesterRange(TEMPLATE_ID, rangeRequest(FROM_ID, null)))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_NOT_SCHEDULED);
+                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_NOT_APPLIED_STATUS);
+        verify(evaluationTemplateRepository, never()).lockAllByType(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC514", method = "changeSemesterRange", type = Type.ABNORMAL,
+            precondition = "Rubric Đang áp dụng từ HK1 2026-2027 đến HK1 2026-2027, chưa có phiếu; rubric \"Rubric sau\" cùng loại áp dụng từ HK2 2026-2027 đến HK1 2027-2028",
+            input = "publicId = <uuid rubric>; request = {fromSemesterId: <HK1 2026-2027>, toSemesterId: null} (mở rộng Đến kỳ)",
+            exception = "AppException: EVALUATION_TEMPLATE_SEMESTER_OVERLAP, message nêu \"Rubric sau\" (HK2 2026-2027 → HK1 2027-2028)")
+    void UTC514_changeSemesterRange_overlap_throwAppException() {
+        Semester current = semester(1L, "HK1 2026-2027", TODAY.minusDays(30), TODAY.plusDays(60));
+        EvaluationTemplate active = templateOf(1L, current, current);
+        EvaluationTemplate other = templateOf(2L,
+                semester(2L, "HK2 2026-2027", TODAY.plusDays(61), TODAY.plusDays(150)),
+                semester(3L, "HK1 2027-2028", TODAY.plusDays(151), TODAY.plusDays(240)));
+        other.setName("Rubric sau");
+        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(active));
+        when(semesterServiceProvider.getObject()).thenReturn(semesterService);
+        when(semesterService.getSemesterEntity(FROM_ID)).thenReturn(current);
+        when(evaluationTemplateRepository.findOverlapping(EvaluationType.ADVISOR, 1L, current.getStartDate(), null))
+                .thenReturn(List.of(other));
+
+        assertThatThrownBy(() -> evaluationTemplateService.changeSemesterRange(TEMPLATE_ID, rangeRequest(FROM_ID, null)))
+                .isInstanceOf(AppException.class)
+                .hasMessageContaining("Rubric sau")
+                .hasMessageContaining("HK2 2026-2027 → HK1 2027-2028")
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_SEMESTER_OVERLAP);
+        assertThat(active.getToSemester()).isSameAs(current);
         verify(evaluationTemplateRepository, never()).flush();
     }
 
     @Test
-    @UnitTestCase(id = "UTC514", method = "changeEffectiveFrom", type = Type.ABNORMAL,
-            precondition = "Rubric Sắp áp dụng (từ hôm nay + 10) nhưng có rubric khác áp dụng muộn hơn (hôm nay + 20)",
-            input = "publicId = <uuid rubric>; request = {effectiveFrom: hôm nay + 12}",
-            exception = "AppException: EVALUATION_TEMPLATE_NOT_LATEST (\"Chỉ được đổi ngày hoặc hủy áp dụng rubric mới nhất của loại phiếu này\")")
-    void UTC514_changeEffectiveFrom_notLatest_throwAppException() {
-        EvaluationTemplate scheduled = template(1L, TODAY.plusDays(10), TODAY.plusDays(19));
-        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(scheduled));
-        when(evaluationTemplateRepository.lockAppliedByType(EvaluationType.ADVISOR))
-                .thenReturn(List.of(template(2L, TODAY.plusDays(20), null), scheduled));
-
-        assertThatThrownBy(() -> evaluationTemplateService.changeEffectiveFrom(TEMPLATE_ID, fromRequest(TODAY.plusDays(12))))
-                .isInstanceOf(AppException.class)
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_NOT_LATEST);
-    }
-
-    @Test
-    @UnitTestCase(id = "UTC515", method = "changeEffectiveFrom", type = Type.ABNORMAL,
-            precondition = "Rubric Sắp áp dụng, mới nhất, nhưng evaluationSheetService.existsByTemplate trả true",
-            input = "publicId = <uuid rubric>; request = {effectiveFrom: hôm nay + 12}",
+    @UnitTestCase(id = "UTC515", method = "changeSemesterRange", type = Type.ABNORMAL,
+            precondition = "Rubric Đang áp dụng từ học kỳ đang diễn ra (id 1), đã có phiếu chấm",
+            input = "publicId = <uuid rubric>; request = {fromSemesterId: <học kỳ sau (id 2)>, toSemesterId: null} (đổi Từ kỳ)",
             exception = "AppException: EVALUATION_TEMPLATE_HAS_SHEETS (\"Rubric đã có phiếu chấm sử dụng, không thể thay đổi\")")
-    void UTC515_changeEffectiveFrom_hasSheets_throwAppException() {
-        EvaluationTemplate scheduled = template(1L, TODAY.plusDays(10), null);
-        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(scheduled));
-        when(evaluationTemplateRepository.lockAppliedByType(EvaluationType.ADVISOR)).thenReturn(List.of(scheduled));
+    void UTC515_changeSemesterRange_changeFromWithSheets_throwAppException() {
+        Semester current = semester(1L, "HK1 2026-2027", TODAY.minusDays(30), TODAY.plusDays(60));
+        Semester next = semester(2L, "HK2 2026-2027", TODAY.plusDays(61), TODAY.plusDays(150));
+        EvaluationTemplate active = templateOf(1L, current, null);
+        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(active));
+        when(semesterServiceProvider.getObject()).thenReturn(semesterService);
+        when(semesterService.getSemesterEntity(FROM_ID)).thenReturn(next);
         when(evaluationSheetService.existsByTemplate(1L)).thenReturn(true);
 
-        assertThatThrownBy(() -> evaluationTemplateService.changeEffectiveFrom(TEMPLATE_ID, fromRequest(TODAY.plusDays(12))))
+        assertThatThrownBy(() -> evaluationTemplateService.changeSemesterRange(TEMPLATE_ID, rangeRequest(FROM_ID, null)))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_HAS_SHEETS);
+        assertThat(active.getFromSemester()).isSameAs(current);
+        verify(evaluationTemplateRepository, never()).flush();
     }
 
     @Test
-    @UnitTestCase(id = "UTC516", method = "changeEffectiveFrom", type = Type.NORMAL,
-            precondition = "Rubric Sắp áp dụng từ hôm nay + 10, mới nhất, chưa có phiếu; rubric liền trước áp dụng từ hôm nay - 30",
-            input = "publicId = <uuid rubric>; request = {effectiveFrom: hôm nay + 20} (dời muộn)",
-            returns = "void; rubric trước kết thúc hôm nay + 19; rubric này từ hôm nay + 20; gọi reassignEvaluationTemplates(ADVISOR, hôm nay + 10) (ngày cũ)")
-    void UTC516_changeEffectiveFrom_moveLater_reassignFromOldDate() {
-        EvaluationTemplate scheduled = template(1L, TODAY.plusDays(10), null);
-        EvaluationTemplate previous = template(2L, TODAY.minusDays(30), TODAY.plusDays(9));
-        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(scheduled));
-        when(evaluationTemplateRepository.lockAppliedByType(EvaluationType.ADVISOR)).thenReturn(List.of(scheduled, previous));
-        when(evaluationSheetService.existsByTemplate(1L)).thenReturn(false);
-        when(authenticationService.getAccountInfo()).thenReturn(account());
+    @UnitTestCase(id = "UTC516", method = "changeSemesterRange", type = Type.ABNORMAL,
+            precondition = "Rubric Đang áp dụng từ HK1 2026-2027, Đến kỳ chưa xác định, đã có phiếu; học kỳ HK2 2026-2027 đã có phiếu chấm ADVISOR",
+            input = "publicId = <uuid rubric>; request = {fromSemesterId: <HK1 2026-2027>, toSemesterId: <HK1 2026-2027>} (thu hẹp Đến kỳ)",
+            exception = "AppException: EVALUATION_TEMPLATE_SEMESTER_HAS_SHEETS_EXCLUDED, message nêu tên kỳ \"HK2 2026-2027\"")
+    void UTC516_changeSemesterRange_excludeSemesterWithSheets_throwAppException() {
+        Semester current = semester(1L, "HK1 2026-2027", TODAY.minusDays(30), TODAY.plusDays(60));
+        Semester next = semester(2L, "HK2 2026-2027", TODAY.plusDays(61), TODAY.plusDays(150));
+        EvaluationTemplate active = templateOf(1L, current, null);
+        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(active));
         when(semesterServiceProvider.getObject()).thenReturn(semesterService);
+        when(semesterService.getSemesterEntity(FROM_ID)).thenReturn(current);
+        when(semesterService.getSemesterEntity(TO_ID)).thenReturn(current);
+        when(evaluationSheetService.existsByTemplate(1L)).thenReturn(true);
+        when(semesterService.findSemesterEntitiesStartingFrom(current.getStartDate())).thenReturn(List.of(current, next));
+        when(evaluationSheetService.existsBySemesterAndType(1L, EvaluationType.ADVISOR)).thenReturn(false);
+        when(evaluationSheetService.existsBySemesterAndType(2L, EvaluationType.ADVISOR)).thenReturn(true);
 
-        evaluationTemplateService.changeEffectiveFrom(TEMPLATE_ID, fromRequest(TODAY.plusDays(20)));
-
-        assertThat(previous.getEffectiveTo()).isEqualTo(TODAY.plusDays(19));
-        assertThat(scheduled.getEffectiveFrom()).isEqualTo(TODAY.plusDays(20));
-        verify(evaluationTemplateRepository).flush();
-        verify(semesterService).reassignEvaluationTemplates(EvaluationType.ADVISOR, TODAY.plusDays(10));
+        assertThatThrownBy(() -> evaluationTemplateService.changeSemesterRange(TEMPLATE_ID, rangeRequest(FROM_ID, TO_ID)))
+                .isInstanceOf(AppException.class)
+                .hasMessageContaining("HK2 2026-2027")
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_SEMESTER_HAS_SHEETS_EXCLUDED);
+        assertThat(active.getToSemester()).isNull();
+        verify(evaluationTemplateRepository, never()).flush();
     }
 
     @Test
-    @UnitTestCase(id = "UTC517", method = "changeEffectiveFrom", type = Type.NORMAL,
-            precondition = "Rubric Sắp áp dụng từ hôm nay + 10, mới nhất, chưa có phiếu; rubric liền trước áp dụng từ hôm nay - 30",
-            input = "publicId = <uuid rubric>; request = {effectiveFrom: hôm nay + 3} (dời sớm)",
-            returns = "void; rubric trước kết thúc hôm nay + 2; rubric này từ hôm nay + 3; gọi reassignEvaluationTemplates(ADVISOR, hôm nay + 3) (ngày mới)")
-    void UTC517_changeEffectiveFrom_moveEarlier_reassignFromNewDate() {
-        EvaluationTemplate scheduled = template(1L, TODAY.plusDays(10), null);
-        EvaluationTemplate previous = template(2L, TODAY.minusDays(30), TODAY.plusDays(9));
-        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(scheduled));
-        when(evaluationTemplateRepository.lockAppliedByType(EvaluationType.ADVISOR)).thenReturn(List.of(scheduled, previous));
-        when(evaluationSheetService.existsByTemplate(1L)).thenReturn(false);
-        when(authenticationService.getAccountInfo()).thenReturn(account());
+    @UnitTestCase(id = "UTC517", method = "changeSemesterRange", type = Type.NORMAL,
+            precondition = "Rubric Đang áp dụng từ học kỳ id 1 đến học kỳ id 2, chưa có phiếu",
+            input = "publicId = <uuid rubric>; request = {fromSemesterId: <học kỳ id 1>, toSemesterId: <học kỳ id 1>} (thu hẹp Đến kỳ)",
+            returns = "void; toSemester = học kỳ id 1, updatedBy = tài khoản hiện tại; flush rồi gọi syncEvaluationTemplate(ADVISOR, rubric, [1], [2])")
+    void UTC517_changeSemesterRange_shrinkTo_releaseSemester() {
+        Semester current = semester(1L, "HK1 2026-2027", TODAY.minusDays(30), TODAY.plusDays(60));
+        Semester next = semester(2L, "HK2 2026-2027", TODAY.plusDays(61), TODAY.plusDays(150));
+        EvaluationTemplate active = templateOf(1L, current, next);
+        Account currentAccount = account();
+        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(active));
         when(semesterServiceProvider.getObject()).thenReturn(semesterService);
+        when(semesterService.getSemesterEntity(FROM_ID)).thenReturn(current);
+        when(semesterService.getSemesterEntity(TO_ID)).thenReturn(current);
+        when(semesterService.findSemesterEntitiesStartingFrom(current.getStartDate())).thenReturn(List.of(current, next));
+        when(authenticationService.getAccountInfo()).thenReturn(currentAccount);
 
-        evaluationTemplateService.changeEffectiveFrom(TEMPLATE_ID, fromRequest(TODAY.plusDays(3)));
+        evaluationTemplateService.changeSemesterRange(TEMPLATE_ID, rangeRequest(FROM_ID, TO_ID));
 
-        assertThat(previous.getEffectiveTo()).isEqualTo(TODAY.plusDays(2));
-        assertThat(scheduled.getEffectiveFrom()).isEqualTo(TODAY.plusDays(3));
-        verify(semesterService).reassignEvaluationTemplates(EvaluationType.ADVISOR, TODAY.plusDays(3));
+        assertThat(active.getFromSemester()).isSameAs(current);
+        assertThat(active.getToSemester()).isSameAs(current);
+        assertThat(active.getUpdatedBy()).isSameAs(currentAccount);
+        InOrder inOrder = inOrder(evaluationTemplateRepository, semesterService);
+        inOrder.verify(evaluationTemplateRepository).lockAllByType(EvaluationType.ADVISOR);
+        inOrder.verify(evaluationTemplateRepository).flush();
+        inOrder.verify(semesterService).syncEvaluationTemplate(EvaluationType.ADVISOR, active, List.of(1L), List.of(2L));
     }
 
     @Test
-    @UnitTestCase(id = "UTC518", method = "changeEffectiveFrom", type = Type.ABNORMAL,
-            precondition = "Rubric Sắp áp dụng từ hôm nay + 10, mới nhất, chưa có phiếu, không có rubric liền trước",
-            input = "publicId = <uuid rubric>; request = {effectiveFrom: hôm qua}",
-            exception = "AppException: EVALUATION_TEMPLATE_EFFECTIVE_FROM_INVALID (\"Ngày áp dụng không được ở quá khứ và phải sau ngày áp dụng của rubric mới nhất cùng loại\")")
-    void UTC518_changeEffectiveFrom_pastDate_throwAppException() {
-        EvaluationTemplate scheduled = template(1L, TODAY.plusDays(10), null);
+    @UnitTestCase(id = "UTC518", method = "changeSemesterRange", type = Type.ABNORMAL,
+            precondition = "Rubric Sắp áp dụng từ HK2 2026-2027, chưa có phiếu",
+            input = "publicId = <uuid rubric>; request = {fromSemesterId: <học kỳ đã kết thúc hôm qua>, toSemesterId: null}",
+            exception = "AppException: EVALUATION_TEMPLATE_FROM_SEMESTER_ENDED (\"\"Từ kỳ\" phải là học kỳ chưa kết thúc\")")
+    void UTC518_changeSemesterRange_endedFromSemester_throwAppException() {
+        Semester next = semester(2L, "HK2 2026-2027", TODAY.plusDays(10), TODAY.plusDays(100));
+        Semester ended = semester(4L, "HK2 2025-2026", TODAY.minusDays(150), TODAY.minusDays(1));
+        EvaluationTemplate scheduled = templateOf(1L, next, null);
         when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(scheduled));
-        when(evaluationTemplateRepository.lockAppliedByType(EvaluationType.ADVISOR)).thenReturn(List.of(scheduled));
-        when(evaluationSheetService.existsByTemplate(1L)).thenReturn(false);
+        when(semesterServiceProvider.getObject()).thenReturn(semesterService);
+        when(semesterService.getSemesterEntity(FROM_ID)).thenReturn(ended);
 
-        assertThatThrownBy(() -> evaluationTemplateService.changeEffectiveFrom(TEMPLATE_ID, fromRequest(TODAY.minusDays(1))))
+        assertThatThrownBy(() -> evaluationTemplateService.changeSemesterRange(TEMPLATE_ID, rangeRequest(FROM_ID, null)))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_EFFECTIVE_FROM_INVALID);
-        assertThat(scheduled.getEffectiveFrom()).isEqualTo(TODAY.plusDays(10));
+                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_FROM_SEMESTER_ENDED);
+        assertThat(scheduled.getFromSemester()).isSameAs(next);
         verify(evaluationTemplateRepository, never()).flush();
     }
 
@@ -1166,94 +1229,102 @@ class EvaluationTemplateServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC519", method = "cancelApply", type = Type.ABNORMAL,
-            precondition = "Rubric Nháp (chưa áp dụng); chưa có rubric nào đã áp dụng cùng loại",
+            precondition = "Rubric Nháp (chưa áp dụng)",
             input = "publicId = <uuid rubric>",
-            exception = "AppException: EVALUATION_TEMPLATE_NOT_SCHEDULED (\"Chỉ được đổi ngày hoặc hủy áp dụng rubric chưa đến ngày áp dụng\")")
+            exception = "AppException: EVALUATION_TEMPLATE_NOT_APPLIED_STATUS")
     void UTC519_cancelApply_draft_throwAppException() {
         when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(template(1L, null, null)));
-        when(evaluationTemplateRepository.lockAppliedByType(EvaluationType.ADVISOR)).thenReturn(List.of());
 
         assertThatThrownBy(() -> evaluationTemplateService.cancelApply(TEMPLATE_ID))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_NOT_SCHEDULED);
-        verify(evaluationTemplateRepository, never()).flush();
+                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_NOT_APPLIED_STATUS);
+        verify(evaluationTemplateRepository, never()).lockAllByType(any());
     }
 
     @Test
     @UnitTestCase(id = "UTC520", method = "cancelApply", type = Type.NORMAL,
-            precondition = "Rubric Sắp áp dụng từ hôm nay + 10, mới nhất, chưa có phiếu; rubric liền trước kết thúc hôm nay + 9",
+            precondition = "Rubric Sắp áp dụng từ học kỳ id 2 đến học kỳ id 3, chưa có phiếu; sau đó còn học kỳ id 4",
             input = "publicId = <uuid rubric>",
-            returns = "void; rubric trước mở lại (effectiveTo null); rubric này về Nháp (effectiveFrom/To null), updatedBy = tài khoản hiện tại; "
-                    + "flush rồi gọi replaceEvaluationTemplate(ADVISOR, id rubric này, rubric trước); không gọi reassignEvaluationTemplates")
-    void UTC520_cancelApply_withPrevious_replaceWithPrevious() {
-        EvaluationTemplate scheduled = template(1L, TODAY.plusDays(10), null);
-        EvaluationTemplate previous = template(2L, TODAY.minusDays(30), TODAY.plusDays(9));
+            returns = "void; rubric về Nháp (fromSemester / toSemester null), updatedBy = tài khoản hiện tại; flush rồi gọi syncEvaluationTemplate(ADVISOR, rubric, [], [2, 3])")
+    void UTC520_cancelApply_scheduled_releaseSemesters() {
+        Semester from = semester(2L, "HK2 2026-2027", TODAY.plusDays(10), TODAY.plusDays(100));
+        Semester to = semester(3L, "HK1 2027-2028", TODAY.plusDays(101), TODAY.plusDays(200));
+        Semester outside = semester(4L, "HK2 2027-2028", TODAY.plusDays(201), TODAY.plusDays(300));
+        EvaluationTemplate scheduled = templateOf(1L, from, to);
         Account current = account();
         when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(scheduled));
-        when(evaluationTemplateRepository.lockAppliedByType(EvaluationType.ADVISOR)).thenReturn(List.of(scheduled, previous));
-        when(evaluationSheetService.existsByTemplate(1L)).thenReturn(false);
-        when(authenticationService.getAccountInfo()).thenReturn(current);
         when(semesterServiceProvider.getObject()).thenReturn(semesterService);
+        when(semesterService.findSemesterEntitiesStartingFrom(from.getStartDate())).thenReturn(List.of(from, to, outside));
+        when(authenticationService.getAccountInfo()).thenReturn(current);
 
         evaluationTemplateService.cancelApply(TEMPLATE_ID);
 
-        assertThat(previous.getEffectiveTo()).isNull();
-        assertThat(scheduled.getEffectiveFrom()).isNull();
-        assertThat(scheduled.getEffectiveTo()).isNull();
+        assertThat(scheduled.getFromSemester()).isNull();
+        assertThat(scheduled.getToSemester()).isNull();
         assertThat(scheduled.getUpdatedBy()).isSameAs(current);
         InOrder inOrder = inOrder(evaluationTemplateRepository, semesterService);
+        inOrder.verify(evaluationTemplateRepository).lockAllByType(EvaluationType.ADVISOR);
         inOrder.verify(evaluationTemplateRepository).flush();
-        inOrder.verify(semesterService).replaceEvaluationTemplate(EvaluationType.ADVISOR, 1L, previous);
-        verify(semesterService, never()).reassignEvaluationTemplates(any(), any());
+        inOrder.verify(semesterService).syncEvaluationTemplate(EvaluationType.ADVISOR, scheduled, List.of(), List.of(2L, 3L));
     }
 
     @Test
-    @UnitTestCase(id = "UTC521", method = "cancelApply", type = Type.NORMAL,
-            precondition = "Rubric Sắp áp dụng từ hôm nay + 10, mới nhất, chưa có phiếu, không có rubric liền trước",
+    @UnitTestCase(id = "UTC521", method = "cancelApply", type = Type.ABNORMAL,
+            precondition = "Rubric Đang áp dụng, đã có phiếu chấm",
             input = "publicId = <uuid rubric>",
-            returns = "void; rubric về Nháp; gọi replaceEvaluationTemplate(ADVISOR, id rubric này, null); không gọi reassignEvaluationTemplates")
-    void UTC521_cancelApply_noPrevious_replaceWithNull() {
-        EvaluationTemplate scheduled = template(1L, TODAY.plusDays(10), null);
-        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(scheduled));
-        when(evaluationTemplateRepository.lockAppliedByType(EvaluationType.ADVISOR)).thenReturn(List.of(scheduled));
-        when(evaluationSheetService.existsByTemplate(1L)).thenReturn(false);
-        when(authenticationService.getAccountInfo()).thenReturn(account());
-        when(semesterServiceProvider.getObject()).thenReturn(semesterService);
+            exception = "AppException: EVALUATION_TEMPLATE_HAS_SHEETS (\"Rubric đã có phiếu chấm sử dụng, không thể thay đổi\")")
+    void UTC521_cancelApply_hasSheets_throwAppException() {
+        EvaluationTemplate active = template(1L, TODAY.minusDays(10), null);
+        Semester from = active.getFromSemester();
+        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(active));
+        when(evaluationSheetService.existsByTemplate(1L)).thenReturn(true);
 
-        evaluationTemplateService.cancelApply(TEMPLATE_ID);
-
-        assertThat(scheduled.getEffectiveFrom()).isNull();
-        verify(semesterService).replaceEvaluationTemplate(EvaluationType.ADVISOR, 1L, null);
-        verify(semesterService, never()).reassignEvaluationTemplates(any(), any());
-    }
-
-    // ===== getTemplateEntity =====
-
-    @Test
-    @UnitTestCase(id = "UTC522", method = "getTemplateEntity", type = Type.NORMAL,
-            precondition = "findByPublicId trả rubric id 1",
-            input = "publicId = <uuid rubric>",
-            returns = "Entity rubric id 1")
-    void UTC522_getTemplateEntity_found_returnEntity() {
-        EvaluationTemplate entity = template(1L, null, null);
-        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(entity));
-
-        assertThat(evaluationTemplateService.getTemplateEntity(TEMPLATE_ID)).isSameAs(entity);
-    }
-
-    @Test
-    @UnitTestCase(id = "UTC523", method = "getTemplateEntity", type = Type.ABNORMAL,
-            precondition = "findByPublicId trả rỗng",
-            input = "publicId = <uuid không tồn tại>",
-            exception = "AppException: EVALUATION_TEMPLATE_NOT_FOUND (\"Không tìm thấy rubric chấm điểm\")")
-    void UTC523_getTemplateEntity_notFound_throwAppException() {
-        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> evaluationTemplateService.getTemplateEntity(TEMPLATE_ID))
+        assertThatThrownBy(() -> evaluationTemplateService.cancelApply(TEMPLATE_ID))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_NOT_FOUND);
+                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_HAS_SHEETS);
+        assertThat(active.getFromSemester()).isSameAs(from);
+        verify(evaluationTemplateRepository, never()).flush();
+        verifyNoInteractions(semesterServiceProvider);
+    }
+
+    // ===== previewCancelApply (A7') =====
+
+    @Test
+    @UnitTestCase(id = "UTC522", method = "previewCancelApply", type = Type.NORMAL,
+            precondition = "Rubric Đang áp dụng từ học kỳ id 1 đến học kỳ id 2, chưa có phiếu; sau đó còn học kỳ id 3",
+            input = "publicId = <uuid rubric>",
+            returns = "releasedSemesters = [học kỳ id 1, học kỳ id 2]; không thay đổi rubric")
+    void UTC522_previewCancelApply_active_returnReleasedSemesters() {
+        Semester current = semester(1L, "HK1 2026-2027", TODAY.minusDays(30), TODAY.plusDays(60));
+        Semester next = semester(2L, "HK2 2026-2027", TODAY.plusDays(61), TODAY.plusDays(150));
+        Semester after = semester(3L, "HK1 2027-2028", TODAY.plusDays(151), TODAY.plusDays(240));
+        EvaluationTemplate active = templateOf(1L, current, next);
+        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(active));
+        when(semesterServiceProvider.getObject()).thenReturn(semesterService);
+        when(semesterService.findSemesterEntitiesStartingFrom(current.getStartDate())).thenReturn(List.of(current, next, after));
+
+        evaluationTemplateService.previewCancelApply(TEMPLATE_ID);
+
+        verify(evaluationTemplateMapping).toListSemesterResponse(List.of(current, next));
+        assertThat(active.getFromSemester()).isSameAs(current);
+        verify(evaluationTemplateRepository, never()).flush();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC523", method = "previewCancelApply", type = Type.ABNORMAL,
+            precondition = "Rubric Nháp (chưa áp dụng)",
+            input = "publicId = <uuid rubric>",
+            exception = "AppException: EVALUATION_TEMPLATE_NOT_APPLIED_STATUS")
+    void UTC523_previewCancelApply_draft_throwAppException() {
+        when(evaluationTemplateRepository.findByPublicId(TEMPLATE_ID)).thenReturn(Optional.of(template(1L, null, null)));
+
+        assertThatThrownBy(() -> evaluationTemplateService.previewCancelApply(TEMPLATE_ID))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.EVALUATION_TEMPLATE_NOT_APPLIED_STATUS);
+        verifyNoInteractions(semesterServiceProvider);
     }
 
     // ===== resolveDisplayStatus =====
@@ -1268,7 +1339,7 @@ class EvaluationTemplateServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC525", method = "resolveDisplayStatus", type = Type.NORMAL,
-            input = "template = {effectiveFrom: hôm nay - 60, effectiveTo: hôm qua}",
+            input = "template = {Từ kỳ bắt đầu hôm nay - 60, Đến kỳ kết thúc hôm qua}",
             returns = "EXPIRED")
     void UTC525_resolveDisplayStatus_expiredTemplate_returnExpired() {
         assertThat(evaluationTemplateService.resolveDisplayStatus(template(1L, TODAY.minusDays(60), TODAY.minusDays(1))))

@@ -2,7 +2,7 @@ package com.example.tlu_gpms_system.features.score_config.controller;
 
 import com.example.tlu_gpms_system.common.dto.APIResponse;
 import com.example.tlu_gpms_system.features.score_config.dto.request.EvaluationTemplateCreationRequest;
-import com.example.tlu_gpms_system.features.score_config.dto.request.EvaluationTemplateEffectiveFromRequest;
+import com.example.tlu_gpms_system.features.score_config.dto.request.EvaluationTemplateSemesterRangeRequest;
 import com.example.tlu_gpms_system.features.score_config.dto.request.EvaluationTemplateUpdateRequest;
 import com.example.tlu_gpms_system.features.score_config.dto.response.EvaluationTemplateApplyPreviewResponse;
 import com.example.tlu_gpms_system.features.score_config.dto.response.EvaluationTemplateResponse;
@@ -11,7 +11,6 @@ import com.example.tlu_gpms_system.features.score_config.enums.EvaluationType;
 import com.example.tlu_gpms_system.features.score_config.service.EvaluationTemplateService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -22,7 +21,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -92,22 +90,32 @@ public class EvaluationTemplateController {
                 .build();
     }
 
-    // A7 - Xem trước khi Áp dụng / Đổi ngày áp dụng (thiếu effectiveFrom -> service báo EVALUATION_EFFECTIVE_FROM_NULL)
+    // A7 - Xem trước khi Áp dụng (rubric Nháp) / Sửa kỳ áp dụng (rubric Sắp áp dụng / Đang áp dụng)
+    // thiếu fromSemesterId -> service báo EVALUATION_FROM_SEMESTER_NULL; thiếu toSemesterId = chưa xác định kỳ kết thúc
     @GetMapping("/evaluation-template/{publicId}/apply-preview")
     public APIResponse<EvaluationTemplateApplyPreviewResponse> previewApply(
             @PathVariable UUID publicId,
-            @RequestParam(name = "effectiveFrom", required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate effectiveFrom) {
+            @RequestParam(name = "fromSemesterId", required = false) UUID fromSemesterId,
+            @RequestParam(name = "toSemesterId", required = false) UUID toSemesterId) {
         return APIResponse.<EvaluationTemplateApplyPreviewResponse>builder()
                 .code(1000)
-                .data(evaluationTemplateService.previewApply(publicId, effectiveFrom))
+                .data(evaluationTemplateService.previewApply(publicId, fromSemesterId, toSemesterId))
                 .build();
     }
 
-    // A8 - Áp dụng rubric Nháp từ ngày effectiveFrom
+    // A7' - Xem trước Hủy áp dụng: các học kỳ sẽ không còn rubric
+    @GetMapping("/evaluation-template/{publicId}/cancel-apply-preview")
+    public APIResponse<EvaluationTemplateApplyPreviewResponse> previewCancelApply(@PathVariable UUID publicId) {
+        return APIResponse.<EvaluationTemplateApplyPreviewResponse>builder()
+                .code(1000)
+                .data(evaluationTemplateService.previewCancelApply(publicId))
+                .build();
+    }
+
+    // A8 - Áp dụng rubric Nháp cho khoảng học kỳ [Từ kỳ, Đến kỳ]
     @PostMapping("/evaluation-template/{publicId}/apply")
     public APIResponse<Void> apply(@PathVariable UUID publicId,
-                                   @RequestBody @Valid EvaluationTemplateEffectiveFromRequest request) {
+                                   @RequestBody @Valid EvaluationTemplateSemesterRangeRequest request) {
         evaluationTemplateService.apply(publicId, request);
         return APIResponse.<Void>builder()
                 .code(1000)
@@ -115,11 +123,11 @@ public class EvaluationTemplateController {
                 .build();
     }
 
-    // A9 - Đổi ngày áp dụng của rubric Sắp áp dụng mới nhất
-    @PatchMapping("/evaluation-template/{publicId}/effective-from")
-    public APIResponse<Void> changeEffectiveFrom(@PathVariable UUID publicId,
-                                                 @RequestBody @Valid EvaluationTemplateEffectiveFromRequest request) {
-        evaluationTemplateService.changeEffectiveFrom(publicId, request);
+    // A9 - Sửa khoảng học kỳ áp dụng của rubric Sắp áp dụng / Đang áp dụng
+    @PatchMapping("/evaluation-template/{publicId}/semester-range")
+    public APIResponse<Void> changeSemesterRange(@PathVariable UUID publicId,
+                                                 @RequestBody @Valid EvaluationTemplateSemesterRangeRequest request) {
+        evaluationTemplateService.changeSemesterRange(publicId, request);
         return APIResponse.<Void>builder()
                 .code(1000)
                 .message("Cập nhật thành công")

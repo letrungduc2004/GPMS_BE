@@ -4,23 +4,23 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Trạng thái hiển thị của rubric. Không lưu DB: tính ra từ effective_from / effective_to so với ngày hôm nay
+ * Trạng thái hiển thị của rubric. Không lưu DB: tính ra từ "Từ kỳ" / "Đến kỳ" so với ngày hôm nay
  * (xem TemplateStatusRules), nên không cần job đổi trạng thái khi đến ngày.
  */
 @Getter
 @RequiredArgsConstructor
 public enum TemplateDisplayStatus {
 
-    // effective_from = null
+    // from_semester = null
     DRAFT("Nháp"),
 
-    // effective_from > hôm nay
+    // "Từ kỳ" chưa bắt đầu: from.start_date > hôm nay
     SCHEDULED("Sắp áp dụng"),
 
-    // effective_from <= hôm nay và (effective_to = null hoặc effective_to >= hôm nay)
+    // from.start_date <= hôm nay và (to_semester = null hoặc to.end_date >= hôm nay)
     ACTIVE("Đang áp dụng"),
 
-    // effective_to < hôm nay
+    // "Đến kỳ" đã kết thúc: to.end_date < hôm nay
     EXPIRED("Hết áp dụng");
 
     private final String description;
