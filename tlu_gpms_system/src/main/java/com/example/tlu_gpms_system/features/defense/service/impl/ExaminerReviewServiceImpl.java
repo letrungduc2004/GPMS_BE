@@ -66,7 +66,7 @@ import java.util.stream.Collectors;
  * - Quyền Chủ tịch / Thư ký / GVPB gắn động theo từng Hội đồng (defense_council_member, examiner_assignment),
  *   @PreAuthorize chỉ chặn ở mức "là giảng viên", phần còn lại kiểm tra trong service.
  * - Không ràng buộc mốc PHAN_CONG_GVPB khi phân công (inter_3.md không yêu cầu).
- * - Lịch phản biện dùng chung cho cả 2 GVPB của 1 sinh viên.
+ * - Lịch phản biện độc lập: mỗi GVPB tự tạo / sửa lịch cho suất phản biện của mình.
  * - Khung chấm / quyết định: [startDate mốc GVPB_NOP_BAN_MEM_NHAN_XET, 00:00 của (startDate mốc TO_CHUC_HOI_DONG_BAO_VE - 2 ngày)).
  * - Phiếu EXAMINER đã nộp vẫn được sửa / nộp lại trong khung chấm.
  * - Không đạt phản biện chỉ đặt FAILED_REVIEW (đảo lại được), KHÔNG tự đặt DISQUALIFIED.
@@ -292,8 +292,6 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
                 .toList();
         Set<Long> keptMemberIds = kept.stream().map(ea -> ea.getCouncilMember().getId()).collect(Collectors.toSet());
         Set<Integer> usedOrders = kept.stream().map(ExaminerAssignment::getExaminerOrder).collect(Collectors.toCollection(HashSet::new));
-        // Lịch phản biện dùng chung: GVPB mới kế thừa lịch đã tạo (nếu có)
-        ExaminerAssignment scheduleSource = kept.stream().filter(ea -> ea.getScheduledAt() != null).findFirst().orElse(null);
 
         LocalDateTime now = LocalDateTime.now();
         List<DefenseCouncilMember> requested = List.of(member1, member2);
@@ -316,9 +314,6 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
                     .assignedBy(me)
                     .assignedAt(now)
                     .build();
-            if (scheduleSource != null) {
-                copySchedule(scheduleSource, ea);
-            }
             examinerAssignmentRepository.save(ea);
             newlyAssigned.add(member);
         }
@@ -430,7 +425,7 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
     }
 
     /**
-     * PHA 2: GVPB tạo / sửa lịch phản biện (chung cho cả 2 GVPB của sinh viên).
+     * PHA 2: GVPB tạo / sửa lịch phản biện cho suất phản biện của mình (2 GVPB có lịch độc lập).
      */
     @Override
     @PreAuthorize(TEACHER_ROLES)
@@ -458,32 +453,21 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
                     fromDate.format(DATE_FORMATTER), toDate.format(DATE_FORMATTER)));
         }
 
-        LocalDateTime now = LocalDateTime.now();
-        List<ExaminerAssignment> slots = examinerAssignmentRepository.findAllByDefenseAssignmentIdWithTeacher(assignment.getId());
-        for (ExaminerAssignment slot : slots) {
-            slot.setReviewDate(req.getReviewDate());
-            slot.setReviewStartTime(req.getReviewStartTime());
-            slot.setReviewEndTime(req.getReviewEndTime());
-            slot.setReviewLocation(req.getReviewLocation().trim());
-            slot.setReviewNote(req.getReviewNote() != null ? req.getReviewNote().trim() : null);
-            slot.setScheduledAt(now);
-        }
-        examinerAssignmentRepository.saveAll(slots);
+        // Lịch độc lập: chỉ cập nhật suất phản biện của chính GVPB đang thao tác, không đụng suất còn lại
+        ea.setReviewDate(req.getReviewDate());
+        ea.setReviewStartTime(req.getReviewStartTime());
+        ea.setReviewEndTime(req.getReviewEndTime());
+        ea.setReviewLocation(req.getReviewLocation().trim());
+        ea.setReviewNote(req.getReviewNote() != null ? req.getReviewNote().trim() : null);
+        ea.setScheduledAt(LocalDateTime.now());
+        examinerAssignmentRepository.save(ea);
 
         ThesisTopic topic = assignment.getThesisTopic();
-        String message = String.format("Lịch phản biện đồ án của bạn: ngày %s, %s - %s, tại %s.",
+        notify(topic.getStudent().getAccount(), String.format(
+                "Lịch phản biện %d với GVPB %s: ngày %s, %s - %s, tại %s.",
+                ea.getExaminerOrder(), fullName(ea.getCouncilMember().getTeacher().getAccount()),
                 req.getReviewDate().format(DATE_FORMATTER), req.getReviewStartTime(), req.getReviewEndTime(),
-                req.getReviewLocation().trim());
-        notify(topic.getStudent().getAccount(), message);
-        // Báo GVPB còn lại vì lịch dùng chung
-        for (ExaminerAssignment slot : slots) {
-            if (!slot.getId().equals(ea.getId())) {
-                notify(slot.getCouncilMember().getTeacher().getAccount(), String.format(
-                        "Lịch phản biện của sinh viên %s đã được cập nhật: ngày %s, %s - %s, tại %s.",
-                        fullName(topic.getStudent().getAccount()), req.getReviewDate().format(DATE_FORMATTER),
-                        req.getReviewStartTime(), req.getReviewEndTime(), req.getReviewLocation().trim()));
-            }
-        }
+                req.getReviewLocation().trim()));
     }
 
     @Override
@@ -807,15 +791,6 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
             result.add(topic.getCoLecturer());
         }
         return result;
-    }
-
-    private void copySchedule(ExaminerAssignment from, ExaminerAssignment to) {
-        to.setReviewDate(from.getReviewDate());
-        to.setReviewStartTime(from.getReviewStartTime());
-        to.setReviewEndTime(from.getReviewEndTime());
-        to.setReviewLocation(from.getReviewLocation());
-        to.setReviewNote(from.getReviewNote());
-        to.setScheduledAt(from.getScheduledAt());
     }
 
     private ExaminerSlotResponse toSlot(ExaminerAssignment ea, EvaluationSheet sheet) {

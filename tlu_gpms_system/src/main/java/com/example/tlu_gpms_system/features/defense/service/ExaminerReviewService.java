@@ -31,7 +31,7 @@ public interface ExaminerReviewService {
 
     List<MyExaminerAssignmentResponse> getMyExaminerAssignments(String semesterId);
 
-    // Pha 2: GVPB tạo / sửa lịch phản biện (chung cho cả 2 GVPB của sinh viên)
+    // Pha 2: GVPB tạo / sửa lịch phản biện cho suất của mình (2 GVPB có lịch độc lập)
     void scheduleExaminerReview(UUID examinerAssignmentPublicId, ScheduleExaminerReviewRequest request);
 
     // Pha 3: Form chấm phản biện

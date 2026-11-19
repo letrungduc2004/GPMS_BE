@@ -51,7 +51,7 @@ public class MyExaminerAssignmentResponse {
     BigDecimal examinerScore;
     Boolean examinerPassed;
 
-    // Lịch phản biện (chung cho cả 2 GVPB)
+    // Lịch phản biện của chính GVPB đang đăng nhập (lịch GVPB còn lại nằm trong coExaminer)
     LocalDate reviewDate;
     @JsonFormat(pattern = "HH:mm")
     LocalTime reviewStartTime;

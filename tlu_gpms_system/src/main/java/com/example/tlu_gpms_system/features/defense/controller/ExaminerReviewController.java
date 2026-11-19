@@ -83,7 +83,7 @@ public class ExaminerReviewController {
     }
 
     /**
-     * Pha 2: GVPB tạo / sửa lịch phản biện (chung cho cả 2 GVPB của sinh viên).
+     * Pha 2: GVPB tạo / sửa lịch phản biện cho suất của mình (2 GVPB có lịch độc lập).
      */
     @PutMapping("/examiner-assignment/{examinerAssignmentPublicId}/schedule")
     public APIResponse<Void> scheduleExaminerReview(

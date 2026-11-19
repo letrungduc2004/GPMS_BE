@@ -11,7 +11,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 
 /**
- * GVPB tạo / sửa lịch phản biện cho sinh viên (áp dụng chung cho cả 2 suất phản biện của sinh viên).
+ * GVPB tạo / sửa lịch phản biện cho sinh viên (chỉ áp dụng cho suất phản biện của GVPB đó, 2 GVPB độc lập).
  */
 @Getter
 @Setter
