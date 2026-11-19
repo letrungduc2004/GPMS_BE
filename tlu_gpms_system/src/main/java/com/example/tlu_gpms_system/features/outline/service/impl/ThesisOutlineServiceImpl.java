@@ -348,7 +348,7 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
     // =========================================================
 
     @Override
-    @PreAuthorize("hasAuthority('VIEW_TOPIC') or hasAuthority('SUBMIT_OUTLINE') or hasRole('STUDENT')")
+    //@PreAuthorize("hasAuthority('VIEW_TOPIC') or hasAuthority('SUBMIT_OUTLINE') or hasRole('STUDENT')")
     @Transactional(readOnly = true)
     public ThesisOutlineResponse getMyOutline(UUID semesterPublicId) {
         Account account = getCurrentAccount();
@@ -375,7 +375,7 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
     }
 
     @Override
-    @PreAuthorize("hasAuthority('VIEW_REVIEW_STUDENT') or hasAuthority('REVIEW_OUTLINE') or hasRole('COMMENTING_LECTURER')")
+    //@PreAuthorize("hasAuthority('VIEW_REVIEW_STUDENT') or hasAuthority('REVIEW_OUTLINE') or hasRole('COMMENTING_LECTURER')")
     @Transactional(readOnly = true)
     public List<ThesisOutlineResponse> getOutlinesForReviewer(UUID semesterPublicId, OutlineStatus status) {
         Teacher teacher = getCurrentTeacher();
@@ -390,7 +390,7 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
     }
 
     @Override
-    @PreAuthorize("hasAuthority('VIEW_ADVISED_STUDENT') or hasRole('SUPERVISOR')")
+    //@PreAuthorize("hasAuthority('VIEW_ADVISED_STUDENT') or hasRole('SUPERVISOR')")
     @Transactional(readOnly = true)
     public List<ThesisOutlineResponse> getOutlinesForSupervisor(UUID semesterPublicId, OutlineStatus status) {
         Teacher teacher = getCurrentTeacher();
@@ -410,7 +410,7 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
     }
 
     @Override
-    @PreAuthorize("hasAnyRole('STUDENT', 'COMMENTING_LECTURER', 'SUPERVISOR') or hasAnyAuthority('VIEW_TOPIC', 'SUBMIT_OUTLINE', 'VIEW_REVIEW_STUDENT', 'REVIEW_OUTLINE', 'VIEW_ADVISED_STUDENT')")
+    //@PreAuthorize("hasAnyRole('STUDENT', 'COMMENTING_LECTURER', 'SUPERVISOR') or hasAnyAuthority('VIEW_TOPIC', 'SUBMIT_OUTLINE', 'VIEW_REVIEW_STUDENT', 'REVIEW_OUTLINE', 'VIEW_ADVISED_STUDENT')")
     @Transactional(readOnly = true)
     public ThesisOutlineResponse getOutlineDetail(UUID outlinePublicId) {
         Account account = getCurrentAccount();

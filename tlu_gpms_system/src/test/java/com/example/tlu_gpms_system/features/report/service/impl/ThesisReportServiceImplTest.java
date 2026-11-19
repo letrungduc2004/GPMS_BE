@@ -561,10 +561,15 @@ class ThesisReportServiceImplTest {
             type = Type.NORMAL,
             precondition = "Sinh viên đã có ThesisFinalReport ở trạng thái REQUEST_CHANGES; mốc nộp đang mở",
             input = "file = report.pdf",
-            returns = "void; cập nhật ThesisFinalReport sang PENDING, lưu thêm bản ghi ThesisFinalReportHistory mới"
+            returns = "void; cập nhật ThesisFinalReport sang PENDING, reset kết quả thẩm định cũ, lưu thêm bản ghi ThesisFinalReportHistory mới"
     )
     void UTC412_submitFinalReport_resubmitAfterRequestChanges_updateAndAddHistory() {
         pendingFinalReport.setStatus(FinalReportStatus.REQUEST_CHANGES);
+        pendingFinalReport.setPlagiarismRate(20.0);
+        pendingFinalReport.setPlagiarismFile("https://res.cloudinary.com/demo/old_plagiarism.pdf");
+        pendingFinalReport.setSupervisorFeedback("Cần sửa lại chương 2");
+        pendingFinalReport.setReviewedAt(LocalDateTime.now().minusDays(1));
+
         given(authenticationService.getAccountInfo()).willReturn(studentAccount);
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicService.getTopicByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
@@ -578,8 +583,61 @@ class ThesisReportServiceImplTest {
 
         assertThat(pendingFinalReport.getStatus()).isEqualTo(FinalReportStatus.PENDING);
         assertThat(pendingFinalReport.getFinalReportFile()).isEqualTo("https://res.cloudinary.com/demo/final_v2.pdf");
+        assertThat(pendingFinalReport.getPlagiarismRate()).isNull();
+        assertThat(pendingFinalReport.getPlagiarismFile()).isNull();
+        assertThat(pendingFinalReport.getSupervisorFeedback()).isNull();
+        assertThat(pendingFinalReport.getReviewedAt()).isNull();
         verify(thesisFinalReportRepository).save(pendingFinalReport);
         verify(thesisFinalReportHistoryRepository).save(any(ThesisFinalReportHistory.class));
+        verify(notificationService).pushNotification(contains("đã nộp báo cáo hoàn thiện"), eq(mainTeacherAccount));
+    }
+
+    @Test
+    @UnitTestCase(
+            id = "UTC450",
+            method = "submitFinalReport",
+            type = Type.NORMAL,
+            precondition = "Sinh viên đã có ThesisFinalReport đang ở trạng thái PENDING; nộp lại file mới khi mốc mở",
+            input = "file = report_overwrite.pdf",
+            returns = "void; cập nhật đè file và submittedAt vào bản ghi ThesisFinalReportHistory PENDING hiện tại thay vì tạo mới"
+    )
+    void UTC450_submitFinalReport_resubmitWhilePending_updatesExistingPendingHistory() {
+        pendingFinalReport.setStatus(FinalReportStatus.PENDING);
+        pendingFinalReport.setFinalReportFile("https://res.cloudinary.com/demo/initial.pdf");
+
+        ThesisFinalReportHistory existingPendingHistory = ThesisFinalReportHistory.builder()
+                .id(999L)
+                .finalReport(pendingFinalReport)
+                .finalHistoryFile("https://res.cloudinary.com/demo/initial.pdf")
+                .status(FinalReportStatus.PENDING)
+                .submittedAt(LocalDateTime.now().minusHours(3))
+                .build();
+
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
+        given(thesisTopicService.getTopicByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(stage3Topic));
+        given(thesisFinalReportRepository.findByThesisTopicId(stage3Topic.getId()))
+                .willReturn(Optional.of(pendingFinalReport));
+        given(cloudinaryFunction.uploadFile(validPdfFile))
+                .willReturn("https://res.cloudinary.com/demo/overwrite.pdf");
+        given(thesisFinalReportRepository.save(pendingFinalReport)).willReturn(pendingFinalReport);
+        given(thesisFinalReportHistoryRepository.findFirstByFinalReportIdAndStatusOrderBySubmittedAtDescIdDesc(
+                pendingFinalReport.getId(),
+                FinalReportStatus.PENDING
+        )).willReturn(Optional.of(existingPendingHistory));
+
+        thesisReportService.submitFinalReport(validPdfFile);
+
+        ArgumentCaptor<ThesisFinalReportHistory> historyCaptor = ArgumentCaptor.forClass(ThesisFinalReportHistory.class);
+        verify(thesisFinalReportHistoryRepository).save(historyCaptor.capture());
+        ThesisFinalReportHistory savedHistory = historyCaptor.getValue();
+        assertThat(savedHistory.getId()).isEqualTo(999L);
+        assertThat(savedHistory.getFinalHistoryFile()).isEqualTo("https://res.cloudinary.com/demo/overwrite.pdf");
+        assertThat(savedHistory.getStatus()).isEqualTo(FinalReportStatus.PENDING);
+
+        assertThat(pendingFinalReport.getStatus()).isEqualTo(FinalReportStatus.PENDING);
+        assertThat(pendingFinalReport.getFinalReportFile()).isEqualTo("https://res.cloudinary.com/demo/overwrite.pdf");
         verify(notificationService).pushNotification(contains("đã nộp báo cáo hoàn thiện"), eq(mainTeacherAccount));
     }
 

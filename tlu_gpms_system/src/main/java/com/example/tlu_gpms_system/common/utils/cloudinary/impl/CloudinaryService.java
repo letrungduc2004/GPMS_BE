@@ -48,7 +48,7 @@ public class CloudinaryService implements CloudinaryFunction {
             throw new AppException(ErrorCode.FILE_EMPTY);
         }
         String originalFilename = StringUtils.isBlank(file.getOriginalFilename()) ? "file" : file.getOriginalFilename();
-        String publicValue = generatePublicValue(originalFilename);
+        String publicValue = generateRawPublicValue(originalFilename);
         try {
             // Dùng resource_type=auto để hỗ trợ upload tài liệu đề cương/báo cáo (PDF, DOCX...) lên Cloudinary
             Map uploadResult = cloudinary.uploader()
