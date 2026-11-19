@@ -6,6 +6,6 @@ import java.util.List;
 import java.util.UUID;
 
 public record AssignStudentsRequest(
-    @NotEmpty(message = "Danh sách đề tài sinh viên không được để trống")
+    @NotEmpty(message = "COUNCIL_TOPIC_LIST_EMPTY")
     List<UUID> thesisTopicPublicIds
 ) {}

@@ -83,6 +83,12 @@ public class AccountQueryServiceImpl implements AccountQueryService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Teacher> findAllTeachersWithDetails() {
+        return teacherRepository.findAllWithDetails();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean existsStudentOrTeacherInMajor(Major major) {
         return studentRepository.countByMajor(major) > 0
                 || teacherRepository.countByMajor(major) > 0;

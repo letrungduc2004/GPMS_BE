@@ -135,6 +135,12 @@ class CommentingAssignmentServiceImplTest {
                 ThesisTopic topicC = ThesisTopic.builder().id(3L).student(student3).lecturer(teacherC).semester(mockSemester).build();
                 lenient().when(thesisTopicRepository.findAllWithAllDetailsBySemesterId(anyLong()))
                                 .thenReturn(List.of(topicA, topicB, topicC));
+
+                // Role COMMENTING_LECTURER đã có sẵn trong DB
+                com.example.tlu_gpms_system.features.account.entity.Role commentingRole =
+                                new com.example.tlu_gpms_system.features.account.entity.Role();
+                commentingRole.setName("COMMENTING_LECTURER");
+                lenient().when(roleRepository.findById("COMMENTING_LECTURER")).thenReturn(Optional.of(commentingRole));
         }
 
         @Test
@@ -186,7 +192,7 @@ class CommentingAssignmentServiceImplTest {
 
                 ThesisOutline mockOutline = ThesisOutline.builder().id(301L).thesisTopic(topic1).build();
                 when(thesisTopicRepository.findAllById(List.of(201L))).thenReturn(List.of(topic1));
-                when(thesisOutlineRepository.findByThesisTopicId(201L)).thenReturn(Optional.of(mockOutline));
+                when(thesisOutlineRepository.findAllByThesisTopicIdIn(List.of(201L))).thenReturn(List.of(mockOutline));
 
                 ManualAssignCommentingLecturerRequest request = ManualAssignCommentingLecturerRequest.builder()
                                 .commentingLecturerId(2L)
@@ -291,7 +297,6 @@ class CommentingAssignmentServiceImplTest {
 
                 when(thesisTopicRepository.findUnassignedTopicsBySemesterId(100L)).thenReturn(List.of(t1, t2, t3, t4));
                 when(thesisOutlineRepository.countCommentingStudentsByLecturer(100L)).thenReturn(Collections.emptyList());
-                when(thesisOutlineRepository.findByThesisTopicId(anyLong())).thenReturn(Optional.empty());
 
                 AutoAssignCommentingLecturerRequest request = AutoAssignCommentingLecturerRequest.builder()
                                 .semesterId("100")

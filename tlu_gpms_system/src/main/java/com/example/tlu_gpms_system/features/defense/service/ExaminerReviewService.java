@@ -1,0 +1,48 @@
+package com.example.tlu_gpms_system.features.defense.service;
+
+import com.example.tlu_gpms_system.features.defense.dto.request.AssignExaminersRequest;
+import com.example.tlu_gpms_system.features.defense.dto.request.ExaminerDecisionRequest;
+import com.example.tlu_gpms_system.features.defense.dto.request.ExaminerEvaluationRequest;
+import com.example.tlu_gpms_system.features.defense.dto.request.ScheduleExaminerReviewRequest;
+import com.example.tlu_gpms_system.features.defense.dto.response.CouncilExaminerBoardResponse;
+import com.example.tlu_gpms_system.features.defense.dto.response.ExaminerEvaluationResponse;
+import com.example.tlu_gpms_system.features.defense.dto.response.MyCouncilResponse;
+import com.example.tlu_gpms_system.features.defense.dto.response.MyExaminerAssignmentResponse;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * BƯỚC 12 (Inter 3): Phân công Giảng viên phản biện, lịch phản biện, quyết định & chấm điểm phản biện.
+ */
+public interface ExaminerReviewService {
+
+    // ----- Thành viên Hội đồng (Chủ tịch / Thư ký / Ủy viên) -----
+
+    List<MyCouncilResponse> getMyCouncils(String semesterId);
+
+    CouncilExaminerBoardResponse getCouncilExaminerBoard(UUID councilPublicId);
+
+    // Pha 1: Chủ tịch / Thư ký phân công 2 GVPB
+    void assignExaminers(UUID defenseAssignmentPublicId, AssignExaminersRequest request);
+
+    // ----- Giảng viên phản biện -----
+
+    List<MyExaminerAssignmentResponse> getMyExaminerAssignments(String semesterId);
+
+    // Pha 2: GVPB tạo / sửa lịch phản biện (chung cho cả 2 GVPB của sinh viên)
+    void scheduleExaminerReview(UUID examinerAssignmentPublicId, ScheduleExaminerReviewRequest request);
+
+    // Pha 3: Form chấm phản biện
+    ExaminerEvaluationResponse getMyEvaluation(UUID examinerAssignmentPublicId);
+
+    // Pha 3: Lưu nháp / nộp phiếu EXAMINER (kèm quyết định nếu có)
+    void saveEvaluation(UUID examinerAssignmentPublicId, ExaminerEvaluationRequest request);
+
+    // Pha 3: Quyết định Đồng ý / Không đồng ý cho sinh viên ra Hội đồng
+    void decide(UUID examinerAssignmentPublicId, ExaminerDecisionRequest request);
+
+    // Pha 3: Upload file bản mềm nhận xét phản biện (tùy chọn)
+    void uploadReviewFile(UUID examinerAssignmentPublicId, MultipartFile file);
+}

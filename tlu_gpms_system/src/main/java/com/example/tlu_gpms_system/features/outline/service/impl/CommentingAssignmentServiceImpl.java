@@ -64,13 +64,15 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
     public List<CommentingLecturerResponseDTO> getCommentingLecturersWithWorkload(String semesterId) {
         Semester semester = semesterService.resolveSemesterEntity(semesterId);
 
-        // 1. Lấy danh sách GVHD trong học kỳ (đối tượng commenting_lecturer lấy từ supervisors có số SV hướng dẫn > 0)
+        // 1. Lấy danh sách GVHD trong học kỳ (đối tượng commenting_lecturer lấy từ
+        // supervisors có số SV hướng dẫn > 0)
         List<SemesterAdvisor> activeAdvisors = advisorService.getActiveSemesterAdvisors(semester.getId());
         if (activeAdvisors == null || activeAdvisors.isEmpty()) {
             return Collections.emptyList();
         }
 
-        // Tải toàn bộ đề tài trong học kỳ để đếm chính xác số lượng SV hướng dẫn và SV đang nhận xét
+        // Tải toàn bộ đề tài trong học kỳ để đếm chính xác số lượng SV hướng dẫn và SV
+        // đang nhận xét
         List<ThesisTopic> allSemesterTopics = thesisTopicRepository.findAllWithAllDetailsBySemesterId(semester.getId());
         Map<Long, Long> advisedStudentCountMap = new HashMap<>();
         Map<Long, Long> workloadMap = new HashMap<>();
@@ -260,7 +262,8 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
 
         Semester semester = semesterService.resolveSemesterEntity(request.getSemesterId());
 
-        // 1. Lấy danh sách giảng viên hợp lệ (supervisors đang active trong kỳ có số sinh viên hướng dẫn > 0)
+        // 1. Lấy danh sách giảng viên hợp lệ (supervisors đang active trong kỳ có số
+        // sinh viên hướng dẫn > 0)
         List<SemesterAdvisor> activeAdvisors = advisorService.getActiveSemesterAdvisors(semester.getId());
         if (activeAdvisors == null || activeAdvisors.isEmpty()) {
             throw new AppException(ErrorCode.NO_VALID_COMMENTING_LECTURER_AVAILABLE);
@@ -280,7 +283,8 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
         }
 
         if (eligibleLecturers.size() < 2) {
-            // Nếu chỉ có 1 giảng viên thì không thể phân công hợp lệ khi giảng viên đó chính là GVHD
+            // Nếu chỉ có 1 giảng viên thì không thể phân công hợp lệ khi giảng viên đó
+            // chính là GVHD
             boolean hasSelfConflict = thesisTopicRepository.findUnassignedTopicsBySemesterId(semester.getId()).stream()
                     .anyMatch(t -> t.getLecturer() != null
                             && t.getLecturer().getId().equals(eligibleLecturers.get(0).getId()));
@@ -326,13 +330,15 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
             // Không để lỗi đếm phụ làm hỏng quy trình chia đều
         }
 
-        // 4. Thuật toán phân công chia đều cân bằng tải (Min-Workload Greedy kết hợp Priority theo tần suất GVHD)
+        // 4. Thuật toán phân công chia đều cân bằng tải (Min-Workload Greedy kết hợp
+        // Priority theo tần suất GVHD)
         // Tính tần suất xuất hiện của GVHD trong tập chưa phân công
         Map<Long, Long> supervisorFrequency = unassignedTopics.stream()
                 .filter(t -> t.getLecturer() != null)
                 .collect(Collectors.groupingBy(t -> t.getLecturer().getId(), Collectors.counting()));
 
-        // Sắp xếp các đề tài: đề tài có GVHD đông sinh viên nhất được xử lý trước (độ gò bó cao nhất), ổn định theo ID
+        // Sắp xếp các đề tài: đề tài có GVHD đông sinh viên nhất được xử lý trước (độ
+        // gò bó cao nhất), ổn định theo ID
         List<ThesisTopic> sortedTopics = new ArrayList<>(unassignedTopics);
         sortedTopics.sort(
                 Comparator.comparing((ThesisTopic t) -> {
@@ -361,8 +367,10 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
             }
 
             // Chọn giảng viên:
-            // 1. Ưu tiên giảng viên trong ngành của TBM (0: trong ngành, 1: ngoài ngành/ngoài trường)
-            // 2. Trong cùng nhóm ưu tiên, cân bằng tải công việc (số SV đang nhận xét ít hơn)
+            // 1. Ưu tiên giảng viên trong ngành của TBM (0: trong ngành, 1: ngoài
+            // ngành/ngoài trường)
+            // 2. Trong cùng nhóm ưu tiên, cân bằng tải công việc (số SV đang nhận xét ít
+            // hơn)
             // 3. Đảm bảo tính tất định (ID nhỏ hơn)
             Teacher chosenTeacher = validCandidates.stream()
                     .min(Comparator.comparing(
@@ -378,7 +386,8 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
             previewResults.add(commentingLecturerMapping.toStudentDto(topic, chosenTeacher));
         }
 
-        // 5. Nếu không phải chế độ preview thì thực hiện commit xuống CSDL (bảng thesis_outline)
+        // 5. Nếu không phải chế độ preview thì thực hiện commit xuống CSDL (bảng
+        // thesis_outline)
         if (!isPreview) {
             // Lấy tất cả outline hiện có trong 1 query để tránh N+1
             List<Long> topicIds = sortedTopics.stream().map(ThesisTopic::getId).collect(Collectors.toList());
@@ -388,7 +397,8 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
             List<ThesisOutline> outlinesToSave = new ArrayList<>();
             for (ThesisTopic topic : sortedTopics) {
                 Teacher chosenTeacher = assignedTeacherPerTopic.get(topic.getId());
-                // Ưu tiên outline đã JOIN FETCH từ findUnassignedTopicsBySemesterId, fallback map đã load
+                // Ưu tiên outline đã JOIN FETCH từ findUnassignedTopicsBySemesterId, fallback
+                // map đã load
                 ThesisOutline outline = topic.getOutline() != null
                         ? topic.getOutline()
                         : existingOutlineMap.get(topic.getId());
@@ -419,7 +429,8 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
     }
 
     /**
-     * Khi phân công lại giáo viên nhận xét: sửa thẳng ID account trên bản ghi commenting_lecture trong user_role.
+     * Khi phân công lại giáo viên nhận xét: sửa thẳng ID account trên bản ghi
+     * commenting_lecture trong user_role.
      */
     private void reassignCommentingLecturerRole(Teacher oldTeacher, Teacher newTeacher) {
         if (newTeacher == null || newTeacher.getAccount() == null || newTeacher.getAccount().getId() == null) {
@@ -451,7 +462,8 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
         if (entityManager != null) {
             try {
                 entityManager.flush();
-                // Sửa thẳng id account trên bản ghi commenting_lecture trong user_role từ oldUserId sang newUserId
+                // Sửa thẳng id account trên bản ghi commenting_lecture trong user_role từ
+                // oldUserId sang newUserId
                 int updated = entityManager.createNativeQuery(
                         "UPDATE user_role SET user_id = :newUserId WHERE user_id = :oldUserId AND role_name = :roleName")
                         .setParameter("newUserId", newUserId)
@@ -480,7 +492,8 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
                             .executeUpdate();
                     entityManager.refresh(oldAccount);
                     entityManager.refresh(newAccount);
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                }
             }
         } else {
             if (oldAccount.getRoles() != null) {
@@ -537,7 +550,8 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
     }
 
     /**
-     * Đếm số sinh viên đang được hướng dẫn (GVHD chính hoặc GV đồng hướng dẫn) của từng giảng viên trong học kỳ.
+     * Đếm số sinh viên đang được hướng dẫn (GVHD chính hoặc GV đồng hướng dẫn) của
+     * từng giảng viên trong học kỳ.
      */
     private Map<Long, Long> countAdvisedStudentsPerLecturer(Long semesterId) {
         List<ThesisTopic> allSemesterTopics = thesisTopicRepository.findAllWithAllDetailsBySemesterId(semesterId);
@@ -567,11 +581,13 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
     }
 
     /**
-     * Kiểm tra xem giảng viên có thuộc ngành của Trưởng bộ môn phụ trách (hoặc ngành của đề tài sinh viên) hay không.
+     * Kiểm tra xem giảng viên có thuộc ngành của Trưởng bộ môn phụ trách (hoặc
+     * ngành của đề tài sinh viên) hay không.
      * Thứ tự ưu tiên:
      * 1. Khớp theo departmentId trong request (nếu có).
      * 2. Thuộc phạm vi ngành mà TBM đang phụ trách quản lý (MajorScope).
-     * 3. Khớp với ngành của sinh viên/đề tài (đối với Admin hoặc kiểm tra theo ngữ cảnh đề tài).
+     * 3. Khớp với ngành của sinh viên/đề tài (đối với Admin hoặc kiểm tra theo ngữ
+     * cảnh đề tài).
      */
     private boolean isLecturerInTbmMajor(Teacher teacher, ThesisTopic topic, MajorScope scope, String departmentId) {
         if (teacher == null || teacher.getMajor() == null || teacher.getMajor().getId() == null) {
@@ -585,7 +601,8 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
             if (String.valueOf(teacherMajorId).equals(dep)) {
                 return true;
             }
-            if (teacher.getMajor().getPublicId() != null && teacher.getMajor().getPublicId().toString().equalsIgnoreCase(dep)) {
+            if (teacher.getMajor().getPublicId() != null
+                    && teacher.getMajor().getPublicId().toString().equalsIgnoreCase(dep)) {
                 return true;
             }
             if (teacher.getMajor().getCode() != null && teacher.getMajor().getCode().equalsIgnoreCase(dep)) {
@@ -598,7 +615,8 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
             return scope.majorIds().contains(teacherMajorId);
         }
 
-        // 3. Nếu là Admin hoặc scope mở rộng: ưu tiên giảng viên cùng ngành với sinh viên / đề tài
+        // 3. Nếu là Admin hoặc scope mở rộng: ưu tiên giảng viên cùng ngành với sinh
+        // viên / đề tài
         if (topic != null && topic.getStudent() != null && topic.getStudent().getMajor() != null) {
             return teacherMajorId.equals(topic.getStudent().getMajor().getId());
         }
@@ -606,4 +624,3 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
         return false;
     }
 }
-

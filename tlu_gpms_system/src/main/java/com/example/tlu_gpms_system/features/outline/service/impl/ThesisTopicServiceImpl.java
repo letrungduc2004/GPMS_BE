@@ -124,4 +124,17 @@ public class ThesisTopicServiceImpl implements ThesisTopicService {
         return thesisTopicRepository.existsByTeacherId(teacherId)
                 || thesisOutlineRepository.existsByReviewerId(teacherId);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<ThesisTopic> getEligibleTopicsForDefense(
+            Long semesterId, Long majorId, boolean assigned, org.springframework.data.domain.Pageable pageable) {
+        return thesisTopicRepository.findEligibleTopicsForDefense(semesterId, majorId, assigned, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countWaitingTopicsForDefense(Long semesterId, Long majorId) {
+        return thesisTopicRepository.countWaitingTopicsForDefense(semesterId, majorId);
+    }
 }

@@ -4,8 +4,8 @@ import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
-import com.example.tlu_gpms_system.features.account.repository.AccountRepository;
-import com.example.tlu_gpms_system.features.account.repository.TeacherRepository;
+import com.example.tlu_gpms_system.features.account.service.AccountQueryService;
+import com.example.tlu_gpms_system.features.account.service.AccountRoleService;
 import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
 import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherOrganization;
 import com.example.tlu_gpms_system.features.defense.dto.request.AssignCouncilMembersRequest;
@@ -26,21 +26,22 @@ import com.example.tlu_gpms_system.features.defense.mapper.DefenseCouncilMapping
 import com.example.tlu_gpms_system.features.defense.repository.DefenseAssignmentRepository;
 import com.example.tlu_gpms_system.features.defense.repository.DefenseCouncilMemberRepository;
 import com.example.tlu_gpms_system.features.defense.repository.DefenseCouncilRepository;
+import com.example.tlu_gpms_system.features.defense.repository.ExaminerAssignmentRepository;
 import com.example.tlu_gpms_system.features.defense.service.DefenseCouncilService;
 import com.example.tlu_gpms_system.features.faculty.entity.Major;
-import com.example.tlu_gpms_system.features.faculty.repository.MajorRepository;
 import com.example.tlu_gpms_system.features.faculty.service.MajorService;
 import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
 import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
-import com.example.tlu_gpms_system.features.outline.repository.ThesisTopicRepository;
+import com.example.tlu_gpms_system.features.outline.service.ThesisTopicService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import com.github.f4b6a3.uuid.UuidCreator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,10 +56,10 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
     private final DefenseCouncilRepository councilRepository;
     private final DefenseCouncilMemberRepository memberRepository;
     private final DefenseAssignmentRepository assignmentRepository;
-    private final TeacherRepository teacherRepository;
-    private final AccountRepository accountRepository;
-    private final ThesisTopicRepository thesisTopicRepository;
-    private final MajorRepository majorRepository;
+    private final ExaminerAssignmentRepository examinerAssignmentRepository;
+    private final AccountQueryService accountQueryService;
+    private final AccountRoleService accountRoleService;
+    private final ThesisTopicService thesisTopicService;
     private final SemesterService semesterService;
     private final MajorService majorService;
     private final MajorScopeResolver majorScopeResolver;
@@ -69,46 +70,16 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
      * 1. Lấy toàn bộ dữ liệu tổng quan cho Quản lý Hội đồng bảo vệ
      */
     @Override
-    @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OF_MAJOR')")
+    @Transactional(readOnly = true)
     public CouncilOverviewResponse getCouncilOverview(String semesterId, String majorId) {
         Semester semester = semesterService.resolveSemesterEntity(semesterId);
         Major major = resolveMajor(majorId);
 
         majorScopeResolver.requireAllows(major);
 
+        // API chỉ đọc: tên & mã Hội đồng đã được sinh đúng định dạng khi tạo (batchCreateCouncils), không chuẩn hóa lại ở đây
         List<DefenseCouncil> councils = councilRepository.findAllBySemesterIdAndMajorIdOrderByCodeAsc(semester.getId(), major.getId());
-
-        String majorCode = cleanMajorCode(major);
-        String year = extractYear(semester);
-
-        // Chuẩn hóa tự động tên (HD + ngành + số, VD: HD KTPM 01) và mã (kèm năm, VD: KTPM202601) cho các hội đồng hiện có
-        for (DefenseCouncil c : councils) {
-            String currentCode = c.getCode();
-            String currentName = c.getName();
-            String suffix = "01";
-            if (currentCode != null && currentCode.length() >= 2) {
-                String last2 = currentCode.substring(currentCode.length() - 2);
-                if (last2.matches("\\d{2}")) {
-                    suffix = last2;
-                }
-            }
-
-            String expectedName = "HD " + majorCode + " " + suffix;
-            String expectedCode = majorCode + year + suffix;
-            boolean updated = false;
-
-            if (!expectedName.equals(currentName)) {
-                c.setName(expectedName);
-                updated = true;
-            }
-            if (!expectedCode.equals(currentCode) && !councilRepository.existsBySemesterIdAndCode(semester.getId(), expectedCode)) {
-                c.setCode(expectedCode);
-                updated = true;
-            }
-            if (updated) {
-                councilRepository.save(c);
-            }
-        }
 
         List<Long> councilIds = councils.stream().map(DefenseCouncil::getId).toList();
         Map<Long, List<DefenseCouncilMember>> membersByCouncil = new HashMap<>();
@@ -138,7 +109,7 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
                         || c.getStatus() != CouncilStatus.PUBLISHED)
                 .count();
 
-        long waitingStudentCount = thesisTopicRepository.countWaitingTopicsForDefense(semester.getId(), major.getId());
+        long waitingStudentCount = thesisTopicService.countWaitingTopicsForDefense(semester.getId(), major.getId());
 
         return defenseCouncilMapping.toOverviewResponse(councilResponses, incompleteCouncilCount, waitingStudentCount);
     }
@@ -147,8 +118,9 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
      * 2. BƯỚC 11 - PHA 1: Tạo hàng loạt hội đồng theo số lượng & sinh mã tự động (VD: KTPM202601, KTPM202602...)
      */
     @Override
-    @Transactional
-    public List<DefenseCouncilResponse> batchCreateCouncils(BatchCreateCouncilRequest req, Long creatorAccountId) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OF_MAJOR')")
+    @Transactional(rollbackFor = Exception.class)
+    public List<DefenseCouncilResponse> batchCreateCouncils(BatchCreateCouncilRequest req) {
         if (req.defenseEndTime().isBefore(req.defenseStartTime())) {
             throw new AppException(ErrorCode.COUNCIL_DATES_INVALID);
         }
@@ -158,7 +130,7 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
 
         majorScopeResolver.requireAllows(major);
 
-        Account creator = getAccount(creatorAccountId);
+        Account creator = authenticationService.getAccountInfo();
 
         int existingCount = councilRepository.countBySemesterIdAndMajorId(semester.getId(), major.getId());
         List<DefenseCouncil> createdCouncils = new ArrayList<>();
@@ -205,7 +177,8 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
      * 3. Tab 1: Cập nhật phòng hoặc ngày giờ bảo vệ trực tiếp trên bảng
      */
     @Override
-    @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OF_MAJOR')")
+    @Transactional(rollbackFor = Exception.class)
     public DefenseCouncilResponse updateCouncil(UUID councilPublicId, UpdateCouncilRequest req) {
         DefenseCouncil council = councilRepository.findByPublicId(councilPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_FOUND));
@@ -244,6 +217,7 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
      * 4. Tab 2: Lấy danh sách giảng viên ứng viên (Hỗ trợ lọc Trong BM / Ngoài BM / Ngoài trường & Tìm kiếm)
      */
     @Override
+    @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OF_MAJOR')")
     @Transactional(readOnly = true)
     public List<TeacherCandidateResponse> getCandidateTeachers(
             String semesterId,
@@ -266,7 +240,7 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
                     .add(member.getCouncil().getCode());
         }
 
-        List<Teacher> teachers = teacherRepository.findAll();
+        List<Teacher> teachers = accountQueryService.findAllTeachersWithDetails();
 
         String normalizedKeyword = (keyword != null && !keyword.isBlank()) ? keyword.trim().toLowerCase() : null;
         String filterScope = (scope != null && !scope.isBlank()) ? scope.trim().toUpperCase() : "ALL";
@@ -334,10 +308,12 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
      * - Tối đa 1 Chủ tịch (CHAIRPERSON), 1 Thư ký (SECRETARY), 3 Ủy viên (COUNCIL_MEMBER)
      * - Không trùng giảng viên trong cùng hội đồng
      * - Nếu Account của giảng viên đang status = false -> tự động kích hoạt (status = true)
+     * - Hội đồng PUBLISHED: chỉ thay thế, giữ đủ 5 người; chặn gỡ người đã làm GVPB / đã có phiếu COUNCIL
      * - Đủ 5/5 thành viên (1 CT + 1 TK + 3 UV) -> chuyển trạng thái Hội đồng sang PUBLISHED
      */
     @Override
-    @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OF_MAJOR')")
+    @Transactional(rollbackFor = Exception.class)
     public DefenseCouncilResponse assignCouncilMembers(UUID councilPublicId, AssignCouncilMembersRequest req) {
         DefenseCouncil council = councilRepository.findByPublicId(councilPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_FOUND));
@@ -363,20 +339,57 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
             throw new AppException(ErrorCode.COUNCIL_DUPLICATE_TEACHER);
         }
 
-        memberRepository.deleteAllByCouncilId(council.getId());
-        memberRepository.flush();
+        // Hội đồng đã công bố: chỉ được thay thế thành viên, phải giữ đủ 1 CT + 1 TK + 3 UV
+        if (council.getStatus() == CouncilStatus.PUBLISHED
+                && (req.members().size() != 5 || chairCount != 1 || secCount != 1 || memberCount != 3)) {
+            throw new AppException(ErrorCode.COUNCIL_PUBLISHED_REQUIRES_FULL_MEMBERS);
+        }
+
+        // So sánh danh sách hiện tại và danh sách mới theo teacherId: giữ / thêm / gỡ
+        // (không xóa hết rồi tạo lại để không phá khóa ngoại từ examiner_assignment)
+        Map<Long, DefenseCouncilMember> existingByTeacherId = memberRepository
+                .findAllByCouncilIdWithTeacherDetails(council.getId()).stream()
+                .collect(Collectors.toMap(m -> m.getTeacher().getId(), m -> m));
+
+        List<DefenseCouncilMember> removedMembers = existingByTeacherId.values().stream()
+                .filter(m -> !uniqueTeacherIds.contains(m.getTeacher().getId()))
+                .toList();
+
+        // Chặn gỡ thành viên đã làm GVPB hoặc đã có phiếu chấm COUNCIL trong Hội đồng này
+        for (DefenseCouncilMember removed : removedMembers) {
+            if (examinerAssignmentRepository.existsByCouncilMemberId(removed.getId())
+                    || memberRepository.existsCouncilSheetByTeacherInCouncil(council.getId(), removed.getTeacher().getId())) {
+                throw new AppException(ErrorCode.COUNCIL_MEMBER_CANNOT_BE_REPLACED);
+            }
+        }
+
+        if (!removedMembers.isEmpty()) {
+            memberRepository.deleteAll(removedMembers);
+            memberRepository.flush();
+        }
 
         LocalDateTime now = LocalDateTime.now();
         List<DefenseCouncilMember> newMembers = new ArrayList<>();
 
         for (AssignCouncilMembersRequest.MemberSlotDto slot : req.members()) {
-            Teacher teacher = teacherRepository.findById(slot.teacherId())
+            DefenseCouncilMember existing = existingByTeacherId.get(slot.teacherId());
+            if (existing != null) {
+                // Thành viên giữ nguyên: chỉ cập nhật vai trò nếu thay đổi
+                if (existing.getRole() != slot.role()) {
+                    existing.setRole(slot.role());
+                    existing = memberRepository.save(existing);
+                }
+                newMembers.add(existing);
+                continue;
+            }
+
+            Teacher teacher = accountQueryService.findTeacherById(slot.teacherId())
                     .orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
 
             Account teacherAccount = teacher.getAccount();
-            if (teacherAccount != null && Boolean.FALSE.equals(teacherAccount.getStatus())) {
-                teacherAccount.setStatus(true);
-                accountRepository.save(teacherAccount);
+            // Tài khoản giảng viên đang status = false -> kích hoạt qua Service của feature account
+            if (teacherAccount != null && !Boolean.TRUE.equals(teacherAccount.getStatus())) {
+                accountRoleService.activateAccount(teacherAccount.getId());
             }
 
             DefenseCouncilMember member = DefenseCouncilMember.builder()
@@ -407,6 +420,7 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
      * 6. Tab 3: Lấy danh sách sinh viên đủ điều kiện (STAGE_4_REPORT_APPROVED & không đình chỉ)
      */
     @Override
+    @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OF_MAJOR')")
     @Transactional(readOnly = true)
     public Page<EligibleStudentTopicResponse> getEligibleStudents(
             String semesterId,
@@ -419,7 +433,7 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
 
         majorScopeResolver.requireAllows(major);
 
-        Page<ThesisTopic> topics = thesisTopicRepository.findEligibleTopicsForDefense(
+        Page<ThesisTopic> topics = thesisTopicService.getEligibleTopicsForDefense(
                 semester.getId(), major.getId(), assigned, pageable);
 
         return topics.map(topic -> {
@@ -432,22 +446,27 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
      * 7. Tab 3: Gán danh sách đề tài sinh viên vào hội đồng
      */
     @Override
-    @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OF_MAJOR')")
+    @Transactional(rollbackFor = Exception.class)
     public DefenseCouncilResponse assignStudentsToCouncil(
             UUID councilPublicId,
-            AssignStudentsRequest req,
-            Long currentAccountId) {
+            AssignStudentsRequest req) {
 
         DefenseCouncil council = councilRepository.findByPublicId(councilPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_FOUND));
 
         majorScopeResolver.requireAllows(council.getMajor());
 
-        Account currentAccount = getAccount(currentAccountId);
+        // Chỉ được gán sinh viên vào Hội đồng đang DRAFT hoặc PUBLISHED
+        if (council.getStatus() != CouncilStatus.DRAFT && council.getStatus() != CouncilStatus.PUBLISHED) {
+            throw new AppException(ErrorCode.COUNCIL_NOT_ACCEPTING_STUDENTS);
+        }
+
+        Account currentAccount = authenticationService.getAccountInfo();
         LocalDateTime now = LocalDateTime.now();
 
         for (UUID topicPublicId : req.thesisTopicPublicIds()) {
-            ThesisTopic topic = thesisTopicRepository.findByPublicId(topicPublicId)
+            ThesisTopic topic = thesisTopicService.getTopicByPublicId(topicPublicId)
                     .orElseThrow(() -> new AppException(ErrorCode.THESIS_TOPIC_NOT_FOUND));
 
             // Check 1: Đúng ngành & học kỳ của Hội đồng
@@ -495,7 +514,8 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
      * 8. Tab 3: Gỡ sinh viên khỏi hội đồng
      */
     @Override
-    @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OF_MAJOR')")
+    @Transactional(rollbackFor = Exception.class)
     public void removeStudentAssignment(UUID councilPublicId, UUID assignmentPublicId) {
         DefenseAssignment assignment = assignmentRepository.findByPublicIdAndCouncilPublicId(assignmentPublicId, councilPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_ASSIGNMENT_NOT_FOUND));
@@ -506,27 +526,18 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
             throw new AppException(ErrorCode.DEFENSE_ASSIGNMENT_CANNOT_REMOVE);
         }
 
+        // Chặn gỡ khi sinh viên đã được phân công GVPB hoặc đã phát sinh phiếu chấm EXAMINER
+        if (examinerAssignmentRepository.existsByDefenseAssignmentId(assignment.getId())
+                || assignmentRepository.existsExaminerSheetByTopicId(assignment.getThesisTopic().getId())) {
+            throw new AppException(ErrorCode.DEFENSE_ASSIGNMENT_CANNOT_REMOVE);
+        }
+
         assignmentRepository.delete(assignment);
     }
 
+    // Nhận id, publicId hoặc mã ngành
     private Major resolveMajor(String majorIdStr) {
-        if (majorIdStr == null || majorIdStr.isBlank()) {
-            throw new AppException(ErrorCode.MAJOR_NOT_FOUND);
-        }
-        try {
-            return majorService.getMajorEntity(majorIdStr.trim());
-        } catch (AppException e) {
-            return majorRepository.findByCode(majorIdStr.trim())
-                    .orElseThrow(() -> new AppException(ErrorCode.MAJOR_NOT_FOUND));
-        }
-    }
-
-    private Account getAccount(Long accountId) {
-        if (accountId != null) {
-            return accountRepository.findById(accountId)
-                    .orElseGet(authenticationService::getAccountInfo);
-        }
-        return authenticationService.getAccountInfo();
+        return majorService.getMajorEntityByIdOrCode(majorIdStr);
     }
 
     private String extractYear(Semester semester) {

@@ -25,6 +25,9 @@ public interface AccountQueryService {
     // Danh sách giáo viên trong trường đang hoạt động (ứng viên Trưởng ngành / Trưởng bộ môn)
     java.util.List<Teacher> findActiveInternalTeachers();
 
+    // Toàn bộ giáo viên (kể cả tài khoản chưa kích hoạt), kèm account / ngành / học hàm (ứng viên thành viên Hội đồng)
+    java.util.List<Teacher> findAllTeachersWithDetails();
+
     // Khoa còn sinh viên hoặc giáo viên đang hoạt động
     boolean existsActiveStudentOrTeacherInFaculty(Faculty faculty);
 

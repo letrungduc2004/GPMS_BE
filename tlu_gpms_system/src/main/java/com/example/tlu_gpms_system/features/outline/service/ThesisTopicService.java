@@ -54,4 +54,11 @@ public interface ThesisTopicService {
     List<ThesisTopic> getTopicsForSupervisorInSemester(Long teacherId, UUID semesterPublicId);
     // Kiểm tra giảng viên có đề tài đồ án liên quan không (GVHD, đồng HD, hoặc nhận xét)
     boolean hasTopicsWithTeacher(Long teacherId);
+
+    // Đề tài đủ điều kiện ra Hội đồng (STAGE_4_REPORT_APPROVED, không đình chỉ/hủy), lọc theo đã/chưa gán Hội đồng
+    org.springframework.data.domain.Page<ThesisTopic> getEligibleTopicsForDefense(
+            Long semesterId, Long majorId, boolean assigned, org.springframework.data.domain.Pageable pageable);
+
+    // Đếm đề tài đủ điều kiện nhưng chưa được gán vào Hội đồng
+    long countWaitingTopicsForDefense(Long semesterId, Long majorId);
 }

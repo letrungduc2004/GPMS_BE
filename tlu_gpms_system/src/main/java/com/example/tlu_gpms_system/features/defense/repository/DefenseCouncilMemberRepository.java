@@ -48,4 +48,24 @@ public interface DefenseCouncilMemberRepository extends JpaRepository<DefenseCou
     List<DefenseCouncilMember> findAllByCouncilSemesterId(@Param("semesterId") Long semesterId);
 
     boolean existsByCouncilSemesterIdAndTeacherId(Long semesterId, Long teacherId);
+
+    // Vai trò của giảng viên trong 1 Hội đồng (quyền gắn động theo từng Hội đồng)
+    Optional<DefenseCouncilMember> findByCouncilIdAndTeacherId(Long councilId, Long teacherId);
+
+    // Các Hội đồng mà giảng viên là thành viên (màn của Chủ tịch / Thư ký / Ủy viên)
+    @Query("SELECT m FROM DefenseCouncilMember m " +
+           "JOIN FETCH m.council c " +
+           "JOIN FETCH c.semester s " +
+           "JOIN FETCH c.major mj " +
+           "WHERE m.teacher.id = :teacherId " +
+           "ORDER BY c.defenseStartTime DESC, c.code ASC")
+    List<DefenseCouncilMember> findAllByTeacherIdWithCouncil(@Param("teacherId") Long teacherId);
+
+    // Chỉ đọc: giảng viên đã có phiếu chấm COUNCIL cho bất kỳ sinh viên nào thuộc Hội đồng chưa
+    @Query("SELECT COUNT(es) > 0 FROM EvaluationSheet es, DefenseAssignment da " +
+           "WHERE da.council.id = :councilId " +
+           "AND es.thesisTopic.id = da.thesisTopic.id " +
+           "AND es.evaluator.id = :teacherId " +
+           "AND es.type = com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationType.COUNCIL")
+    boolean existsCouncilSheetByTeacherInCouncil(@Param("councilId") Long councilId, @Param("teacherId") Long teacherId);
 }

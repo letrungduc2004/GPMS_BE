@@ -9,15 +9,15 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 public record AssignCouncilMembersRequest(
-    @NotEmpty(message = "Danh sách thành viên hội đồng không được để trống")
-    @Size(max = 5, message = "Hội đồng tối đa 5 thành viên")
+    @NotEmpty(message = "COUNCIL_MEMBERS_EMPTY")
+    @Size(max = 5, message = "COUNCIL_MEMBERS_SIZE_EXCEEDED")
     @Valid List<MemberSlotDto> members
 ) {
     public record MemberSlotDto(
-        @NotNull(message = "ID giảng viên không được để trống")
+        @NotNull(message = "COUNCIL_MEMBER_TEACHER_NULL")
         Long teacherId,
 
-        @NotNull(message = "Vai trò thành viên không được để trống")
+        @NotNull(message = "COUNCIL_MEMBER_ROLE_NULL")
         CouncilMemberRole role
     ) {}
 }

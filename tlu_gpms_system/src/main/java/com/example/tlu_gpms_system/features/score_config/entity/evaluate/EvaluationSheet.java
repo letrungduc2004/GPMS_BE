@@ -23,7 +23,8 @@ import java.util.UUID;
  * - Số phiếu mỗi loại (ADVISOR 1, EXAMINER 2, COUNCIL 5) do service kiểm tra.
  * - type luôn bằng template.type; vẫn giữ cột type vì nằm trong ràng buộc duy nhất.
  * - totalScore = Σ(score * weight / 100), server tính khi nộp, không làm tròn.
- * - Phiếu SUBMITTED bị khóa vĩnh viễn.
+ * - Phiếu SUBMITTED bị khóa; riêng phiếu EXAMINER được GVPB sửa / nộp lại trong khung chấm
+ *   (đầu mốc GVPB_NOP_BAN_MEM_NHAN_XET -> trước ngày bảo vệ 2 ngày), do feature defense kiểm tra (Inter 3).
  */
 @Table(
     name = "evaluation_sheet",

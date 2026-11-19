@@ -14,14 +14,12 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/defense-councils")
 @RequiredArgsConstructor
 public class DefenseCouncilController {
 
@@ -30,7 +28,7 @@ public class DefenseCouncilController {
     /**
      * 1. Lấy toàn bộ dữ liệu tổng quan (Tab 1 + badge Tab 2 & Tab 3)
      */
-    @GetMapping
+    @GetMapping("/defense-council")
     public APIResponse<CouncilOverviewResponse> getOverview(
             @RequestParam String semesterId,
             @RequestParam String majorId) {
@@ -44,21 +42,20 @@ public class DefenseCouncilController {
     /**
      * 2. Modal "Tạo hội đồng": Tạo hàng loạt theo số lượng & sinh mã tự động
      */
-    @PostMapping("/batch")
+    @PostMapping("/defense-council/batch")
     public APIResponse<List<DefenseCouncilResponse>> batchCreate(
-            @Valid @RequestBody BatchCreateCouncilRequest request,
-            @AuthenticationPrincipal Long currentAccountId) {
+            @Valid @RequestBody BatchCreateCouncilRequest request) {
         return APIResponse.<List<DefenseCouncilResponse>>builder()
                 .code(1000)
                 .message("Tạo danh sách hội đồng bảo vệ thành công")
-                .data(councilService.batchCreateCouncils(request, currentAccountId))
+                .data(councilService.batchCreateCouncils(request))
                 .build();
     }
 
     /**
      * 3. Tab 1: Cập nhật phòng hoặc ngày giờ bảo vệ trực tiếp trên bảng
      */
-    @PatchMapping("/{councilPublicId}")
+    @PatchMapping("/defense-council/{councilPublicId}")
     public APIResponse<DefenseCouncilResponse> updateCouncil(
             @PathVariable UUID councilPublicId,
             @RequestBody UpdateCouncilRequest request) {
@@ -72,7 +69,7 @@ public class DefenseCouncilController {
     /**
      * 4. Tab 2: Lấy danh sách giảng viên (Hỗ trợ lọc Trong BM / Ngoài BM / Ngoài trường & Tìm kiếm)
      */
-    @GetMapping("/teachers")
+    @GetMapping("/defense-council/teacher")
     public APIResponse<List<TeacherCandidateResponse>> getCandidateTeachers(
             @RequestParam String semesterId,
             @RequestParam String majorId,
@@ -89,7 +86,7 @@ public class DefenseCouncilController {
     /**
      * 5. Tab 2: Lưu phân công thành viên hội đồng (Chủ tịch, Thư ký, Ủy viên)
      */
-    @PutMapping("/{councilPublicId}/members")
+    @PutMapping("/defense-council/{councilPublicId}/member")
     public APIResponse<DefenseCouncilResponse> assignMembers(
             @PathVariable UUID councilPublicId,
             @Valid @RequestBody AssignCouncilMembersRequest request) {
@@ -103,7 +100,7 @@ public class DefenseCouncilController {
     /**
      * 6. Tab 3: Lấy danh sách sinh viên đủ điều kiện (STAGE_4_REPORT_APPROVED & không đình chỉ)
      */
-    @GetMapping("/students")
+    @GetMapping("/defense-council/student")
     public APIResponse<Page<EligibleStudentTopicResponse>> getEligibleStudents(
             @RequestParam String semesterId,
             @RequestParam String majorId,
@@ -119,22 +116,21 @@ public class DefenseCouncilController {
     /**
      * 7. Tab 3: Gán danh sách sinh viên vào hội đồng
      */
-    @PostMapping("/{councilPublicId}/assignments")
+    @PostMapping("/defense-council/{councilPublicId}/assignment")
     public APIResponse<DefenseCouncilResponse> assignStudents(
             @PathVariable UUID councilPublicId,
-            @Valid @RequestBody AssignStudentsRequest request,
-            @AuthenticationPrincipal Long currentAccountId) {
+            @Valid @RequestBody AssignStudentsRequest request) {
         return APIResponse.<DefenseCouncilResponse>builder()
                 .code(1000)
                 .message("Gán đề tài sinh viên vào hội đồng thành công")
-                .data(councilService.assignStudentsToCouncil(councilPublicId, request, currentAccountId))
+                .data(councilService.assignStudentsToCouncil(councilPublicId, request))
                 .build();
     }
 
     /**
      * 8. Tab 3: Gỡ sinh viên khỏi hội đồng
      */
-    @DeleteMapping("/{councilPublicId}/assignments/{assignmentPublicId}")
+    @DeleteMapping("/defense-council/{councilPublicId}/assignment/{assignmentPublicId}")
     public APIResponse<Void> removeStudentAssignment(
             @PathVariable UUID councilPublicId,
             @PathVariable UUID assignmentPublicId) {

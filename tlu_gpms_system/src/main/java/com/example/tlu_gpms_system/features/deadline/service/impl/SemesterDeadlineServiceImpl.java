@@ -183,6 +183,11 @@ public class SemesterDeadlineServiceImpl implements SemesterDeadlineService {
                 throw new AppException(ErrorCode.DEADLINE_SEMESTER_MISMATCH);
             }
 
+            // Mốc GLOBAL áp dụng chung toàn kỳ: luôn ép major = null (dọn dữ liệu cũ bị dính major)
+            if (deadline.getTemplate() != null && deadline.getTemplate().getScope() == DeadlineScope.GLOBAL) {
+                deadline.setMajor(null);
+            }
+
             deadline.setStartDate(item.getStartDate());
             deadline.setEndDate(item.getEndDate());
 

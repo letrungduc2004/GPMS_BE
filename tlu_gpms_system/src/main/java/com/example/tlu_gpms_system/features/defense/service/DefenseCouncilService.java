@@ -18,7 +18,7 @@ public interface DefenseCouncilService {
 
     CouncilOverviewResponse getCouncilOverview(String semesterId, String majorId);
 
-    List<DefenseCouncilResponse> batchCreateCouncils(BatchCreateCouncilRequest request, Long creatorAccountId);
+    List<DefenseCouncilResponse> batchCreateCouncils(BatchCreateCouncilRequest request);
 
     DefenseCouncilResponse updateCouncil(UUID councilPublicId, UpdateCouncilRequest request);
 
@@ -41,8 +41,7 @@ public interface DefenseCouncilService {
 
     DefenseCouncilResponse assignStudentsToCouncil(
             UUID councilPublicId,
-            AssignStudentsRequest request,
-            Long currentAccountId
+            AssignStudentsRequest request
     );
 
     void removeStudentAssignment(UUID councilPublicId, UUID assignmentPublicId);
