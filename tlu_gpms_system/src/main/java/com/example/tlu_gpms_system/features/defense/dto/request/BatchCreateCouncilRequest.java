@@ -1,6 +1,5 @@
 package com.example.tlu_gpms_system.features.defense.dto.request;
 
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
@@ -14,7 +13,6 @@ public record BatchCreateCouncilRequest(
 
     @NotNull(message = "COUNCIL_QUANTITY_NULL")
     @Min(value = 1, message = "COUNCIL_QUANTITY_MIN")
-    @Max(value = 20, message = "COUNCIL_QUANTITY_MAX")
     Integer quantity,
 
     @NotNull(message = "COUNCIL_DEFENSE_START_NULL")

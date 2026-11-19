@@ -36,5 +36,13 @@ public interface CommentingAssignmentService {
      * Hỗ trợ cờ preview (chỉ trả về danh sách phân công giả định mà không lưu DB).
      */
     List<StudentAssignmentResponseDTO> distributeCommentingLecturersEqually(AutoAssignCommentingLecturerRequest request);
+
+    /**
+     * Job hệ thống (không gắn quyền, chỉ gọi từ scheduler): thu hồi role COMMENTING_LECTURER của các tài khoản
+     * không còn nhận xét đề cương nào trong học kỳ chưa kết thúc.
+     *
+     * @return số tài khoản bị thu hồi role
+     */
+    int revokeExpiredCommentingLecturerRoles();
 }
 

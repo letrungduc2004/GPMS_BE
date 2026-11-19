@@ -45,4 +45,12 @@ public interface ExaminerReviewService {
 
     // Pha 3: Upload file bản mềm nhận xét phản biện (tùy chọn)
     void uploadReviewFile(UUID examinerAssignmentPublicId, MultipartFile file);
+
+    /**
+     * Job hệ thống (không gắn quyền, chỉ gọi từ scheduler): thu hồi role EXAMINER của các tài khoản
+     * không còn suất phản biện nào trong học kỳ chưa kết thúc.
+     *
+     * @return số tài khoản bị thu hồi role
+     */
+    int revokeExpiredExaminerRoles();
 }

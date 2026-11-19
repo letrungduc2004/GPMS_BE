@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -54,6 +55,44 @@ public interface ExaminerAssignmentRepository extends JpaRepository<ExaminerAssi
         ORDER BY ea.examinerOrder ASC
     """)
     List<ExaminerAssignment> findAllByDefenseAssignmentIdInWithTeacher(@Param("defenseAssignmentIds") Collection<Long> defenseAssignmentIds);
+
+    /**
+     * Giảng viên còn suất phản biện nào thuộc học kỳ chưa kết thúc không
+     * (học kỳ kết thúc = endDate < hôm nay, đồng bộ với Semester.calculateStatus()).
+     */
+    @Query("""
+        SELECT COUNT(ea) > 0 FROM ExaminerAssignment ea
+        JOIN ea.councilMember m
+        JOIN ea.defenseAssignment da
+        JOIN da.council c
+        JOIN c.semester s
+        WHERE m.teacher.id = :teacherId
+          AND (s.endDate IS NULL OR s.endDate >= :today)
+    """)
+    boolean existsActiveByTeacherId(@Param("teacherId") Long teacherId, @Param("today") LocalDate today);
+
+    /**
+     * Tài khoản đang giữ role EXAMINER nhưng mọi suất phản biện đều thuộc học kỳ đã kết thúc
+     * -> cần thu hồi role. JOIN sang Account / Role (feature account) chỉ để đọc.
+     */
+    @Query("""
+        SELECT DISTINCT a.id FROM ExaminerAssignment ea
+        JOIN ea.councilMember m
+        JOIN m.teacher t
+        JOIN t.account a
+        JOIN a.roles r
+        WHERE r.name = 'EXAMINER'
+          AND NOT EXISTS (
+              SELECT 1 FROM ExaminerAssignment ea2
+              JOIN ea2.councilMember m2
+              JOIN ea2.defenseAssignment da2
+              JOIN da2.council c2
+              JOIN c2.semester s2
+              WHERE m2.teacher.id = t.id
+                AND (s2.endDate IS NULL OR s2.endDate >= :today)
+          )
+    """)
+    List<Long> findAccountIdsToRevokeExaminerRole(@Param("today") LocalDate today);
 
     // Toàn bộ suất phản biện của 1 giảng viên (màn "Phản biện đồ án" của GVPB)
     @Query("""

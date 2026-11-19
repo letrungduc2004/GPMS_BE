@@ -32,6 +32,12 @@ public interface DefenseAssignmentRepository extends JpaRepository<DefenseAssign
            "AND es.type = com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationType.EXAMINER")
     boolean existsExaminerSheetByTopicId(@Param("topicId") Long topicId);
 
+    // Chỉ đọc: đề tài đã phát sinh phiếu chấm Hội đồng (COUNCIL) chưa -> khóa gỡ ca bảo vệ
+    @Query("SELECT COUNT(es) > 0 FROM EvaluationSheet es " +
+           "WHERE es.thesisTopic.id = :topicId " +
+           "AND es.type = com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationType.COUNCIL")
+    boolean existsCouncilSheetByTopicId(@Param("topicId") Long topicId);
+
     int countByCouncilId(Long councilId);
 
     List<DefenseAssignment> findAllByCouncilId(Long councilId);

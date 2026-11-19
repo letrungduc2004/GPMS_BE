@@ -134,4 +134,37 @@ public interface ThesisOutlineRepository extends JpaRepository<ThesisOutline, Lo
       WHERE o.reviewer IS NOT NULL AND o.reviewer.id = :teacherId
       """)
   boolean existsByReviewerId(@Param("teacherId") Long teacherId);
+
+  /**
+   * Giảng viên còn nhận xét đề cương nào thuộc học kỳ chưa kết thúc không
+   * (học kỳ kết thúc = endDate < hôm nay, đồng bộ với Semester.calculateStatus()).
+   */
+  @Query("""
+      SELECT COUNT(o) > 0 FROM ThesisOutline o
+      JOIN o.thesisTopic t
+      JOIN t.semester s
+      WHERE o.reviewer.id = :teacherId
+        AND (s.endDate IS NULL OR s.endDate >= :today)
+      """)
+  boolean existsActiveByReviewerId(@Param("teacherId") Long teacherId, @Param("today") java.time.LocalDate today);
+
+  /**
+   * Tài khoản đang giữ role COMMENTING_LECTURER nhưng mọi đề cương được phân công nhận xét
+   * đều thuộc học kỳ đã kết thúc -> cần thu hồi role. JOIN sang Account / Role (feature account) chỉ để đọc.
+   */
+  @Query("""
+      SELECT DISTINCT a.id FROM ThesisOutline o
+      JOIN o.reviewer rv
+      JOIN rv.account a
+      JOIN a.roles r
+      WHERE r.name = 'COMMENTING_LECTURER'
+        AND NOT EXISTS (
+            SELECT 1 FROM ThesisOutline o2
+            JOIN o2.thesisTopic t2
+            JOIN t2.semester s2
+            WHERE o2.reviewer.id = rv.id
+              AND (s2.endDate IS NULL OR s2.endDate >= :today)
+        )
+      """)
+  List<Long> findAccountIdsToRevokeCommentingRole(@Param("today") java.time.LocalDate today);
 }

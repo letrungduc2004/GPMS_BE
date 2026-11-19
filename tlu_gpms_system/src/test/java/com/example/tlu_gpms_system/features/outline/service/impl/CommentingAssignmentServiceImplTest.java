@@ -66,11 +66,9 @@ class CommentingAssignmentServiceImplTest {
         @Mock
         private MajorScopeResolver majorScopeResolver;
 
+        // Cấp / thu hồi role COMMENTING_LECTURER đi qua Service của feature account
         @Mock
-        private com.example.tlu_gpms_system.features.account.repository.RoleRepository roleRepository;
-
-        @Mock
-        private com.example.tlu_gpms_system.features.account.repository.AccountRepository accountRepository;
+        private com.example.tlu_gpms_system.features.account.service.AccountRoleService accountRoleService;
 
         @Spy
         private CommentingLecturerMapping commentingLecturerMapping = Mappers
@@ -135,12 +133,6 @@ class CommentingAssignmentServiceImplTest {
                 ThesisTopic topicC = ThesisTopic.builder().id(3L).student(student3).lecturer(teacherC).semester(mockSemester).build();
                 lenient().when(thesisTopicRepository.findAllWithAllDetailsBySemesterId(anyLong()))
                                 .thenReturn(List.of(topicA, topicB, topicC));
-
-                // Role COMMENTING_LECTURER đã có sẵn trong DB
-                com.example.tlu_gpms_system.features.account.entity.Role commentingRole =
-                                new com.example.tlu_gpms_system.features.account.entity.Role();
-                commentingRole.setName("COMMENTING_LECTURER");
-                lenient().when(roleRepository.findById("COMMENTING_LECTURER")).thenReturn(Optional.of(commentingRole));
         }
 
         @Test
