@@ -29,4 +29,7 @@ public interface MajorService {
 
     // Lấy entity Major theo id hoặc publicId (dùng nội bộ giữa các service)
     Major getMajorEntity(String idStr);
+
+    // Lấy entity Major theo id / publicId, không thấy thì tìm theo mã ngành (dùng nội bộ giữa các service)
+    Major getMajorEntityByIdOrCode(String idOrCode);
 }

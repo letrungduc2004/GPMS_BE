@@ -6,21 +6,21 @@ import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 
 public record BatchCreateCouncilRequest(
-    @NotNull(message = "Học kỳ không được để trống")
+    @NotNull(message = "SEMESTER_REQUIRED")
     Object semesterId,
 
-    @NotNull(message = "Ngành không được để trống")
+    @NotNull(message = "MAJOR_ID_NULL")
     Object majorId,
 
-    @NotNull(message = "Số lượng hội đồng không được để trống")
-    @Min(value = 1, message = "Số lượng hội đồng tối thiểu là 1")
-    @Max(value = 20, message = "Số lượng hội đồng tạo tối đa là 20")
+    @NotNull(message = "COUNCIL_QUANTITY_NULL")
+    @Min(value = 1, message = "COUNCIL_QUANTITY_MIN")
+    @Max(value = 20, message = "COUNCIL_QUANTITY_MAX")
     Integer quantity,
 
-    @NotNull(message = "Thời gian bắt đầu bảo vệ không được để trống")
+    @NotNull(message = "COUNCIL_DEFENSE_START_NULL")
     LocalDateTime defenseStartTime,
 
-    @NotNull(message = "Thời gian kết thúc bảo vệ không được để trống")
+    @NotNull(message = "COUNCIL_DEFENSE_END_NULL")
     LocalDateTime defenseEndTime
 ) {
     public String getSemesterIdStr() {

@@ -57,6 +57,16 @@ public class AccountRoleServiceImpl implements AccountRoleService {
         teacherRepository.save(teacher);
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void activateAccount(Long accountId) {
+        Account account = findAccount(accountId);
+        if (!Boolean.TRUE.equals(account.getStatus())) {
+            account.setStatus(true);
+            accountRepository.save(account);
+        }
+    }
+
     private Account findAccount(Long accountId) {
         return accountRepository.findById(accountId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));

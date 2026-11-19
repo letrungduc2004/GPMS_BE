@@ -397,8 +397,7 @@ class AdvisorAssignmentServiceImplTest {
         when(advisorRegistrationRepository.findAllBySemesterIdAndStudentId(1L, student1.getId()))
                 .thenReturn(Collections.emptyList());
         when(teacherService.getTeacherEntity(teacher2.getPublicId())).thenReturn(teacher2);
-        when(semesterAdvisorRepository.findBySemesterIdAndTeacherPublicId(1L, teacher2.getPublicId()))
-                .thenReturn(Optional.of(sa2));
+        when(advisorService.ensureSemesterAdvisor(1L, teacher2.getPublicId())).thenReturn(sa2);
         when(advisorRegistrationRepository.countAssignedByLecturer(eq(1L), eq(teacher2.getId()), any()))
                 .thenReturn(0L);
 
@@ -448,15 +447,15 @@ class AdvisorAssignmentServiceImplTest {
     }
 
     @Test
-    @DisplayName("Gán GVHD 2 thất bại: GV phụ chưa nằm trong danh sách kỳ -> ném TEACHER_NOT_ASSIGNED_IN_SEMESTER")
+    @DisplayName("Gán GVHD 2 thất bại: GV phụ không ở trạng thái ACTIVE trong danh sách kỳ -> ném TEACHER_NOT_ASSIGNED_IN_SEMESTER")
     void changeCoSupervisor_notAssignedInSemester_throwsException() {
         topic1.setLecturer(teacher1);
         when(thesisTopicService.getTopicsInSemesterWithDetails(1L)).thenReturn(List.of(topic1));
         when(advisorRegistrationRepository.findAllBySemesterIdAndStudentId(1L, student1.getId()))
                 .thenReturn(Collections.emptyList());
         when(teacherService.getTeacherEntity(teacher2.getPublicId())).thenReturn(teacher2);
-        when(semesterAdvisorRepository.findBySemesterIdAndTeacherPublicId(1L, teacher2.getPublicId()))
-                .thenReturn(Optional.empty());
+        sa2.setStatus(ActiveStatus.INACTIVE);
+        when(advisorService.ensureSemesterAdvisor(1L, teacher2.getPublicId())).thenReturn(sa2);
 
         ChangeCoSupervisorRequest request = ChangeCoSupervisorRequest.builder()
                 .coTeacherPublicId(teacher2.getPublicId())

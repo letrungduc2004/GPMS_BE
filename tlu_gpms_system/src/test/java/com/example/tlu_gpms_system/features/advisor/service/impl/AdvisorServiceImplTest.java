@@ -176,6 +176,7 @@ class AdvisorServiceImplTest {
             header.createCell(2).setCellValue("Họ và tên");
             header.createCell(3).setCellValue("Email");
             header.createCell(4).setCellValue("Số lượng SV tối đa");
+            header.createCell(5).setCellValue("Học hàm / Học vị");
 
             for (int i = 0; i < rows.size(); i++) {
                 Row r = sheet.createRow(i + 1);
@@ -293,6 +294,8 @@ class AdvisorServiceImplTest {
             input = "File Excel có 2 dòng giảng viên hợp lệ",
             returns = "totalRows = 2, successCount = 2, skippedCount = 0, failedCount = 0, errors rỗng")
     void importAdvisors_excel_success() throws IOException {
+        AcademicTitle importTitle = AcademicTitle.builder().id(1L).code("MASTER").name("Thạc sĩ").abbreviation("ThS.").build();
+        when(academicTitleRepository.findByText(anyString())).thenReturn(Optional.of(importTitle));
         Teacher teacher1 = createTeacher(10L, "gv1@tlu.edu.vn", "GV01", true);
         Teacher teacher2 = createTeacher(20L, "gv2@tlu.edu.vn", "GV02", true);
 
@@ -303,8 +306,8 @@ class AdvisorServiceImplTest {
                 .thenReturn(Optional.empty());
 
         List<List<String>> rows = List.of(
-                List.of("1", "GV01", "Nguyễn Văn A", "gv1@tlu.edu.vn", "12"),
-                List.of("2", "GV02", "Trần Thị B", "gv2@tlu.edu.vn", "8")
+                List.of("1", "GV01", "Nguyễn Văn A", "gv1@tlu.edu.vn", "12", "ThS."),
+                List.of("2", "GV02", "Trần Thị B", "gv2@tlu.edu.vn", "8", "ThS.")
         );
         MockMultipartFile file = createExcelFile("danh_sach_gvhd.xlsx", rows);
 
@@ -356,6 +359,8 @@ class AdvisorServiceImplTest {
             input = "File Excel 4 dòng",
             returns = "totalRows = 4, successCount = 2, skippedCount = 1, failedCount = 1")
     void importAdvisors_excel_autoCreateNewTeacher_and_skipExisting() throws IOException {
+        AcademicTitle importTitle = AcademicTitle.builder().id(1L).code("MASTER").name("Thạc sĩ").abbreviation("ThS.").build();
+        when(academicTitleRepository.findByText(anyString())).thenReturn(Optional.of(importTitle));
         // GV 1: Đã có trong hệ thống, chưa có trong kì này -> thêm vào kì này (success)
         Teacher existingTeacher = createTeacher(10L, "gv1@tlu.edu.vn", "GV01", true);
         when(teacherRepository.findByEmail("gv1@tlu.edu.vn")).thenReturn(Optional.of(existingTeacher));
@@ -381,10 +386,10 @@ class AdvisorServiceImplTest {
         when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
 
         List<List<String>> rows = List.of(
-                List.of("1", "GV01", "Nguyễn Văn A", "gv1@tlu.edu.vn", "10"),
-                List.of("2", "GV99", "TS. Trần Văn Mới", "newgv@tlu.edu.vn", "15"),
-                List.of("3", "GV02", "Lê Thị C", "gv2@tlu.edu.vn", "10"),
-                List.of("4", "GV03", "Lỗi Email", "email-sai-dinh-dang", "10")
+                List.of("1", "GV01", "Nguyễn Văn A", "gv1@tlu.edu.vn", "10", "ThS."),
+                List.of("2", "GV99", "TS. Trần Văn Mới", "newgv@tlu.edu.vn", "15", "ThS."),
+                List.of("3", "GV02", "Lê Thị C", "gv2@tlu.edu.vn", "10", "ThS."),
+                List.of("4", "GV03", "Lỗi Email", "email-sai-dinh-dang", "10", "ThS.")
         );
         MockMultipartFile file = createExcelFile("danh_sach_mixed.xlsx", rows);
 
@@ -402,7 +407,7 @@ class AdvisorServiceImplTest {
         verify(semesterAdvisorRepository, times(2)).save(any(SemesterAdvisor.class));
         // Verify that new teacher and account were saved
         verify(accountRepository).save(any(Account.class));
-        verify(teacherRepository).save(any(Teacher.class));
+        verify(teacherRepository).save(argThat((Teacher t) -> "GV99".equals(t.getTeacherCode())));
     }
 
     // =========================================================================
@@ -680,10 +685,10 @@ class AdvisorServiceImplTest {
     @UnitTestCase(id = "UTC017", method = "assignAdvisors", type = Type.NORMAL,
             precondition = "Chua thiet lap han muc chuc danh cho ky",
             input = "maxStudentsPerTeacher = null, ky chua co quota",
-            returns = "SemesterAdvisor co maxStudents = null")
-    void assignAdvisors_whenNoQuotaConfigured_leavesMaxStudentsNull() {
+            returns = "SemesterAdvisor co maxStudents = han muc mac dinh theo chuc danh (PGS.TS. trong truong = 8)")
+    void assignAdvisors_whenNoQuotaConfigured_usesDefaultQuotaByTitle() {
         Teacher teacher1 = createTeacher(10L, "teacher1@tlu.edu.vn", "GV01", true);
-        AcademicTitle pgs = AcademicTitle.builder().id(3L).code("ASSOCIATE_PROFESSOR").name("PhÃ³ GiÃ¡o sÆ°").abbreviation("PGS.TS.").build();
+        AcademicTitle pgs = AcademicTitle.builder().id(3L).code("ASSOCIATE_PROFESSOR").name("Phó Giáo sư").abbreviation("PGS.TS.").build();
         teacher1.setAcademicTitle(pgs);
 
         when(semesterRepository.findById(1L)).thenReturn(Optional.of(ongoingSemester));
@@ -704,7 +709,7 @@ class AdvisorServiceImplTest {
 
         List<SemesterAdvisor> saved = captor.getValue();
         assertThat(saved).hasSize(1);
-        assertThat(saved.get(0).getMaxStudents()).isNull();
+        assertThat(saved.get(0).getMaxStudents()).isEqualTo(8);
     }
 
     // =========================================================================

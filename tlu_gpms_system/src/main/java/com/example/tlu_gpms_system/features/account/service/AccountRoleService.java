@@ -16,4 +16,7 @@ public interface AccountRoleService {
 
     // Cập nhật ngành cho hồ sơ giáo viên của tài khoản
     void updateTeacherMajor(Long accountId, Major major);
+
+    // Kích hoạt tài khoản (status = true); đang hoạt động thì bỏ qua
+    void activateAccount(Long accountId);
 }

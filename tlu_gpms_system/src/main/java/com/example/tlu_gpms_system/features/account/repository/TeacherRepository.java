@@ -109,6 +109,15 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
     """)
     List<Teacher> findAllActiveTeachers();
 
+    // Toàn bộ giáo viên (kể cả tài khoản chưa kích hoạt) kèm account, ngành, học hàm
+    @Query("""
+        SELECT t FROM Teacher t
+        JOIN FETCH t.account a
+        LEFT JOIN FETCH t.major m
+        LEFT JOIN FETCH t.academicTitle
+    """)
+    List<Teacher> findAllWithDetails();
+
     @Query("""
         SELECT t FROM Teacher t
         JOIN FETCH t.account a

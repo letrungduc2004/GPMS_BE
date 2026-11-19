@@ -99,7 +99,6 @@ class SemesterDeadlineServiceImplTest {
                 DeadlineTemplate.builder().code(DeadlineCodeConstants.HOAN_THIEN_HO_SO_SAU_BAO_VE).build()
         );
 
-        given(deadlineTemplateRepository.findAll()).willReturn(allTemplates);
         given(semesterService.resolveSemesterEntity(semester.getPublicId().toString())).willReturn(semester);
         given(semesterDeadlineRepository.findByPublicId(deadlinePublicId)).willReturn(Optional.of(existingDeadline));
 

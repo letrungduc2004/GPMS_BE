@@ -147,11 +147,15 @@ public class AdvisorServiceImpl implements AdvisorService {
                 .findBySemesterIdAndTeacherIdIn(semester.getId(), teacherIds);
 
         Map<Long, SemesterAdvisor> existingMap = existingAdvisors.stream()
-                .collect(Collectors.toMap(sa -> sa.getTeacher().getId(), Function.identity()));
+                .collect(Collectors.toMap(sa -> sa.getTeacher().getId(), Function.identity(), (first, second) -> second));
 
         List<SemesterAdvisor> toSave = new ArrayList<>();
+        List<Account> accountsToUpdate = new ArrayList<>();
         for (Teacher teacher : teachers) {
-            promoteLecturerToSupervisor(teacher.getAccount());
+            Account teacherAccount = teacher.getAccount();
+            if (promoteLecturerToSupervisor(teacherAccount)) {
+                accountsToUpdate.add(teacherAccount);
+            }
             Integer maxStudents = resolveQuota(teacher, semester, requestedMax);
             SemesterAdvisor advisor = existingMap.get(teacher.getId());
             if (advisor != null) {
@@ -170,6 +174,9 @@ public class AdvisorServiceImpl implements AdvisorService {
             toSave.add(advisor);
         }
 
+        if (!accountsToUpdate.isEmpty()) {
+            accountRepository.saveAll(accountsToUpdate);
+        }
         semesterAdvisorRepository.saveAll(toSave);
 
         for (Teacher teacher : teachers) {
@@ -314,7 +321,9 @@ public class AdvisorServiceImpl implements AdvisorService {
                 return null;
             }
 
-            promoteLecturerToSupervisor(account);
+            if (promoteLecturerToSupervisor(account)) {
+                accountRepository.save(account);
+            }
 
             String rowCode = row.getTeacherCode() != null ? row.getTeacherCode().trim() : "";
             boolean updated = false;
@@ -389,8 +398,8 @@ public class AdvisorServiceImpl implements AdvisorService {
                     .build();
         }
 
-        account = accountRepository.save(account);
         promoteLecturerToSupervisor(account);
+        account = accountRepository.save(account);
 
         String rowCode = row.getTeacherCode() != null && !row.getTeacherCode().isBlank()
                 ? row.getTeacherCode().trim()
@@ -570,10 +579,7 @@ public class AdvisorServiceImpl implements AdvisorService {
     public List<AdvisorTitleQuotaDTO> getAdvisorTitleQuotas(String semesterId, String majorIdParam) {
         Semester sem = findSemesterSafely(semesterId);
         Major targetMajor = resolveTargetMajor(majorIdParam);
-        return findQuotasForMajor(sem, targetMajor);
-    }
 
-    private List<AdvisorTitleQuotaDTO> findQuotasForMajor(Semester sem, Major targetMajor) {
         List<AdvisorTitleQuota> entities = Collections.emptyList();
         if (targetMajor != null) {
             if (sem != null) {
@@ -819,16 +825,6 @@ public class AdvisorServiceImpl implements AdvisorService {
         }
         if (!toUpdate.isEmpty()) {
             semesterAdvisorRepository.saveAll(toUpdate);
-            for (SemesterAdvisor updatedSa : toUpdate) {
-                if (updatedSa.getTeacher() != null && updatedSa.getMaxStudents() != null) {
-                    int curr = getCurrentStudentCount(targetSemester, updatedSa.getTeacher().getId(),
-                            assignedTopicCounts);
-                    if (updatedSa.getMaxStudents() <= curr) {
-                        advisorRegistrationService.autoRejectPendingForLecturerWhenQuotaFull(targetSemester.getId(),
-                                updatedSa.getTeacher().getId());
-                    }
-                }
-            }
             log.info("Đã đồng bộ hạn mức mới cho {} GVHD trong kỳ {}",
                     toUpdate.size(), targetSemester.getName());
         }
@@ -872,7 +868,12 @@ public class AdvisorServiceImpl implements AdvisorService {
         if (requestedQuota != null && requestedQuota >= 0) {
             return requestedQuota;
         }
-        List<AdvisorTitleQuotaDTO> quotas = findQuotasForMajor(semester, teacher != null ? teacher.getMajor() : null);
+        String majorIdParam = (teacher != null && teacher.getMajor() != null && teacher.getMajor().getId() != null)
+                ? String.valueOf(teacher.getMajor().getId())
+                : null;
+        List<AdvisorTitleQuotaDTO> quotas = getAdvisorTitleQuotas(
+                semester != null ? String.valueOf(semester.getId()) : null,
+                majorIdParam);
         return resolveQuotaWithQuotas(teacher, quotas, requestedQuota);
     }
 
@@ -941,11 +942,11 @@ public class AdvisorServiceImpl implements AdvisorService {
             rawTitle = AdvisorTitleHelper.extractAcademicTitle(fullName);
         }
         String category = AdvisorTitleHelper.normalizeTitleCategory(rawTitle);
-        if ("PROFESSOR".equalsIgnoreCase(category)) {
+        if ("GS.TS.".equals(category)) {
             return isInternal ? 10 : 6;
-        } else if ("ASSOCIATE_PROFESSOR".equalsIgnoreCase(category)) {
+        } else if ("PGS.TS.".equals(category)) {
             return isInternal ? 8 : 5;
-        } else if ("DOCTOR".equalsIgnoreCase(category)) {
+        } else if ("TS.".equals(category)) {
             return isInternal ? 7 : 4;
         } else {
             return isInternal ? 5 : 3;
@@ -998,10 +999,11 @@ public class AdvisorServiceImpl implements AdvisorService {
      * Sửa role trực tiếp lên bản ghi LECTURER thành SUPERVISOR trong user_role
      * (không tạo mới bản ghi).
      * 
+     * @return true nếu tài khoản có thay đổi role
      */
-    private void promoteLecturerToSupervisor(Account account) {
-        if (account == null || account.getId() == null) {
-            return;
+    private boolean promoteLecturerToSupervisor(Account account) {
+        if (account == null) {
+            return false;
         }
         Long userId = account.getId();
 
@@ -1018,58 +1020,51 @@ public class AdvisorServiceImpl implements AdvisorService {
                         .equalsIgnoreCase(r.getName()));
 
         if (!hasSupervisor) {
-            if (entityManager != null) {
+            int updated = 0;
+            if (entityManager != null && userId != null) {
                 try {
-                    entityManager.flush();
-                    int updated = entityManager.createNativeQuery(
+                    updated = entityManager.createNativeQuery(
                             "UPDATE user_role SET role_name = :newRole WHERE user_id = :userId AND role_name = :oldRole")
                             .setParameter("newRole", com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name())
                             .setParameter("oldRole", com.example.tlu_gpms_system.common.enums.Role.LECTURER.name())
                             .setParameter("userId", userId)
                             .executeUpdate();
-
-                    if (updated == 0) {
-                        entityManager.createNativeQuery(
-                                "INSERT IGNORE INTO user_role (user_id, role_name) VALUES (:userId, :roleName)")
-                                .setParameter("userId", userId)
-                                .setParameter("roleName",
-                                        com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name())
-                                .executeUpdate();
-                    }
-                    entityManager.refresh(account);
                 } catch (Exception ex) {
                     log.warn("Không thể update trực tiếp user_role: {}", ex.getMessage());
                 }
-            } else {
-                if (account.getRoles() == null) {
-                    account.setRoles(new HashSet<>());
-                }
-                account.getRoles().removeIf(r -> com.example.tlu_gpms_system.common.enums.Role.LECTURER.name()
-                        .equalsIgnoreCase(r.getName()));
-                account.getRoles().add(supervisorRole);
-                accountRepository.save(account);
             }
+
+            if (account.getRoles() == null) {
+                account.setRoles(new HashSet<>());
+            }
+            account.getRoles().removeIf(
+                    r -> com.example.tlu_gpms_system.common.enums.Role.LECTURER.name().equalsIgnoreCase(r.getName()));
+            account.getRoles().add(supervisorRole);
+            // Việc lưu account do nơi gọi đảm nhiệm khi hàm trả về true
+            return true;
         } else {
             // Đã có SUPERVISOR, nếu còn bản ghi LECTURER thì xóa LECTURER trực tiếp
-            if (entityManager != null) {
-                try {
-                    entityManager.flush();
-                    int deleted = entityManager.createNativeQuery(
-                            "DELETE FROM user_role WHERE user_id = :userId AND role_name = :roleName")
-                            .setParameter("userId", userId)
-                            .setParameter("roleName", com.example.tlu_gpms_system.common.enums.Role.LECTURER.name())
-                            .executeUpdate();
-                    if (deleted > 0) {
-                        entityManager.refresh(account);
+            if (account.getRoles() != null) {
+                boolean hadLecturer = account.getRoles()
+                        .removeIf(r -> com.example.tlu_gpms_system.common.enums.Role.LECTURER.name()
+                                .equalsIgnoreCase(r.getName()));
+                if (hadLecturer) {
+                    if (entityManager != null && userId != null) {
+                        try {
+                            entityManager.createNativeQuery(
+                                    "DELETE FROM user_role WHERE user_id = :userId AND role_name = :roleName")
+                                    .setParameter("userId", userId)
+                                    .setParameter("roleName",
+                                            com.example.tlu_gpms_system.common.enums.Role.LECTURER.name())
+                                    .executeUpdate();
+                        } catch (Exception ignored) {
+                        }
                     }
-                } catch (Exception ignored) {
+                    return true;
                 }
-            } else if (account.getRoles() != null) {
-                account.getRoles().removeIf(r -> com.example.tlu_gpms_system.common.enums.Role.LECTURER.name()
-                        .equalsIgnoreCase(r.getName()));
-                accountRepository.save(account);
             }
         }
+        return false;
     }
 
     /**
@@ -1077,7 +1072,7 @@ public class AdvisorServiceImpl implements AdvisorService {
      * kỳ.
      */
     private void demoteSupervisorToLecturer(Account account) {
-        if (account == null || account.getId() == null) {
+        if (account == null) {
             return;
         }
         Long userId = account.getId();
@@ -1090,34 +1085,28 @@ public class AdvisorServiceImpl implements AdvisorService {
                     return roleRepository.save(r);
                 });
 
-        if (entityManager != null) {
+        int updated = 0;
+        if (entityManager != null && userId != null) {
             try {
-                entityManager.flush();
-                int updated = entityManager.createNativeQuery(
+                updated = entityManager.createNativeQuery(
                         "UPDATE user_role SET role_name = :newRole WHERE user_id = :userId AND role_name = :oldRole")
                         .setParameter("newRole", com.example.tlu_gpms_system.common.enums.Role.LECTURER.name())
                         .setParameter("oldRole", com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name())
                         .setParameter("userId", userId)
                         .executeUpdate();
-
-                if (updated == 0) {
-                    entityManager.createNativeQuery(
-                            "INSERT IGNORE INTO user_role (user_id, role_name) VALUES (:userId, :roleName)")
-                            .setParameter("userId", userId)
-                            .setParameter("roleName", com.example.tlu_gpms_system.common.enums.Role.LECTURER.name())
-                            .executeUpdate();
-                }
-                entityManager.refresh(account);
             } catch (Exception ex) {
                 log.warn("Không thể update trực tiếp user_role: {}", ex.getMessage());
             }
-        } else {
-            if (account.getRoles() == null) {
-                account.setRoles(new HashSet<>());
-            }
-            account.getRoles().removeIf(
-                    r -> com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name().equalsIgnoreCase(r.getName()));
-            account.getRoles().add(lecturerRole);
+        }
+
+        if (account.getRoles() == null) {
+            account.setRoles(new HashSet<>());
+        }
+        account.getRoles().removeIf(
+                r -> com.example.tlu_gpms_system.common.enums.Role.SUPERVISOR.name().equalsIgnoreCase(r.getName()));
+        account.getRoles().add(lecturerRole);
+
+        if (updated == 0) {
             accountRepository.save(account);
         }
     }
@@ -1267,10 +1256,9 @@ public class AdvisorServiceImpl implements AdvisorService {
         advisor.setAssignedBy(currentAccount);
         advisor = semesterAdvisorRepository.save(advisor);
 
-        // Khi TBM giảm max_students xuống bằng hoặc thấp hơn số suất đã dùng (giảng
-        // viên đã hết chỉ tiêu nhận thêm),
-        // hệ thống tự động từ chối các đơn PENDING còn lại và gửi thông báo theo quy
-        // định BR-09
+        // Khi TBM giảm max_students xuống bằng hoặc thấp hơn số suất đã dùng (GV đã đủ chỉ tiêu),
+        // hệ thống tự động từ chối các đơn PENDING còn lại và thông báo cho sinh viên
+        // (doc/work_flow/GD1_DKy_PCong_GVHD.md mục 3.2)
         if (teacher != null && semester != null && maxStudents != null && maxStudents <= currentStudents) {
             advisorRegistrationService.autoRejectPendingForLecturerWhenQuotaFull(semester.getId(), teacher.getId());
         }
@@ -1386,21 +1374,15 @@ public class AdvisorServiceImpl implements AdvisorService {
             SemesterAdvisor sa = saOpt.get();
             if (sa.getStatus() == ActiveStatus.INACTIVE) {
                 sa.setStatus(ActiveStatus.ACTIVE);
+                return semesterAdvisorRepository.save(sa);
             }
-            if (sa.getTeacher() != null && sa.getTeacher().getAccount() != null) {
-                promoteLecturerToSupervisor(sa.getTeacher().getAccount());
-            }
-            return semesterAdvisorRepository.save(sa);
+            return sa;
         }
 
         Semester semester = semesterRepository.findById(semesterId)
                 .orElseThrow(() -> new AppException(ErrorCode.SEMESTER_NOT_FOUND));
         Teacher teacher = teacherRepository.findByPublicId(teacherPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
-
-        if (teacher.getAccount() != null) {
-            promoteLecturerToSupervisor(teacher.getAccount());
-        }
 
         Account currentAccount = authenticationService.getAccountInfo();
         Integer defaultQuota = resolveQuota(teacher, semester, null);
@@ -1445,11 +1427,6 @@ public class AdvisorServiceImpl implements AdvisorService {
         validateSemesterEditable(semester);
 
         Teacher teacher = advisor.getTeacher();
-        MajorScope scope = majorScopeResolver.current();
-        if (!scope.all() && teacher != null && teacher.getMajor() != null && !scope.allows(teacher.getMajor())) {
-            throw new AppException(ErrorCode.TEACHER_MANAGED_BY_OTHER_MAJOR);
-        }
-
         Long teacherId = teacher != null ? teacher.getId() : null;
 
         if (teacherId != null) {

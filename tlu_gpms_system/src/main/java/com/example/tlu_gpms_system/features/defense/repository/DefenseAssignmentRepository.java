@@ -26,6 +26,12 @@ public interface DefenseAssignmentRepository extends JpaRepository<DefenseAssign
 
     boolean existsByThesisTopicId(Long thesisTopicId);
 
+    // Chỉ đọc: đề tài đã phát sinh phiếu chấm EXAMINER chưa
+    @Query("SELECT COUNT(es) > 0 FROM EvaluationSheet es " +
+           "WHERE es.thesisTopic.id = :topicId " +
+           "AND es.type = com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationType.EXAMINER")
+    boolean existsExaminerSheetByTopicId(@Param("topicId") Long topicId);
+
     int countByCouncilId(Long councilId);
 
     List<DefenseAssignment> findAllByCouncilId(Long councilId);
@@ -34,6 +40,19 @@ public interface DefenseAssignmentRepository extends JpaRepository<DefenseAssign
 
     @Query("SELECT a FROM DefenseAssignment a WHERE a.thesisTopic.publicId = :topicPublicId")
     Optional<DefenseAssignment> findByThesisTopicPublicId(@Param("topicPublicId") UUID topicPublicId);
+
+    // Danh sách sinh viên của Hội đồng kèm đề tài, sinh viên, GVHD (màn phân công GVPB)
+    @Query("SELECT a FROM DefenseAssignment a " +
+           "JOIN FETCH a.thesisTopic tp " +
+           "JOIN FETCH tp.student st " +
+           "JOIN FETCH st.account sa " +
+           "LEFT JOIN FETCH tp.lecturer l " +
+           "LEFT JOIN FETCH l.account la " +
+           "LEFT JOIN FETCH tp.coLecturer cl " +
+           "LEFT JOIN FETCH cl.account cla " +
+           "WHERE a.council.id = :councilId " +
+           "ORDER BY st.studentCode ASC")
+    List<DefenseAssignment> findAllByCouncilIdWithTopicDetails(@Param("councilId") Long councilId);
 
     @Query("SELECT a FROM DefenseAssignment a JOIN FETCH a.council c WHERE c.semester.id = :semesterId")
     List<DefenseAssignment> findAllBySemesterId(@Param("semesterId") Long semesterId);

@@ -53,7 +53,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class TeacherServiceImplTest {
 
-    private static final String[] HEADER = {"Họ và tên đệm", "Tên", "Email", "Số điện thoại", "Đơn vị công tác", "Ngành", "Học vị / Học hàm"};
+    private static final String[] HEADER = {"Mã giảng viên", "Họ và tên đệm", "Tên", "Email", "Số điện thoại", "Đơn vị công tác", "Ngành", "Học vị / Học hàm"};
 
     @Mock
     private AccountRepository accountRepository;
@@ -140,6 +140,7 @@ class TeacherServiceImplTest {
         when(roleRepository.findById("LECTURER")).thenReturn(Optional.of(lecturerRole));
 
         TeacherCreationRequest request = TeacherCreationRequest.builder()
+                .teacherCode("GV001")
                 .firstName("Nguyễn Văn")
                 .lastName("An")
                 .academicTitle("ThS.")
@@ -180,6 +181,7 @@ class TeacherServiceImplTest {
         when(roleRepository.findById("LECTURER")).thenReturn(Optional.of(lecturerRole));
 
         TeacherCreationRequest request = TeacherCreationRequest.builder()
+                .teacherCode("GV001")
                 .firstName("Trần")
                 .lastName("Bình")
                 .academicTitle("TS.")
@@ -211,6 +213,7 @@ class TeacherServiceImplTest {
 
         // Request tạo GV ngành CNTH (id = 2)
         TeacherCreationRequest request = TeacherCreationRequest.builder()
+                .teacherCode("GV001")
                 .firstName("Lê")
                 .lastName("Cúc")
                 .academicTitle("TS.")
@@ -233,6 +236,7 @@ class TeacherServiceImplTest {
         when(roleRepository.findById("LECTURER")).thenReturn(Optional.of(lecturerRole));
 
         TeacherCreationRequest request = TeacherCreationRequest.builder()
+                .teacherCode("GV001")
                 .firstName("Dương")
                 .lastName("Hà")
                 .academicTitle("TS.")
@@ -292,6 +296,7 @@ class TeacherServiceImplTest {
         when(roleRepository.findById("LECTURER")).thenReturn(Optional.of(lecturerRole));
 
         TeacherCreationRequest request = TeacherCreationRequest.builder()
+                .teacherCode("GV001")
                 .firstName("Nguyễn Văn")
                 .lastName("An")
                 .academicTitle("ThS.")
@@ -335,6 +340,7 @@ class TeacherServiceImplTest {
         when(roleRepository.findById("LECTURER")).thenReturn(Optional.of(lecturerRole));
 
         TeacherCreationRequest request = TeacherCreationRequest.builder()
+                .teacherCode("GV001")
                 .firstName("Nguyễn Văn")
                 .lastName("An")
                 .academicTitle("ThS.")
@@ -365,8 +371,8 @@ class TeacherServiceImplTest {
         when(roleRepository.findById("LECTURER")).thenReturn(Optional.of(lecturerRole));
 
         List<String[]> dataRows = List.of(
-                new String[]{"Nguyễn Văn", "An", "an.nv@tlu.edu.vn", "0987654321", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm", "ThS."},
-                new String[]{"Trần", "Bình", "binh.tran@gmail.com", "0912345678", "FPT Software", "", "TS."}
+                new String[]{"GV001", "Nguyễn Văn", "An", "an.nv@tlu.edu.vn", "0987654321", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm", "ThS."},
+                new String[]{"GV002", "Trần", "Bình", "binh.tran@gmail.com", "0912345678", "FPT Software", "", "TS."}
         );
         MockMultipartFile file = buildExcel(dataRows);
 
@@ -394,11 +400,11 @@ class TeacherServiceImplTest {
 
         List<String[]> dataRows = List.of(
                 // Dòng 1: Ngành KTPM (thuộc scope TBM) -> Hợp lệ
-                new String[]{"Nguyễn Văn", "An", "an.nv@tlu.edu.vn", "0987654321", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm", "ThS."},
+                new String[]{"GV001", "Nguyễn Văn", "An", "an.nv@tlu.edu.vn", "0987654321", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm", "ThS."},
                 // Dòng 2: Ngành CNTH (ngoài scope TBM) -> Bị chặn
-                new String[]{"Lê Thị", "Cúc", "cuc.lt@tlu.edu.vn", "0988888888", "Trường Đại học Thủy lợi", "Công nghệ thông tin", "TS."},
+                new String[]{"GV002", "Lê Thị", "Cúc", "cuc.lt@tlu.edu.vn", "0988888888", "Trường Đại học Thủy lợi", "Công nghệ thông tin", "TS."},
                 // Dòng 3: GV ngoài trường -> TBM được phép import
-                new String[]{"Hoàng", "Dũng", "dung.h@gmail.com", "0977777777", "FPT Software", "", "TS."}
+                new String[]{"GV003", "Hoàng", "Dũng", "dung.h@gmail.com", "0977777777", "FPT Software", "", "TS."}
         );
         MockMultipartFile file = buildExcel(dataRows);
 
@@ -420,8 +426,8 @@ class TeacherServiceImplTest {
         when(majorService.getAllMajorEntities()).thenReturn(List.of(ktpmMajor, cnthMajor));
 
         List<String[]> dataRows = List.of(
-                new String[]{"Nguyễn Văn", "An", "an.nv@tlu.edu.vn", "0987654321", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm", "ThS."},
-                new String[]{"Lê Văn", "An", "an.nv@tlu.edu.vn", "0987654322", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm", "ThS."}
+                new String[]{"GV001", "Nguyễn Văn", "An", "an.nv@tlu.edu.vn", "0987654321", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm", "ThS."},
+                new String[]{"GV002", "Lê Văn", "An", "an.nv@tlu.edu.vn", "0987654322", "Trường Đại học Thủy lợi", "Kỹ thuật phần mềm", "ThS."}
         );
         MockMultipartFile file = buildExcel(dataRows);
 
@@ -452,7 +458,7 @@ class TeacherServiceImplTest {
         Pageable pageable = PageRequest.of(0, 15);
         Page<Teacher> mockPage = new PageImpl<>(List.of(t1, t2), pageable, 2);
 
-        when(teacherRepository.findAllTeachers(eq(10L), eq("Bảo"), isNull(), eq("INTERNAL"), isNull(), eq(true), anyCollection(), eq(pageable)))
+        when(teacherRepository.findAllTeachers(eq(10L), eq("Bảo"), isNull(), eq("INTERNAL"), isNull(), eq(true), anyCollection(), any(Pageable.class)))
                 .thenReturn(mockPage);
 
         // Giả sử GV 101 đã là GVHD trong kỳ 10, GV 102 chưa
@@ -553,6 +559,7 @@ class TeacherServiceImplTest {
     @DisplayName("Thêm giáo viên thủ công kèm học vị/học hàm -> lưu thành công academicTitle")
     void createTeacher_withAcademicTitle_savesTitle() {
         TeacherCreationRequest req = TeacherCreationRequest.builder()
+                .teacherCode("GV001")
                 .firstName("Trần Quốc")
                 .lastName("Bảo")
                 .academicTitle("PGS.TS.")
@@ -584,6 +591,7 @@ class TeacherServiceImplTest {
         when(majorService.getAllMajorEntities()).thenReturn(List.of(ktpmMajor, cnthMajor));
 
         TeacherCreationRequest req = TeacherCreationRequest.builder()
+                .teacherCode("GV001")
                 .firstName("Nguyễn Văn")
                 .lastName("An")
                 .academicTitle("TS.")

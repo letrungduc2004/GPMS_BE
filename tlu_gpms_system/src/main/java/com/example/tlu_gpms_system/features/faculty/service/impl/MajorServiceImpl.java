@@ -230,6 +230,20 @@ public class MajorServiceImpl implements MajorService {
         return findMajorByIdOrPublicId(idStr);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Major getMajorEntityByIdOrCode(String idOrCode) {
+        if (idOrCode == null || idOrCode.isBlank()) {
+            throw new AppException(ErrorCode.MAJOR_NOT_FOUND);
+        }
+        try {
+            return findMajorByIdOrPublicId(idOrCode);
+        } catch (AppException e) {
+            return majorRepository.findByCode(idOrCode.trim())
+                    .orElseThrow(() -> new AppException(ErrorCode.MAJOR_NOT_FOUND));
+        }
+    }
+
     /**
      * Kiểm tra xem ngành có dữ liệu liên quan (sinh viên hoặc giảng viên) không
      */
