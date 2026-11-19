@@ -537,6 +537,30 @@ public enum ErrorCode {
         // DEFENSE - BƯỚC 11: TẠO HỘI ĐỒNG THEO TỔNG SỐ LƯỢNG
         COUNCIL_QUANTITY_NOT_GREATER_THAN_EXISTING(3146, "Số lượng hội đồng phải lớn hơn số hội đồng hiện có của ngành trong học kỳ", HttpStatus.CONFLICT),
 
+        // DEFENSE - BƯỚC 14: CHẤM ĐIỂM HỘI ĐỒNG, BIÊN BẢN, HOÀN TẤT BẢO VỆ
+        COUNCIL_TEMPLATE_NOT_CONFIGURED(3147, "Học kỳ chưa được cấu hình Rubric phiếu Hội đồng", HttpStatus.CONFLICT),
+        ADVISOR_TEMPLATE_NOT_CONFIGURED(3148, "Học kỳ chưa được cấu hình Rubric phiếu hướng dẫn", HttpStatus.CONFLICT),
+        DEFENSE_EVALUATION_NOT_ALLOWED(3149, "Sinh viên chưa đạt phản biện, đã hoàn tất bảo vệ hoặc không còn thực hiện đồ án, không thể thao tác chấm điểm / biên bản bảo vệ", HttpStatus.CONFLICT),
+        DEFENSE_MINUTES_NOT_FOUND(3150, "Thư ký chưa lập biên bản bảo vệ cho sinh viên này", HttpStatus.NOT_FOUND),
+        DEFENSE_MINUTES_FINALIZED(3151, "Biên bản bảo vệ đã được chốt, không thể chỉnh sửa", HttpStatus.CONFLICT),
+        DEFENSE_MINUTES_INCOMPLETE(3152, "Biên bản phải có đủ tóm tắt trình bày, nội dung hỏi đáp và kết luận của Hội đồng trước khi chốt", HttpStatus.BAD_REQUEST),
+        DEFENSE_REVISION_FLAG_REQUIRED(3153, "Phải chọn sinh viên có phải chỉnh sửa và nộp lại báo cáo sau bảo vệ hay không trước khi chốt biên bản", HttpStatus.BAD_REQUEST),
+        DEFENSE_REVISION_REQUIREMENT_REQUIRED(3154, "Phải nhập nội dung Hội đồng yêu cầu chỉnh sửa khi chọn sinh viên phải nộp lại báo cáo", HttpStatus.BAD_REQUEST),
+        DEFENSE_MINUTES_NOT_FINALIZED(3155, "Thư ký chưa chốt biên bản bảo vệ", HttpStatus.CONFLICT),
+        DEFENSE_COUNCIL_SCORE_INCOMPLETE(3156, "Chưa đủ 5/5 thành viên Hội đồng nộp phiếu chấm bảo vệ", HttpStatus.CONFLICT),
+        DEFENSE_SCORE_INCOMPLETE(3157, "Chưa đủ điểm Hướng dẫn, Phản biện hoặc Hội đồng để hoàn tất bảo vệ", HttpStatus.CONFLICT),
+        DEFENSE_SCORE_GROUP_ALL_INVALID(3158, "Một nhóm điểm bị loại hết do lệch từ 1,5 điểm trở lên, Hội đồng cần chấm lại trước khi hoàn tất bảo vệ", HttpStatus.CONFLICT),
+        NOT_MAIN_SUPERVISOR(3159, "Chỉ Giảng viên hướng dẫn chính của đề tài mới được chấm phiếu hướng dẫn", HttpStatus.FORBIDDEN),
+        ADVISOR_EVALUATION_NOT_ALLOWED(3160, "Đề tài chưa đến giai đoạn chấm điểm hướng dẫn, đã hoàn tất bảo vệ hoặc không còn thực hiện", HttpStatus.CONFLICT),
+        ADVISOR_EVALUATION_DEADLINE_CLOSED(3161, "Ngoài thời gian chấm phiếu hướng dẫn (cùng mốc nộp báo cáo ĐATN & Phiếu theo dõi tiến độ)", HttpStatus.CONFLICT),
+
+        // DEFENSE - BƯỚC 14 PHA 3B: NỘP LẠI BÁO CÁO SAU BẢO VỆ
+        DEFENSE_REVISION_NOT_FOUND(3162, "Không tìm thấy yêu cầu chỉnh sửa báo cáo sau bảo vệ", HttpStatus.NOT_FOUND),
+        DEFENSE_REVISION_SUBMIT_NOT_ALLOWED(3163, "Chỉ được nộp bản sửa khi yêu cầu đang ở trạng thái Chờ nộp hoặc Bị trả lại", HttpStatus.CONFLICT),
+        DEFENSE_REVISION_REVIEW_NOT_ALLOWED(3164, "Chỉ được duyệt bản sửa đang ở trạng thái Đã nộp – chờ duyệt", HttpStatus.CONFLICT),
+        DEFENSE_REVISION_DECISION_INVALID(3165, "Kết quả duyệt chỉ được là Duyệt (APPROVED) hoặc Trả lại (RETURNED)", HttpStatus.BAD_REQUEST),
+        DEFENSE_REVISION_REVIEW_NOTE_REQUIRED(3166, "Phải nhập lý do khi trả lại bản sửa", HttpStatus.BAD_REQUEST),
+
         // DEFENSE - BƯỚC 12 - validate request
         EXAMINER_MEMBER_1_NULL(4000, "Chưa chọn Giảng viên phản biện 1", HttpStatus.BAD_REQUEST),
         EXAMINER_MEMBER_2_NULL(4000, "Chưa chọn Giảng viên phản biện 2", HttpStatus.BAD_REQUEST),

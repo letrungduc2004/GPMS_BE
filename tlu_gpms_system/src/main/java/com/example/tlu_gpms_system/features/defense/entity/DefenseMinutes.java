@@ -59,6 +59,14 @@ public class DefenseMinutes {
     @Column(name = "minutes_file", length = 500)
     String minutesFile;
 
+    // Sinh viên có phải chỉnh sửa và nộp lại báo cáo cuối cùng sau bảo vệ không (bắt buộc chọn khi chốt biên bản)
+    @Column(name = "revision_required")
+    Boolean revisionRequired;
+
+    // Nội dung Hội đồng yêu cầu chỉnh sửa (bắt buộc khi revisionRequired = true)
+    @Column(name = "revision_requirement", columnDefinition = "TEXT")
+    String revisionRequirement;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "status", nullable = false, length = 50)

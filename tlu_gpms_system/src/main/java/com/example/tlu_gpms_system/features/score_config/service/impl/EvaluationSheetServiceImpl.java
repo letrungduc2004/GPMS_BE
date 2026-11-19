@@ -18,9 +18,11 @@ import com.example.tlu_gpms_system.features.score_config.repository.EvaluationCr
 import com.example.tlu_gpms_system.features.score_config.repository.EvaluationDetailRepository;
 import com.example.tlu_gpms_system.features.score_config.repository.EvaluationSheetRepository;
 import com.example.tlu_gpms_system.features.score_config.repository.ThesisScoreRepository;
+import com.example.tlu_gpms_system.features.score_config.event.EvaluationSheetChangedEvent;
 import com.example.tlu_gpms_system.features.score_config.service.EvaluationSheetService;
 import com.github.f4b6a3.uuid.UuidCreator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +44,7 @@ public class EvaluationSheetServiceImpl implements EvaluationSheetService {
     private final EvaluationDetailRepository detailRepository;
     private final EvaluationCriteriaRepository criteriaRepository;
     private final ThesisScoreRepository thesisScoreRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional(readOnly = true)
@@ -232,6 +235,8 @@ public class EvaluationSheetServiceImpl implements EvaluationSheetService {
         }
         detailRepository.saveAll(toSave);
 
+        // Feature defense nghe sự kiện (AFTER_COMMIT) để đẩy bảng điểm bảo vệ realtime
+        eventPublisher.publishEvent(new EvaluationSheetChangedEvent(topic.getId(), type));
         return sheet;
     }
 
@@ -272,6 +277,56 @@ public class EvaluationSheetServiceImpl implements EvaluationSheetService {
         score.setExaminerScore(examinerScore);
         score.setExaminerPassed(examinerPassed);
         return thesisScoreRepository.save(score);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ThesisScore updateAdvisorScore(ThesisTopic topic, BigDecimal advisorScore) {
+        ThesisScore score = findOrNewThesisScore(topic);
+        score.setAdvisorScore(advisorScore);
+        return thesisScoreRepository.save(score);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ThesisScore updateDefenseResult(ThesisTopic topic, BigDecimal councilScore, BigDecimal finalScore) {
+        ThesisScore score = findOrNewThesisScore(topic);
+        score.setCouncilScore(councilScore);
+        score.setFinalScore(finalScore);
+        return thesisScoreRepository.save(score);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateSheetValidity(Long sheetId, Boolean validForFinal, BigDecimal deviation) {
+        EvaluationSheet sheet = sheetRepository.findById(sheetId)
+                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+        sheet.setValidForFinal(validForFinal);
+        sheet.setDeviation(deviation != null ? deviation.setScale(5, RoundingMode.HALF_UP) : null);
+        sheetRepository.save(sheet);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void clearSheetValidity(Long topicId) {
+        List<EvaluationSheet> changed = sheetRepository.findAllByThesisTopicId(topicId).stream()
+                .filter(s -> s.getValidForFinal() != null || s.getDeviation() != null)
+                .toList();
+        for (EvaluationSheet sheet : changed) {
+            sheet.setValidForFinal(null);
+            sheet.setDeviation(null);
+        }
+        if (!changed.isEmpty()) {
+            sheetRepository.saveAll(changed);
+        }
+    }
+
+    private ThesisScore findOrNewThesisScore(ThesisTopic topic) {
+        return thesisScoreRepository.findByThesisTopicId(topic.getId())
+                .orElseGet(() -> ThesisScore.builder()
+                        .publicId(UuidCreator.getTimeOrderedEpoch())
+                        .thesisTopic(topic)
+                        .build());
     }
 
     private BigDecimal round1(BigDecimal value) {

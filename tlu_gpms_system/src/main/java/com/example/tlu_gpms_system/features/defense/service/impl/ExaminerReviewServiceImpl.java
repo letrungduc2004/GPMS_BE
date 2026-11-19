@@ -36,6 +36,7 @@ import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
 import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
 import com.example.tlu_gpms_system.features.outline.service.ThesisTopicService;
+import com.example.tlu_gpms_system.features.score_config.constant.ScoreConstants;
 import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationSheetStatus;
 import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationType;
 import com.example.tlu_gpms_system.features.score_config.entity.evaluate.EvaluationSheet;
@@ -85,7 +86,8 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
     private static final String TEACHER_ROLES =
             "hasAnyRole('SUPERVISOR', 'LECTURER', 'HEAD_OF_MAJOR', 'CHAIRPERSON', 'SECRETARY', 'COUNCIL_MEMBER', 'EXAMINER', 'COMMENTING_LECTURER')";
 
-    private static final BigDecimal PASS_SCORE = BigDecimal.valueOf(5);
+    // Điểm đạt phản biện dùng chung (ScoreConstants.PASS_SCORE = 5.5, QĐ1305 – Điều 2.3)
+    private static final BigDecimal PASS_SCORE = ScoreConstants.PASS_SCORE;
     private static final int GRADING_CLOSE_DAYS_BEFORE_DEFENSE = 2;
     private static final String REVIEW_FILE_FOLDER = "gpms/examiner-review";
     private static final Set<String> REVIEW_FILE_EXTENSIONS = Set.of("pdf", "doc", "docx");
@@ -663,8 +665,8 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
 
     /**
      * Chạy lại mỗi khi 1 trong 2 GVPB đổi quyết định hoặc điểm:
-     * - Có GVPB REJECTED, hoặc đủ 2 phiếu mà TB < 5.0 -> KHÔNG ĐẠT: FAILED_REVIEW, giữ STAGE_4.
-     * - Cả 2 APPROVED + đủ 2 phiếu SUBMITTED + TB >= 5.0 -> ĐẠT: READY_FOR_DEFENSE, STAGE_5_REVIEW_PASSED.
+     * - Có GVPB REJECTED, hoặc đủ 2 phiếu mà TB < PASS_SCORE (5.5) -> KHÔNG ĐẠT: FAILED_REVIEW, giữ STAGE_4.
+     * - Cả 2 APPROVED + đủ 2 phiếu SUBMITTED + TB >= PASS_SCORE (5.5) -> ĐẠT: READY_FOR_DEFENSE, STAGE_5_REVIEW_PASSED.
      * - Còn lại -> chưa đủ dữ liệu: ASSIGNED_TO_COUNCIL, STAGE_4.
      */
     private void evaluateExaminerResult(DefenseAssignment assignment) {

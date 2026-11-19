@@ -23,8 +23,11 @@ import java.util.UUID;
  * - Số phiếu mỗi loại (ADVISOR 1, EXAMINER 2, COUNCIL 5) do service kiểm tra.
  * - type luôn bằng template.type; vẫn giữ cột type vì nằm trong ràng buộc duy nhất.
  * - totalScore = Σ(score * weight / 100), server tính khi nộp, không làm tròn.
- * - Phiếu SUBMITTED bị khóa; riêng phiếu EXAMINER được GVPB sửa / nộp lại trong khung chấm
- *   (đầu mốc GVPB_NOP_BAN_MEM_NHAN_XET -> trước ngày bảo vệ 2 ngày), do feature defense kiểm tra (Inter 3).
+ * - Phiếu SUBMITTED được sửa / nộp lại trong khung chấm của từng loại (feature gọi tới kiểm tra, Inter 3):
+ *   EXAMINER: đầu mốc GVPB_NOP_BAN_MEM_NHAN_XET -> trước ngày bảo vệ 2 ngày;
+ *   COUNCIL: trong mốc TO_CHUC_HOI_DONG_BAO_VE, khi bảo vệ chưa COMPLETED;
+ *   ADVISOR: trong mốc NOP_BAO_CAO_VA_PHIEU_THEO_DOI (chỉ GVHD chính).
+ * - validForFinal / deviation: kết quả xét điểm không hợp lệ ở Bước 14, cập nhật qua EvaluationSheetService.
  */
 @Table(
     name = "evaluation_sheet",
@@ -94,6 +97,14 @@ public class EvaluationSheet {
     // Thời điểm nộp phiếu chính thức
     @Column(name = "submitted_at")
     LocalDateTime submittedAt;
+
+    // Kết quả xét điểm không hợp lệ (Bước 14 – Pha 1b): true = được tính, false = bị loại, null = chưa xét
+    @Column(name = "valid_for_final")
+    Boolean validForFinal;
+
+    // Độ lệch so với điểm trung bình dùng để so sánh tại thời điểm xét (không làm tròn khi so sánh)
+    @Column(name = "deviation", precision = 8, scale = 5)
+    BigDecimal deviation;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     LocalDateTime createdAt;

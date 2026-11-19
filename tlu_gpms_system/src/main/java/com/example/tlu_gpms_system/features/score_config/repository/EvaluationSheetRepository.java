@@ -36,4 +36,7 @@ public interface EvaluationSheetRepository extends JpaRepository<EvaluationSheet
     // Toàn bộ phiếu theo loại của nhiều đề tài (dùng cho màn danh sách, tránh N+1)
     @Query("SELECT s FROM EvaluationSheet s WHERE s.thesisTopic.id IN :topicIds AND s.type = :type")
     List<EvaluationSheet> findAllByTopicIdsAndType(@Param("topicIds") Collection<Long> topicIds, @Param("type") EvaluationType type);
+
+    // Toàn bộ phiếu (mọi loại) của 1 đề tài
+    List<EvaluationSheet> findAllByThesisTopicId(Long thesisTopicId);
 }

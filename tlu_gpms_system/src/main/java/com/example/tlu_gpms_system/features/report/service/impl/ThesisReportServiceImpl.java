@@ -39,7 +39,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -465,6 +467,21 @@ public class ThesisReportServiceImpl implements ThesisReportService {
     // =========================================================
     // 5. JOB TỰ ĐỘNG QUÉT HẾT HẠN NỘP BÁO CÁO FINAL (PHA 4)
     // =========================================================
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, String> findFinalReportFiles(Collection<Long> topicIds) {
+        if (topicIds == null || topicIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> result = new HashMap<>();
+        for (ThesisFinalReport r : thesisFinalReportRepository.findAllByThesisTopicIdIn(topicIds)) {
+            if (r.getFinalReportFile() != null) {
+                result.put(r.getThesisTopic().getId(), r.getFinalReportFile());
+            }
+        }
+        return result;
+    }
 
     @Override
     @Transactional(rollbackFor = Exception.class)

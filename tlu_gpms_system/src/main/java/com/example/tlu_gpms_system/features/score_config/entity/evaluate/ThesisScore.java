@@ -13,11 +13,12 @@ import java.util.UUID;
 /**
  * Điểm tổng hợp của đề tài (1-1 với thesis_topic), cập nhật mỗi khi có phiếu chấm được nộp.
  *
- * - advisorScore  = round1(tổng phiếu GVHD)
- * - examinerScore = round1(trung bình 2 phiếu phản biện), chỉ có khi đủ 2 phiếu
- * - councilScore  = round1(trung bình các phiếu hội đồng đã nộp), chỉ có khi có ít nhất 3 phiếu
- * - finalScore    = round1((advisorScore + examinerScore + councilScore) / 3); null = "chưa có điểm"
- * Làm tròn kiểu HALF_UP.
+ * - advisorScore  = round1(tổng phiếu GVHD đã nộp)
+ * - examinerScore = round1(trung bình 2 phiếu phản biện), chỉ có khi đủ 2 phiếu (Bước 12, không bị Bước 14 ghi đè)
+ * - councilScore  = round1(trung bình các điểm Hội đồng hợp lệ), chỉ có khi đủ 1 phiếu GVHD + 2 PB + 5 HĐ đã nộp
+ * - finalScore    = round1(trung bình TẤT CẢ điểm cá nhân hợp lệ của GVHD, 2 GVPB, thành viên HĐ),
+ *                   chỉ tính khi councilScore >= PASS_SCORE; null = "chưa có điểm / không đạt"
+ * Làm tròn kiểu HALF_UP (xem ScoreConstants, inter_3.md Bước 14 – Pha 1b).
  */
 @Table(name = "thesis_score")
 @Entity
@@ -51,7 +52,7 @@ public class ThesisScore {
     @Column(name = "examiner_score", precision = 3, scale = 1)
     BigDecimal examinerScore;
 
-    // true nếu Điểm Phản biện >= 5.0; null khi chưa đủ 2 phiếu
+    // true nếu đạt phản biện (Điểm Phản biện >= PASS_SCORE và 2 GVPB đồng ý); null khi chưa có kết quả
     @Column(name = "examiner_passed")
     Boolean examinerPassed;
 
