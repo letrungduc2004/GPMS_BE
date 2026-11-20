@@ -22,6 +22,7 @@ import com.example.tlu_gpms_system.features.score_config.entity.evaluate.ThesisS
 import com.example.tlu_gpms_system.features.score_config.service.EvaluationSheetService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +55,11 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
     private final DeadlineCheckService deadlineCheckService;
     private final NotificationService notificationService;
     private final MailFuncation mailFuncation;
+
+    // Gửi email hiện TẠM DỪNG (chức năng email sẽ phát triển sau): chỉ gửi thông báo trong hệ thống.
+    // Bật lại bằng cấu hình gpms.defense.mail-enabled=true, không cần sửa code.
+    @Value("${gpms.defense.mail-enabled:false}")
+    private boolean mailEnabled;
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
@@ -121,7 +127,11 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
                         Hồ sơ cần nộp: báo cáo đã chỉnh sửa + bản giải trình chỉnh sửa.
                         Nộp tại: %s.""",
                         topic.getName(), council.getCode(), r.getRequirement(), deadlineText, SUBMIT_PATH);
-                pushAndMail(studentAccount, title, content);
+                // Thông báo hệ thống bản ngắn (cột content 255 ký tự); nội dung yêu cầu xem ở màn nộp báo cáo
+                pushAndMail(studentAccount, title, String.format(
+                        "Hội đồng %s yêu cầu bạn chỉnh sửa và nộp lại báo cáo cuối cùng sau bảo vệ. Hạn nộp: %s. "
+                                + "Xem nội dung yêu cầu và nộp tại: %s.",
+                        council.getCode(), deadlineText, SUBMIT_PATH), content);
                 for (Account supervisor : supervisors) {
                     push(supervisor, String.format(
                             "Sinh viên %s đã hoàn thành bảo vệ tại Hội đồng %s và được yêu cầu chỉnh sửa, nộp lại báo cáo cuối cùng. Hạn nộp: %s.",
@@ -135,7 +145,9 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
                         Trạng thái hiện tại: %s.
                         Nộp tại: %s.""",
                         topic.getName(), remaining(end), deadlineText, r.getStatus().getDescription(), SUBMIT_PATH);
-                pushAndMail(studentAccount, "[GPMS] Nhắc hạn nộp lại báo cáo ĐATN sau bảo vệ", content);
+                pushAndMail(studentAccount, "[GPMS] Nhắc hạn nộp lại báo cáo ĐATN sau bảo vệ", String.format(
+                        "Còn %s đến hạn nộp lại báo cáo cuối cùng sau bảo vệ (hạn %s). Nộp tại: %s.",
+                        remaining(end), deadlineText, SUBMIT_PATH), content);
             }
             case SUBMITTED -> {
                 String content = String.format(
@@ -161,12 +173,14 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
                         Vui lòng chỉnh sửa và nộp lại tại: %s.""",
                         topic.getName(), r.getReviewNote(), remain, SUBMIT_PATH);
                 String title = "[GPMS] Bản sửa báo cáo ĐATN sau bảo vệ bị trả lại";
-                pushAndMail(studentAccount, title, content);
+                pushAndMail(studentAccount, title, String.format(
+                        "Bản sửa báo cáo sau bảo vệ bị trả lại (hạn nộp: %s). Lý do: %s",
+                        remain, r.getReviewNote()), content);
                 String supervisorContent = String.format(
                         "Bản sửa báo cáo sau bảo vệ của sinh viên %s (Hội đồng %s) bị trả lại.%nLý do: %s%nHạn nộp: %s",
                         student, council.getCode(), r.getReviewNote(), remain);
                 for (Account supervisor : supervisors) {
-                    pushAndMail(supervisor, title, supervisorContent);
+                    pushAndMail(supervisor, title, supervisorContent, supervisorContent);
                 }
             }
             case APPROVED -> {
@@ -180,10 +194,11 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
             }
             case OVERDUE -> {
                 String title = "[GPMS] Quá hạn nộp lại báo cáo ĐATN sau bảo vệ";
-                pushAndMail(studentAccount, title, String.format("""
+                String overdueContent = String.format("""
                         Đã hết hạn nộp lại báo cáo cuối cùng sau bảo vệ đồ án "%s" (hạn %s) mà bản sửa chưa được nộp / chưa được duyệt.
                         Vui lòng liên hệ Thư ký Hội đồng %s hoặc Giảng viên hướng dẫn.""",
-                        topic.getName(), deadlineText, council.getCode()));
+                        topic.getName(), deadlineText, council.getCode());
+                pushAndMail(studentAccount, title, overdueContent, overdueContent);
                 String staffContent = String.format(
                         "Sinh viên %s (Hội đồng %s) quá hạn nộp lại báo cáo sau bảo vệ (hạn %s), bản sửa chưa được nộp / chưa được duyệt.",
                         student, council.getCode(), deadlineText);
@@ -195,7 +210,7 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
                 if (head != null) {
                     staff.putIfAbsent(head.getId(), head);
                 }
-                staff.values().forEach(acc -> pushAndMail(acc, title, staffContent));
+                staff.values().forEach(acc -> pushAndMail(acc, title, staffContent, staffContent));
             }
         }
     }
@@ -204,23 +219,29 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
     // HELPER
     // =========================================================================
 
+    // Cột notification.content là VARCHAR(255): cắt bớt để không lỗi "Data too long" làm mất thông báo
+    private static final int NOTIFICATION_MAX_LENGTH = 255;
+
     private void push(Account recipient, String message) {
         if (recipient != null) {
-            notificationService.pushNotification(message, recipient);
+            String content = message.length() > NOTIFICATION_MAX_LENGTH
+                    ? message.substring(0, NOTIFICATION_MAX_LENGTH - 3) + "..."
+                    : message;
+            notificationService.pushNotification(content, recipient);
         }
     }
 
-    // Thông báo trong hệ thống + email; gửi mail lỗi chỉ ghi WARN (không log email người nhận)
-    private void pushAndMail(Account recipient, String title, String content) {
+    // Thông báo trong hệ thống (bản ngắn) + email (bản đầy đủ theo mẫu); gửi mail lỗi chỉ ghi WARN (không log email)
+    private void pushAndMail(Account recipient, String title, String systemMessage, String emailContent) {
         if (recipient == null) {
             return;
         }
-        notificationService.pushNotification(content, recipient);
-        if (recipient.getEmail() == null || recipient.getEmail().isBlank()) {
+        push(recipient, systemMessage);
+        if (!mailEnabled || recipient.getEmail() == null || recipient.getEmail().isBlank()) {
             return;
         }
         try {
-            mailFuncation.sendMessage(title, content, recipient.getEmail());
+            mailFuncation.sendMessage(title, emailContent, recipient.getEmail());
         } catch (RuntimeException ex) {
             log.warn("Gửi email thông báo bảo vệ thất bại (accountId={}): {}", recipient.getId(), ex.getMessage());
         }

@@ -173,6 +173,10 @@ Luồng FE đề xuất: mở màn → `GET /defense-score/{id}` → kết nối
 
 Thông báo gửi **sau commit** (`DefenseEventListener` `AFTER_COMMIT` → `DefenseNotificationService`, transaction `REQUIRES_NEW`). Lỗi gửi mail chỉ log WARN (không log email), không rollback thao tác gốc.
 
+> **Email đang TẠM DỪNG** (chức năng email sẽ phát triển sau): cờ `gpms.defense.mail-enabled` mặc định `false`
+> nên hiện chỉ gửi thông báo trong hệ thống (cột "Email" ở bảng dưới chưa có hiệu lực).
+> Khi chức năng email sẵn sàng, thêm `gpms.defense.mail-enabled=true` vào cấu hình là bật lại, không cần sửa code.
+
 | Sự kiện | Người nhận | Kênh |
 |---|---|---|
 | Hoàn tất bảo vệ – Đạt, không sửa / Không đạt | SV, GVHD (+ đồng GVHD) | Hệ thống |
