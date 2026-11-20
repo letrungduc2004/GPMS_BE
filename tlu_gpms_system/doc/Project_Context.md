@@ -178,9 +178,7 @@ Chỉ Chủ tịch hoặc Thư ký của hội đồng mới có quyền phân c
 Điểm ra hội đồng sinh viên được tính bằng trung bình cộng điểm của 5 thành viên hội đồng.
 Điểm phản biện được tính bằng trung bình cộng điểm của 2 giáo viên phản biện.
 Điểm cuối cùng (Điểm tổng kết) tính theo QĐ1305 – Điều 9.1: trung bình cộng **tất cả điểm cá nhân** của GVHD (có GV đồng hướng dẫn thì lấy TB 2 phiếu, tính là 1 điểm), 2 GVPB và các thành viên Hội đồng đã chấm (người vắng không tính, tối thiểu 3); điểm lệch ≥ 1.5 chỉ cảnh báo, vẫn được tính; Đạt khi Điểm Hội đồng và Điểm tổng kết đều ≥ 5.5; làm tròn 1 chữ số `[QĐ1305 – Điều 9.1]`.
-Trưởng ngành cấu hình trọng số (%) 3 đầu điểm theo khoảng kỳ (tổng = 100%); trọng số chỉ hiển thị cho sinh viên, không dùng tính Điểm tổng kết.
-Cấu hình trọng số bị khóa sửa khi một kỳ trong khoảng đã có phiếu chấm đã nộp (SUBMITTED).
-Sinh viên chỉ xem được 3 điểm nhóm, trọng số và Điểm tổng kết, không xem điểm tiêu chí hay điểm từng phiếu.
+Sinh viên chỉ xem được 3 điểm nhóm và Điểm tổng kết, không xem điểm tiêu chí hay điểm từng phiếu.
 
 ---
 

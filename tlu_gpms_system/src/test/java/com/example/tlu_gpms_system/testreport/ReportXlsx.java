@@ -24,6 +24,19 @@ public final class ReportXlsx {
 
     private ReportXlsx() { }
 
+    /**
+     * Tên thư mục con theo feature của test class, để gom file báo cáo của cùng một feature.
+     * Lấy đoạn package ngay sau "features" (ví dụ ...features.score_config.controller → "score_config").
+     * Test class không nằm trong features (ví dụ AuthenticationFlowTest) → "common".
+     */
+    public static String featureFolder(Class<?> testClass) {
+        String[] parts = testClass.getPackageName().split("\\.");
+        for (int i = 0; i < parts.length - 1; i++) {
+            if ("features".equals(parts[i])) return parts[i + 1];
+        }
+        return "common";
+    }
+
     public static void write(Path out, String sheetName, List<String[]> rows) throws IOException {
         if (out.getParent() != null) Files.createDirectories(out.getParent());
         int cols = 0;

@@ -10,8 +10,6 @@ import com.example.tlu_gpms_system.features.grade_capstone.repository.ThesisScor
 import com.example.tlu_gpms_system.features.grade_capstone.service.StudentScoreService;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.service.ThesisTopicService;
-import com.example.tlu_gpms_system.features.score_config.entity.ScoreWeightConfig;
-import com.example.tlu_gpms_system.features.score_config.service.ScoreWeightConfigService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +26,6 @@ public class StudentScoreServiceImpl implements StudentScoreService {
     private final ThesisScoreRepository thesisScoreRepository;
     private final ThesisTopicService thesisTopicService;
     private final SemesterService semesterService;
-    private final ScoreWeightConfigService scoreWeightConfigService;
     private final AuthenticationService authenticationService;
 
     // ===== S1 - Sinh viên xem điểm đồ án =====
@@ -61,22 +58,6 @@ public class StudentScoreServiceImpl implements StudentScoreService {
             response.setExaminerPassed(score.getExaminerPassed());
             response.setCouncilScore(score.getCouncilScore());
             response.setFinalScore(score.getFinalScore());
-        }
-
-        // Trọng số (chỉ hiển thị): ưu tiên bản chụp trên dòng điểm; chưa có dòng điểm thì lấy cấu hình đang áp dụng cho kỳ
-        if (score != null && score.getAdvisorWeight() != null) {
-            response.setAdvisorWeight(score.getAdvisorWeight());
-            response.setExaminerWeight(score.getExaminerWeight());
-            response.setCouncilWeight(score.getCouncilWeight());
-            response.setWeightConfigured(true);
-        } else {
-            ScoreWeightConfig config = scoreWeightConfigService.findEffective(semester).orElse(null);
-            if (config != null) {
-                response.setAdvisorWeight(config.getAdvisorWeight());
-                response.setExaminerWeight(config.getExaminerWeight());
-                response.setCouncilWeight(config.getCouncilWeight());
-                response.setWeightConfigured(true);
-            }
         }
         return response;
     }

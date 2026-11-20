@@ -1,10 +1,8 @@
 package com.example.tlu_gpms_system.features.grade_capstone.service.evaluation_sheet;
 
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
-import com.example.tlu_gpms_system.features.score_config.entity.ScoreWeightConfig;
 
 import java.math.BigDecimal;
-import java.util.Collection;
 
 /**
  * Cập nhật điểm tổng hợp của đề tài (bảng thesis_score) cho mọi phần chấm (Hướng dẫn, Phản biện, Hội đồng).
@@ -22,15 +20,8 @@ import java.util.Collection;
 public interface ThesisScoreService {
 
     /**
-     * Ghi điểm Hướng dẫn (đã làm tròn 1 chữ số) và lưu bản chụp trọng số của kỳ. Chạy trong transaction của phần nộp phiếu.
+     * Ghi điểm Hướng dẫn (đã làm tròn 1 chữ số). Chạy trong transaction của phần nộp phiếu.
      * Không tính finalScore: phần gọi tự xét lại điểm bảo vệ (QĐ1305) sau khi ghi.
      */
     void updateAdvisorScore(ThesisTopic topic, BigDecimal advisorScore);
-
-    /**
-     * Cập nhật bản chụp trọng số của mọi đề tài thuộc các học kỳ theo cấu hình trọng số mới.
-     * config = null: các kỳ không còn cấu hình -> xóa trọng số. Không đụng tới finalScore (tính theo QĐ1305).
-     * Gọi từ cấu hình trọng số SAU khi đã khóa bảng cấu hình (thứ tự khóa: cấu hình -> thesis_score).
-     */
-    void refreshWeightSnapshots(Collection<Long> semesterIds, ScoreWeightConfig config);
 }

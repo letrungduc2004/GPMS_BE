@@ -246,7 +246,7 @@
   1. Sinh viên thuyết trình bảo vệ trước Hội đồng.
   2. Thư ký ghi biên bản bảo vệ.
   3. Cả 5 thành viên Hội đồng chấm điểm độc lập (BR-07: điểm Hội đồng là trung bình cộng của 5 thành viên).
-  4. Hệ thống tổng hợp điểm cuối cùng theo `[QĐ1305 – Điều 9.1]`: Điểm tổng kết = trung bình cộng **tất cả điểm cá nhân** của GVHD (có GV đồng hướng dẫn thì lấy TB 2 phiếu, tính là 1 điểm), 2 GVPB và các thành viên Hội đồng đã chấm (người vắng không tính, tối thiểu 3); điểm lệch ≥ 1.5 chỉ cảnh báo, vẫn được tính; Đạt khi Điểm Hội đồng và Điểm tổng kết đều ≥ 5.5; làm tròn 1 chữ số `[QĐ1305 – Điều 9.1]`. Trọng số 3 đầu điểm do Trưởng ngành cấu hình chỉ dùng để hiển thị.
+  4. Hệ thống tổng hợp điểm cuối cùng theo `[QĐ1305 – Điều 9.1]`: Điểm tổng kết = trung bình cộng **tất cả điểm cá nhân** của GVHD (có GV đồng hướng dẫn thì lấy TB 2 phiếu, tính là 1 điểm), 2 GVPB và các thành viên Hội đồng đã chấm (người vắng không tính, tối thiểu 3); điểm lệch ≥ 1.5 chỉ cảnh báo, vẫn được tính; Đạt khi Điểm Hội đồng và Điểm tổng kết đều ≥ 5.5; làm tròn 1 chữ số `[QĐ1305 – Điều 9.1]`.
 
 * **Biến động trạng thái CUỐI CÙNG:**
   * 👉 `thesis_topic.current_stage` = `STAGE_6_DEFENSE_COMPLETED` (Hoàn thành toàn bộ quy trình bảo vệ).

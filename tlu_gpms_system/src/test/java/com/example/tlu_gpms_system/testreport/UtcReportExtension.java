@@ -26,8 +26,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * Tuỳ chọn (system property hoặc biến môi trường):
  *   utc.round  / UTC_ROUND   : vòng test 1, 2 hoặc 3 (mặc định 1)
  *   utc.tester / UTC_TESTER  : tên người test (mặc định để trống)
- *   utc.outDir / UTC_OUT_DIR : thư mục xuất file (mặc định doc/test_report/Unit_Test_Report,
- *                              tính từ thư mục tlu_gpms_system khi chạy mvnw)
+ *   utc.outDir / UTC_OUT_DIR : thư mục báo cáo gốc (mặc định doc/test_report/Unit_Test_Report,
+ *                              tính từ thư mục tlu_gpms_system khi chạy mvnw).
+ *                              File được ghi vào thư mục con theo feature: <outDir>/<feature>/<Module>_round<N>.xlsx
  *
  * Dùng: @ExtendWith({MockitoExtension.class, UtcReportExtension.class}) trên test class.
  */
@@ -116,7 +117,8 @@ public class UtcReportExtension implements TestWatcher, AfterAllCallback {
         }
 
         Path outDir = Paths.get(option("utc.outDir", "UTC_OUT_DIR", DEFAULT_OUT_DIR));
-        Path out = outDir.resolve(module + "_round" + round + ".xlsx");
+        // Gom file theo feature của test class: <outDir>/<feature>/<Module>_round<N>.xlsx
+        Path out = outDir.resolve(ReportXlsx.featureFolder(testClass)).resolve(module + "_round" + round + ".xlsx");
         ReportXlsx.write(out, module, table);
         System.out.printf("[UTC-REPORT] %s | round %d | %d Passed, %d Failed, %d Pending | %s%n",
                 module, round, passed, failed, pending, out.toAbsolutePath());

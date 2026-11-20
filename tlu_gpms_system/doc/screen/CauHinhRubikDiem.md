@@ -78,7 +78,7 @@ Trong đó:
 ### 3. Điều kiện tính Điểm Tổng kết
 * Chỉ tính Điểm Hội đồng và Điểm Tổng kết khi đã có đủ phiếu **đã nộp (`SUBMITTED`)**: **1** phiếu hướng dẫn, **2** phiếu phản biện và **đủ 5/5** phiếu hội đồng.
 * Khi chưa đủ 5/5 phiếu hội đồng (kể cả sau khi hết thời gian `DEFENSE_SESSION`), `council_score` và `final_score` giữ trạng thái **"chưa có điểm"** (`null`).
-* `final_score` **không phụ thuộc** cấu hình trọng số (mục II.8): kỳ chưa có cấu hình vẫn có Điểm Tổng kết theo QĐ1305.
+* `final_score` theo QĐ1305 là **trung bình cộng** điểm cá nhân của giáo viên hướng dẫn, 2 cán bộ phản biện và các thành viên hội đồng bảo vệ (chi tiết: [Tong_Quan_3GDoan.md](../work_flow/Tong_Quan_3GDoan.md)). Hệ thống **không có** cấu hình trọng số cho 3 đầu điểm.
 
 ### 4. Điều kiện qua phản biện
 * So sánh trên **Điểm Phản biện đã làm tròn** (VD: trung bình 4.96 → 5.0 → đạt).
@@ -178,30 +178,6 @@ Các quy tắc (service kiểm tra, xét **theo từng loại phiếu**):
 * **`DRAFT`:** giảng viên đang nhập điểm dở dang, có thể chỉnh sửa tự do. Điểm chưa được tính vào điểm tổng kết.
 * **`SUBMITTED`:** muốn nộp phải chấm **đủ mọi tiêu chí**. Tổng điểm phiếu do **server tính**, không nhận từ client.
 * Phiếu đã nộp không quay về nháp. Phiếu `EXAMINER` / `COUNCIL` bị **khóa vĩnh viễn**. Riêng phiếu `ADVISOR` được **nộp lại** (sửa điểm) cho đến khi qua `endDate` mốc `TO_CHUC_HOI_DONG_BAO_VE`. Màn hình nộp phải hỏi xác nhận rõ ràng trước khi nộp.
-
-### 8. Cấu hình trọng số 3 đầu điểm (ScoreWeightConfig) – chỉ hiển thị
-* **Ai cấu hình:** chỉ Trưởng ngành (`HEAD_OF_MAJOR`).
-* **Giá trị:** 3 trọng số theo % cho 3 nhóm điểm: Hướng dẫn / Phản biện / Hội đồng. Mỗi trọng số > 0, ≤ 100, tối đa 2 chữ số thập phân; **tổng phải bằng 100%** (`SCORE_WEIGHT_TOTAL_INVALID` 3179).
-* **Phạm vi:** theo khoảng kỳ "Từ kỳ – Đến kỳ", cùng vòng đời với rubric (mục II.6): Nháp → Áp dụng (đặt khoảng kỳ) → Đổi khoảng kỳ / Hủy áp dụng; trạng thái suy ra từ khoảng kỳ, không lưu DB. Các khoảng kỳ của các cấu hình **không được chồng nhau**.
-* **Khóa sửa:** khi một kỳ trong khoảng đã có phiếu chấm `SUBMITTED` (bất kỳ loại nào) thì không sửa được trọng số, và không được loại kỳ đó ra khỏi khoảng (đổi khoảng / hủy áp dụng). Chỉ xóa được cấu hình Nháp.
-* **Sửa đồng thời:** request sửa gửi kèm `version`; lệch phiên bản → `SCORE_WEIGHT_CONFIG_VERSION_CONFLICT` (3173, 409).
-* **Cập nhật bản chụp:** khi áp dụng / sửa / đổi khoảng kỳ / hủy áp dụng, hệ thống cập nhật bản chụp trọng số trên `thesis_score` của mọi đề tài trong các kỳ bị ảnh hưởng (kỳ bị loại khỏi khoảng → trọng số về `null`). **Không** tính lại `final_score`.
-* **Khi chấm hướng dẫn:** hệ thống chụp 3 trọng số của cấu hình đang áp dụng vào `thesis_score` (chỉ để hiển thị cho sinh viên). `final_score` tính theo QĐ1305 ở phần bảo vệ.
-
-**API (feature `score_config`):**
-
-| Method | Endpoint | Mô tả |
-| :--- | :--- | :--- |
-| GET | `/score-weight-config` | Danh sách cấu hình (kèm trạng thái, khoảng kỳ, cờ sửa được) |
-| POST | `/score-weight-config` | Tạo cấu hình Nháp (tên + 3 trọng số) |
-| GET | `/score-weight-config/{publicId}` | Chi tiết cấu hình |
-| PUT | `/score-weight-config/{publicId}` | Sửa tên / trọng số (kèm `version`) |
-| DELETE | `/score-weight-config/{publicId}` | Xóa (chỉ Nháp) |
-| GET | `/score-weight-config/{publicId}/apply-preview?fromSemesterId&toSemesterId` | Xem trước các kỳ sẽ được gán khi áp dụng / đổi khoảng |
-| POST | `/score-weight-config/{publicId}/apply` | Áp dụng cấu hình Nháp cho khoảng kỳ |
-| PATCH | `/score-weight-config/{publicId}/semester-range` | Đổi khoảng kỳ của cấu hình đang áp dụng |
-| GET | `/score-weight-config/{publicId}/cancel-apply-preview` | Xem trước các kỳ bị bỏ khi hủy áp dụng |
-| POST | `/score-weight-config/{publicId}/cancel-apply` | Hủy áp dụng (về Nháp) |
 
 ---
 
@@ -332,9 +308,6 @@ Các quy tắc (service kiểm tra, xét **theo từng loại phiếu**):
 | `examiner_score` | `BigDecimal` (`DECIMAL(3,1)`) | Nullable | Điểm Phản biện (đã làm tròn), chỉ có khi đủ 2 phiếu |
 | `examiner_passed` | `Boolean` | Nullable | `true` nếu Điểm Phản biện ≥ 5.0; `null` khi chưa đủ phiếu |
 | `council_score` | `BigDecimal` (`DECIMAL(3,1)`) | Nullable | Điểm Hội đồng (đã làm tròn), chỉ có khi đủ 5/5 phiếu |
-| `advisor_weight` | `BigDecimal` (`DECIMAL(5,2)`) | Nullable | Bản chụp trọng số (%) Hướng dẫn (chỉ hiển thị, không dùng tính `final_score`); `null` = kỳ chưa có cấu hình trọng số |
-| `examiner_weight` | `BigDecimal` (`DECIMAL(5,2)`) | Nullable | Bản chụp trọng số (%) Phản biện |
-| `council_weight` | `BigDecimal` (`DECIMAL(5,2)`) | Nullable | Bản chụp trọng số (%) Hội đồng |
 | `final_score` | `BigDecimal` (`DECIMAL(3,1)`) | Nullable | Điểm Tổng kết ĐATN theo QĐ1305 (phần bảo vệ tính khi đủ 1 HD + 2 PB + 5/5 HĐ); `null` = "chưa có điểm" |
 | `created_at` | `LocalDateTime` | Not Null | Thời điểm tạo |
 | `updated_at` | `LocalDateTime` | Nullable | Thời điểm cập nhật gần nhất |
@@ -353,25 +326,6 @@ Các quy tắc (service kiểm tra, xét **theo từng loại phiếu**):
 
 > [!NOTE]
 > Service phải kiểm tra rubric gán vào cột nào thì có `type` đúng loại cột đó (VD: `advisor_template_id` chỉ trỏ rubric `ADVISOR`).
-
----
-
-### 9. Entity `ScoreWeightConfig` (Cấu hình trọng số điểm Tổng kết)
-* **Bảng Database:** `score_weight_config` (feature `score_config`). Nghiệp vụ: mục II.8.
-
-| Tên trường (Field) | Kiểu dữ liệu | Ràng buộc | Diễn giải nghiệp vụ |
-| :--- | :--- | :--- | :--- |
-| `id` | `Long` | PK, Auto Increment | Khóa chính nội bộ |
-| `public_id` | `UUID` | Unique, Not Null | Định danh công khai |
-| `name` | `String` | Not Null | Tên cấu hình |
-| `advisor_weight` | `BigDecimal` (`DECIMAL(5,2)`) | Not Null | Trọng số (%) điểm Hướng dẫn |
-| `examiner_weight` | `BigDecimal` (`DECIMAL(5,2)`) | Not Null | Trọng số (%) điểm Phản biện |
-| `council_weight` | `BigDecimal` (`DECIMAL(5,2)`) | Not Null | Trọng số (%) điểm Hội đồng |
-| `from_semester` | `Semester` | `@ManyToOne`, Nullable | "Từ kỳ"; `null` = Nháp |
-| `to_semester` | `Semester` | `@ManyToOne`, Nullable | "Đến kỳ"; `null` = áp dụng không giới hạn về sau |
-| `created_by` / `updated_by` | `Account` | `@ManyToOne` | Người tạo / sửa gần nhất |
-| `version` | `Long` | `@Version`, Not Null | Chống sửa đồng thời |
-| `created_at` / `updated_at` | `LocalDateTime` | | Audit |
 
 ---
 
@@ -506,13 +460,13 @@ Các quy tắc (service kiểm tra, xét **theo từng loại phiếu**):
 * Điểm hiện **ngay khi có**, không cần Trưởng ngành công bố.
 
 ```
-Điểm hướng dẫn:  8,5   (trọng số 30%)
-Điểm phản biện:  8,8   (trung bình 2 GV phản biện, trọng số 30%)
-Điểm hội đồng:   Chưa có điểm   (trọng số 40%)
+Điểm hướng dẫn:  8,5
+Điểm phản biện:  8,8   (trung bình 2 GV phản biện)
+Điểm hội đồng:   Chưa có điểm
 Điểm tổng kết:   Chưa có điểm
 ```
 
-* **API:** `GET /thesis-score/my-score?semesterId=` (role `STUDENT`; bỏ trống `semesterId` = học kỳ đang diễn ra). Trả `StudentScoreResponse`: thông tin kỳ + đề tài, `advisorScore/Weight`, `examinerScore/Weight`, `examinerPassed`, `councilScore/Weight`, `finalScore`, `weightConfigured`.
-* Trọng số lấy theo bản chụp trên `thesis_score`; chưa có thì lấy cấu hình đang áp dụng cho kỳ. `weightConfigured = false` → hiện *"Chưa có cấu hình trọng số"* và Điểm tổng kết *"Chưa có điểm"*.
+* **API:** `GET /thesis-score/my-score?semesterId=` (role `STUDENT`; bỏ trống `semesterId` = học kỳ đang diễn ra). Trả `StudentScoreResponse`: thông tin kỳ + đề tài, `advisorScore`, `examinerScore`, `examinerPassed`, `councilScore`, `finalScore`.
+* Điểm tổng kết là trung bình cộng điểm cá nhân của GVHD, 2 cán bộ phản biện và các thành viên hội đồng (QĐ1305); chưa có kết quả bảo vệ thì hiện *"Chưa có điểm"*.
 
 * **Đề tài bị loại** (`DISQUALIFIED` vì Điểm Phản biện < 5,0): hiện badge **"Không đạt phản biện"** và lý do (`disqualification_reason`). Điểm hướng dẫn và điểm phản biện vẫn hiển thị. Điểm hội đồng và điểm tổng kết hiện **"Không xét"** thay vì "Chưa có điểm", vì sinh viên không được ra bảo vệ.

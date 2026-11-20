@@ -17,7 +17,7 @@ Do_An_Fall26/                      # git root
     ├── doc/                       # tài liệu nghiệp vụ và báo cáo test
     │   ├── Project_Context.md, work_flow/, case_execution/, screen/
     │   ├── test_data/             # file dữ liệu mẫu để test thủ công
-    │   └── test_report/           # file mapping báo cáo 5.1 / 5.2 / 5.3
+    │   └── test_report/           # file mapping báo cáo 5.1 / 5.2 / 5.3 / 5.4
     ├── DB_UPDATE/DATA_ROLE_PERMISSION.txt
     ├── pom.xml, mvnw.cmd
     └── src/main/java/com/example/tlu_gpms_system/
@@ -34,7 +34,9 @@ Do_An_Fall26/                      # git root
 | `api-request-template` | User mô tả yêu cầu API, cần chuẩn hóa đặc tả trước khi code |
 | `write-tests` | Viết test nói chung (điều phối), integration test tự động MockMvc |
 | `unit-test-report-5-1` | Viết/chạy unit test theo chuẩn UTC, xuất file mapping báo cáo 5.1 |
-| `manual-test-report-5-2-5-3` | Soạn test case thủ công 5.2 Integration / SecurityTest / 5.3 System, ghi kết quả test tay |
+| `integration-test-report-5-2` | Viết/chạy integration test MockMvc theo chuẩn ITC / TC-SEC, xuất file mapping báo cáo 5.2 (kèm SecurityTest) |
+| `system-test-report-5-3` | Viết system test (FRs) theo luồng nghiệp vụ trên giao diện: đối chiếu tài liệu với code, MCP Playwright khám phá giao diện, Playwright Test chạy, xuất file mapping báo cáo 5.3 |
+| `system-test-report-5-4` | Viết system test phi chức năng (NFRs): Security bằng Playwright, tốc độ tải trang bằng Chrome DevTools MCP + Playwright, upload/N user đồng thời bằng k6, xuất file mapping báo cáo 5.4 |
 | `debug-and-fix` | Gặp lỗi, exception, bug |
 - Nội dung `.claude/` và `.agents/` phải giữ đồng bộ: sửa quy ước ở một bên thì cập nhật bên còn lại.
 
@@ -233,15 +235,17 @@ STUDENT                — Sinh viên
 - Cần role mới → hỏi user, rồi thêm vào `Role.java` và `DB_UPDATE/DATA_ROLE_PERMISSION.txt`.
 
 ## Convention Testing
-- Chi tiết: xem skill `write-tests` (điều phối), `unit-test-report-5-1`, `manual-test-report-5-2-5-3`
+- Chi tiết: xem skill `write-tests` (điều phối), `unit-test-report-5-1`, `integration-test-report-5-2`, `system-test-report-5-3`, `system-test-report-5-4`
 - Unit Test (BẮT BUỘC chuẩn UTC): `@ExtendWith({MockitoExtension.class, UtcReportExtension.class})`, mỗi `@Test` gắn `@UnitTestCase` với mã `UTC###` riêng, KHÔNG dùng `@Nested`/`@ParameterizedTest`, assert bằng AssertJ
-- Integration Test cho Controller (`@SpringBootTest`, `@AutoConfigureMockMvc`) — cần MySQL đang chạy
+- Integration Test cho Controller (`@SpringBootTest`, `@AutoConfigureMockMvc`) — cần MySQL đang chạy. BẮT BUỘC chuẩn ITC: `@ExtendWith(ItcReportExtension.class)` + `@IntegrationTestFeature` trên class, mỗi `@Test` gắn `@IntegrationTestCase` (`ITC###`) hoặc `@SecurityTestCase` (`TC-SEC-###`, dùng cho MỌI case 401/403), `@Transactional` trên từng method
 - Test class đặt trong `src/test/java` mirror cùng package
 - Naming class: `<ClassName>Test.java` cho unit test, `<ClassName>IntegrationTest.java` cho integration test
 - Naming method unit test: `UTC004_<method>_<tình huống>_<kết quả>` (ví dụ `UTC012_createTeachers_emailExist_throwAppException`)
 - Test fail là kết quả hợp lệ cho báo cáo: KHÔNG sửa assertion, thêm `@Disabled` hay sửa code production để test xanh khi user chưa đồng ý
 - Chạy test: `.\mvnw.cmd test "-Dtest=<ClassName>" "-Dutc.round=1" "-Dutc.tester=<Tên>" "-Dutc.outDir=doc/test_report/Unit_Test_Report"`
-- Thư mục file Excel báo cáo test (`doc/test_report/`; 3 thư mục con được giữ trên git bằng `.gitkeep`, còn file bên trong đã `.gitignore`, mỗi máy một bản, KHÔNG commit):
-  + 5.1 Unit Test: `Unit_Test_Report/` (mặc định trong `UtcReportExtension`, không cần truyền `-Dutc.outDir`)
-  + 5.2 Integration Test (kể cả sheet SecurityTest): `Integration_Test_Report/` (TSV + xlsx)
-  + 5.3 System Test: `System_Test_Report/` (TSV + xlsx)
+- Thư mục file Excel báo cáo test (`doc/test_report/`; 4 thư mục con được giữ trên git bằng `.gitkeep`, còn file bên trong đã `.gitignore`, mỗi máy một bản, KHÔNG commit):
+  + 5.1 Unit Test: `Unit_Test_Report/<feature>/` (mặc định trong `UtcReportExtension`, không cần truyền `-Dutc.outDir`)
+  + 5.2 Integration Test (kể cả sheet SecurityTest): `Integration_Test_Report/<feature>/` (mặc định trong `ItcReportExtension`)
+  + `<feature>` là package ngay sau `features` của test class (ví dụ `score_config`, `account`), test class ngoài `features` vào `common/`. `-Dutc.outDir` / `-Ditc.outDir` chỉ đổi thư mục gốc, thư mục con feature vẫn được thêm tự động
+  + 5.3 System Test: `System_Test_Report/<workflow>/<workflow>_round<N>.xlsx` (mỗi workflow một thư mục, kèm TSV, do reporter Playwright xuất, xem skill `system-test-report-5-3`)
+  + 5.4 System Test NFRs: `NFR_Test_Report/Security/Security_round<N>.xlsx` và `NFR_Test_Report/Performance/Performance_round<N>.xlsx` (kèm TSV; Performance có thêm `evidence/round<N>/` chứa JSON bằng chứng từ Playwright/k6, xem skill `system-test-report-5-4`)

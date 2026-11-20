@@ -14,11 +14,16 @@ import com.example.tlu_gpms_system.features.score_config.repository.EvaluationCr
 import com.example.tlu_gpms_system.features.score_config.repository.EvaluationTemplateRepository;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.repository.SemesterRepository;
+import com.example.tlu_gpms_system.testreport.IntegrationTestCase;
+import com.example.tlu_gpms_system.testreport.IntegrationTestFeature;
+import com.example.tlu_gpms_system.testreport.ItcReportExtension;
+import com.example.tlu_gpms_system.testreport.SecurityTestCase;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -55,6 +60,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@ExtendWith(ItcReportExtension.class)
+@IntegrationTestFeature(
+        name = "Cấu hình rubric chấm điểm",
+        sheet = "RubricChamDiem",
+        requirement = "Trưởng bộ môn xem, tạo, nhân bản, sửa, xóa rubric chấm điểm và áp dụng / sửa khoảng / hủy áp dụng rubric cho các học kỳ",
+        description = "Kiểm tra các API /evaluation-template chạy qua Controller, Service, MySQL và phân quyền",
+        precondition = "MySQL đang chạy; bảng role có HEAD_OF_MAJOR và STUDENT. Mỗi test tự tạo tài khoản, rubric phiếu phản biện, học kỳ và rollback khi xong")
 class EvaluationTemplateControllerIntegrationTest {
 
     private static final EvaluationType TYPE = EvaluationType.EXAMINER;
@@ -184,6 +196,18 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A1 - Trưởng ngành lấy danh sách: 200, Nháp đứng trước, đủ số liệu tổng hợp")
+    @IntegrationTestCase(
+            id = "ITC001",
+            function = "Xem danh sách rubric",
+            description = "Kiểm tra lấy danh sách rubric phiếu phản biện khi Trưởng bộ môn đã đăng nhập",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi GET /evaluation-template với loại phiếu = phản biện (EXAMINER).",
+            expected = "HTTP 200, code = 1000, trả về danh sách rubric.\n"
+                + "Rubric \"IT Nháp hợp lệ\": trạng thái Nháp, tổng trọng số 100%, 3 tiêu chí, hợp lệ, được xóa, 0 học kỳ, 0 phiếu chấm, người cập nhật \"Kiểm Thử Trưởng Ngành\".\n"
+                + "Rubric \"IT Nháp thiếu\": tổng trọng số 90%, chưa hợp lệ.\n"
+                + "Rubric \"IT Đang áp dụng\": trạng thái \"Đang áp dụng\", 1 học kỳ, không được xóa.\n"
+                + "Hai rubric Nháp đứng trước rubric đang áp dụng.",
+            precondition = "Tài khoản Trưởng bộ môn; có 3 rubric phiếu phản biện: \"IT Nháp hợp lệ\" (2 nhóm, 60% + 25% + 15%), \"IT Nháp thiếu\" (90%, 1 nhóm chưa có tiêu chí), \"IT Đang áp dụng\" (áp dụng cho học kỳ đang diễn ra)")
     void getAll_headOfMajor_return200WithSummary() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate valid = createValidDraft(head);
@@ -230,6 +254,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A1 - type không hợp lệ: 400, code 1006")
+    @IntegrationTestCase(
+            id = "ITC002",
+            function = "Xem danh sách rubric",
+            description = "Kiểm tra lấy danh sách rubric khi loại phiếu không hợp lệ",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi GET /evaluation-template với loại phiếu = \"ABC\".",
+            expected = "HTTP 400, code = 1006",
+            precondition = "Tài khoản Trưởng bộ môn")
     void getAll_invalidType_return400() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
 
@@ -241,6 +273,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A1 - Sinh viên gọi: 403, code 2001")
+    @SecurityTestCase(
+            id = "TC-SEC-002",
+            scenario = "Sinh viên xem danh sách rubric chấm điểm",
+            roleSession = "Sinh viên (STUDENT), đã đăng nhập",
+            technique = SecurityTestCase.Technique.EP,
+            given = "Đăng nhập bằng tài khoản Sinh viên",
+            when = "Gửi GET /evaluation-template với loại phiếu = phản biện (EXAMINER)",
+            then = "HTTP 403, code = 2001")
     void getAll_student_return403() throws Exception {
         Account student = createAccount("STUDENT", "Sinh Viên");
 
@@ -252,6 +292,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A1 - Chưa đăng nhập: 401, code 2000")
+    @SecurityTestCase(
+            id = "TC-SEC-001",
+            scenario = "Chưa đăng nhập mà xem danh sách rubric chấm điểm",
+            roleSession = "Chưa đăng nhập",
+            technique = SecurityTestCase.Technique.EP,
+            given = "Không có cookie đăng nhập (access_token)",
+            when = "Gửi GET /evaluation-template với loại phiếu = phản biện (EXAMINER)",
+            then = "HTTP 401, code = 2000")
     void getAll_noToken_return401() throws Exception {
         mockMvc.perform(get("/evaluation-template").param("type", TYPE.name()))
                 .andExpect(status().isUnauthorized())
@@ -263,6 +311,17 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A2 - Nháp hợp lệ: 200, cây nhóm / tiêu chí đúng thứ tự, áp dụng được")
+    @IntegrationTestCase(
+            id = "ITC003",
+            function = "Xem chi tiết rubric",
+            description = "Kiểm tra xem chi tiết rubric Nháp đã đủ điều kiện áp dụng",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi GET /evaluation-template/{mã rubric \"IT Nháp hợp lệ\"}.",
+            expected = "HTTP 200, code = 1000.\n"
+                + "Trả về đúng rubric, loại phiếu phản biện, trạng thái Nháp, phiên bản 0, tổng trọng số 100%, 3 tiêu chí, người tạo \"Kiểm Thử Trưởng Ngành\".\n"
+                + "Được sửa, được áp dụng (không có lý do chặn), được xóa; không được đổi Từ kỳ / Đến kỳ, không được hủy áp dụng.\n"
+                + "Có 2 nhóm theo thứ tự: \"Nội dung\" (60%, tối đa 6 điểm); \"Trình bày\" (40%) gồm \"Báo cáo\" (tối đa 2,5 điểm) rồi \"Thuyết trình\" (tối đa 1,5 điểm).",
+            precondition = "Tài khoản Trưởng bộ môn; rubric Nháp \"IT Nháp hợp lệ\": nhóm \"Nội dung\" (Kết quả thực hiện 60%), nhóm \"Trình bày\" (Báo cáo 25%, Thuyết trình 15%)")
     void getDetail_validDraft_return200() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate valid = createValidDraft(head);
@@ -300,6 +359,16 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A2 - Nháp có nhóm trống: canApply = false, trả lý do")
+    @IntegrationTestCase(
+            id = "ITC004",
+            function = "Xem chi tiết rubric",
+            description = "Kiểm tra xem chi tiết rubric Nháp có nhóm chưa có tiêu chí",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi GET /evaluation-template/{mã rubric \"IT Nháp thiếu\"}.",
+            expected = "HTTP 200.\n"
+                + "Được sửa nhưng không được áp dụng, lý do: Nhóm \"Nhóm trống\" chưa có tiêu chí.\n"
+                + "Nhóm thứ 2 có 0 tiêu chí, tổng trọng số 0%.",
+            precondition = "Tài khoản Trưởng bộ môn; rubric Nháp \"IT Nháp thiếu\": nhóm \"Nội dung\" (Kết quả thực hiện 90%), nhóm \"Nhóm trống\" chưa có tiêu chí")
     void getDetail_draftWithEmptyGroup_returnBlockedReason() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate invalid = createInvalidDraft(head);
@@ -316,6 +385,16 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A2 - Rubric đang áp dụng chưa có phiếu: vẫn sửa / đổi kỳ / hủy áp dụng được, đếm đúng số học kỳ")
+    @IntegrationTestCase(
+            id = "ITC005",
+            function = "Xem chi tiết rubric",
+            description = "Kiểm tra xem chi tiết rubric đang áp dụng mà chưa có phiếu chấm",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi GET /evaluation-template/{mã rubric \"IT Đang áp dụng\"}.",
+            expected = "HTTP 200.\n"
+                + "Trạng thái Đang áp dụng; Từ kỳ là học kỳ đang diễn ra (đúng mã và tên), Đến kỳ cũng là học kỳ đó (đúng mã); 1 học kỳ, 0 phiếu chấm.\n"
+                + "Được sửa, được đổi Từ kỳ / Đến kỳ, được hủy áp dụng; không được áp dụng (không có lý do chặn), không được xóa.",
+            precondition = "Tài khoản Trưởng bộ môn; rubric \"IT Đang áp dụng\" áp dụng cho 1 học kỳ đang diễn ra, chưa có phiếu chấm")
     void getDetail_activeNoSheets_returnEditableFlags() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate active = createActiveWithSemester(head);
@@ -341,6 +420,15 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A2 - Rubric hết áp dụng: chỉ được xem")
+    @IntegrationTestCase(
+            id = "ITC006",
+            function = "Xem chi tiết rubric",
+            description = "Kiểm tra xem chi tiết rubric đã hết áp dụng",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi GET /evaluation-template/{mã rubric \"IT Hết áp dụng\"}.",
+            expected = "HTTP 200.\n"
+                + "Trạng thái Hết áp dụng; không được sửa, áp dụng, đổi Từ kỳ / Đến kỳ, hủy áp dụng hay xóa.",
+            precondition = "Tài khoản Trưởng bộ môn; rubric \"IT Hết áp dụng\" áp dụng cho 1 học kỳ đã kết thúc")
     void getDetail_expired_returnReadOnlyFlags() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         Semester ended = createEndedSemester();
@@ -360,6 +448,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A2 - publicId không tồn tại: 404, code 3101")
+    @IntegrationTestCase(
+            id = "ITC007",
+            function = "Xem chi tiết rubric",
+            description = "Kiểm tra xem chi tiết khi rubric không tồn tại",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi GET /evaluation-template/{mã rubric không tồn tại}.",
+            expected = "HTTP 404, code = 3101",
+            precondition = "Tài khoản Trưởng bộ môn")
     void getDetail_notFound_return404() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
 
@@ -371,6 +467,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A2 - publicId sai định dạng UUID: 400, code 1006")
+    @IntegrationTestCase(
+            id = "ITC008",
+            function = "Xem chi tiết rubric",
+            description = "Kiểm tra xem chi tiết khi mã rubric sai định dạng",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi GET /evaluation-template/khong-phai-uuid.",
+            expected = "HTTP 400, code = 1006",
+            precondition = "Tài khoản Trưởng bộ môn")
     void getDetail_invalidUuid_return400() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
 
@@ -414,6 +518,15 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A3 - Tạo rubric: 200, trả publicId, rubric Nháp, tên đã chuẩn hóa")
+    @IntegrationTestCase(
+            id = "ITC009",
+            function = "Tạo rubric",
+            description = "Kiểm tra tạo rubric khi nhập tên có khoảng trắng thừa",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi POST /evaluation-template với loại phiếu = phản biện (EXAMINER), tên = \"  IT   Rubric mới  \".",
+            expected = "HTTP 200, code = 1000, message \"Thêm mới thành công\", trả về mã rubric mới.\n"
+                + "Rubric được lưu với tên \"IT Rubric mới\" (đã bỏ khoảng trắng thừa), loại phiếu phản biện, chưa có Từ kỳ / Đến kỳ (Nháp); người tạo và người cập nhật là Trưởng bộ môn đang đăng nhập.",
+            precondition = "Tài khoản Trưởng bộ môn")
     void create_headOfMajor_return200AndDraft() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
 
@@ -438,6 +551,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A3 - Tên rỗng: 400, code 4000")
+    @IntegrationTestCase(
+            id = "ITC010",
+            function = "Tạo rubric",
+            description = "Kiểm tra tạo rubric khi tên chỉ có khoảng trắng",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi POST /evaluation-template với loại phiếu = phản biện (EXAMINER), tên = \"   \".",
+            expected = "HTTP 400, code = 4000",
+            precondition = "Tài khoản Trưởng bộ môn")
     void create_blankName_return400() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
 
@@ -451,6 +572,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A3 - Sinh viên tạo rubric: 403, code 2001")
+    @SecurityTestCase(
+            id = "TC-SEC-003",
+            scenario = "Sinh viên tạo rubric chấm điểm",
+            roleSession = "Sinh viên (STUDENT), đã đăng nhập",
+            technique = SecurityTestCase.Technique.EP,
+            given = "Đăng nhập bằng tài khoản Sinh viên",
+            when = "Gửi POST /evaluation-template với loại phiếu = phản biện (EXAMINER), tên = \"IT Rubric\"",
+            then = "HTTP 403, code = 2001")
     void create_student_return403() throws Exception {
         Account student = createAccount("STUDENT", "Sinh Viên");
 
@@ -466,6 +595,16 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A4 - Nhân bản rubric đang áp dụng: rubric Nháp mới, chép đủ cây, không kèm học kỳ")
+    @IntegrationTestCase(
+            id = "ITC011",
+            function = "Nhân bản rubric",
+            description = "Kiểm tra nhân bản rubric đang áp dụng",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi POST /evaluation-template/{mã rubric \"IT Đang áp dụng\"}/clone.\n"
+                + "3. Gửi GET /evaluation-template/{mã rubric mới}.",
+            expected = "Bước 2: HTTP 200, code = 1000, trả về mã rubric mới khác mã rubric gốc.\n"
+                + "Bước 3: HTTP 200; rubric mới tên \"IT Đang áp dụng (bản sao)\", loại phiếu phản biện, trạng thái Nháp, 0 học kỳ; có 1 nhóm \"Toàn bộ\" với 1 tiêu chí \"Tổng hợp\" 100%.",
+            precondition = "Tài khoản Trưởng bộ môn; rubric \"IT Đang áp dụng\" (nhóm \"Toàn bộ\", tiêu chí \"Tổng hợp\" 100%) áp dụng cho học kỳ đang diễn ra")
     void clone_active_return200AndCopyTree() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate active = createActiveWithSemester(head);
@@ -494,6 +633,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A4 - Nhân bản rubric không tồn tại: 404, code 3101")
+    @IntegrationTestCase(
+            id = "ITC012",
+            function = "Nhân bản rubric",
+            description = "Kiểm tra nhân bản khi rubric không tồn tại",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi POST /evaluation-template/{mã rubric không tồn tại}/clone.",
+            expected = "HTTP 404, code = 3101",
+            precondition = "Tài khoản Trưởng bộ môn")
     void clone_notFound_return404() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
 
@@ -507,6 +654,20 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A5 - Đổi thứ tự, chuyển nhóm, thêm, xóa nhóm / tiêu chí: 200, cây đúng, version tăng")
+    @IntegrationTestCase(
+            id = "ITC013",
+            function = "Lưu nội dung rubric",
+            description = "Kiểm tra lưu rubric khi đổi thứ tự, chuyển nhóm, thêm và bỏ nhóm / tiêu chí",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi PUT /evaluation-template/{mã rubric \"IT Nháp sửa\"} với phiên bản = 0, tên = \"  IT   Nháp đã sửa \" và 2 nhóm:\n"
+                + "- Nhóm \"Trình bày\" đổi tên thành \"Trình bày mới\", gồm \"Thuyết trình\" 15% rồi \"Kết quả thực hiện\" 60% (chuyển từ nhóm \"Nội dung\" sang).\n"
+                + "- Nhóm mới \"Nhóm mới\" gồm tiêu chí mới \"Tiêu chí mới\" 25%.\n"
+                + "(Bỏ nhóm \"Nội dung\" và tiêu chí \"Báo cáo\".)\n"
+                + "3. Gửi GET /evaluation-template/{mã rubric \"IT Nháp sửa\"}.",
+            expected = "Bước 2: HTTP 200, code = 1000, message \"Cập nhật thành công\".\n"
+                + "Bước 3: HTTP 200; tên \"IT Nháp đã sửa\", phiên bản 1, tổng trọng số 100%; 2 nhóm: \"Trình bày mới\" (vẫn là nhóm cũ) gồm \"Thuyết trình\" rồi \"Kết quả thực hiện\", sau đó \"Nhóm mới\" gồm \"Tiêu chí mới\".\n"
+                + "Rubric còn 2 nhóm (thứ tự 1, 2) và 3 tiêu chí.",
+            precondition = "Tài khoản Trưởng bộ môn; rubric Nháp \"IT Nháp sửa\" phiên bản 0: nhóm \"Nội dung\" (Kết quả thực hiện 60%), nhóm \"Trình bày\" (Báo cáo 25%, Thuyết trình 15%)")
     void update_reorderAddRemove_return200() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate template = createTemplate("IT Nháp sửa", null, null, head);
@@ -554,6 +715,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A5 - Được lưu khi tổng trọng số chưa đủ 100%: 200")
+    @IntegrationTestCase(
+            id = "ITC014",
+            function = "Lưu nội dung rubric",
+            description = "Kiểm tra lưu rubric khi tổng trọng số chưa đủ 100%",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi PUT /evaluation-template/{mã rubric \"IT Nháp\"} với phiên bản = 0, tên = \"IT Nháp\", nhóm \"Nhóm 1\" (\"Tiêu chí 1\" 30%) và nhóm \"Nhóm trống\" không có tiêu chí.",
+            expected = "HTTP 200, code = 1000 (vẫn cho lưu dù tổng trọng số chỉ 30%)",
+            precondition = "Tài khoản Trưởng bộ môn; rubric Nháp \"IT Nháp\" chưa có nhóm, phiên bản 0")
     void update_totalNot100_return200() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate template = createTemplate("IT Nháp", null, null, head);
@@ -570,6 +739,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A5 - version cũ (người khác đã lưu): 409, code 3109")
+    @IntegrationTestCase(
+            id = "ITC015",
+            function = "Lưu nội dung rubric",
+            description = "Kiểm tra lưu rubric khi gửi phiên bản cũ (người khác đã lưu trước)",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi PUT /evaluation-template/{mã rubric \"IT Nháp hợp lệ\"} với phiên bản = 5, tên = \"IT Nháp\", không có nhóm.",
+            expected = "HTTP 409, code = 3109",
+            precondition = "Tài khoản Trưởng bộ môn; rubric Nháp \"IT Nháp hợp lệ\" đang ở phiên bản 0")
     void update_versionMismatch_return409() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate template = createValidDraft(head);
@@ -584,6 +761,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A5 - Sửa rubric Hết áp dụng: 409, code 3102")
+    @IntegrationTestCase(
+            id = "ITC016",
+            function = "Lưu nội dung rubric",
+            description = "Kiểm tra lưu rubric đã hết áp dụng",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi PUT /evaluation-template/{mã rubric \"IT Hết áp dụng\"} với phiên bản = 0, tên = \"IT Hết áp dụng\", không có nhóm.",
+            expected = "HTTP 409, code = 3102",
+            precondition = "Tài khoản Trưởng bộ môn; rubric \"IT Hết áp dụng\" áp dụng cho 1 học kỳ đã kết thúc")
     void update_expired_return409() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         Semester ended = createEndedSemester();
@@ -599,6 +784,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A5 - Gửi publicId nhóm không thuộc rubric: 400, code 3113")
+    @IntegrationTestCase(
+            id = "ITC017",
+            function = "Lưu nội dung rubric",
+            description = "Kiểm tra lưu rubric khi gửi nhóm không thuộc rubric",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi PUT /evaluation-template/{mã rubric \"IT Nháp hợp lệ\"} với phiên bản = 0, tên = \"IT Nháp\", 1 nhóm \"Nhóm lạ\" mang mã nhóm không thuộc rubric.",
+            expected = "HTTP 400, code = 3113",
+            precondition = "Tài khoản Trưởng bộ môn; rubric Nháp \"IT Nháp hợp lệ\" phiên bản 0")
     void update_foreignGroup_return400() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate template = createValidDraft(head);
@@ -614,6 +807,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A5 - Thiếu version: 400, code 4000")
+    @IntegrationTestCase(
+            id = "ITC018",
+            function = "Lưu nội dung rubric",
+            description = "Kiểm tra lưu rubric khi không gửi phiên bản",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi PUT /evaluation-template/{mã rubric \"IT Nháp hợp lệ\"} với tên = \"IT Nháp\", không có nhóm, không gửi phiên bản.",
+            expected = "HTTP 400, code = 4000",
+            precondition = "Tài khoản Trưởng bộ môn; rubric Nháp \"IT Nháp hợp lệ\"")
     void update_missingVersion_return400() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate template = createValidDraft(head);
@@ -630,6 +831,15 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A6 - Xóa rubric Nháp: 200, xóa cả nhóm / tiêu chí")
+    @IntegrationTestCase(
+            id = "ITC019",
+            function = "Xóa rubric",
+            description = "Kiểm tra xóa rubric Nháp",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi DELETE /evaluation-template/{mã rubric \"IT Nháp hợp lệ\"}.",
+            expected = "HTTP 200, code = 1000, message \"Xóa thành công\".\n"
+                + "Rubric cùng các nhóm và tiêu chí của nó không còn trong hệ thống.",
+            precondition = "Tài khoản Trưởng bộ môn; rubric Nháp \"IT Nháp hợp lệ\" có 2 nhóm, 3 tiêu chí")
     void delete_draft_return200() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate template = createValidDraft(head);
@@ -648,6 +858,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A6 - Xóa rubric đang áp dụng: 409, code 3107")
+    @IntegrationTestCase(
+            id = "ITC020",
+            function = "Xóa rubric",
+            description = "Kiểm tra xóa rubric đang áp dụng",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi DELETE /evaluation-template/{mã rubric \"IT Đang áp dụng\"}.",
+            expected = "HTTP 409, code = 3107",
+            precondition = "Tài khoản Trưởng bộ môn; rubric \"IT Đang áp dụng\" áp dụng cho học kỳ đang diễn ra")
     void delete_active_return409() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate active = createActiveWithSemester(head);
@@ -660,6 +878,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A6 - Sinh viên xóa rubric: 403, code 2001")
+    @SecurityTestCase(
+            id = "TC-SEC-004",
+            scenario = "Sinh viên xóa rubric chấm điểm",
+            roleSession = "Sinh viên (STUDENT), đã đăng nhập",
+            technique = SecurityTestCase.Technique.EP,
+            given = "Đăng nhập bằng tài khoản Sinh viên; có rubric Nháp \"IT Nháp hợp lệ\" do Trưởng bộ môn tạo",
+            when = "Gửi DELETE /evaluation-template/{mã rubric \"IT Nháp hợp lệ\"}",
+            then = "HTTP 403, code = 2001")
     void delete_student_return403() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         Account student = createAccount("STUDENT", "Sinh Viên");
@@ -737,6 +963,16 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A7 - Xem trước Áp dụng rubric Nháp: trả khoảng kỳ và các học kỳ sẽ được gán, không ghi dữ liệu")
+    @IntegrationTestCase(
+            id = "ITC021",
+            function = "Xem trước áp dụng / hủy áp dụng",
+            description = "Kiểm tra xem trước kết quả áp dụng rubric Nháp cho một khoảng học kỳ",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi GET /evaluation-template/{mã rubric \"IT Nháp hợp lệ\"}/apply-preview với Từ kỳ = HK1, Đến kỳ = HK2.",
+            expected = "HTTP 200, code = 1000.\n"
+                + "Từ kỳ = HK1 (đúng mã và tên), Đến kỳ = HK2; học kỳ sẽ được gán gồm HK1, HK2 theo thứ tự; không có học kỳ nào bị bỏ ra.\n"
+                + "Rubric vẫn chưa có Từ kỳ và HK1 vẫn chưa có rubric (xem trước không ghi dữ liệu).",
+            precondition = "Tài khoản Trưởng bộ môn; rubric Nháp hợp lệ \"IT Nháp hợp lệ\"; các học kỳ tương lai liên tiếp HK1, HK2, HK3 không có rubric phiếu phản biện nào khác phủ tới")
     void previewApply_draft_return200WithSemesters() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         LocalDate base = prepareFutureBase();
@@ -767,6 +1003,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A7 - Thiếu fromSemesterId: 400, code 4000")
+    @IntegrationTestCase(
+            id = "ITC022",
+            function = "Xem trước áp dụng / hủy áp dụng",
+            description = "Kiểm tra xem trước áp dụng khi không chọn Từ kỳ",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi GET /evaluation-template/{mã rubric \"IT Nháp hợp lệ\"}/apply-preview, không gửi Từ kỳ.",
+            expected = "HTTP 400, code = 4000",
+            precondition = "Tài khoản Trưởng bộ môn; rubric Nháp hợp lệ \"IT Nháp hợp lệ\"")
     void previewApply_missingFromSemester_return400() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate draft = createValidDraft(head);
@@ -779,6 +1023,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A7 - Xem trước rubric Hết áp dụng: 409, code 3127")
+    @IntegrationTestCase(
+            id = "ITC023",
+            function = "Xem trước áp dụng / hủy áp dụng",
+            description = "Kiểm tra xem trước áp dụng cho rubric đã hết áp dụng",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi GET /evaluation-template/{mã rubric \"IT Hết áp dụng\"}/apply-preview với Từ kỳ = học kỳ đã kết thúc.",
+            expected = "HTTP 409, code = 3127",
+            precondition = "Tài khoản Trưởng bộ môn; rubric \"IT Hết áp dụng\" áp dụng cho 1 học kỳ đã kết thúc")
     void previewApply_expired_return409() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         Semester ended = createEndedSemester();
@@ -794,6 +1046,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A7 - Xem trước Hủy áp dụng: trả các học kỳ thuộc khoảng sẽ không còn rubric")
+    @IntegrationTestCase(
+            id = "ITC024",
+            function = "Xem trước áp dụng / hủy áp dụng",
+            description = "Kiểm tra xem trước hủy áp dụng rubric sắp áp dụng",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi GET /evaluation-template/{mã rubric \"IT Sắp áp dụng\"}/cancel-apply-preview.",
+            expected = "HTTP 200, code = 1000; học kỳ sẽ không còn rubric gồm HK1, HK2 theo thứ tự.",
+            precondition = "Tài khoản Trưởng bộ môn; rubric \"IT Sắp áp dụng\" có Từ kỳ = HK1, chưa có Đến kỳ; HK1, HK2 (tương lai) đang dùng rubric này")
     void previewCancelApply_scheduled_return200() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         LocalDate base = prepareFutureBase();
@@ -816,6 +1076,17 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A8 - Áp dụng rubric Nháp cho [Từ kỳ, Đến kỳ]: thành Sắp áp dụng, học kỳ trong khoảng trỏ tới rubric")
+    @IntegrationTestCase(
+            id = "ITC025",
+            function = "Áp dụng rubric",
+            description = "Kiểm tra áp dụng rubric Nháp hợp lệ cho khoảng học kỳ HK1 - HK2",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi POST /evaluation-template/{mã rubric \"IT Nháp hợp lệ\"}/apply với Từ kỳ = HK1, Đến kỳ = HK2.\n"
+                + "3. Gửi GET /evaluation-template/{mã rubric \"IT Nháp hợp lệ\"}.",
+            expected = "Bước 2: HTTP 200, code = 1000, message \"Áp dụng thành công\".\n"
+                + "Rubric có Từ kỳ = HK1, Đến kỳ = HK2; HK1 và HK2 dùng rubric này, HK3 vẫn chưa có rubric.\n"
+                + "Bước 3: trạng thái Sắp áp dụng, Từ kỳ HK1, Đến kỳ HK2; được đổi Từ kỳ / Đến kỳ và được hủy áp dụng.",
+            precondition = "Tài khoản Trưởng bộ môn; rubric Nháp hợp lệ \"IT Nháp hợp lệ\"; các học kỳ tương lai liên tiếp HK1, HK2, HK3 không có rubric phiếu phản biện nào khác phủ tới")
     void apply_validDraft_return200() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         LocalDate base = prepareFutureBase();
@@ -850,6 +1121,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A8 - Áp dụng rubric có nhóm trống / chưa đủ 100%: 400, code 3103")
+    @IntegrationTestCase(
+            id = "ITC026",
+            function = "Áp dụng rubric",
+            description = "Kiểm tra áp dụng rubric có nhóm trống và tổng trọng số chưa đủ 100%",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi POST /evaluation-template/{mã rubric \"IT Nháp thiếu\"}/apply với Từ kỳ = HK1, không chọn Đến kỳ.",
+            expected = "HTTP 400, code = 3103",
+            precondition = "Tài khoản Trưởng bộ môn; rubric Nháp \"IT Nháp thiếu\" (90%, 1 nhóm chưa có tiêu chí); học kỳ tương lai HK1")
     void apply_invalidTree_return400() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate invalid = createInvalidDraft(head);
@@ -865,6 +1144,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A8 - \"Từ kỳ\" là học kỳ đã kết thúc: 400, code 3123")
+    @IntegrationTestCase(
+            id = "ITC027",
+            function = "Áp dụng rubric",
+            description = "Kiểm tra áp dụng rubric khi Từ kỳ là học kỳ đã kết thúc",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi POST /evaluation-template/{mã rubric \"IT Nháp hợp lệ\"}/apply với Từ kỳ = học kỳ đã kết thúc, không chọn Đến kỳ.",
+            expected = "HTTP 400, code = 3123",
+            precondition = "Tài khoản Trưởng bộ môn; rubric Nháp hợp lệ \"IT Nháp hợp lệ\"; 1 học kỳ đã kết thúc")
     void apply_fromSemesterEnded_return400() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate draft = createValidDraft(head);
@@ -880,6 +1167,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A8 - \"Đến kỳ\" bắt đầu trước \"Từ kỳ\": 400, code 3124")
+    @IntegrationTestCase(
+            id = "ITC028",
+            function = "Áp dụng rubric",
+            description = "Kiểm tra áp dụng rubric khi Đến kỳ bắt đầu trước Từ kỳ",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi POST /evaluation-template/{mã rubric \"IT Nháp hợp lệ\"}/apply với Từ kỳ = HK2, Đến kỳ = HK1.",
+            expected = "HTTP 400, code = 3124",
+            precondition = "Tài khoản Trưởng bộ môn; rubric Nháp hợp lệ \"IT Nháp hợp lệ\"; học kỳ tương lai HK1, HK2 (HK1 trước HK2)")
     void apply_toBeforeFrom_return400() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         LocalDate base = prepareFutureBase();
@@ -897,6 +1192,15 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A8 - Khoảng kỳ trùng với rubric khác cùng loại: 409, code 3125, message nêu tên rubric bị trùng")
+    @IntegrationTestCase(
+            id = "ITC029",
+            function = "Áp dụng rubric",
+            description = "Kiểm tra áp dụng rubric khi khoảng học kỳ trùng rubric khác cùng loại",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi POST /evaluation-template/{mã rubric \"IT Nháp hợp lệ\"}/apply với Từ kỳ = HK2, không chọn Đến kỳ.",
+            expected = "HTTP 409, code = 3125, message có nêu tên \"IT Rubric có sẵn\".\n"
+                + "Rubric Nháp vẫn chưa có Từ kỳ; HK2 vẫn dùng \"IT Rubric có sẵn\" (không tự cắt rubric kia).",
+            precondition = "Tài khoản Trưởng bộ môn; rubric \"IT Rubric có sẵn\" áp dụng HK1 - HK2 (HK1, HK2 đang dùng rubric này); rubric Nháp hợp lệ \"IT Nháp hợp lệ\"")
     void apply_overlap_return409() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         LocalDate base = prepareFutureBase();
@@ -921,6 +1225,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A8 - Áp dụng rubric không phải Nháp: 409, code 3107")
+    @IntegrationTestCase(
+            id = "ITC030",
+            function = "Áp dụng rubric",
+            description = "Kiểm tra áp dụng rubric không phải Nháp",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi POST /evaluation-template/{mã rubric \"IT Đang áp dụng\"}/apply với Từ kỳ = học kỳ đang diễn ra, không chọn Đến kỳ.",
+            expected = "HTTP 409, code = 3107",
+            precondition = "Tài khoản Trưởng bộ môn; rubric \"IT Đang áp dụng\" áp dụng cho học kỳ đang diễn ra")
     void apply_active_return409() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate active = createActiveWithSemester(head);
@@ -935,6 +1247,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A8 - Thiếu fromSemesterId trong body: 400, code 4000")
+    @IntegrationTestCase(
+            id = "ITC031",
+            function = "Áp dụng rubric",
+            description = "Kiểm tra áp dụng rubric khi không chọn Từ kỳ",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi POST /evaluation-template/{mã rubric \"IT Nháp hợp lệ\"}/apply với Từ kỳ và Đến kỳ để trống.",
+            expected = "HTTP 400, code = 4000",
+            precondition = "Tài khoản Trưởng bộ môn; rubric Nháp hợp lệ \"IT Nháp hợp lệ\"")
     void apply_missingFromSemester_return400() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate draft = createValidDraft(head);
@@ -949,6 +1269,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A8 - Sinh viên áp dụng rubric: 403, code 2001")
+    @SecurityTestCase(
+            id = "TC-SEC-005",
+            scenario = "Sinh viên áp dụng rubric chấm điểm cho học kỳ",
+            roleSession = "Sinh viên (STUDENT), đã đăng nhập",
+            technique = SecurityTestCase.Technique.EP,
+            given = "Đăng nhập bằng tài khoản Sinh viên; có rubric Nháp hợp lệ \"IT Nháp hợp lệ\" và học kỳ tương lai HK1",
+            when = "Gửi POST /evaluation-template/{mã rubric \"IT Nháp hợp lệ\"}/apply với Từ kỳ = HK1, không chọn Đến kỳ",
+            then = "HTTP 403, code = 2001")
     void apply_student_return403() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         Account student = createAccount("STUDENT", "Sinh Viên");
@@ -967,6 +1295,15 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A9 - Đặt \"Đến kỳ\" cho rubric chưa có kỳ kết thúc: học kỳ rời khoảng về null, học kỳ trong khoảng giữ nguyên")
+    @IntegrationTestCase(
+            id = "ITC032",
+            function = "Sửa khoảng học kỳ áp dụng",
+            description = "Kiểm tra đặt Đến kỳ cho rubric chưa có kỳ kết thúc",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi PATCH /evaluation-template/{mã rubric \"IT Sắp áp dụng\"}/semester-range với Từ kỳ = HK1, Đến kỳ = HK2.",
+            expected = "HTTP 200, code = 1000, message \"Cập nhật thành công\".\n"
+                + "Rubric có Từ kỳ HK1, Đến kỳ HK2; HK1, HK2 vẫn dùng rubric này; HK3 không còn rubric.",
+            precondition = "Tài khoản Trưởng bộ môn; rubric \"IT Sắp áp dụng\" có Từ kỳ = HK1, chưa có Đến kỳ; HK1, HK2, HK3 (tương lai) đang dùng rubric này")
     void changeSemesterRange_setToSemester_return200() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         LocalDate base = prepareFutureBase();
@@ -995,6 +1332,15 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A9 - Dời \"Từ kỳ\" muộn hơn: học kỳ đầu rời khoảng về null, học kỳ mới vào khoảng được gán")
+    @IntegrationTestCase(
+            id = "ITC033",
+            function = "Sửa khoảng học kỳ áp dụng",
+            description = "Kiểm tra dời Từ kỳ sang học kỳ muộn hơn",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi PATCH /evaluation-template/{mã rubric \"IT Sắp áp dụng\"}/semester-range với Từ kỳ = HK2, Đến kỳ = HK3.",
+            expected = "HTTP 200, code = 1000.\n"
+                + "HK1 không còn rubric; HK2, HK3 dùng rubric này.",
+            precondition = "Tài khoản Trưởng bộ môn; rubric \"IT Sắp áp dụng\" áp dụng HK1 - HK2 (HK1, HK2 đang dùng rubric này); HK3 (tương lai) chưa có rubric")
     void changeSemesterRange_moveFromLater_return200() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         LocalDate base = prepareFutureBase();
@@ -1019,6 +1365,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A9 - Sửa khoảng kỳ của rubric Nháp: 409, code 3127")
+    @IntegrationTestCase(
+            id = "ITC034",
+            function = "Sửa khoảng học kỳ áp dụng",
+            description = "Kiểm tra sửa khoảng học kỳ của rubric Nháp",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi PATCH /evaluation-template/{mã rubric \"IT Nháp hợp lệ\"}/semester-range với Từ kỳ = HK1, không chọn Đến kỳ.",
+            expected = "HTTP 409, code = 3127",
+            precondition = "Tài khoản Trưởng bộ môn; rubric Nháp hợp lệ \"IT Nháp hợp lệ\"; học kỳ tương lai HK1")
     void changeSemesterRange_draft_return409() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate draft = createValidDraft(head);
@@ -1035,6 +1389,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A9 - Kéo dài khoảng kỳ chồng lên rubric khác cùng loại: 409, code 3125")
+    @IntegrationTestCase(
+            id = "ITC035",
+            function = "Sửa khoảng học kỳ áp dụng",
+            description = "Kiểm tra kéo dài khoảng học kỳ chồng lên rubric khác cùng loại",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi PATCH /evaluation-template/{mã rubric \"IT Rubric trước\"}/semester-range với Từ kỳ = HK1, Đến kỳ = HK3.",
+            expected = "HTTP 409, code = 3125, message có nêu tên \"IT Rubric sau\".",
+            precondition = "Tài khoản Trưởng bộ môn; rubric \"IT Rubric trước\" áp dụng HK1 - HK1; rubric \"IT Rubric sau\" có Từ kỳ = HK2, chưa có Đến kỳ; HK1, HK2, HK3 là học kỳ tương lai liên tiếp")
     void changeSemesterRange_overlap_return409() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         LocalDate base = prepareFutureBase();
@@ -1056,6 +1418,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A9 - \"Đến kỳ\" bắt đầu trước \"Từ kỳ\": 400, code 3124")
+    @IntegrationTestCase(
+            id = "ITC036",
+            function = "Sửa khoảng học kỳ áp dụng",
+            description = "Kiểm tra sửa khoảng học kỳ khi Đến kỳ bắt đầu trước Từ kỳ",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi PATCH /evaluation-template/{mã rubric \"IT Sắp áp dụng\"}/semester-range với Từ kỳ = HK2, Đến kỳ = HK1.",
+            expected = "HTTP 400, code = 3124",
+            precondition = "Tài khoản Trưởng bộ môn; rubric \"IT Sắp áp dụng\" có Từ kỳ = HK2, chưa có Đến kỳ; HK1 bắt đầu trước HK2")
     void changeSemesterRange_toBeforeFrom_return400() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         LocalDate base = prepareFutureBase();
@@ -1076,6 +1446,15 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A10 - Hủy áp dụng: rubric về Nháp, học kỳ trong khoảng về null, không tự gán rubric khác")
+    @IntegrationTestCase(
+            id = "ITC037",
+            function = "Hủy áp dụng rubric",
+            description = "Kiểm tra hủy áp dụng rubric sắp áp dụng",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi POST /evaluation-template/{mã rubric \"IT Sắp áp dụng\"}/cancel-apply.",
+            expected = "HTTP 200, code = 1000, message \"Hủy áp dụng thành công\".\n"
+                + "Rubric không còn Từ kỳ / Đến kỳ (về Nháp); HK1, HK2 không còn rubric (không tự gán rubric khác).",
+            precondition = "Tài khoản Trưởng bộ môn; rubric \"IT Sắp áp dụng\" áp dụng HK1 - HK2 (tương lai), HK1, HK2 đang dùng rubric này")
     void cancelApply_scheduled_return200() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         LocalDate base = prepareFutureBase();
@@ -1100,6 +1479,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A10 - Hủy áp dụng rubric Nháp: 409, code 3127")
+    @IntegrationTestCase(
+            id = "ITC038",
+            function = "Hủy áp dụng rubric",
+            description = "Kiểm tra hủy áp dụng rubric Nháp",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi POST /evaluation-template/{mã rubric \"IT Nháp hợp lệ\"}/cancel-apply.",
+            expected = "HTTP 409, code = 3127",
+            precondition = "Tài khoản Trưởng bộ môn; rubric Nháp hợp lệ \"IT Nháp hợp lệ\"")
     void cancelApply_draft_return409() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         EvaluationTemplate draft = createValidDraft(head);
@@ -1112,6 +1499,14 @@ class EvaluationTemplateControllerIntegrationTest {
     @Test
     @Transactional
     @DisplayName("A10 - Hủy áp dụng rubric Hết áp dụng: 409, code 3127")
+    @IntegrationTestCase(
+            id = "ITC039",
+            function = "Hủy áp dụng rubric",
+            description = "Kiểm tra hủy áp dụng rubric đã hết áp dụng",
+            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
+                + "2. Gửi POST /evaluation-template/{mã rubric \"IT Hết áp dụng\"}/cancel-apply.",
+            expected = "HTTP 409, code = 3127",
+            precondition = "Tài khoản Trưởng bộ môn; rubric \"IT Hết áp dụng\" áp dụng cho 1 học kỳ đã kết thúc")
     void cancelApply_expired_return409() throws Exception {
         Account head = createAccount("HEAD_OF_MAJOR", "Trưởng Ngành");
         Semester ended = createEndedSemester();

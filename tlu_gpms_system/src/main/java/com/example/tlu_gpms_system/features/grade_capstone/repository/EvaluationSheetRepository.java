@@ -41,17 +41,6 @@ public interface EvaluationSheetRepository extends JpaRepository<EvaluationSheet
     """)
     List<Object[]> countByTemplateIds(@Param("templateIds") Collection<Long> templateIds);
 
-    /**
-     * Id các học kỳ (trong semesterIds) đã có phiếu chấm ở trạng thái status, mọi loại phiếu.
-     * JOIN sang ThesisTopic (feature outline) chỉ để đọc.
-     */
-    @Query("""
-        SELECT DISTINCT s.thesisTopic.semester.id FROM EvaluationSheet s
-        WHERE s.thesisTopic.semester.id IN :semesterIds AND s.status = :status
-    """)
-    List<Long> findSemesterIdsWithStatus(@Param("semesterIds") Collection<Long> semesterIds,
-                                         @Param("status") EvaluationSheetStatus status);
-
     // ----- Chấm điểm -----
 
     // Phiếu loại type của đề tài do 1 giảng viên chấm (GVHD chính và GV đồng hướng dẫn mỗi người 1 phiếu ADVISOR)

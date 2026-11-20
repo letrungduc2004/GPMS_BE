@@ -18,8 +18,6 @@ import java.util.UUID;
  * - councilScore  = round1(trung bình các phiếu hội đồng đã nộp), chỉ có khi đủ 5 phiếu
  * - finalScore    = điểm Tổng kết theo QĐ1305 (TB mọi điểm cá nhân hợp lệ), do phần bảo vệ tính và ghi;
  *                   null = "chưa có điểm"
- * - advisorWeight / examinerWeight / councilWeight: bản chụp trọng số (%) của cấu hình áp dụng cho kỳ
- *   (chỉ để hiển thị, không dùng tính finalScore); null = kỳ chưa có cấu hình. Cập nhật lại khi Trưởng ngành sửa / đổi khoảng kỳ cấu hình.
  * Làm tròn kiểu HALF_UP.
  */
 @Table(name = "thesis_score")
@@ -65,18 +63,6 @@ public class ThesisScore {
     // Điểm Tổng kết ĐATN (đã làm tròn 1 chữ số); null = chưa có điểm
     @Column(name = "final_score", precision = 3, scale = 1)
     BigDecimal finalScore;
-
-    // Trọng số (%) điểm Hướng dẫn (bản chụp để hiển thị); null = kỳ chưa có cấu hình trọng số
-    @Column(name = "advisor_weight", precision = 5, scale = 2)
-    BigDecimal advisorWeight;
-
-    // Trọng số (%) điểm Phản biện (bản chụp để hiển thị)
-    @Column(name = "examiner_weight", precision = 5, scale = 2)
-    BigDecimal examinerWeight;
-
-    // Trọng số (%) điểm Hội đồng (bản chụp để hiển thị)
-    @Column(name = "council_weight", precision = 5, scale = 2)
-    BigDecimal councilWeight;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     LocalDateTime createdAt;
