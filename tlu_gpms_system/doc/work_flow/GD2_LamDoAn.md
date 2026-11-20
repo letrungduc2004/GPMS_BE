@@ -218,10 +218,11 @@ Tài liệu gồm các phần:
      * **Validate file tải lên:** File không rỗng; chỉ nhận định dạng `.doc`, `.docx`, `.pdf`; dung lượng `< 10 MB`.
   2. **Thực thi (Upload & Lưu vết Lịch sử):**
      * Upload file lên Cloudinary $\rightarrow$ nhận về chuỗi đường dẫn URL (`fileUrl`).
-     * **Tạo bản ghi mới trong `ThesisOutlineHistory`**:
-       * Lưu `outlineHistoryFile = fileUrl`, `submissionNote = submissionNote`, `status = OutlineStatus.PENDING`, `submittedAt = LocalDateTime.now()`.
      * **Cập nhật bản ghi chính `ThesisOutline`**:
        * Cập nhật `outlineFile = fileUrl`, `title = resolvedTitle`, `status = OutlineStatus.PENDING`, `submittedAt = LocalDateTime.now()`.
+     * **Lưu vết bản ghi lịch sử trong `ThesisOutlineHistory` (Cơ chế cập nhật đè khi đang PENDING):**
+       * 👉 **Nếu trước đó bài nộp đang ở `PENDING` (sinh viên nộp đè bản mới trước khi GV chấm):** Hệ thống **cập nhật đè trực tiếp vào bản ghi `ThesisOutlineHistory` đang `PENDING` gần nhất** (cập nhật `outlineHistoryFile = fileUrl`, `submissionNote = submissionNote`, `submittedAt = LocalDateTime.now()`). **Không tạo bản ghi mới** trong bảng lịch sử, giúp không sinh dữ liệu rác khi giảng viên chưa kịp chấm.
+       * 👉 **Nếu nộp lần đầu (`status == null`) hoặc nộp lại bản sửa sau khi GV yêu cầu sửa (`REQUEST_CHANGES`):** Hệ thống **tạo mới 1 bản ghi trong `ThesisOutlineHistory`** với `outlineHistoryFile = fileUrl`, `submissionNote = submissionNote`, `status = OutlineStatus.PENDING`, `submittedAt = LocalDateTime.now()`.
      * Gửi thông báo đến GV nhận xét có bài nộp mới.
 
 #### Pha 3: Giảng viên nhận xét thẩm định & Cho kết quả (`reviewOutline`)

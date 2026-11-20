@@ -9,8 +9,8 @@ import com.example.tlu_gpms_system.features.defense.entity.ExaminerAssignment;
 import com.example.tlu_gpms_system.features.defense.enums.DefenseScoreGroup;
 import com.example.tlu_gpms_system.features.defense.enums.ScoreEntryStatus;
 import com.example.tlu_gpms_system.features.score_config.constant.ScoreConstants;
-import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationSheetStatus;
-import com.example.tlu_gpms_system.features.score_config.entity.evaluate.EvaluationSheet;
+import com.example.tlu_gpms_system.features.grade_capstone.entity.EvaluationSheetStatus;
+import com.example.tlu_gpms_system.features.grade_capstone.entity.EvaluationSheet;
 
 import java.math.RoundingMode;
 import java.time.LocalDateTime;

@@ -2,14 +2,17 @@ package com.example.tlu_gpms_system.features.semester.service;
 
 import com.example.tlu_gpms_system.common.dto.PageResponse;
 import com.example.tlu_gpms_system.features.semester.dto.request.SemesterRequest;
+import com.example.tlu_gpms_system.features.semester.dto.response.SemesterEvaluationTemplateResponse;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterResponse;
 import com.example.tlu_gpms_system.features.semester.dto.request.SemesterConfigRequest;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterConfigResponse;
-import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationType;
+import com.example.tlu_gpms_system.features.score_config.entity.EvaluationTemplate;
+import com.example.tlu_gpms_system.features.score_config.enums.EvaluationType;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,6 +42,12 @@ public interface SemesterService {
      */
     SemesterConfigResponse updateSemesterConfig(SemesterConfigRequest request);
 
+    /**
+     * B1 - Rubric của học kỳ theo 3 loại phiếu (hướng dẫn / phản biện / hội đồng), kèm khoảng học kỳ áp dụng
+     * của rubric. Chỉ xem: rubric của học kỳ đổi qua màn Cấu hình rubric ("Từ kỳ" - "Đến kỳ").
+     */
+    List<SemesterEvaluationTemplateResponse> getEvaluationTemplates(UUID publicId);
+
     // ----- Dùng nội bộ cho feature khác (account), không gắn quyền: method gọi tới đã kiểm tra quyền -----
 
     /**
@@ -60,10 +69,18 @@ public interface SemesterService {
     // ----- Dùng nội bộ cho feature score_config, không gắn quyền: method gọi tới đã kiểm tra quyền -----
 
     /**
-     * Gán lại rubric loại type cho các học kỳ có start_date >= fromDate và chưa có phiếu chấm loại đó,
-     * theo rubric có hiệu lực tại start_date của từng kỳ. Gọi sau khi Áp dụng / Đổi ngày / Hủy áp dụng rubric.
-     * Phía score_config inject SemesterService bằng @Lazy vì SemesterServiceImpl đã phụ thuộc EvaluationTemplateService.
+     * Đồng bộ cột rubric loại type của học kỳ sau khi rubric template đổi khoảng học kỳ (Áp dụng / Sửa kỳ / Hủy áp dụng):
+     * - assignSemesterIds: học kỳ thuộc khoảng của template -> trỏ tới template
+     * - clearSemesterIds : học kỳ rời khỏi khoảng -> null, chỉ khi đang trỏ tới template (không tự gán rubric khác)
+     * Học kỳ đã có phiếu chấm loại type giữ nguyên rubric (ghi log WARN).
+     * Phía score_config lấy SemesterService qua ObjectProvider vì SemesterServiceImpl đã phụ thuộc EvaluationTemplateService.
      */
-    void reassignEvaluationTemplates(EvaluationType type, LocalDate fromDate);
+    void syncEvaluationTemplate(EvaluationType type, EvaluationTemplate template,
+                                Collection<Long> assignSemesterIds, Collection<Long> clearSemesterIds);
+
+    /**
+     * Các học kỳ có start_date >= fromDate (chỉ đọc). Dùng để tính các học kỳ thuộc khoảng áp dụng của rubric.
+     */
+    List<Semester> findSemesterEntitiesStartingFrom(LocalDate fromDate);
 }
 

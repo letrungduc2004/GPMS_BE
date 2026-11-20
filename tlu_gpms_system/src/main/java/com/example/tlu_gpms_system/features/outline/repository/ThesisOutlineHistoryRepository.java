@@ -30,5 +30,8 @@ public interface ThesisOutlineHistoryRepository extends JpaRepository<ThesisOutl
             Long thesisOutlineId,
             OutlineStatus status
     );
+
+    // Lấy bản ghi nộp đề cương gần nhất của đề cương
+    Optional<ThesisOutlineHistory> findFirstByThesisOutlineIdOrderBySubmittedAtDesc(Long thesisOutlineId);
 }
 

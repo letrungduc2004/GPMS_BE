@@ -472,6 +472,9 @@ public enum ErrorCode {
                         HttpStatus.BAD_REQUEST),
 
         // SCAN VÀ ĐỐI CHIẾU BÁO CÁO TRÙNG LẶP (PDF SCANNER)
+        DOCUMENT_FILE_NAME_INVALID(4000,
+                        "Tên file không đúng định dạng! Vui lòng đổi tên file theo định dạng Tenlop_MaSV_HoVaTen (VD: DHKTPM17A_22110001_NguyenVanAn.pdf)",
+                        HttpStatus.BAD_REQUEST),
         PLAGIARISM_REPORT_FILE_REQUIRED(4000, "Vui lòng tải lên file PDF báo cáo kiểm tra trùng lặp!", HttpStatus.BAD_REQUEST),
         PLAGIARISM_REPORT_DATA_NOT_FOUND(4000, "Không tìm thấy dữ liệu tỷ lệ trùng lặp hợp lệ trên trang 1 của tài liệu. Vui lòng kiểm tra lại đúng mẫu báo cáo PDF!", HttpStatus.BAD_REQUEST),
         PLAGIARISM_SCORE_MISMATCH(4000, "Số liệu không khớp! Tỷ lệ trùng lặp bạn nhập khác với kết quả trong file báo cáo PDF. Vui lòng kiểm tra lại tài liệu!", HttpStatus.BAD_REQUEST),
@@ -519,8 +522,6 @@ public enum ErrorCode {
         EXAMINER_REVIEW_LOCKED(3132, "Sinh viên đã được xếp ca bảo vệ, đã hoàn tất hoặc không còn thực hiện đồ án, không thể thay đổi phản biện", HttpStatus.CONFLICT),
         EXAMINER_TEMPLATE_NOT_CONFIGURED(3133, "Học kỳ chưa được cấu hình Rubric phiếu phản biện", HttpStatus.CONFLICT),
         EVALUATION_CRITERIA_INVALID(3134, "Tiêu chí chấm không thuộc Rubric của phiếu hoặc bị trùng", HttpStatus.BAD_REQUEST),
-        EVALUATION_SCORE_INVALID(3135, "Điểm tiêu chí phải trong khoảng 0 - 10 và tối đa 1 chữ số thập phân", HttpStatus.BAD_REQUEST),
-        EVALUATION_SHEET_INCOMPLETE(3136, "Phải chấm đủ điểm tất cả tiêu chí trước khi nộp phiếu", HttpStatus.BAD_REQUEST),
         EXAMINER_DECISION_INVALID(3137, "Quyết định phản biện chỉ được là Đồng ý (APPROVED) hoặc Không đồng ý (REJECTED)", HttpStatus.BAD_REQUEST),
 
         // DEFENSE - BƯỚC 13: XẾP CA BẢO VỆ
@@ -591,6 +592,69 @@ public enum ErrorCode {
         COUNCIL_MEMBER_TEACHER_NULL(4000, "ID giảng viên không được để trống", HttpStatus.BAD_REQUEST),
         COUNCIL_MEMBER_ROLE_NULL(4000, "Vai trò thành viên không được để trống", HttpStatus.BAD_REQUEST),
         COUNCIL_TOPIC_LIST_EMPTY(4000, "Danh sách đề tài sinh viên không được để trống", HttpStatus.BAD_REQUEST),
+        // CẤU HÌNH RUBRIC CHẤM ĐIỂM (3101 - 3103, 3106 - 3109, 3113, 3123 - 3127)
+        EVALUATION_TEMPLATE_NOT_FOUND(3101, "Không tìm thấy rubric chấm điểm", HttpStatus.NOT_FOUND),
+        EVALUATION_TEMPLATE_NOT_EDITABLE(3102,
+                        "Chỉ được sửa nội dung rubric Nháp, hoặc rubric đã áp dụng (chưa hết áp dụng) mà chưa có phiếu chấm. Muốn thay đổi, hãy nhân bản để tạo rubric mới",
+                        HttpStatus.CONFLICT),
+        EVALUATION_TEMPLATE_NOT_READY_TO_APPLY(3103,
+                        "Rubric chưa đủ điều kiện áp dụng: tổng trọng số phải đúng 100% và mỗi nhóm có ít nhất 1 tiêu chí",
+                        HttpStatus.BAD_REQUEST),
+        EVALUATION_TEMPLATE_HAS_SHEETS(3106, "Rubric đã có phiếu chấm sử dụng, không thể thay đổi", HttpStatus.CONFLICT),
+        EVALUATION_TEMPLATE_NOT_DRAFT(3107, "Chỉ được xóa hoặc áp dụng rubric Nháp", HttpStatus.CONFLICT),
+        EVALUATION_TEMPLATE_IN_USE(3108, "Rubric đang được học kỳ hoặc phiếu chấm sử dụng, không thể xóa",
+                        HttpStatus.CONFLICT),
+        EVALUATION_TEMPLATE_VERSION_CONFLICT(3109,
+                        "Rubric đã được người khác cập nhật, vui lòng tải lại trang trước khi lưu", HttpStatus.CONFLICT),
+        EVALUATION_TREE_ITEM_INVALID(3113,
+                        "Nhóm tiêu chí hoặc tiêu chí không thuộc rubric này, hoặc bị gửi trùng", HttpStatus.BAD_REQUEST),
+        // Khoảng học kỳ áp dụng (dùng 3123+ vì 3115 - 3122 đã thuộc nhóm chấm điểm)
+        EVALUATION_TEMPLATE_FROM_SEMESTER_ENDED(3123, "\"Từ kỳ\" phải là học kỳ chưa kết thúc", HttpStatus.BAD_REQUEST),
+        EVALUATION_TEMPLATE_SEMESTER_RANGE_INVALID(3124, "\"Đến kỳ\" không được bắt đầu trước \"Từ kỳ\"",
+                        HttpStatus.BAD_REQUEST),
+        // Service dựng message động nêu tên rubric bị trùng
+        EVALUATION_TEMPLATE_SEMESTER_OVERLAP(3125,
+                        "Khoảng học kỳ bị trùng với rubric khác cùng loại. Hãy sửa \"Đến kỳ\" của rubric đó trước",
+                        HttpStatus.CONFLICT),
+        // Service dựng message động nêu tên học kỳ
+        EVALUATION_TEMPLATE_SEMESTER_HAS_SHEETS_EXCLUDED(3126,
+                        "Không thể bỏ học kỳ đã có phiếu chấm ra khỏi khoảng áp dụng của rubric", HttpStatus.CONFLICT),
+        EVALUATION_TEMPLATE_NOT_APPLIED_STATUS(3127,
+                        "Chỉ được sửa kỳ áp dụng hoặc hủy áp dụng rubric Sắp áp dụng / Đang áp dụng", HttpStatus.CONFLICT),
+
+        // Validate dữ liệu rubric
+        EVALUATION_TYPE_NULL(4000, "Vui lòng chọn loại phiếu chấm", HttpStatus.BAD_REQUEST),
+        EVALUATION_TEMPLATE_NAME_EMPTY(4000, "Tên rubric không được để trống", HttpStatus.BAD_REQUEST),
+        EVALUATION_TEMPLATE_NAME_TOO_LONG(4000, "Tên rubric tối đa 255 ký tự", HttpStatus.BAD_REQUEST),
+        EVALUATION_TEMPLATE_VERSION_NULL(4000, "Thiếu phiên bản rubric, vui lòng tải lại trang", HttpStatus.BAD_REQUEST),
+        EVALUATION_FROM_SEMESTER_NULL(4000, "Vui lòng chọn \"Từ kỳ\"", HttpStatus.BAD_REQUEST),
+        EVALUATION_GROUP_NAME_EMPTY(4000, "Tên nhóm tiêu chí không được để trống", HttpStatus.BAD_REQUEST),
+        EVALUATION_GROUP_NAME_TOO_LONG(4000, "Tên nhóm tiêu chí tối đa 255 ký tự", HttpStatus.BAD_REQUEST),
+        EVALUATION_CRITERIA_NAME_EMPTY(4000, "Tên tiêu chí không được để trống", HttpStatus.BAD_REQUEST),
+        EVALUATION_CRITERIA_NAME_TOO_LONG(4000, "Tên tiêu chí tối đa 500 ký tự", HttpStatus.BAD_REQUEST),
+        EVALUATION_CRITERIA_WEIGHT_NULL(4000, "Trọng số tiêu chí không được để trống", HttpStatus.BAD_REQUEST),
+        EVALUATION_CRITERIA_WEIGHT_INVALID(4000,
+                        "Trọng số tiêu chí phải lớn hơn 0%, tối đa 100% và tối đa 2 chữ số thập phân",
+                        HttpStatus.BAD_REQUEST),
+
+        // Chấm điểm (phiếu chấm)
+        EVALUATION_SHEET_NOT_FOUND(3115, "Không tìm thấy phiếu chấm", HttpStatus.NOT_FOUND),
+        SEMESTER_ADVISOR_TEMPLATE_NOT_ASSIGNED(3116, "Học kỳ chưa có rubric áp dụng cho phiếu hướng dẫn",
+                        HttpStatus.CONFLICT),
+        GRADING_TOPIC_NOT_ELIGIBLE(3117,
+                        "Đề tài chưa được duyệt báo cáo hoặc không còn trong quá trình thực hiện, không thể chấm điểm",
+                        HttpStatus.CONFLICT),
+        EVALUATION_SHEET_ALREADY_SUBMITTED(3118, "Phiếu chấm đã nộp, không thể chỉnh sửa", HttpStatus.CONFLICT),
+        EVALUATION_SHEET_INCOMPLETE(3119, "Phải chấm đủ mọi tiêu chí trước khi nộp phiếu", HttpStatus.BAD_REQUEST),
+        EVALUATION_GENERAL_COMMENT_REQUIRED(3120, "Vui lòng nhập nhận xét trước khi nộp phiếu", HttpStatus.BAD_REQUEST),
+        EVALUATION_CRITERIA_NOT_IN_TEMPLATE(3121, "Tiêu chí không thuộc rubric của phiếu chấm", HttpStatus.BAD_REQUEST),
+        EVALUATION_CRITERIA_DUPLICATED(3122, "Một tiêu chí bị gửi lên nhiều lần", HttpStatus.BAD_REQUEST),
+
+        // Validate dữ liệu phiếu chấm
+        EVALUATION_DETAILS_REQUIRED(4000, "Danh sách điểm tiêu chí không được để trống", HttpStatus.BAD_REQUEST),
+        EVALUATION_CRITERIA_ID_REQUIRED(4000, "Mã tiêu chí không được để trống", HttpStatus.BAD_REQUEST),
+        EVALUATION_SCORE_INVALID(4000, "Điểm tiêu chí phải từ 0 đến 10, tối đa 1 chữ số thập phân",
+                        HttpStatus.BAD_REQUEST),
         ;
 
         // Info code

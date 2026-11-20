@@ -34,7 +34,7 @@ import java.util.regex.Pattern;
 public class PlagiarismReportExtractorService {
 
     private final ChatClient chatClient;
-    
+
     // Các mẫu Regex bám sát báo cáo KiểmTraTàiLiệu
     private static final Pattern REPORT_TITLE_PATTERN = Pattern.compile("BÁO CÁO KIỂM TRA TRÙNG LẶP", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern DOC_NAME_PATTERN = Pattern.compile("Tên tài liệu:\\s*([^\\r\\n]+)");
@@ -43,6 +43,49 @@ public class PlagiarismReportExtractorService {
     private static final Pattern PAGES_PATTERN = Pattern.compile("Các trang kiểm tra:\\s*([^\\r\\n]+)");
     private static final Pattern SOURCES_PATTERN = Pattern.compile("Nguồn trùng lặp tiêu biểu\\s*[\\r\\n]+([^\\r\\n]+)");
     private static final Pattern STUDENT_ID_PATTERN = Pattern.compile("(?<!\\d)(\\d{10})(?!\\d)");
+
+    /**
+     * Kiểm tra định dạng tên file tài liệu tải lên hệ thống (Đề cương, Báo cáo, Phiếu theo dõi, Báo cáo kiểm tra trùng lặp).
+     * Quy chuẩn chung bắt buộc: Tenlop_MaSV_HoVaTen.<ext> (VD: DHKTPM17A_22110001_NguyenVanAn.pdf)
+     * - Tên file phải có đầy đủ 3 thành phần: Tenlop, MaSV, HoVaTen
+     * - Các thành phần phân tách bằng dấu gạch dưới '_'
+     * - Không được thiếu hoặc để trống bất kỳ thành phần nào
+     * - Phần mở rộng file phải được giữ nguyên
+     */
+    public static void validateDocumentFileName(MultipartFile file) {
+        if (file == null || file.getOriginalFilename() == null || file.getOriginalFilename().isBlank()) {
+            throw new AppException(ErrorCode.DOCUMENT_FILE_NAME_INVALID);
+        }
+
+        String originalName = file.getOriginalFilename().trim();
+        int slashIndex = Math.max(originalName.lastIndexOf('/'), originalName.lastIndexOf('\\'));
+        String fileNameOnly = slashIndex >= 0 ? originalName.substring(slashIndex + 1).trim() : originalName;
+        if (fileNameOnly.isEmpty()) {
+            throw new AppException(ErrorCode.DOCUMENT_FILE_NAME_INVALID);
+        }
+
+        int dotIndex = fileNameOnly.lastIndexOf('.');
+        if (dotIndex <= 0 || dotIndex >= fileNameOnly.length() - 1) {
+            throw new AppException(ErrorCode.DOCUMENT_FILE_NAME_INVALID);
+        }
+
+        String baseName = fileNameOnly.substring(0, dotIndex).trim();
+        String extension = fileNameOnly.substring(dotIndex + 1).trim();
+        if (baseName.isEmpty() || extension.isEmpty()) {
+            throw new AppException(ErrorCode.DOCUMENT_FILE_NAME_INVALID);
+        }
+
+        String[] parts = baseName.split("_", -1);
+        if (parts.length != 3) {
+            throw new AppException(ErrorCode.DOCUMENT_FILE_NAME_INVALID);
+        }
+
+        for (String part : parts) {
+            if (part == null || part.isBlank()) {
+                throw new AppException(ErrorCode.DOCUMENT_FILE_NAME_INVALID);
+            }
+        }
+    }
 
     /**
      * HÀM NGHIỆP VỤ CHÍNH: Kiểm tra khắt khe báo cáo PDF so với số liệu GVHD nhập
@@ -59,6 +102,7 @@ public class PlagiarismReportExtractorService {
         if (file == null || file.isEmpty()) {
             throw new AppException(ErrorCode.PLAGIARISM_REPORT_FILE_REQUIRED);
         }
+        validateDocumentFileName(file);
         if (lecturerInputScore == null || lecturerInputScore < 0 || lecturerInputScore > 100) {
             throw new AppException(ErrorCode.PLAGIARISM_RATE_INVALID);
         }

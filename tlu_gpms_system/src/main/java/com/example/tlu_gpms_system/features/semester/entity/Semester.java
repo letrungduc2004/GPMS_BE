@@ -2,7 +2,7 @@ package com.example.tlu_gpms_system.features.semester.entity;
 
 import com.example.tlu_gpms_system.common.enums.SemesterStatus;
 import com.example.tlu_gpms_system.features.account.entity.Account;
-import com.example.tlu_gpms_system.features.score_config.entity.rubric.EvaluationTemplate;
+import com.example.tlu_gpms_system.features.score_config.entity.EvaluationTemplate;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
 import lombok.*;

@@ -26,8 +26,8 @@ import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeReso
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
 import com.example.tlu_gpms_system.features.outline.service.ThesisTopicService;
-import com.example.tlu_gpms_system.features.score_config.entity.evaluate.ThesisScore;
-import com.example.tlu_gpms_system.features.score_config.service.EvaluationSheetService;
+import com.example.tlu_gpms_system.features.grade_capstone.entity.ThesisScore;
+import com.example.tlu_gpms_system.features.score_config.service.EvaluationSheetManageService;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -79,7 +79,7 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
     private final SemesterService semesterService;
     private final DeadlineCheckService deadlineCheckService;
     private final ThesisTopicService thesisTopicService;
-    private final EvaluationSheetService evaluationSheetService;
+    private final EvaluationSheetManageService evaluationSheetService;
     private final CouncilPermissionService councilPermissionService;
     private final MajorScopeResolver majorScopeResolver;
     private final CloudinaryFunction cloudinaryFunction;

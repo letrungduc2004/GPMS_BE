@@ -20,12 +20,12 @@ import com.example.tlu_gpms_system.features.report.entity.ThesisProgressReport;
 import com.example.tlu_gpms_system.features.report.repository.ThesisProgressReportRepository;
 import com.example.tlu_gpms_system.features.report.service.AdvisorEvaluationService;
 import com.example.tlu_gpms_system.features.score_config.constant.ScoreConstants;
-import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationSheetStatus;
-import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationType;
-import com.example.tlu_gpms_system.features.score_config.entity.evaluate.EvaluationSheet;
-import com.example.tlu_gpms_system.features.score_config.entity.evaluate.ThesisScore;
-import com.example.tlu_gpms_system.features.score_config.entity.rubric.EvaluationTemplate;
-import com.example.tlu_gpms_system.features.score_config.service.EvaluationSheetService;
+import com.example.tlu_gpms_system.features.grade_capstone.entity.EvaluationSheetStatus;
+import com.example.tlu_gpms_system.features.score_config.enums.EvaluationType;
+import com.example.tlu_gpms_system.features.grade_capstone.entity.EvaluationSheet;
+import com.example.tlu_gpms_system.features.grade_capstone.entity.ThesisScore;
+import com.example.tlu_gpms_system.features.score_config.entity.EvaluationTemplate;
+import com.example.tlu_gpms_system.features.score_config.service.EvaluationSheetManageService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import lombok.RequiredArgsConstructor;
@@ -57,7 +57,7 @@ public class AdvisorEvaluationServiceImpl implements AdvisorEvaluationService {
             "hasAnyRole('SUPERVISOR', 'LECTURER', 'HEAD_OF_MAJOR', 'CHAIRPERSON', 'SECRETARY', 'COUNCIL_MEMBER', 'EXAMINER', 'COMMENTING_LECTURER')";
 
     private final ThesisTopicService thesisTopicService;
-    private final EvaluationSheetService evaluationSheetService;
+    private final EvaluationSheetManageService evaluationSheetService;
     private final DeadlineCheckService deadlineCheckService;
     private final SemesterService semesterService;
     private final AccountQueryService accountQueryService;

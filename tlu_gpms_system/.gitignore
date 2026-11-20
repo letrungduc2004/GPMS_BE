@@ -38,6 +38,9 @@ build/
 ### VS Code ###
 .vscode/
 
+### MCP Server
+.mcp.json
+
 # Google OAuth2 client secret - never commit
 oauth2GpmsConfig.json
 
