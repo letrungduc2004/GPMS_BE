@@ -22,6 +22,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Slf4j
 public class CloudinaryService implements CloudinaryFunction {
+
     private final Cloudinary cloudinary;
 
     @Override

@@ -145,22 +145,8 @@ INSERT INTO permission (name, description) VALUES
 ('UPDATE_MINUTES', 'Sửa biên bản bảo vệ'),
 ('DELETE_MINUTES', 'Xóa biên bản bảo vệ');
 
--- ---------------------------------------------------------------------
--- 2. ROLE
--- ---------------------------------------------------------------------
-INSERT INTO role (name, description) VALUES
-('ADMIN', 'Quản trị viên hệ thống'),
-('STUDENT', 'Sinh viên làm đồ án'),
-('LECTURER', 'Giáo viên (role nền, các role giáo viên khác kế thừa)'),
-('HEAD_OF_MAJOR', 'Trưởng ngành (ngành phụ trách lưu ở major.head_account_id)'),
-('SUPERVISOR', 'Giáo viên hướng dẫn'),
-('COMMENTING_LECTURER', 'Giáo viên nhận xét'),
-('EXAMINER', 'Giáo viên phản biện'),
-('CHAIRPERSON', 'Chủ tịch hội đồng'),
-('SECRETARY', 'Thư ký hội đồng'),
-('COUNCIL_MEMBER', 'Ủy viên hội đồng');
 
--- ---------------------------------------------------------------------
+-- --------------------------------------------------------------------
 -- 3. ROLE_PERMISSION
 -- ---------------------------------------------------------------------
 
