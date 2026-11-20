@@ -9,6 +9,7 @@ import com.example.tlu_gpms_system.features.account.service.AccountQueryService;
 import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
 import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
 import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
+import com.example.tlu_gpms_system.features.defense.service.DefenseEvaluationService;
 import com.example.tlu_gpms_system.features.faculty.entity.Major;
 import com.example.tlu_gpms_system.features.grade_capstone.dto.request.EvaluationDetailRequest;
 import com.example.tlu_gpms_system.features.grade_capstone.dto.request.EvaluationSheetRequest;
@@ -38,6 +39,7 @@ import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import com.example.tlu_gpms_system.testreport.UnitTestCase;
 import com.example.tlu_gpms_system.testreport.UnitTestCase.Type;
 import com.example.tlu_gpms_system.testreport.UtcReportExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -93,6 +95,10 @@ class SupervisorGradeServiceImplTest {
     private AuthenticationService authenticationService;
     @Mock
     private AccountQueryService accountQueryService;
+    @Mock
+    private DefenseEvaluationService defenseEvaluationService;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private SupervisorGradeServiceImpl supervisorGradeService;
@@ -183,6 +189,12 @@ class SupervisorGradeServiceImplTest {
     }
 
     // Phiếu nằm trong DB, đề tài của phiếu nạp lại được qua ThesisTopicService
+    // Phiếu ADVISOR của đề tài dùng để tính Điểm Hướng dẫn (đề tài chỉ có GVHD chính)
+    private void givenAdvisorSheets(EvaluationSheet... sheets) {
+        when(evaluationSheetRepository.findByThesisTopicIdInAndType(List.of(TOPIC_ID), EvaluationType.ADVISOR))
+                .thenReturn(List.of(sheets));
+    }
+
     private void givenLockedSheet(EvaluationSheet sheet) {
         when(evaluationSheetRepository.findByPublicIdForUpdate(sheet.getPublicId())).thenReturn(Optional.of(sheet));
         when(thesisTopicService.getTopicByPublicId(sheet.getThesisTopic().getPublicId()))
@@ -199,10 +211,10 @@ class SupervisorGradeServiceImplTest {
     @UnitTestCase(id = "UTC574", method = "getTopics", type = Type.NORMAL,
             precondition = "Học kỳ hiện tại có rubric hướng dẫn (3 tiêu chí); mốc TO_CHUC_HOI_DONG_BAO_VE của ngành chưa kết thúc; "
                     + "GV là GVHD chính của 3 đề tài: A (SV 2251003, chưa có phiếu), B (SV 2251002, phiếu DRAFT đã chấm 2 tiêu chí), "
-                    + "C (SV 2251001, phiếu SUBMITTED tổng 8.35000); GV chỉ là đồng hướng dẫn của đề tài D",
+                    + "C (SV 2251001, phiếu SUBMITTED tổng 8.35000); GV là đồng hướng dẫn của đề tài D (SV 2251000, chưa có phiếu của GV)",
             input = "semesterPublicId = null",
-            returns = "items theo thứ tự B (DRAFT, gradedCount 2), A (NOT_STARTED, canGrade true), C (SUBMITTED, advisorScore 8.4, "
-                    + "canGrade true vì còn được nộp lại); không có đề tài D; summary {notStarted: 1, draft: 1, submitted: 1}; "
+            returns = "items theo thứ tự B (DRAFT, gradedCount 2), D (NOT_STARTED, đồng hướng dẫn cũng được chấm), A (NOT_STARTED, canGrade true), "
+                    + "C (SUBMITTED, advisorScore 8.4, canGrade true vì còn được nộp lại); summary {notStarted: 2, draft: 1, submitted: 1}; "
                     + "totalCriteria = 3; lockAt = endDate mốc hội đồng")
     void UTC574_getTopics_currentSemester_returnSortedItemsAndSummary() {
         givenCurrentTeacher();
@@ -231,30 +243,31 @@ class SupervisorGradeServiceImplTest {
 
         assertThat(response.getSemesterId()).isEqualTo(semester.getPublicId());
         assertThat(response.getItems()).extracting(AdvisorGradeTopicResponse::getTopicName)
-                .containsExactly("Đề tài B", "Đề tài A", "Đề tài C");
+                .containsExactly("Đề tài B", "Đề tài D", "Đề tài A", "Đề tài C");
         assertThat(response.getItems()).extracting(AdvisorGradeTopicResponse::getLockAt)
                 .containsOnly(openDeadline.getEndDate());
         assertThat(response.getItems()).extracting(AdvisorGradeTopicResponse::getSheetStatus)
-                .containsExactly(SheetDisplayStatus.DRAFT, SheetDisplayStatus.NOT_STARTED, SheetDisplayStatus.SUBMITTED);
-        assertThat(response.getItems()).extracting(AdvisorGradeTopicResponse::getGradedCount).containsExactly(2, 0, 3);
-        assertThat(response.getItems()).extracting(AdvisorGradeTopicResponse::getTotalCriteria).containsExactly(3, 3, 3);
+                .containsExactly(SheetDisplayStatus.DRAFT, SheetDisplayStatus.NOT_STARTED,
+                        SheetDisplayStatus.NOT_STARTED, SheetDisplayStatus.SUBMITTED);
+        assertThat(response.getItems()).extracting(AdvisorGradeTopicResponse::getGradedCount).containsExactly(2, 0, 0, 3);
+        assertThat(response.getItems()).extracting(AdvisorGradeTopicResponse::getTotalCriteria).containsExactly(3, 3, 3, 3);
 
-        AdvisorGradeTopicResponse itemA = response.getItems().get(1);
+        AdvisorGradeTopicResponse itemA = response.getItems().get(2);
         assertThat(itemA.getCanGrade()).isTrue();
         assertThat(itemA.getReadonlyReason()).isNull();
         assertThat(itemA.getSheetPublicId()).isNull();
-        AdvisorGradeTopicResponse itemC = response.getItems().get(2);
+        AdvisorGradeTopicResponse itemC = response.getItems().get(3);
         assertThat(itemC.getAdvisorScore()).isEqualByComparingTo("8.4");
         assertThat(itemC.getCanGrade()).isTrue();
         assertThat(itemC.getReadonlyReason()).isNull();
         assertThat(response.getItems().get(0).getAdvisorScore()).isNull();
 
-        assertThat(response.getSummary().getNotStarted()).isEqualTo(1);
+        assertThat(response.getSummary().getNotStarted()).isEqualTo(2);
         assertThat(response.getSummary().getDraft()).isEqualTo(1);
         assertThat(response.getSummary().getSubmitted()).isEqualTo(1);
 
         verify(evaluationSheetRepository).findByThesisTopicIdInAndType(idCollectionCaptor.capture(), any());
-        assertThat(idCollectionCaptor.getValue()).containsExactly(51L, 52L, 53L);
+        assertThat(idCollectionCaptor.getValue()).containsExactly(51L, 52L, 53L, 54L);
     }
 
     @Test
@@ -380,9 +393,9 @@ class SupervisorGradeServiceImplTest {
         givenCurrentTeacher();
         EvaluationSheet created = sheet(SHEET_ID, topic, EvaluationSheetStatus.DRAFT);
         when(thesisTopicService.getTopicByPublicId(topic.getPublicId())).thenReturn(Optional.of(topic));
-        when(evaluationSheetRepository.findByThesisTopicIdAndType(TOPIC_ID, EvaluationType.ADVISOR)).thenReturn(Optional.empty());
+        when(evaluationSheetRepository.findByThesisTopicIdAndTypeAndEvaluatorId(TOPIC_ID, EvaluationType.ADVISOR, teacher.getId())).thenReturn(Optional.empty());
         when(evaluationSheetCommandService.createSheet(topic, teacher, template, EvaluationType.ADVISOR)).thenReturn(SHEET_ID);
-        when(evaluationSheetRepository.findByThesisTopicIdAndTypeForUpdate(TOPIC_ID, EvaluationType.ADVISOR))
+        when(evaluationSheetRepository.findByThesisTopicIdAndTypeAndEvaluatorIdForUpdate(TOPIC_ID, EvaluationType.ADVISOR, teacher.getId()))
                 .thenReturn(Optional.of(created));
         when(evaluationDetailRepository.findBySheetId(SHEET_ID)).thenReturn(List.of());
         when(evaluationTemplateService.getCriteriaOfTemplate(TEMPLATE_ID)).thenReturn(criteriaList);
@@ -411,7 +424,7 @@ class SupervisorGradeServiceImplTest {
         givenCurrentTeacher();
         EvaluationSheet existing = sheet(SHEET_ID, topic, EvaluationSheetStatus.DRAFT);
         when(thesisTopicService.getTopicByPublicId(topic.getPublicId())).thenReturn(Optional.of(topic));
-        when(evaluationSheetRepository.findByThesisTopicIdAndType(TOPIC_ID, EvaluationType.ADVISOR))
+        when(evaluationSheetRepository.findByThesisTopicIdAndTypeAndEvaluatorId(TOPIC_ID, EvaluationType.ADVISOR, teacher.getId()))
                 .thenReturn(Optional.of(existing));
         when(evaluationDetailRepository.findBySheetId(SHEET_ID)).thenReturn(List.of(detail(existing, c1, "8.0")));
         when(evaluationTemplateService.getCriteriaOfTemplate(TEMPLATE_ID)).thenReturn(criteriaList);
@@ -442,21 +455,26 @@ class SupervisorGradeServiceImplTest {
     }
 
     @Test
-    @UnitTestCase(id = "UTC583", method = "openSheet", type = Type.ABNORMAL,
-            precondition = "GVHD chính của đề tài là giảng viên khác, GV hiện tại chỉ là đồng hướng dẫn",
+    @UnitTestCase(id = "UTC583", method = "openSheet", type = Type.NORMAL,
+            precondition = "GVHD chính của đề tài là giảng viên khác, GV hiện tại là đồng hướng dẫn và đã có phiếu ADVISOR DRAFT của riêng mình",
             input = "topicPublicId = <publicId đề tài>",
-            exception = "AppException: FORBIDDEN (\"Bạn không có quyền truy cập (access denied)\")")
-    void UTC583_openSheet_onlyCoLecturer_throwAppException() {
+            returns = "GV đồng hướng dẫn được mở phiếu của chính mình (tìm phiếu theo đề tài + người chấm); không tạo phiếu mới")
+    void UTC583_openSheet_coLecturer_returnOwnSheet() {
         givenCurrentTeacher();
         topic.setLecturer(otherTeacher);
         topic.setCoLecturer(teacher);
+        EvaluationSheet existing = sheet(SHEET_ID, topic, EvaluationSheetStatus.DRAFT);
         when(thesisTopicService.getTopicByPublicId(topic.getPublicId())).thenReturn(Optional.of(topic));
+        when(evaluationSheetRepository.findByThesisTopicIdAndTypeAndEvaluatorId(TOPIC_ID, EvaluationType.ADVISOR, teacher.getId()))
+                .thenReturn(Optional.of(existing));
+        when(evaluationDetailRepository.findBySheetId(SHEET_ID)).thenReturn(List.of());
+        when(evaluationTemplateService.getCriteriaOfTemplate(TEMPLATE_ID)).thenReturn(criteriaList);
+        when(deadlineCheckService.getToChucHoiDongBaoVeDeadline(SEMESTER_ID, MAJOR_ID)).thenReturn(Optional.of(openDeadline));
 
-        assertThatThrownBy(() -> supervisorGradeService.openSheet(topic.getPublicId()))
-                .isInstanceOf(AppException.class)
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.FORBIDDEN);
-        verify(evaluationSheetRepository, never()).findByThesisTopicIdAndType(any(), any());
+        EvaluationSheetResponse response = supervisorGradeService.openSheet(topic.getPublicId());
+
+        assertThat(response.getSheetPublicId()).isEqualTo(existing.getPublicId());
+        verify(evaluationSheetCommandService, never()).createSheet(any(), any(), any(), any());
     }
 
     @Test
@@ -469,7 +487,7 @@ class SupervisorGradeServiceImplTest {
         givenCurrentTeacher();
         topic.setCurrentStage(ThesisStage.STAGE_3_OUTLINE_APPROVED);
         when(thesisTopicService.getTopicByPublicId(topic.getPublicId())).thenReturn(Optional.of(topic));
-        when(evaluationSheetRepository.findByThesisTopicIdAndType(TOPIC_ID, EvaluationType.ADVISOR)).thenReturn(Optional.empty());
+        when(evaluationSheetRepository.findByThesisTopicIdAndTypeAndEvaluatorId(TOPIC_ID, EvaluationType.ADVISOR, teacher.getId())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> supervisorGradeService.openSheet(topic.getPublicId()))
                 .isInstanceOf(AppException.class)
@@ -487,7 +505,7 @@ class SupervisorGradeServiceImplTest {
     void UTC585_openSheet_councilDeadlinePassed_throwAppException() {
         givenCurrentTeacher();
         when(thesisTopicService.getTopicByPublicId(topic.getPublicId())).thenReturn(Optional.of(topic));
-        when(evaluationSheetRepository.findByThesisTopicIdAndType(TOPIC_ID, EvaluationType.ADVISOR)).thenReturn(Optional.empty());
+        when(evaluationSheetRepository.findByThesisTopicIdAndTypeAndEvaluatorId(TOPIC_ID, EvaluationType.ADVISOR, teacher.getId())).thenReturn(Optional.empty());
         when(deadlineCheckService.getToChucHoiDongBaoVeDeadline(SEMESTER_ID, MAJOR_ID)).thenReturn(Optional.of(expiredDeadline));
 
         assertThatThrownBy(() -> supervisorGradeService.openSheet(topic.getPublicId()))
@@ -506,7 +524,7 @@ class SupervisorGradeServiceImplTest {
         givenCurrentTeacher();
         semester.setAdvisorTemplate(null);
         when(thesisTopicService.getTopicByPublicId(topic.getPublicId())).thenReturn(Optional.of(topic));
-        when(evaluationSheetRepository.findByThesisTopicIdAndType(TOPIC_ID, EvaluationType.ADVISOR)).thenReturn(Optional.empty());
+        when(evaluationSheetRepository.findByThesisTopicIdAndTypeAndEvaluatorId(TOPIC_ID, EvaluationType.ADVISOR, teacher.getId())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> supervisorGradeService.openSheet(topic.getPublicId()))
                 .isInstanceOf(AppException.class)
@@ -518,17 +536,17 @@ class SupervisorGradeServiceImplTest {
     @Test
     @UnitTestCase(id = "UTC587", method = "openSheet", type = Type.BOUNDARY,
             precondition = "Chưa có phiếu lúc kiểm tra; createSheet ném DataIntegrityViolationException "
-                    + "(request khác vừa tạo phiếu trước); findByThesisTopicIdAndTypeForUpdate trả phiếu đã được tạo",
+                    + "(request khác vừa tạo phiếu trước); findByThesisTopicIdAndTypeAndEvaluatorIdForUpdate trả phiếu đã được tạo",
             input = "topicPublicId = <publicId đề tài>",
             returns = "Không ném lỗi; trả phiếu do request kia tạo (status DRAFT, canEdit = true)")
     void UTC587_openSheet_concurrentCreate_returnSheetCreatedByOtherRequest() {
         givenCurrentTeacher();
         EvaluationSheet createdByOther = sheet(SHEET_ID, topic, EvaluationSheetStatus.DRAFT);
         when(thesisTopicService.getTopicByPublicId(topic.getPublicId())).thenReturn(Optional.of(topic));
-        when(evaluationSheetRepository.findByThesisTopicIdAndType(TOPIC_ID, EvaluationType.ADVISOR)).thenReturn(Optional.empty());
+        when(evaluationSheetRepository.findByThesisTopicIdAndTypeAndEvaluatorId(TOPIC_ID, EvaluationType.ADVISOR, teacher.getId())).thenReturn(Optional.empty());
         when(evaluationSheetCommandService.createSheet(topic, teacher, template, EvaluationType.ADVISOR))
                 .thenThrow(new DataIntegrityViolationException("Duplicate entry"));
-        when(evaluationSheetRepository.findByThesisTopicIdAndTypeForUpdate(TOPIC_ID, EvaluationType.ADVISOR))
+        when(evaluationSheetRepository.findByThesisTopicIdAndTypeAndEvaluatorIdForUpdate(TOPIC_ID, EvaluationType.ADVISOR, teacher.getId()))
                 .thenReturn(Optional.of(createdByOther));
         when(evaluationDetailRepository.findBySheetId(SHEET_ID)).thenReturn(List.of());
         when(evaluationTemplateService.getCriteriaOfTemplate(TEMPLATE_ID)).thenReturn(criteriaList);
@@ -551,7 +569,7 @@ class SupervisorGradeServiceImplTest {
         EvaluationSheet existing = sheet(SHEET_ID, topic, EvaluationSheetStatus.DRAFT);
         existing.setEvaluator(otherTeacher);
         when(thesisTopicService.getTopicByPublicId(topic.getPublicId())).thenReturn(Optional.of(topic));
-        when(evaluationSheetRepository.findByThesisTopicIdAndType(TOPIC_ID, EvaluationType.ADVISOR))
+        when(evaluationSheetRepository.findByThesisTopicIdAndTypeAndEvaluatorId(TOPIC_ID, EvaluationType.ADVISOR, teacher.getId()))
                 .thenReturn(Optional.of(existing));
 
         assertThatThrownBy(() -> supervisorGradeService.openSheet(topic.getPublicId()))
@@ -826,7 +844,7 @@ class SupervisorGradeServiceImplTest {
     @UnitTestCase(id = "UTC601", method = "submit", type = Type.NORMAL,
             precondition = "Phiếu DRAFT của GV chưa có điểm; đề tài đủ điều kiện; chưa khóa chấm",
             input = "request = {generalComment: \"Đạt yêu cầu\", details: [{c1(20%): 8.0}, {c2(30%): 7.5}, {c3(50%): 9.0}]}",
-            returns = "Phiếu SUBMITTED, totalScore 8.35000, submittedAt được gán; gọi thesisScoreService.updateAdvisorScore(đề tài, 8.4); "
+            returns = "Phiếu SUBMITTED, totalScore 8.35000, submittedAt được gán; gọi thesisScoreService.updateAdvisorScore(đề tài, 8.4); xét lại điểm bảo vệ (recalculateByTopicId); "
                     + "response canEdit = true, readonlyReason = null (còn được nộp lại), advisorScore 8.4",
             log = "Thông báo gửi SV: \"Giảng viên hướng dẫn đã chấm điểm hướng dẫn cho đồ án \\\"Hệ thống quản lý đồ án\\\" của bạn.\"")
     void UTC601_submit_fullScores_lockSheetAndSaveAdvisorScore() {
@@ -838,6 +856,7 @@ class SupervisorGradeServiceImplTest {
         when(evaluationDetailRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
         when(deadlineCheckService.getToChucHoiDongBaoVeDeadline(SEMESTER_ID, MAJOR_ID)).thenReturn(Optional.of(openDeadline));
 
+        givenAdvisorSheets(draft);
         EvaluationSheetResponse response = supervisorGradeService.submit(draft.getPublicId(),
                 request("Đạt yêu cầu", score(c1, "8.0"), score(c2, "7.5"), score(c3, "9.0")));
 
@@ -847,6 +866,7 @@ class SupervisorGradeServiceImplTest {
         assertThat(draft.getGeneralComment()).isEqualTo("Đạt yêu cầu");
 
         verify(thesisScoreService).updateAdvisorScore(topic, new BigDecimal("8.4"));
+        verify(defenseEvaluationService).recalculateByTopicId(topic.getId());
 
         verify(evaluationSheetCommandService).sendNotification(
                 "Giảng viên hướng dẫn đã chấm điểm hướng dẫn cho đồ án \"Hệ thống quản lý đồ án\" của bạn.",
@@ -874,6 +894,7 @@ class SupervisorGradeServiceImplTest {
         when(evaluationDetailRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
         when(deadlineCheckService.getToChucHoiDongBaoVeDeadline(SEMESTER_ID, MAJOR_ID)).thenReturn(Optional.of(openDeadline));
 
+        givenAdvisorSheets(draft);
         supervisorGradeService.submit(draft.getPublicId(),
                 request("Đạt yêu cầu", score(c1, "8.0"), score(c2, "7.5"), score(c3, "9.0")));
 
@@ -986,6 +1007,7 @@ class SupervisorGradeServiceImplTest {
         when(evaluationDetailRepository.findBySheetId(SHEET_ID)).thenReturn(List.of(d1, d2, d3));
         when(deadlineCheckService.getToChucHoiDongBaoVeDeadline(SEMESTER_ID, MAJOR_ID)).thenReturn(Optional.of(openDeadline));
 
+        givenAdvisorSheets(submitted);
         EvaluationSheetResponse response = supervisorGradeService.submit(submitted.getPublicId(),
                 request("Đã chỉnh sửa", score(c1, "9.0"), score(c2, "8.0"), score(c3, "9.0")));
 
@@ -1017,6 +1039,7 @@ class SupervisorGradeServiceImplTest {
         when(evaluationDetailRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
         when(deadlineCheckService.getToChucHoiDongBaoVeDeadline(SEMESTER_ID, MAJOR_ID)).thenReturn(Optional.of(openDeadline));
 
+        givenAdvisorSheets(draft);
         supervisorGradeService.submit(draft.getPublicId(),
                 request("Chưa đạt", score(c1, "0"), score(c2, "0"), score(c3, "0")));
 
@@ -1041,6 +1064,7 @@ class SupervisorGradeServiceImplTest {
         when(evaluationDetailRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
         when(deadlineCheckService.getToChucHoiDongBaoVeDeadline(SEMESTER_ID, MAJOR_ID)).thenReturn(Optional.of(openDeadline));
 
+        givenAdvisorSheets(draft);
         supervisorGradeService.submit(draft.getPublicId(), request("Khá", score(cA, "7.0"), score(cB, "7.5")));
 
         assertThat(draft.getTotalScore()).isEqualByComparingTo("7.25");
@@ -1145,9 +1169,9 @@ class SupervisorGradeServiceImplTest {
         givenCurrentTeacher();
         EvaluationSheet created = sheet(SHEET_ID, topic, EvaluationSheetStatus.DRAFT);
         when(thesisTopicService.getTopicByPublicId(topic.getPublicId())).thenReturn(Optional.of(topic));
-        when(evaluationSheetRepository.findByThesisTopicIdAndType(TOPIC_ID, EvaluationType.ADVISOR)).thenReturn(Optional.empty());
+        when(evaluationSheetRepository.findByThesisTopicIdAndTypeAndEvaluatorId(TOPIC_ID, EvaluationType.ADVISOR, teacher.getId())).thenReturn(Optional.empty());
         when(evaluationSheetCommandService.createSheet(topic, teacher, template, EvaluationType.ADVISOR)).thenReturn(SHEET_ID);
-        when(evaluationSheetRepository.findByThesisTopicIdAndTypeForUpdate(TOPIC_ID, EvaluationType.ADVISOR))
+        when(evaluationSheetRepository.findByThesisTopicIdAndTypeAndEvaluatorIdForUpdate(TOPIC_ID, EvaluationType.ADVISOR, teacher.getId()))
                 .thenReturn(Optional.of(created));
         when(evaluationDetailRepository.findBySheetId(SHEET_ID)).thenReturn(List.of());
         when(evaluationTemplateService.getCriteriaOfTemplate(TEMPLATE_ID)).thenReturn(criteriaList);

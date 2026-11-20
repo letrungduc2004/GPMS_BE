@@ -2,14 +2,16 @@ package com.example.tlu_gpms_system.features.defense.service;
 
 import com.example.tlu_gpms_system.features.defense.dto.request.CouncilEvaluationRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.DefenseMinutesRequest;
+import com.example.tlu_gpms_system.features.defense.dto.request.DefenseScoreTrialRequest;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilEvaluationResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilGradingBoardResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.DefenseMinutesResponse;
+import com.example.tlu_gpms_system.features.defense.dto.response.DefenseScoreTrialResponse;
 
 import java.util.UUID;
 
 /**
- * BƯỚC 14 (Inter 3): Chấm điểm Hội đồng, xét điểm không hợp lệ, biên bản bảo vệ, hoàn tất bảo vệ.
+ * BƯỚC 14 (Inter 3): Chấm điểm Hội đồng, cảnh báo điểm lệch, bảng thử điểm, biên bản bảo vệ, hoàn tất bảo vệ.
  */
 public interface DefenseEvaluationService {
 
@@ -19,8 +21,11 @@ public interface DefenseEvaluationService {
     // Pha 1: form chấm phiếu COUNCIL của thành viên Hội đồng đang đăng nhập
     CouncilEvaluationResponse getCouncilEvaluation(UUID defenseAssignmentPublicId);
 
-    // Pha 1 + 1b: lưu nháp / nộp phiếu COUNCIL, rồi xét lại điểm không hợp lệ
+    // Pha 1 + 1b: lưu nháp / nộp phiếu COUNCIL, rồi xét lại cảnh báo lệch và điểm
     void saveCouncilEvaluation(UUID defenseAssignmentPublicId, CouncilEvaluationRequest request);
+
+    // Pha 1b: bảng thử điểm của Chủ tịch / Thư ký (chỉ tính, không lưu)
+    DefenseScoreTrialResponse trialScore(UUID defenseAssignmentPublicId, DefenseScoreTrialRequest request);
 
     // Pha 2: xem biên bản bảo vệ
     DefenseMinutesResponse getDefenseMinutes(UUID defenseAssignmentPublicId);

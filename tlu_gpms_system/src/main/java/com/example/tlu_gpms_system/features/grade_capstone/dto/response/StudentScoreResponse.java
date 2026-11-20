@@ -42,9 +42,9 @@ public class StudentScoreResponse {
     BigDecimal councilScore;
     BigDecimal councilWeight;
 
-    // Điểm Tổng kết; null khi chưa đủ 3 điểm hoặc kỳ chưa có cấu hình trọng số
+    // Điểm Tổng kết theo QĐ1305 (do phần bảo vệ tính); null khi chưa có kết quả bảo vệ
     BigDecimal finalScore;
 
-    // false = kỳ chưa có cấu hình trọng số (Trưởng ngành chưa cấu hình) -> chưa tính được điểm Tổng kết
+    // false = kỳ chưa có cấu hình trọng số (Trưởng ngành chưa cấu hình); không ảnh hưởng điểm Tổng kết
     boolean weightConfigured;
 }

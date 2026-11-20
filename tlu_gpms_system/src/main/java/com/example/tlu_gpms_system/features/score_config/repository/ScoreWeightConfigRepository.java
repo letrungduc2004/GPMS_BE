@@ -89,9 +89,9 @@ public interface ScoreWeightConfigRepository extends JpaRepository<ScoreWeightCo
     List<ScoreWeightConfig> lockAll();
 
     /**
-     * Khóa đọc MỌI cấu hình (SELECT ... FOR SHARE), dùng khi tính điểm Tổng kết lúc nộp phiếu:
+     * Khóa đọc MỌI cấu hình (SELECT ... FOR SHARE), dùng khi lưu bản chụp trọng số lúc nộp phiếu:
      * - đọc có khóa luôn thấy bản đã commit mới nhất (không đọc snapshot cũ của transaction chấm điểm);
-     * - nếu Trưởng ngành đang áp dụng / sửa cấu hình (đang giữ khóa ghi) thì chờ xong rồi mới tính.
+     * - nếu Trưởng ngành đang áp dụng / sửa cấu hình (đang giữ khóa ghi) thì chờ xong rồi mới ghi.
      * Không JOIN sang Semester để không khóa dòng học kỳ.
      */
     @Lock(LockModeType.PESSIMISTIC_READ)

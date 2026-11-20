@@ -44,13 +44,13 @@ public interface ScoreWeightConfigService {
     // ===================== Dùng nội bộ cho feature khác (không gắn quyền) =====================
 
     /**
-     * Cấu hình trọng số áp dụng cho học kỳ (đọc thường). Rỗng = kỳ chưa có cấu hình -> chưa có điểm Tổng kết.
+     * Cấu hình trọng số áp dụng cho học kỳ (đọc thường). Rỗng = kỳ chưa có cấu hình trọng số.
      */
     Optional<ScoreWeightConfig> findEffective(Semester semester);
 
     /**
      * Giống findEffective nhưng khóa đọc mọi cấu hình (FOR SHARE) và luôn đọc bản mới nhất đã commit.
-     * Dùng khi tính điểm Tổng kết lúc nộp phiếu, phải gọi TRƯỚC khi khóa dòng thesis_score
+     * Dùng khi lưu bản chụp trọng số lúc nộp phiếu, phải gọi TRƯỚC khi khóa dòng thesis_score
      * (thứ tự khóa: cấu hình trọng số -> thesis_score, giống thao tác áp dụng cấu hình).
      */
     Optional<ScoreWeightConfig> findEffectiveForScoring(Semester semester);

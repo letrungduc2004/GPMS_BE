@@ -35,7 +35,7 @@ public interface ThesisScoreRepository extends JpaRepository<ThesisScore, Long> 
 
     /**
      * Đọc và khóa (FOR UPDATE) mọi dòng điểm tổng hợp của đề tài thuộc các học kỳ, sắp theo id để khóa cùng thứ tự.
-     * Dùng khi cấu hình trọng số đổi để tính lại finalScore.
+     * Dùng khi cấu hình trọng số đổi để cập nhật bản chụp trọng số.
      * Đề tài lọc bằng subquery (đọc thường, không khóa dòng thesis_topic) để không chặn thao tác khác trên đề tài.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

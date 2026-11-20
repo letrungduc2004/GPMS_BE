@@ -10,17 +10,18 @@ import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
 import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
 import com.example.tlu_gpms_system.features.defense.dto.request.CouncilEvaluationRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.DefenseMinutesRequest;
+import com.example.tlu_gpms_system.features.defense.dto.request.DefenseScoreTrialRequest;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilEvaluationResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilGradingBoardResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilGradingItemResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.DefenseMinutesResponse;
+import com.example.tlu_gpms_system.features.defense.dto.response.DefenseScoreTrialResponse;
 import com.example.tlu_gpms_system.features.defense.entity.DefenseAssignment;
 import com.example.tlu_gpms_system.features.defense.entity.DefenseCouncil;
 import com.example.tlu_gpms_system.features.defense.entity.DefenseCouncilMember;
 import com.example.tlu_gpms_system.features.defense.entity.DefenseMinutes;
 import com.example.tlu_gpms_system.features.defense.enums.CouncilStatus;
 import com.example.tlu_gpms_system.features.defense.enums.DefenseMinutesStatus;
-import com.example.tlu_gpms_system.features.defense.enums.DefenseScoreGroup;
 import com.example.tlu_gpms_system.features.defense.enums.DefenseScoreResult;
 import com.example.tlu_gpms_system.features.defense.enums.DefenseStatus;
 import com.example.tlu_gpms_system.features.defense.event.DefenseCompletedEvent;
@@ -33,6 +34,7 @@ import com.example.tlu_gpms_system.features.defense.service.DefenseRevisionServi
 import com.example.tlu_gpms_system.features.defense.service.DefenseScoreSnapshotService;
 import com.example.tlu_gpms_system.features.defense.service.helper.DefenseScoreCalculator;
 import com.example.tlu_gpms_system.features.defense.service.helper.DefenseScoreSnapshot;
+import com.example.tlu_gpms_system.features.grade_capstone.service.helper.AdvisorGradingRules;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
 import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
@@ -52,6 +54,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -63,7 +67,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * BƯỚC 14 (Inter 3): Chấm điểm Hội đồng, xét điểm không hợp lệ, biên bản, hoàn tất bảo vệ.
+ * BƯỚC 14 (Inter 3): Chấm điểm Hội đồng, cảnh báo điểm lệch, biên bản, hoàn tất bảo vệ.
  *
  * Quy ước nghiệp vụ đã chốt:
  * - @PreAuthorize chỉ chặn ở mức "là giảng viên"; quyền thật kiểm tra qua CouncilPermissionService
@@ -72,9 +76,10 @@ import java.util.stream.Collectors;
  *   hoàn tất bảo vệ COMPLETE_DEFENSE.
  * - Hội đồng cố định 5 thành viên, cả 5 chấm phiếu COUNCIL. Thành viên được sửa / nộp lại phiếu (kể cả đã SUBMITTED)
  *   khi còn trong mốc TO_CHUC_HOI_DONG_BAO_VE và bảo vệ chưa COMPLETED; mỗi lần lưu đều chạy lại Pha 1b.
- * - Pha 1b (xét điểm không hợp lệ) nằm ở DefenseScoreCalculator; PASS_SCORE = 5.5 (ScoreConstants).
- * - Không đạt khi bảo vệ (councilScore < 5.5): đề tài DISQUALIFIED, giữ STAGE_5_REVIEW_PASSED.
- * - Một nhóm điểm (2 PB hoặc toàn bộ HĐ) bị loại hết -> chặn "Hoàn tất bảo vệ" (DEFENSE_SCORE_GROUP_ALL_INVALID).
+ * - Pha 1b (cảnh báo lệch + tính điểm) nằm ở DefenseScoreCalculator; PASS_SCORE = 5.5 (ScoreConstants).
+ * - Điểm lệch >= 1.5 chỉ cảnh báo, vẫn được tính; Chủ tịch / Thư ký dùng bảng thử điểm (trialScore),
+ *   người chấm (HĐ, GVHD, GVPB) tự sửa phiếu của mình tới khi Hoàn tất bảo vệ.
+ * - Không đạt khi bảo vệ (councilScore < 5.5 hoặc finalScore < 5.5): đề tài DISQUALIFIED, giữ STAGE_5_REVIEW_PASSED.
  */
 @Slf4j
 @Service
@@ -254,8 +259,63 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                 req.getGeneralComment(),
                 req.isSubmit());
 
-        // Pha 1b: xét lại điểm không hợp lệ trên bộ điểm mới nhất
+        // Pha 1b: xét lại cảnh báo lệch và điểm trên bộ điểm mới nhất
         scoreSnapshotService.recalculate(assignment);
+    }
+
+    /**
+     * Bảng thử điểm: Chủ tịch / Thư ký (VIEW_COUNCIL_FINAL_SCORES) nhập bộ điểm giả định để xem
+     * điểm Hội đồng, điểm Tổng kết, Đạt / Không đạt và cảnh báo lệch. Chỉ tính, không lưu gì.
+     */
+    @Override
+    @PreAuthorize(TEACHER_ROLES)
+    @Transactional(readOnly = true)
+    public DefenseScoreTrialResponse trialScore(UUID defenseAssignmentPublicId, DefenseScoreTrialRequest request) {
+        DefenseAssignment assignment = findAssignment(defenseAssignmentPublicId);
+        DefenseCouncil council = assignment.getCouncil();
+        councilPermissionService.requirePermission(council, currentTeacher(),
+                CouncilPermissionService.VIEW_COUNCIL_FINAL_SCORES);
+
+        int advisorCount = AdvisorGradingRules.advisorsOf(assignment.getThesisTopic()).size();
+        List<BigDecimal> advisors = request.getAdvisorScores();
+        List<BigDecimal> examiners = request.getExaminerScores();
+        List<BigDecimal> members = request.getCouncilScores();
+        if (advisorCount == 0 || advisors.size() != advisorCount
+                || examiners.size() != DefenseScoreCalculator.EXAMINER_COUNT
+                || members.size() < DefenseScoreCalculator.MIN_COUNCIL_COUNT
+                || members.size() > DefenseScoreCalculator.COUNCIL_COUNT
+                || !allInScoreRange(advisors) || !allInScoreRange(examiners) || !allInScoreRange(members)) {
+            throw new AppException(ErrorCode.DEFENSE_TRIAL_SCORE_INVALID);
+        }
+
+        DefenseScoreCalculator.Outcome outcome = DefenseScoreCalculator.calculate(advisors, examiners, members);
+        return DefenseScoreTrialResponse.builder()
+                .advisors(toTrialEntries(outcome.advisors()))
+                .examiners(toTrialEntries(outcome.examiners()))
+                .council(toTrialEntries(outcome.council()))
+                .advisorScore(ScoreConstants.round1(DefenseScoreCalculator.average(advisors)))
+                .examinerScore(ScoreConstants.round1(DefenseScoreCalculator.average(examiners)))
+                .councilScore(outcome.councilScore())
+                .finalScore(outcome.finalScore())
+                .result(outcome.result())
+                .hasDeviation(outcome.hasDeviation())
+                .build();
+    }
+
+    // Mỗi điểm khác null và trong khoảng 0 - 10
+    private boolean allInScoreRange(List<BigDecimal> scores) {
+        return scores.stream().allMatch(s -> s != null
+                && s.compareTo(BigDecimal.ZERO) >= 0 && s.compareTo(BigDecimal.TEN) <= 0);
+    }
+
+    private List<DefenseScoreTrialResponse.Entry> toTrialEntries(List<DefenseScoreCalculator.ScoreCheck> checks) {
+        return checks.stream()
+                .map(c -> DefenseScoreTrialResponse.Entry.builder()
+                        .score(c.score())
+                        .deviated(c.deviated())
+                        .deviation(c.deviation() != null ? c.deviation().setScale(2, RoundingMode.HALF_UP) : null)
+                        .build())
+                .toList();
     }
 
     @Override
@@ -414,11 +474,12 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
         DefenseScoreSnapshot snapshot = scoreSnapshotService.recalculate(assignment);
         DefenseScoreCalculator.Outcome outcome = snapshot.outcome();
 
-        // Đủ đúng 5/5 phiếu COUNCIL đã nộp
-        if (!snapshot.allCouncilSubmitted()) {
+        // Tối thiểu 3 phiếu COUNCIL đã nộp; thành viên chưa nộp coi như vắng, không tính điểm
+        if (!snapshot.enoughCouncilSubmitted()) {
             throw new AppException(ErrorCode.DEFENSE_COUNCIL_SCORE_INCOMPLETE, String.format(
-                    "Mới có %d/%d thành viên Hội đồng nộp phiếu chấm bảo vệ",
-                    snapshot.submittedCouncilCount(), DefenseScoreCalculator.COUNCIL_COUNT));
+                    "Mới có %d/%d thành viên Hội đồng nộp phiếu chấm bảo vệ, cần tối thiểu %d phiếu",
+                    snapshot.submittedCouncilCount(), DefenseScoreCalculator.COUNCIL_COUNT,
+                    DefenseScoreCalculator.MIN_COUNCIL_COUNT));
         }
         // Đủ phiếu GVHD + 2 GVPB và điểm Hướng dẫn / Phản biện đã ghi nhận
         ThesisScore score = evaluationSheetService.findThesisScore(topic.getId()).orElse(null);
@@ -426,15 +487,8 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                 || score.getAdvisorScore() == null || score.getExaminerScore() == null) {
             throw new AppException(ErrorCode.DEFENSE_SCORE_INCOMPLETE);
         }
-        // Không có nhóm điểm nào bị loại hết
-        if (outcome.allInvalidGroup() != null) {
-            throw new AppException(ErrorCode.DEFENSE_SCORE_GROUP_ALL_INVALID, String.format(
-                    "Toàn bộ điểm nhóm %s bị loại do lệch từ 1,5 điểm trở lên, Hội đồng cần chấm lại trước khi hoàn tất bảo vệ",
-                    outcome.allInvalidGroup() == DefenseScoreGroup.COUNCIL
-                            ? "Hội đồng" : "Phản biện"));
-        }
-        if (outcome.councilScore() == null
-                || (outcome.result() == DefenseScoreResult.PASSED && outcome.finalScore() == null)) {
+        // Điểm lệch >= 1.5 chỉ cảnh báo, không chặn hoàn tất; đạt / không đạt đều phải có đủ 2 điểm
+        if (outcome.councilScore() == null || outcome.finalScore() == null) {
             throw new AppException(ErrorCode.DEFENSE_SCORE_INCOMPLETE);
         }
 

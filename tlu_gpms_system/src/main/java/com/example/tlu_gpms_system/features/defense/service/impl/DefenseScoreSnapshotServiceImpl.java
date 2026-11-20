@@ -15,6 +15,7 @@ import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.grade_capstone.entity.EvaluationSheetStatus;
 import com.example.tlu_gpms_system.features.score_config.enums.EvaluationType;
 import com.example.tlu_gpms_system.features.grade_capstone.entity.EvaluationSheet;
+import com.example.tlu_gpms_system.features.grade_capstone.service.helper.AdvisorGradingRules;
 import com.example.tlu_gpms_system.features.score_config.service.EvaluationSheetManageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -49,10 +50,19 @@ public class DefenseScoreSnapshotServiceImpl implements DefenseScoreSnapshotServ
                 evaluationSheetService.findSheetsByTopicIds(topicIds, EvaluationType.COUNCIL));
         Map<Long, EvaluationSheet> examinerSheets = byEvaluator(
                 evaluationSheetService.findSheetsByTopicIds(topicIds, EvaluationType.EXAMINER));
-        Teacher advisorTeacher = topic.getLecturer();
-        EvaluationSheet advisorSheet = advisorTeacher == null ? null
-                : byEvaluator(evaluationSheetService.findSheetsByTopicIds(topicIds, EvaluationType.ADVISOR))
-                        .get(advisorTeacher.getId());
+        // GVHD chính rồi GV đồng hướng dẫn (nếu có); mỗi người 1 phiếu ADVISOR riêng
+        List<Teacher> advisorTeachers = AdvisorGradingRules.advisorsOf(topic);
+        Map<Long, EvaluationSheet> advisorSheets = byEvaluator(
+                evaluationSheetService.findSheetsByTopicIds(topicIds, EvaluationType.ADVISOR));
+        Map<Long, EvaluationSheet> advisorSheetByTeacherId = new HashMap<>();
+        List<EvaluationSheet> advisorInput = new ArrayList<>();
+        for (Teacher t : advisorTeachers) {
+            EvaluationSheet sheet = advisorSheets.get(t.getId());
+            if (sheet != null) {
+                advisorSheetByTeacherId.put(t.getId(), sheet);
+            }
+            advisorInput.add(isSubmitted(sheet) ? sheet : null);
+        }
 
         // Chỉ giữ phiếu của thành viên / GVPB hiện tại (người bị thay không còn được tính)
         Map<Long, EvaluationSheet> memberSheets = new HashMap<>();
@@ -76,10 +86,8 @@ public class DefenseScoreSnapshotServiceImpl implements DefenseScoreSnapshotServ
             }
             examinerInput.add(isSubmitted(sheet) ? sheet : null);
         }
-        EvaluationSheet advisorInput = isSubmitted(advisorSheet) ? advisorSheet : null;
-
         DefenseScoreCalculator.Outcome outcome = DefenseScoreCalculator.calculate(
-                advisorInput != null ? advisorInput.getTotalScore() : null,
+                advisorInput.stream().map(s -> s != null ? s.getTotalScore() : null).toList(),
                 examinerInput.stream().map(s -> s != null ? s.getTotalScore() : null).toList(),
                 submittedCouncil.stream().map(EvaluationSheet::getTotalScore).toList());
 
@@ -93,10 +101,12 @@ public class DefenseScoreSnapshotServiceImpl implements DefenseScoreSnapshotServ
             for (int i = 0; i < examinerInput.size(); i++) {
                 put(checkBySheetId, groupBySheetId, examinerInput.get(i), outcome.examiners().get(i), DefenseScoreGroup.EXAMINER);
             }
-            put(checkBySheetId, groupBySheetId, advisorInput, outcome.advisor(), DefenseScoreGroup.ADVISOR);
+            for (int i = 0; i < advisorInput.size(); i++) {
+                put(checkBySheetId, groupBySheetId, advisorInput.get(i), outcome.advisors().get(i), DefenseScoreGroup.ADVISOR);
+            }
         }
 
-        return new DefenseScoreSnapshot(assignment, advisorTeacher, advisorSheet, examiners, slotSheets,
+        return new DefenseScoreSnapshot(assignment, advisorTeachers, advisorSheetByTeacherId, examiners, slotSheets,
                 members, memberSheets, submittedCouncil.size(), outcome, checkBySheetId, groupBySheetId);
     }
 
@@ -109,7 +119,9 @@ public class DefenseScoreSnapshotServiceImpl implements DefenseScoreSnapshotServ
 
         if (outcome.complete()) {
             for (Map.Entry<Long, ScoreCheck> e : snapshot.checkBySheetId().entrySet()) {
-                evaluationSheetService.updateSheetValidity(e.getKey(), e.getValue().valid(), e.getValue().deviation());
+                // validForFinal = không lệch; lệch >= 1.5 chỉ cảnh báo, điểm vẫn được tính
+                evaluationSheetService.updateSheetValidity(e.getKey(),
+                        !Boolean.TRUE.equals(e.getValue().deviated()), e.getValue().deviation());
             }
         } else {
             evaluationSheetService.clearSheetValidity(topic.getId());

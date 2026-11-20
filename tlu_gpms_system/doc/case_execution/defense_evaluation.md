@@ -10,15 +10,16 @@ Tài liệu này mô tả **những gì đã code** và các quyết định ngh
 | # | Nội dung | Giá trị chốt |
 |---|---|---|
 | 1 | Điểm đạt | `PASS_SCORE = 5.5`, đặt duy nhất ở `ScoreConstants`; **Bước 12 cũng đổi từ 5 sang 5.5** (dùng chung hằng số) |
-| 2 | Hội đồng | Cố định 5 thành viên (1 `CHAIRPERSON`, 1 `SECRETARY`, 3 `COUNCIL_MEMBER`), cả 5 chấm phiếu `COUNCIL` |
-| 3 | Điểm không hợp lệ | Lệch **>= 1.5**, xét theo thứ tự HĐ → PB → HD. Trung bình so sánh dùng `BigDecimal` **không làm tròn**; điểm lưu / hiển thị `round1` HALF_UP |
-| 4 | Điểm cá nhân đưa vào xét | `EvaluationSheet.totalScore` (chưa làm tròn, giống Bước 12) |
-| 5 | `councilScore` / `finalScore` | `councilScore = round1(TB HĐ hợp lệ)`. `< 5.5` → `finalScore = null`, KHÔNG ĐẠT. `>= 5.5` → `finalScore = round1(TB mọi điểm cá nhân hợp lệ của GVHD + 2 GVPB + HĐ)` |
+| 2 | Hội đồng | Cố định 5 thành viên (1 `CHAIRPERSON`, 1 `SECRETARY`, 3 `COUNCIL_MEMBER`), cả 5 chấm phiếu `COUNCIL`. Thành viên chưa nộp phiếu coi như **vắng** (không tính điểm); cần **tối thiểu 3 phiếu** mới tính điểm và Hoàn tất bảo vệ (1 người vắng → 7 điểm) |
+| 3 | Điểm lệch (cập nhật 20/11/2026) | Lệch **>= 1.5** **chỉ cảnh báo, KHÔNG loại điểm**: điểm lệch vẫn được tính. Xét HĐ (so với TB 5 HĐ) → PB (so với TB 5 HĐ) → HD (so với TB gộp PB + HĐ). Trung bình so sánh dùng `BigDecimal` **không làm tròn**; điểm lưu / hiển thị `round1` HALF_UP |
+| 4 | Điểm cá nhân đưa vào xét | `EvaluationSheet.totalScore` (chưa làm tròn, giống Bước 12). Đề tài có GV đồng hướng dẫn: **mỗi GVHD 1 phiếu `ADVISOR`**, điểm GVHD = **TB 2 phiếu, tính là 1 điểm cá nhân** (pool tối đa 8 điểm); Điểm Hướng dẫn hiển thị = `round1(TB 2 phiếu)` |
+| 5 | `councilScore` / `finalScore` | `councilScore = round1(TB điểm HĐ đã nộp, 3 - 5)`; `finalScore = round1(TB mọi điểm cá nhân: GVHD (TB nếu có 2) + 2 GVPB + 3 - 5 HĐ)`, **luôn tính** khi đủ phiếu. **ĐẠT** khi `councilScore >= 5.5` **và** `finalScore >= 5.5`, ngược lại KHÔNG ĐẠT (vẫn lưu `finalScore`) |
 | 6 | `examinerScore` | Không bị Bước 14 ghi đè |
-| 7 | Nhóm bị loại hết (2 PB hoặc 5 HĐ) | Chặn "Hoàn tất bảo vệ" với `DEFENSE_SCORE_GROUP_ALL_INVALID` |
+| 7 | Xử lý điểm lệch | Bảng điểm hiện cảnh báo (`deviated`, `hasDeviation`). Chủ tịch / Thư ký có **bảng thử điểm** (`POST /defense-assignment/{id}/defense-score/trial`, chỉ tính, không lưu). Người chấm (HĐ, GVHD, GVPB) **tự sửa và nộp lại phiếu của mình** tới khi Chủ tịch bấm Hoàn tất bảo vệ. Không chặn Hoàn tất (bỏ `DEFENSE_SCORE_GROUP_ALL_INVALID`) |
 | 8 | Sửa phiếu `COUNCIL` | Được sửa / nộp lại (kể cả đã `SUBMITTED`) khi còn trong mốc `TO_CHUC_HOI_DONG_BAO_VE` và bảo vệ chưa `COMPLETED`; mỗi lần lưu chạy lại Pha 1b |
-| 9 | Không đạt khi bảo vệ | `thesisTopic.status = DISQUALIFIED`, giữ `STAGE_5_REVIEW_PASSED`, `disqualificationReason = "Điểm trung bình Hội đồng dưới trung bình"` |
-| 10 | Điểm GVHD | **Thêm API cho GVHD chính chấm phiếu `ADVISOR`** (trước đây chưa có). Chỉ GVHD chính, trong mốc `NOP_BAO_CAO_VA_PHIEU_THEO_DOI` (cùng hạn Phiếu theo dõi tiến độ) |
+| 8b | Sửa phiếu `EXAMINER` / `ADVISOR` trong buổi bảo vệ | GVPB: khi SV đã xếp ca (`SCHEDULED`), trong mốc `TO_CHUC_HOI_DONG_BAO_VE`, chưa Hoàn tất → chỉ sửa điểm / nhận xét và **nộp lại** (không lưu nháp, không đổi quyết định / câu hỏi / file; sai → `EXAMINER_DEFENSE_EDIT_INVALID` 3180); cập nhật `examinerScore` rồi tính lại Pha 1b. GVHD: luồng `/report/advisor-evaluation` mở thêm trong mốc `TO_CHUC_HOI_DONG_BAO_VE`; luồng `/advisor-grade` khóa sau `endDate` mốc này |
+| 9 | Không đạt khi bảo vệ (`councilScore < 5.5` hoặc `finalScore < 5.5`) | `thesisTopic.status = DISQUALIFIED`, giữ `STAGE_5_REVIEW_PASSED`, `disqualificationReason = "Điểm trung bình Hội đồng dưới trung bình"` |
+| 10 | Điểm GVHD | **Thêm API cho GVHD chấm phiếu `ADVISOR`** (trước đây chưa có). GVHD chính **và GV đồng hướng dẫn** (mỗi người 1 phiếu), trong mốc `NOP_BAO_CAO_VA_PHIEU_THEO_DOI` (cùng hạn Phiếu theo dõi tiến độ) |
 | 11 | Xem điểm realtime | CT, TK, TBM đúng ngành, ADMIN: thấy điểm mọi phiếu `SUBMITTED`. Ủy viên: điểm của mình + trạng thái người khác, thấy toàn bộ khi đủ 5/5 `SUBMITTED`. Phiếu `DRAFT` chỉ hiện trạng thái. Sinh viên KHÔNG xem |
 | 12 | Nộp lại báo cáo | Người duyệt: Thư ký, Chủ tịch. File báo cáo đã sửa bắt buộc, file giải trình tùy chọn. Quá hạn → `OVERDUE`, GIỮ điểm, đề tài giữ `IN_PROGRESS` |
 | 13 | Thông báo nộp lại | Hệ thống + email; nhắc hạn trước 3 ngày và 1 ngày; kỳ chưa cấu hình mốc → ghi "sẽ được thông báo sau", **job quét gửi lại** khi TBM cấu hình mốc (cờ `deadlineNotified`) |
@@ -51,9 +52,9 @@ flowchart TD
     end
 
     subgraph P3["Pha 3 – CT/TK Hoàn tất bảo vệ (POST completion)"]
-        D1["recalculate"] --> D2{"5/5 COUNCIL SUBMITTED, đủ advisor/examiner/council(/final), không nhóm bị loại hết, biên bản FINALIZED?"}
+        D1["recalculate"] --> D2{"5/5 COUNCIL SUBMITTED, đủ advisor/examiner/council(/final), biên bản FINALIZED? (điểm lệch chỉ cảnh báo)"}
         D2 -- "Có" --> D3["defenseStatus = COMPLETED"]
-        D3 --> D4{"councilScore >= 5.5?"}
+        D3 --> D4{"councilScore >= 5.5 và finalScore >= 5.5?"}
         D4 -- "Đạt, không sửa" --> D5["STAGE_6, topic COMPLETED"]
         D4 -- "Đạt, phải sửa" --> D6["STAGE_6, giữ IN_PROGRESS, tạo DefenseRevision REQUIRED"]
         D4 -- "Không đạt" --> D7["Giữ STAGE_5, topic DISQUALIFIED"]
@@ -78,15 +79,15 @@ Nguyên tắc modular monolith được giữ: feature `defense` chỉ gọi `Ev
 
 File: `features/defense/service/helper/DefenseScoreCalculator.java` (class `final`, method `static`, không phụ thuộc Spring).
 
-- **Đầu vào:** điểm GVHD (1), điểm 2 GVPB (theo thứ tự 1, 2), 5 điểm HĐ. Thiếu bất kỳ điểm nào → `complete = false`, `result = PENDING`, không xét.
-- **Bước 1:** `avgCouncilAll` = TB 5 điểm HĐ; điểm HĐ lệch `>= 1.5` bị loại.
-  Nếu loại hết → `allInvalidGroup = COUNCIL`, `councilScore = null`, `result = PENDING`, PB và GVHD không xét được (`valid = null`).
-- **Bước 2:** `avgCouncilValid` = TB điểm HĐ hợp lệ; điểm PB lệch `>= 1.5` bị loại. Loại hết cả 2 → `allInvalidGroup = EXAMINER` (vẫn tính điểm nhưng chặn hoàn tất).
-- **Bước 3:** `avgReviewValid` = TB gộp từng điểm cá nhân PB hợp lệ + HĐ hợp lệ; điểm GVHD lệch `>= 1.5` bị loại.
-- **Kết quả:** `councilScore = round1(avgCouncilValid)`; `< 5.5` → `FAILED`, `finalScore = null`; ngược lại `PASSED`, `finalScore = round1(TB mọi điểm cá nhân hợp lệ)`.
+- **Đầu vào:** điểm từng GVHD (GVHD chính, rồi GV đồng hướng dẫn nếu có), điểm 2 GVPB (theo thứ tự 1, 2), 5 điểm HĐ. Thiếu bất kỳ điểm nào → `complete = false`, `result = PENDING`, không xét.
+- **Cảnh báo lệch (không loại điểm):** Bước 1 điểm HĐ so với TB 5 HĐ; Bước 2 điểm PB so với TB 5 HĐ; Bước 3 điểm GVHD so với TB gộp từng điểm PB + HĐ. Lệch `>= 1.5` → `deviated = true`.
+- **Kết quả:** `councilScore = round1(TB 5 HĐ)`; `finalScore = round1(TB mọi điểm cá nhân)`; `PASSED` khi cả 2 `>= 5.5`, ngược lại `FAILED` (vẫn có `finalScore`).
 - Phép chia dùng `MathContext.DECIMAL128` (không làm tròn về 1 chữ số).
+- **Ví dụ** (HĐ 8, 8, 9, 8, 6 / PB 7, 5.6 / HD 8): HĐ 6 và PB 5.6 bị cảnh báo nhưng vẫn tính; `councilScore = 7.8`; `finalScore = round1(59.6 / 8) = 7.5`; ĐẠT.
 
-`DefenseScoreSnapshotService` (`load` / `recalculate`) gom dữ liệu: 5 thành viên hiện tại của HĐ (CT → TK → UV), 2 suất phản biện, phiếu `ADVISOR` của GVHD chính; chỉ phiếu `SUBMITTED` của người **hiện tại** được tính. `recalculate` lưu `validForFinal` / `deviation` từng phiếu (chưa đủ dữ liệu thì xóa kết quả cũ) và `councilScore` / `finalScore` vào `thesis_score`.
+`DefenseScoreSnapshotService` (`load` / `recalculate`) gom dữ liệu: 5 thành viên hiện tại của HĐ (CT → TK → UV), 2 suất phản biện, phiếu `ADVISOR` của từng GVHD hiện tại; chỉ phiếu `SUBMITTED` của người **hiện tại** được tính. `recalculate` lưu `validForFinal` (= không lệch; `false` chỉ là cảnh báo) / `deviation` từng phiếu (chưa đủ dữ liệu thì xóa kết quả cũ) và `councilScore` / `finalScore` vào `thesis_score`.
+
+**Bảng thử điểm** (`DefenseEvaluationService.trialScore`): Chủ tịch / Thư ký (`VIEW_COUNCIL_FINAL_SCORES`) gửi `{advisorScores, examinerScores, councilScores}` (đúng số GVHD của đề tài, 2 PB, 5 HĐ, mỗi điểm 0 - 10, sai → `DEFENSE_TRIAL_SCORE_INVALID` 3181); trả điểm HD / PB / HĐ / Tổng kết, Đạt / Không đạt và cảnh báo lệch từng điểm. Không ghi DB.
 
 ---
 
@@ -157,7 +158,7 @@ Mọi API trả `APIResponse` (`code = 1000`); API ghi trả `message` tiếng V
     - `SEND`: từ chối (nhập điểm vẫn qua REST).
 - `SecurityConfiguration`: `permitAll` cho `/ws`, `/ws/**` và `BearerTokenResolver` bỏ qua `/ws` (tránh 401 khi cookie hết hạn trước khi tới STOMP).
 - Phát sự kiện: `EvaluationSheetService.saveSheet` publish `EvaluationSheetChangedEvent(topicId, type)`; `DefenseEventListener` nghe `AFTER_COMMIT` → `DefenseScoreBoardService.broadcastByTopicId` (transaction `REQUIRES_NEW` readOnly) gửi:
-  - topic chung: bản ẩn điểm theo quy tắc Ủy viên (đủ 5/5 phiếu HĐ thì hiện toàn bộ);
+  - topic chung: bản ẩn điểm theo quy tắc Ủy viên (đủ 5/5 phiếu HĐ hoặc bảo vệ đã hoàn tất thì hiện toàn bộ);
   - `/user/queue/...`: bản đầy đủ cho từng user đang subscribe kênh riêng.
 - Payload `DefenseScoreBoardResponse` theo mẫu inter_3.md, bổ sung: `defenseStatus`, `allInvalidGroup`, `scoreHidden`, và trên mỗi dòng `invalidStep` (Bước 1/2/3), `mine`. `version` tăng dần theo từng SV (giữ trong bộ nhớ).
 - **Lưu ý:**
@@ -212,12 +213,13 @@ Job `configuration/schedule/DefenseRevisionSchedule` (mỗi 30 phút) → `Defen
 | 3155 | `DEFENSE_MINUTES_NOT_FINALIZED` | 409 |
 | 3156 | `DEFENSE_COUNCIL_SCORE_INCOMPLETE` | 409 |
 | 3157 | `DEFENSE_SCORE_INCOMPLETE` | 409 |
-| 3158 | `DEFENSE_SCORE_GROUP_ALL_INVALID` | 409 |
 | 3159 | `NOT_MAIN_SUPERVISOR` | 403 |
 | 3160 | `ADVISOR_EVALUATION_NOT_ALLOWED` | 409 |
 | 3161 | `ADVISOR_EVALUATION_DEADLINE_CLOSED` | 409 |
 | 3162 | `DEFENSE_REVISION_NOT_FOUND` | 404 |
 | 3163 | `DEFENSE_REVISION_SUBMIT_NOT_ALLOWED` | 409 |
+| 3180 | `EXAMINER_DEFENSE_EDIT_INVALID` | 400 |
+| 3181 | `DEFENSE_TRIAL_SCORE_INVALID` | 400 |
 | 3164 | `DEFENSE_REVISION_REVIEW_NOT_ALLOWED` | 409 |
 | 3165 | `DEFENSE_REVISION_DECISION_INVALID` | 400 (cũng là key `@NotNull` của `decision`) |
 | 3166 | `DEFENSE_REVISION_REVIEW_NOTE_REQUIRED` | 400 |
@@ -255,18 +257,21 @@ Lỗi file upload nộp lại báo cáo dùng lại `REPORT_FILE_EMPTY` / `REPOR
 ## 10. Kiểm tra
 
 - `.\mvnw.cmd clean compile` (JDK 17): thành công.
-- Unit test chuẩn UTC (`DefenseScoreCalculatorTest`, round 1): **9/9 Passed**. File mapping: `doc/test_report/Unit_Test_Report/DefenseScoreCalculator_round1.xlsx`.
+- Unit test chuẩn UTC (`DefenseScoreCalculatorTest`, cập nhật 20/11/2026 theo luật chỉ cảnh báo lệch): **12/12 Passed**.
 
 | ID | Type | Tình huống | Kỳ vọng |
 |---|---|---|---|
-| UTC515 | Normal | Ví dụ inter_3.md: HĐ 8,8,9,8,6 / PB 7, 5.6 / HD 8 | 6 và 5.6 bị loại; councilScore 8.3; finalScore 8.0; PASSED |
-| UTC516 | Boundary | PB lệch đúng 1.5 | Không hợp lệ |
-| UTC517 | Boundary | PB lệch 1.49 | Hợp lệ; finalScore 7.8 |
-| UTC518 | Normal | TB HĐ 5.2 | FAILED, finalScore null |
-| UTC519 | Boundary | TB HĐ 5.45 → làm tròn 5.5 | PASSED |
-| UTC520 | Abnormal | Cả 2 PB bị loại | allInvalidGroup = EXAMINER |
-| UTC521 | Abnormal | Cả 5 HĐ bị loại | allInvalidGroup = COUNCIL, councilScore null, PENDING |
-| UTC522 | Boundary | Mới 4/5 phiếu HĐ | PENDING, không xét |
-| UTC523 | Normal | GVHD lệch ≈ 2.29 | GVHD bị loại khỏi finalScore (7.7) |
+| UTC515 | Normal | Ví dụ inter_3.md: HĐ 8,8,9,8,6 / PB 7, 5.6 / HD 8 | HĐ 6, PB 5.6 bị cảnh báo nhưng vẫn tính; councilScore 7.8; finalScore 7.5; PASSED |
+| UTC516 | Boundary | PB lệch đúng 1.5 | Cảnh báo, vẫn tính; finalScore 7.8 |
+| UTC517 | Boundary | PB lệch 1.49 | Không cảnh báo; finalScore 7.8 |
+| UTC518 | Normal | TB HĐ 5.2 | FAILED, finalScore 5.4 (vẫn tính) |
+| UTC519 | Boundary | Mọi điểm 5.45 → làm tròn 5.5 | PASSED |
+| UTC520 | Abnormal | TB HĐ 6 nhưng finalScore 4.9 | FAILED |
+| UTC521 | Abnormal | Cả 5 HĐ lệch | Vẫn tính: councilScore 4.0, finalScore 5.3, FAILED |
+| UTC522 | Normal | 1 thành viên HĐ vắng (4/5 phiếu) | Tính 7 điểm; finalScore 7.7; PASSED |
+| UTC636 | Boundary | Mới 2 phiếu HĐ (< 3) | PENDING, không xét |
+| UTC523 | Normal | GVHD lệch ≈ 2.29 | Cảnh báo, vẫn tính; finalScore 8.0 |
+| UTC634 | Normal | 2 GVHD (8, 6) | Điểm GVHD = TB 7, tính 1 điểm → 8 điểm; finalScore 7.6 |
+| UTC635 | Boundary | GV đồng HD chưa nộp | PENDING |
 
 - **Chưa kiểm tra end-to-end** (cần MySQL + cấu hình): REST, WebSocket (CONNECT / SUBSCRIBE / broadcast), gửi mail, job. Khi test tay nên đi theo thứ tự: chạy mục 6 file permission → GVHD chấm ADVISOR → 2 GVPB chấm (Bước 12) → xếp ca (Bước 13) → 5 thành viên chấm COUNCIL (xem bảng điểm realtime ở 2 tài khoản CT và UV) → Thư ký chốt biên bản → Hoàn tất bảo vệ → SV nộp lại → TK duyệt / trả lại.

@@ -13,7 +13,7 @@ import java.util.Collection;
  * Các phần chấm KHÔNG tự đọc rồi save ThesisScore, mà phải gọi qua service này để:
  * - không ghi đè điểm của phần khác (mỗi lần cập nhật đều khóa dòng rồi mới ghi);
  * - không lỗi trùng khi hai phần cùng tạo dòng điểm lần đầu;
- * - finalScore luôn tính từ 3 điểm mới nhất.
+ * - finalScore KHÔNG tính ở đây: điểm Tổng kết theo QĐ1305 do phần bảo vệ (defense) tính và ghi.
  *
  * Thứ tự khóa: gọi SAU khi đã khóa phiếu chấm (phiếu trước, ThesisScore sau) để không bị deadlock.
  * Gọi TRƯỚC khi sửa dòng thesis_topic trong cùng transaction: dòng điểm được tạo trong transaction riêng,
@@ -22,14 +22,15 @@ import java.util.Collection;
 public interface ThesisScoreService {
 
     /**
-     * Ghi điểm Hướng dẫn (đã làm tròn 1 chữ số) và tính lại điểm Tổng kết. Chạy trong transaction của phần nộp phiếu.
+     * Ghi điểm Hướng dẫn (đã làm tròn 1 chữ số) và lưu bản chụp trọng số của kỳ. Chạy trong transaction của phần nộp phiếu.
+     * Không tính finalScore: phần gọi tự xét lại điểm bảo vệ (QĐ1305) sau khi ghi.
      */
     void updateAdvisorScore(ThesisTopic topic, BigDecimal advisorScore);
 
     /**
-     * Tính lại điểm Tổng kết của mọi đề tài thuộc các học kỳ theo cấu hình trọng số mới (lưu lại bản chụp trọng số).
-     * config = null: các kỳ không còn cấu hình -> xóa trọng số, finalScore = null.
+     * Cập nhật bản chụp trọng số của mọi đề tài thuộc các học kỳ theo cấu hình trọng số mới.
+     * config = null: các kỳ không còn cấu hình -> xóa trọng số. Không đụng tới finalScore (tính theo QĐ1305).
      * Gọi từ cấu hình trọng số SAU khi đã khóa bảng cấu hình (thứ tự khóa: cấu hình -> thesis_score).
      */
-    void recalculateFinalScores(Collection<Long> semesterIds, ScoreWeightConfig config);
+    void refreshWeightSnapshots(Collection<Long> semesterIds, ScoreWeightConfig config);
 }

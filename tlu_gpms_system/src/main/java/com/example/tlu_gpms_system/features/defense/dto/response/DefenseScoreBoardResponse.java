@@ -1,6 +1,5 @@
 package com.example.tlu_gpms_system.features.defense.dto.response;
 
-import com.example.tlu_gpms_system.features.defense.enums.DefenseScoreGroup;
 import com.example.tlu_gpms_system.features.defense.enums.DefenseScoreResult;
 import com.example.tlu_gpms_system.features.defense.enums.DefenseStatus;
 import lombok.*;
@@ -31,6 +30,8 @@ public class DefenseScoreBoardResponse {
     DefenseStatus defenseStatus;
 
     DefenseScoreEntryResponse advisor;
+    // GV đồng hướng dẫn (null nếu đề tài không có)
+    DefenseScoreEntryResponse coAdvisor;
     List<DefenseScoreEntryResponse> examiners;
     List<DefenseScoreEntryResponse> council;
 
@@ -38,7 +39,7 @@ public class DefenseScoreBoardResponse {
     BigDecimal councilScore;
     BigDecimal finalScore;
     DefenseScoreResult result;
-    // Nhóm điểm bị loại hết (COUNCIL / EXAMINER) -> chặn "Hoàn tất bảo vệ", Hội đồng cần chấm lại
-    DefenseScoreGroup allInvalidGroup;
+    // Có điểm lệch >= 1.5 (chỉ cảnh báo, vẫn được Hoàn tất bảo vệ)
+    boolean hasDeviation;
     boolean scoreHidden;
 }

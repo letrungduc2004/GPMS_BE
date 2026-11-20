@@ -149,6 +149,13 @@ Kiểm tra mốc qua `DeadlineCheckService` (`checkDeadline` / `isDeadlineOpen` 
 
 #### 🆕 Pha 1b: Xác định điểm không hợp lệ & tính điểm `[QĐ1305 – Điều 9]`
 
+> ✅ **Cập nhật 20/11/2026 (đã chốt, thay cho cách loại điểm bên dưới):**
+> * Điểm lệch ≥ 1.5 **chỉ cảnh báo, KHÔNG loại**: mọi điểm vẫn được tính. So sánh: HĐ với TB 5 HĐ; PB với TB 5 HĐ; GVHD với TB gộp PB + HĐ.
+> * `councilScore = round1(TB điểm HĐ đã nộp)`; `finalScore = round1(TB tất cả điểm cá nhân: GVHD + 2 GVPB + HĐ)` = 8 điểm. Có GV đồng hướng dẫn: mỗi GVHD chấm 1 phiếu, **điểm GVHD = TB 2 phiếu, tính là 1 điểm**. Thành viên HĐ chưa nộp coi như vắng (1 người vắng → 7 điểm), cần tối thiểu 3 phiếu HĐ.
+> * **Đạt** khi `councilScore ≥ 5.5` **và** `finalScore ≥ 5.5`; không đạt vẫn lưu `finalScore`.
+> * Khi có điểm lệch: Chủ tịch / Thư ký dùng **bảng thử điểm** (chỉ tính, không lưu); thành viên HĐ, GVHD, GVPB **tự sửa và nộp lại phiếu của mình** tới khi Chủ tịch bấm Hoàn tất bảo vệ. Không chặn Hoàn tất vì điểm lệch.
+> * Chi tiết triển khai: `doc/case_execution/defense_evaluation.md`.
+
 > Điểm không hợp lệ **không làm hệ thống báo lỗi**: điểm đó vẫn được lưu nhưng **bị loại khỏi các điểm trung bình** dùng để tính điểm. Việc xét chạy theo đúng thứ tự 3 bước dưới đây; bước sau dùng kết quả đã loại của bước trước.
 
 * **Điều kiện chạy:** đã có đủ dữ liệu đầu vào: 5/5 phiếu `COUNCIL`, 2/2 phiếu `EXAMINER`, 1 phiếu `ADVISOR` đều `SUBMITTED`.
@@ -356,7 +363,7 @@ Toàn bộ đề tài đã hoàn tất hoặc bị đình chỉ và hết thời
 | 12.3' | Có GVPB Reject, TB PB < 5.5 hoặc điểm HD < 5.5 | – | `FAILED_REVIEW` | `DISQUALIFIED` (Xem Q1/Q2) |
 | 13 | CT/TK xếp ca bảo vệ | Đã pass PB, trong mốc `TO_CHUC_HOI_DONG_BAO_VE` | `SCHEDULED` | Giữ stage 5 |
 | 14.1 | 5 TVHĐ chấm | Trong mốc `TO_CHUC_HOI_DONG_BAO_VE` | – | – |
-| 14.1b | Xét điểm không hợp lệ | Loại điểm lệch ≥ 1.5 theo thứ tự HĐ → PB → HD | Đánh dấu phiếu bị loại | `councilScore`; `finalScore` = TB mọi điểm cá nhân hợp lệ (chỉ khi `councilScore ≥ 5.5`) |
+| 14.1b | Cảnh báo điểm lệch | Lệch ≥ 1.5 chỉ cảnh báo, vẫn tính; CT / TK có bảng thử điểm; người chấm tự sửa phiếu tới khi Hoàn tất | Đánh dấu phiếu lệch | `councilScore` = TB 5 HĐ; `finalScore` = TB mọi điểm cá nhân (tối đa 8, GVHD TB 2 phiếu tính 1 điểm, HĐ vắng không tính); Đạt khi cả 2 ≥ 5.5 |
 | 14.1c | Đẩy bảng điểm realtime | Sau commit mỗi lần lưu / nộp phiếu; chỉ người thuộc HĐ / TBM / ADMIN | WebSocket `/topic/defense-score/{id}` | – |
 | 14.2 | Thư ký chốt biên bản | Bắt buộc chọn có / không yêu cầu sửa báo cáo | Minutes `FINALIZED` (+ `revisionRequired`) | – |
 | 14.3 | Hoàn tất bảo vệ – Đạt, không phải sửa | Đủ 5/5 điểm + biên bản đã nộp, `councilScore ≥ 5.5` | `COMPLETED` | `STAGE_6_DEFENSE_COMPLETED`, `COMPLETED` |
@@ -371,8 +378,8 @@ Toàn bộ đề tài đã hoàn tất hoặc bị đình chỉ và hết thời
 * **Q1 – Reject / điểm < 5 có cho làm lại không?** Vì điểm được sửa đến trước ngày bảo vệ 2 ngày, nếu đặt ngay `thesisTopic.status = DISQUALIFIED` khi TB < 5 thì GVPB không sửa lại được. Đề xuất: chỉ đặt `FAILED_REVIEW` (có thể đảo lại), và **chốt `DISQUALIFIED` khi hết hạn chấm** (ngày bảo vệ − 2).
 * **Q2 – Sinh viên đã `READY_FOR_DEFENSE` / `SCHEDULED` mà GVPB sửa điểm xuống < 5 hoặc đổi sang Reject** thì xử lý thế nào (hủy ca bảo vệ, lùi về stage 4)? Hay khóa sửa sau khi đã xếp ca?
 * **Q3 – "Trước ngày bảo vệ 2 ngày"** tính `now < startDate − 2 ngày` (hết hạn lúc 00:00 của ngày D−2) hay `now <= cuối ngày D−2`? "Ngày bảo vệ" là `startDate` của mốc `TO_CHUC_HOI_DONG_BAO_VE` (không phải ca riêng của từng SV) – đúng không?
-* ✅ **Q4 – Công thức điểm tổng kết:** đã có đáp án theo `[QĐ1305 – Điều 9.1]`: `finalScore` = trung bình cộng **tất cả điểm cá nhân còn hợp lệ** của GVHD, 2 GVPB và các thành viên HĐ; chỉ tính khi điểm TB Hội đồng (sau khi loại) `>= PASS_SCORE`. Ví dụ `7.1` trong tài liệu gốc không khớp quy chế, bỏ qua.
-* **Q5 – Nhóm điểm bị loại hết:** khi cả 2 điểm PB (hoặc toàn bộ điểm HĐ) đều không hợp lệ thì xử lý thế nào: chấm lại, Chủ tịch quyết định, hay vẫn tính bằng điểm gốc? Thành viên Hội đồng có được sửa phiếu `SUBMITTED` sau khi xét không?
+* ✅ **Q4 – Công thức điểm tổng kết:** đã chốt (20/11/2026): `finalScore` = trung bình cộng **tất cả điểm cá nhân** (GVHD 1-2, 2 GVPB, 5 HĐ), **không loại** điểm lệch; Đạt khi `councilScore` và `finalScore` đều ≥ 5.5.
+* ✅ **Q5 – Điểm lệch:** đã chốt (20/11/2026): không loại điểm, chỉ cảnh báo; CT / TK có bảng thử điểm, người chấm (HĐ, GVHD, GVPB) tự sửa và nộp lại phiếu tới khi Chủ tịch bấm Hoàn tất bảo vệ.
 * **Q6 – Kích hoạt tài khoản giảng viên (Bước 11 – Pha 2):** nếu sau đó gỡ giảng viên khỏi Hội đồng thì có tắt lại tài khoản không? Có cần gán thêm role (`CHAIRPERSON`/`SECRETARY`/`COUNCIL_MEMBER`) cho account không?
 * **Q7 – Mốc `PHAN_CONG_GVPB`:** tài liệu Inter 3 không nhắc tới mốc này ở Bước 12 – Pha 1. Có bỏ ràng buộc mốc khi phân công GVPB không?
 * **Q8 – Ngưỡng điểm đạt:** tài liệu gốc Inter 3 ghi `>= 5`, còn quy chế hệ chính quy là `>= 5.5` `[QĐ1305 – Điều 2.3]`. Hệ thống chỉ áp dụng hệ chính quy (5.5), hay cần cấu hình theo hệ đào tạo? Có thêm điều kiện **điểm GVHD ≥ 5.5** mới được ra bảo vệ không (quy chế Điều 8.1 có yêu cầu)?

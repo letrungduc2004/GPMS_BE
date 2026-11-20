@@ -30,6 +30,7 @@ import com.example.tlu_gpms_system.features.defense.repository.DefenseAssignment
 import com.example.tlu_gpms_system.features.defense.repository.DefenseCouncilMemberRepository;
 import com.example.tlu_gpms_system.features.defense.repository.DefenseCouncilRepository;
 import com.example.tlu_gpms_system.features.defense.repository.ExaminerAssignmentRepository;
+import com.example.tlu_gpms_system.features.defense.service.DefenseScoreSnapshotService;
 import com.example.tlu_gpms_system.features.defense.service.ExaminerReviewService;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
@@ -112,6 +113,7 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
     private final NotificationService notificationService;
     private final CloudinaryFunction cloudinaryFunction;
     private final DefenseCouncilMapping defenseCouncilMapping;
+    private final DefenseScoreSnapshotService scoreSnapshotService;
 
     // =========================================================================
     // THÀNH VIÊN HỘI ĐỒNG
@@ -512,6 +514,7 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
         EvaluationTemplate template = council.getSemester().getExaminerTemplate();
         ThesisScore score = evaluationSheetService.findThesisScore(topic.getId()).orElse(null);
         ReviewWindow window = resolveWindow(council);
+        boolean defenseEditable = isDefenseEditable(assignment);
 
         return ExaminerEvaluationResponse.builder()
                 .examinerAssignmentPublicId(ea.getPublicId())
@@ -531,8 +534,9 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
                 .examinerPassed(score != null ? score.getExaminerPassed() : null)
                 .gradingStartAt(window.gradingStart())
                 .gradingCloseAt(window.gradingClose())
-                .gradingOpen(window.isGradingOpen(LocalDateTime.now()))
-                .editable(isReviewEditable(assignment))
+                .gradingOpen(window.isGradingOpen(LocalDateTime.now()) || defenseEditable)
+                .editable(isReviewEditable(assignment) || defenseEditable)
+                .defenseEditing(defenseEditable)
                 .sheet(evaluationSheetService.getSheetDetail(template, sheet))
                 .build();
     }
@@ -548,6 +552,12 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
         DefenseAssignment assignment = ea.getDefenseAssignment();
         DefenseCouncil council = assignment.getCouncil();
         ThesisTopic topic = assignment.getThesisTopic();
+
+        // Trong buổi bảo vệ: GVPB chỉ sửa điểm và nộp lại phiếu (khi điểm bị lệch), tới khi Hoàn tất bảo vệ
+        if (isDefenseEditable(assignment)) {
+            saveEvaluationDuringDefense(ea, req);
+            return;
+        }
         requireReviewEditable(assignment);
         requireGradingOpen(council);
 
@@ -676,18 +686,7 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
             return;
         }
 
-        Set<Long> examinerTeacherIds = slots.stream()
-                .map(s -> s.getCouncilMember().getTeacher().getId())
-                .collect(Collectors.toSet());
-        List<EvaluationSheet> submitted = evaluationSheetService.findSubmittedSheets(topic.getId(), EvaluationType.EXAMINER).stream()
-                .filter(s -> examinerTeacherIds.contains(s.getEvaluator().getId()))
-                .toList();
-
-        BigDecimal examinerScore = null;
-        if (submitted.size() == 2) {
-            BigDecimal sum = submitted.get(0).getTotalScore().add(submitted.get(1).getTotalScore());
-            examinerScore = sum.divide(BigDecimal.valueOf(2), 1, RoundingMode.HALF_UP);
-        }
+        BigDecimal examinerScore = computeExaminerScore(topic, slots);
 
         boolean anyRejected = slots.stream().anyMatch(s -> s.currentDecision() == ExaminerDecision.REJECTED);
         boolean allApproved = slots.stream().allMatch(s -> s.currentDecision() == ExaminerDecision.APPROVED);
@@ -744,6 +743,57 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
     // =========================================================================
     // HELPER
     // =========================================================================
+
+    // Điểm Phản biện = round1(TB 2 phiếu EXAMINER đã nộp của 2 GVPB hiện tại); chưa đủ 2 phiếu -> null
+    private BigDecimal computeExaminerScore(ThesisTopic topic, List<ExaminerAssignment> slots) {
+        Set<Long> examinerTeacherIds = slots.stream()
+                .map(s -> s.getCouncilMember().getTeacher().getId())
+                .collect(Collectors.toSet());
+        List<EvaluationSheet> submitted = evaluationSheetService.findSubmittedSheets(topic.getId(), EvaluationType.EXAMINER).stream()
+                .filter(s -> examinerTeacherIds.contains(s.getEvaluator().getId()))
+                .toList();
+        if (submitted.size() != 2) {
+            return null;
+        }
+        BigDecimal sum = submitted.get(0).getTotalScore().add(submitted.get(1).getTotalScore());
+        return sum.divide(BigDecimal.valueOf(2), 1, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Đang trong buổi bảo vệ (đã xếp ca, chưa Hoàn tất, trong mốc tổ chức Hội đồng):
+     * GVPB được sửa điểm phiếu của mình khi điểm bị lệch, tới khi Chủ tịch / Thư ký bấm Hoàn tất bảo vệ.
+     */
+    private boolean isDefenseEditable(DefenseAssignment assignment) {
+        DefenseCouncil council = assignment.getCouncil();
+        return assignment.getDefenseStatus() == DefenseStatus.SCHEDULED
+                && isTopicActive(assignment.getThesisTopic())
+                && deadlineCheckService.isToChucHoiDongBaoVeOpen(council.getSemester().getId(), council.getMajor().getId());
+    }
+
+    /**
+     * Sửa phiếu EXAMINER trong buổi bảo vệ: chỉ sửa điểm / nhận xét và nộp lại, không đổi quyết định phản biện,
+     * không đổi trạng thái bảo vệ / stage; cập nhật Điểm Phản biện rồi tính lại điểm bảo vệ.
+     */
+    private void saveEvaluationDuringDefense(ExaminerAssignment ea, ExaminerEvaluationRequest req) {
+        if (!req.isSubmit() || (req.getDecision() != null && req.getDecision() != ea.currentDecision())) {
+            throw new AppException(ErrorCode.EXAMINER_DEFENSE_EDIT_INVALID);
+        }
+        DefenseAssignment assignment = ea.getDefenseAssignment();
+        ThesisTopic topic = assignment.getThesisTopic();
+        evaluationSheetService.saveSheet(
+                topic,
+                ea.getCouncilMember().getTeacher(),
+                assignment.getCouncil().getSemester().getExaminerTemplate(),
+                req.getCriteriaScores(),
+                req.getGeneralComment(),
+                true);
+
+        List<ExaminerAssignment> slots = examinerAssignmentRepository.findAllByDefenseAssignmentIdWithTeacher(assignment.getId());
+        BigDecimal examinerScore = computeExaminerScore(topic, slots);
+        Boolean passed = examinerScore != null ? examinerScore.compareTo(PASS_SCORE) >= 0 : null;
+        evaluationSheetService.updateExaminerResult(topic, examinerScore, passed);
+        scoreSnapshotService.recalculate(assignment);
+    }
 
     private Teacher currentTeacher() {
         Account account = authenticationService.getAccountInfo();

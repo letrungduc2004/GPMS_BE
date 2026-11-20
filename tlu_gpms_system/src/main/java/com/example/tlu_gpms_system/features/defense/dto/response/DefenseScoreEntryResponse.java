@@ -13,7 +13,8 @@ import java.math.BigDecimal;
  * Một đầu điểm cá nhân trên bảng điểm bảo vệ (GVHD / GVPB / thành viên Hội đồng).
  * - order: chỉ có với GVPB (1, 2); role: chỉ có với thành viên Hội đồng.
  * - score: chỉ có khi phiếu SUBMITTED và người xem được phép thấy (đã làm tròn 1 chữ số).
- * - validForFinal / deviation / invalidStep: chỉ có khi đã đủ dữ liệu chạy xét điểm không hợp lệ.
+ * - deviated / deviation / deviationStep: chỉ có khi đã đủ dữ liệu chạy xét lệch.
+ *   deviated = true: lệch >= 1.5, chỉ cảnh báo (điểm vẫn được tính), người chấm có thể tự sửa phiếu.
  */
 @Getter
 @Setter
@@ -29,10 +30,10 @@ public class DefenseScoreEntryResponse {
     String teacherName;
     BigDecimal score;
     ScoreEntryStatus status;
-    Boolean validForFinal;
+    Boolean deviated;
     BigDecimal deviation;
-    // Bước xét làm điểm bị loại (chỉ khi validForFinal = false)
-    DefenseScoreGroup invalidStep;
+    // Bước xét phát hiện điểm lệch (chỉ khi deviated = true)
+    DefenseScoreGroup deviationStep;
     // Phiếu của chính người đang xem
     Boolean mine;
 }

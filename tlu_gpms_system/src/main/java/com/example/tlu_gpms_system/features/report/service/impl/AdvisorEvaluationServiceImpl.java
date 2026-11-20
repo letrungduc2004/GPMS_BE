@@ -19,8 +19,7 @@ import com.example.tlu_gpms_system.features.report.dto.response.AdvisorEvaluatio
 import com.example.tlu_gpms_system.features.report.entity.ThesisProgressReport;
 import com.example.tlu_gpms_system.features.report.repository.ThesisProgressReportRepository;
 import com.example.tlu_gpms_system.features.report.service.AdvisorEvaluationService;
-import com.example.tlu_gpms_system.features.score_config.constant.ScoreConstants;
-import com.example.tlu_gpms_system.features.grade_capstone.entity.EvaluationSheetStatus;
+import com.example.tlu_gpms_system.features.grade_capstone.service.helper.AdvisorGradingRules;
 import com.example.tlu_gpms_system.features.score_config.enums.EvaluationType;
 import com.example.tlu_gpms_system.features.grade_capstone.entity.EvaluationSheet;
 import com.example.tlu_gpms_system.features.grade_capstone.entity.ThesisScore;
@@ -73,7 +72,7 @@ public class AdvisorEvaluationServiceImpl implements AdvisorEvaluationService {
         Semester semester = resolveSemester(semesterPublicId);
 
         List<ThesisTopic> topics = thesisTopicService.getTopicsForSupervisorInSemester(me.getId(), semester.getPublicId()).stream()
-                .filter(t -> isMainSupervisor(t, me))
+                .filter(t -> AdvisorGradingRules.isAdvisor(t, me))
                 .toList();
         if (topics.isEmpty()) {
             return Collections.emptyList();
@@ -100,7 +99,7 @@ public class AdvisorEvaluationServiceImpl implements AdvisorEvaluationService {
     public AdvisorEvaluationResponse getAdvisorEvaluation(UUID topicPublicId) {
         ThesisTopic topic = findTopic(topicPublicId);
         Teacher me = currentTeacher();
-        requireMainSupervisor(topic, me);
+        requireAdvisor(topic, me);
         EvaluationTemplate template = requireAdvisorTemplate(topic);
 
         EvaluationSheet sheet = evaluationSheetService.findSheet(topic.getId(), me.getId(), EvaluationType.ADVISOR).orElse(null);
@@ -120,7 +119,7 @@ public class AdvisorEvaluationServiceImpl implements AdvisorEvaluationService {
     public void saveAdvisorEvaluation(UUID topicPublicId, AdvisorEvaluationRequest req) {
         ThesisTopic topic = findTopic(topicPublicId);
         Teacher me = currentTeacher();
-        requireMainSupervisor(topic, me);
+        requireAdvisor(topic, me);
         if (!isGradable(topic)) {
             throw new AppException(ErrorCode.ADVISOR_EVALUATION_NOT_ALLOWED);
         }
@@ -130,7 +129,8 @@ public class AdvisorEvaluationServiceImpl implements AdvisorEvaluationService {
         if (deadline == null || deadline.getStartDate() == null || deadline.getEndDate() == null) {
             throw new AppException(ErrorCode.REPORT_DEADLINE_NOT_FOUND);
         }
-        if (!isWindowOpen(deadline, LocalDateTime.now())) {
+        // Trong mốc nộp báo cáo, hoặc trong buổi bảo vệ (mốc tổ chức Hội đồng, bảo vệ chưa hoàn tất) để sửa khi điểm bị lệch
+        if (!isWindowOpen(deadline, LocalDateTime.now()) && !isDefenseWindowOpen(topic)) {
             throw new AppException(ErrorCode.ADVISOR_EVALUATION_DEADLINE_CLOSED);
         }
         EvaluationTemplate template = requireAdvisorTemplate(topic);
@@ -138,9 +138,9 @@ public class AdvisorEvaluationServiceImpl implements AdvisorEvaluationService {
         EvaluationSheet sheet = evaluationSheetService.saveSheet(
                 topic, me, template, req.getCriteriaScores(), req.getGeneralComment(), req.isSubmit());
 
-        // Điểm Hướng dẫn = round1(tổng phiếu đã nộp); lưu nháp thì chưa có điểm
-        evaluationSheetService.updateAdvisorScore(topic,
-                sheet.getStatus() == EvaluationSheetStatus.SUBMITTED ? ScoreConstants.round1(sheet.getTotalScore()) : null);
+        // Điểm Hướng dẫn = round1(TB phiếu đã nộp của mọi GVHD: chính + đồng hướng dẫn); còn GVHD chưa nộp thì chưa có điểm
+        evaluationSheetService.updateAdvisorScore(topic, AdvisorGradingRules.advisorScore(topic,
+                evaluationSheetService.findSheetsByTopicIds(List.of(topic.getId()), EvaluationType.ADVISOR)));
 
         // Bước 14 – Pha 1b: xét lại điểm bảo vệ nếu sinh viên đã được gán Hội đồng và chưa hoàn tất
         defenseEvaluationService.recalculateByTopicId(topic.getId());
@@ -168,8 +168,8 @@ public class AdvisorEvaluationServiceImpl implements AdvisorEvaluationService {
                 .advisorScore(score != null ? score.getAdvisorScore() : null)
                 .gradingStartAt(deadline != null ? deadline.getStartDate() : null)
                 .gradingEndAt(deadline != null ? deadline.getEndDate() : null)
-                .gradingOpen(deadline != null && deadline.getStartDate() != null && deadline.getEndDate() != null
-                        && isWindowOpen(deadline, LocalDateTime.now()))
+                .gradingOpen((deadline != null && deadline.getStartDate() != null && deadline.getEndDate() != null
+                        && isWindowOpen(deadline, LocalDateTime.now())) || isDefenseWindowOpen(topic))
                 .editable(isGradable(topic));
     }
 
@@ -195,14 +195,20 @@ public class AdvisorEvaluationServiceImpl implements AdvisorEvaluationService {
         return template;
     }
 
-    private void requireMainSupervisor(ThesisTopic topic, Teacher me) {
-        if (!isMainSupervisor(topic, me)) {
+    // GVHD chính hoặc GV đồng hướng dẫn: mỗi người chấm phiếu hướng dẫn của riêng mình
+    private void requireAdvisor(ThesisTopic topic, Teacher me) {
+        if (!AdvisorGradingRules.isAdvisor(topic, me)) {
             throw new AppException(ErrorCode.NOT_MAIN_SUPERVISOR);
         }
     }
 
-    private boolean isMainSupervisor(ThesisTopic topic, Teacher teacher) {
-        return topic.getLecturer() != null && topic.getLecturer().getId().equals(teacher.getId());
+    // Mốc tổ chức Hội đồng bảo vệ theo ngành của sinh viên đang mở
+    private boolean isDefenseWindowOpen(ThesisTopic topic) {
+        if (topic.getStudent() == null || topic.getStudent().getMajor() == null) {
+            return false;
+        }
+        return deadlineCheckService.isToChucHoiDongBaoVeOpen(
+                topic.getSemester().getId(), topic.getStudent().getMajor().getId());
     }
 
     private ThesisTopic findTopic(UUID topicPublicId) {

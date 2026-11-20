@@ -44,6 +44,8 @@ public class ExaminerEvaluationResponse {
     LocalDateTime gradingCloseAt;
     boolean gradingOpen;
     boolean editable;
+    // Đang trong buổi bảo vệ: chỉ được sửa điểm và nộp lại phiếu (không đổi quyết định, câu hỏi, file nhận xét)
+    boolean defenseEditing;
 
     EvaluationSheetDetailResponse sheet;
 }

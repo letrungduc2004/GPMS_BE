@@ -3,11 +3,13 @@ package com.example.tlu_gpms_system.features.defense.controller;
 import com.example.tlu_gpms_system.common.dto.APIResponse;
 import com.example.tlu_gpms_system.features.defense.dto.request.CouncilEvaluationRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.DefenseMinutesRequest;
+import com.example.tlu_gpms_system.features.defense.dto.request.DefenseScoreTrialRequest;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilEvaluationResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilGradingBoardResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilScoreSummaryItemResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.DefenseMinutesResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.DefenseScoreBoardResponse;
+import com.example.tlu_gpms_system.features.defense.dto.response.DefenseScoreTrialResponse;
 import com.example.tlu_gpms_system.features.defense.service.DefenseEvaluationService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseScoreBoardService;
 import jakarta.validation.Valid;
@@ -86,6 +88,20 @@ public class DefenseEvaluationController {
         return APIResponse.<DefenseScoreBoardResponse>builder()
                 .code(1000)
                 .data(defenseScoreBoardService.getScoreBoard(defenseAssignmentPublicId))
+                .build();
+    }
+
+    /**
+     * Bảng thử điểm của Chủ tịch / Thư ký: tính điểm Hội đồng, điểm Tổng kết và cảnh báo lệch cho bộ điểm giả định.
+     * Không lưu; muốn đổi điểm thật thì người chấm tự sửa phiếu của mình.
+     */
+    @PostMapping("/defense-assignment/{defenseAssignmentPublicId}/defense-score/trial")
+    public APIResponse<DefenseScoreTrialResponse> trialScore(
+            @PathVariable UUID defenseAssignmentPublicId,
+            @Valid @RequestBody DefenseScoreTrialRequest request) {
+        return APIResponse.<DefenseScoreTrialResponse>builder()
+                .code(1000)
+                .data(defenseEvaluationService.trialScore(defenseAssignmentPublicId, request))
                 .build();
     }
 

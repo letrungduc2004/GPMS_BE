@@ -11,10 +11,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Toàn bộ dữ liệu điểm bảo vệ của 1 sinh viên tại một thời điểm + kết quả xét Pha 1b.
+ * Toàn bộ dữ liệu điểm bảo vệ của 1 sinh viên tại một thời điểm + kết quả xét Pha 1b (cảnh báo lệch, điểm Hội đồng, điểm Tổng kết).
  * Value object nội bộ (không qua Jackson), tạo bởi DefenseScoreSnapshotService, dùng cho:
  * chấm phiếu Hội đồng, "Hoàn tất bảo vệ" và bảng điểm realtime.
  *
+ * @param advisorTeachers      GVHD của đề tài: GVHD chính, rồi GV đồng hướng dẫn (nếu có)
+ * @param advisorSheetByTeacherId phiếu ADVISOR (mọi trạng thái) của các GVHD, khóa theo teacherId
  * @param members              5 thành viên Hội đồng, sắp theo Chủ tịch -> Thư ký -> Ủy viên
  * @param examiners            2 suất phản biện, sắp theo thứ tự GVPB 1, 2
  * @param councilSheetByTeacherId  phiếu COUNCIL (mọi trạng thái) của thành viên hiện tại, khóa theo teacherId
@@ -23,8 +25,8 @@ import java.util.Map;
  * @param groupBySheetId       nhóm (Bước 1/2/3) của từng phiếu đã đưa vào tính
  */
 public record DefenseScoreSnapshot(DefenseAssignment assignment,
-                                   Teacher advisorTeacher,
-                                   EvaluationSheet advisorSheet,
+                                   List<Teacher> advisorTeachers,
+                                   Map<Long, EvaluationSheet> advisorSheetByTeacherId,
                                    List<ExaminerAssignment> examiners,
                                    Map<Long, EvaluationSheet> examinerSheetByTeacherId,
                                    List<DefenseCouncilMember> members,
@@ -38,5 +40,10 @@ public record DefenseScoreSnapshot(DefenseAssignment assignment,
     public boolean allCouncilSubmitted() {
         return members.size() == DefenseScoreCalculator.COUNCIL_COUNT
                 && submittedCouncilCount == DefenseScoreCalculator.COUNCIL_COUNT;
+    }
+
+    // Đủ tối thiểu số phiếu Hội đồng để tính điểm / Hoàn tất bảo vệ (thành viên chưa nộp coi như vắng)
+    public boolean enoughCouncilSubmitted() {
+        return submittedCouncilCount >= DefenseScoreCalculator.MIN_COUNCIL_COUNT;
     }
 }

@@ -16,11 +16,10 @@ import java.util.UUID;
  * - advisorScore  = round1(tổng phiếu GVHD)
  * - examinerScore = round1(trung bình 2 phiếu phản biện), chỉ có khi đủ 2 phiếu
  * - councilScore  = round1(trung bình các phiếu hội đồng đã nộp), chỉ có khi đủ 5 phiếu
- * - finalScore    = round1((advisorScore * advisorWeight + examinerScore * examinerWeight
- *                           + councilScore * councilWeight) / 100); null = "chưa có điểm"
- *                   (thiếu 1 trong 3 điểm, hoặc kỳ chưa có cấu hình trọng số)
+ * - finalScore    = điểm Tổng kết theo QĐ1305 (TB mọi điểm cá nhân hợp lệ), do phần bảo vệ tính và ghi;
+ *                   null = "chưa có điểm"
  * - advisorWeight / examinerWeight / councilWeight: bản chụp trọng số (%) của cấu hình áp dụng cho kỳ
- *   lúc tính finalScore; null = kỳ chưa có cấu hình. Cập nhật lại khi Trưởng ngành sửa / đổi khoảng kỳ cấu hình.
+ *   (chỉ để hiển thị, không dùng tính finalScore); null = kỳ chưa có cấu hình. Cập nhật lại khi Trưởng ngành sửa / đổi khoảng kỳ cấu hình.
  * Làm tròn kiểu HALF_UP.
  */
 @Table(name = "thesis_score")
@@ -67,15 +66,15 @@ public class ThesisScore {
     @Column(name = "final_score", precision = 3, scale = 1)
     BigDecimal finalScore;
 
-    // Trọng số (%) điểm Hướng dẫn dùng để tính finalScore; null = kỳ chưa có cấu hình trọng số
+    // Trọng số (%) điểm Hướng dẫn (bản chụp để hiển thị); null = kỳ chưa có cấu hình trọng số
     @Column(name = "advisor_weight", precision = 5, scale = 2)
     BigDecimal advisorWeight;
 
-    // Trọng số (%) điểm Phản biện dùng để tính finalScore
+    // Trọng số (%) điểm Phản biện (bản chụp để hiển thị)
     @Column(name = "examiner_weight", precision = 5, scale = 2)
     BigDecimal examinerWeight;
 
-    // Trọng số (%) điểm Hội đồng dùng để tính finalScore
+    // Trọng số (%) điểm Hội đồng (bản chụp để hiển thị)
     @Column(name = "council_weight", precision = 5, scale = 2)
     BigDecimal councilWeight;
 

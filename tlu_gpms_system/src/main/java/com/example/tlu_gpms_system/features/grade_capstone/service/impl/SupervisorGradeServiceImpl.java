@@ -9,6 +9,7 @@ import com.example.tlu_gpms_system.features.account.service.AccountQueryService;
 import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
 import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
 import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
+import com.example.tlu_gpms_system.features.defense.service.DefenseEvaluationService;
 import com.example.tlu_gpms_system.features.grade_capstone.dto.request.EvaluationDetailRequest;
 import com.example.tlu_gpms_system.features.grade_capstone.dto.request.EvaluationSheetRequest;
 import com.example.tlu_gpms_system.features.grade_capstone.dto.response.AdvisorGradeTopicListResponse;
@@ -33,11 +34,13 @@ import com.example.tlu_gpms_system.features.outline.service.ThesisTopicService;
 import com.example.tlu_gpms_system.features.score_config.entity.EvaluationCriteria;
 import com.example.tlu_gpms_system.features.score_config.entity.EvaluationTemplate;
 import com.example.tlu_gpms_system.features.score_config.enums.EvaluationType;
+import com.example.tlu_gpms_system.features.score_config.event.EvaluationSheetChangedEvent;
 import com.example.tlu_gpms_system.features.score_config.service.EvaluationTemplateService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -66,6 +69,9 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
     private final EvaluationTemplateService evaluationTemplateService;
     private final AuthenticationService authenticationService;
     private final AccountQueryService accountQueryService;
+    // Điểm Tổng kết theo QĐ1305 thuộc feature defense: chỉ gọi qua service
+    private final DefenseEvaluationService defenseEvaluationService;
+    private final ApplicationEventPublisher eventPublisher;
 
     // ===== C1 - Danh sách đề tài cần chấm =====
 
@@ -80,22 +86,25 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
                         .orElseThrow(() -> new AppException(ErrorCode.SEMESTER_REQUIRED));
         LocalDateTime now = LocalDateTime.now();
 
-        // Chỉ GVHD chính được chấm phiếu hướng dẫn, bỏ các đề tài mà giảng viên chỉ là đồng hướng dẫn
+        // GVHD chính và GV đồng hướng dẫn đều chấm phiếu hướng dẫn của riêng mình
         List<ThesisTopic> topics = thesisTopicService
                 .getTopicsForSupervisorInSemester(teacher.getId(), semester.getPublicId())
                 .stream()
-                .filter(topic -> isMainSupervisor(topic, teacher))
+                .filter(topic -> AdvisorGradingRules.isAdvisor(topic, teacher))
                 .toList();
 
         // Mốc tổ chức hội đồng bảo vệ theo ngành của sinh viên: mỗi ngành chỉ truy vấn một lần
         Map<Long, Optional<SemesterDeadline>> councilDeadlineByMajorId = new HashMap<>();
         EvaluationTemplate semesterTemplate = semester.getAdvisorTemplate();
 
-        // Phiếu ADVISOR của các đề tài (mỗi đề tài tối đa 1 phiếu)
+        // Phiếu ADVISOR của chính giảng viên trong các đề tài (mỗi GVHD 1 phiếu / đề tài)
         Map<Long, EvaluationSheet> sheetByTopicId = new HashMap<>();
         if (!topics.isEmpty()) {
             List<Long> topicIds = topics.stream().map(ThesisTopic::getId).toList();
             for (EvaluationSheet sheet : evaluationSheetRepository.findByThesisTopicIdInAndType(topicIds, SHEET_TYPE)) {
+                if (sheet.getEvaluator() == null || !Objects.equals(sheet.getEvaluator().getId(), teacher.getId())) {
+                    continue;
+                }
                 sheetByTopicId.put(sheet.getThesisTopic().getId(), sheet);
             }
         }
@@ -164,12 +173,12 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
         Teacher teacher = getCurrentTeacher();
         ThesisTopic topic = thesisTopicService.getTopicByPublicId(topicPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.THESIS_TOPIC_NOT_FOUND));
-        if (!isMainSupervisor(topic, teacher)) {
+        if (!AdvisorGradingRules.isAdvisor(topic, teacher)) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
 
         // Đã có phiếu thì trả luôn, kể cả khi đã khóa chấm hoặc đề tài đổi trạng thái (FE hiển thị chế độ chỉ xem)
-        Optional<EvaluationSheet> existing = evaluationSheetRepository.findByThesisTopicIdAndType(topic.getId(), SHEET_TYPE);
+        Optional<EvaluationSheet> existing = evaluationSheetRepository.findByThesisTopicIdAndTypeAndEvaluatorId(topic.getId(), SHEET_TYPE, teacher.getId());
         if (existing.isPresent()) {
             EvaluationSheet sheet = existing.get();
             checkEvaluator(sheet, teacher);
@@ -189,12 +198,13 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
         try {
             evaluationSheetCommandService.createSheet(topic, teacher, template, SHEET_TYPE);
         } catch (DataIntegrityViolationException e) {
-            // Request khác (bấm 2 lần / 2 tab) đã tạo phiếu trước: dùng lại phiếu đó
-            log.debug("Phiếu hướng dẫn của đề tài đã được tạo bởi request khác");
+            // Request khác (bấm 2 lần / 2 tab) đã tạo phiếu của giảng viên này trước: dùng lại phiếu đó
+            log.debug("Phiếu hướng dẫn của giảng viên đã được tạo bởi request khác");
         }
 
         // Phiếu được commit ở transaction riêng: đọc có khóa để thấy bản mới nhất (vượt snapshot REPEATABLE READ)
-        EvaluationSheet sheet = evaluationSheetRepository.findByThesisTopicIdAndTypeForUpdate(topic.getId(), SHEET_TYPE)
+        EvaluationSheet sheet = evaluationSheetRepository.findByThesisTopicIdAndTypeAndEvaluatorIdForUpdate(
+                        topic.getId(), SHEET_TYPE, teacher.getId())
                 .orElseThrow(() -> new AppException(ErrorCode.EVALUATION_SHEET_NOT_FOUND));
         checkEvaluator(sheet, teacher);
         return buildSheetResponse(sheet, topic, evaluationDetailRepository.findBySheetId(sheet.getId()));
@@ -268,9 +278,16 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
         sheet.setSubmittedAt(now);
         sheet.setUpdatedAt(now);
 
-        // Cập nhật điểm hướng dẫn của đề tài (không xét ngưỡng đạt, không đổi stage).
+        // Cập nhật điểm hướng dẫn của đề tài (không xét ngưỡng đạt, không đổi stage):
+        // = TB phiếu của mọi GVHD (chính + đồng hướng dẫn); còn GVHD chưa nộp thì chưa có điểm.
         // Đi qua ThesisScoreService để khóa dòng điểm, tránh ghi đè điểm Phản biện / Hội đồng chấm cùng lúc
-        thesisScoreService.updateAdvisorScore(topic, EvaluationScoreCalculator.round1(sheet.getTotalScore()));
+        BigDecimal advisorScore = AdvisorGradingRules.advisorScore(topic,
+                evaluationSheetRepository.findByThesisTopicIdInAndType(List.of(topic.getId()), SHEET_TYPE));
+        thesisScoreService.updateAdvisorScore(topic, advisorScore);
+        // Xét lại điểm bảo vệ / điểm Tổng kết (QĐ1305) nếu sinh viên đã được gán Hội đồng
+        defenseEvaluationService.recalculateByTopicId(topic.getId());
+        // Đẩy bảng điểm bảo vệ realtime (sau commit)
+        eventPublisher.publishEvent(new EvaluationSheetChangedEvent(topic.getId(), SHEET_TYPE));
 
         notifyStudentAfterCommit(topic, resubmit);
         return buildSheetResponse(sheet, topic, details);
@@ -327,10 +344,6 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
                 .orElseThrow(() -> new AppException(ErrorCode.FORBIDDEN));
     }
 
-    private boolean isMainSupervisor(ThesisTopic topic, Teacher teacher) {
-        return topic.getLecturer() != null && Objects.equals(topic.getLecturer().getId(), teacher.getId());
-    }
-
     private void checkEvaluator(EvaluationSheet sheet, Teacher teacher) {
         if (sheet.getEvaluator() == null || !Objects.equals(sheet.getEvaluator().getId(), teacher.getId())) {
             throw new AppException(ErrorCode.FORBIDDEN);
@@ -344,7 +357,7 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
     }
 
     /**
-     * Kiểm tra phiếu là phiếu hướng dẫn của giảng viên hiện tại (GVHD chính của đề tài và là người chấm),
+     * Kiểm tra phiếu là phiếu hướng dẫn của giảng viên hiện tại (GVHD chính hoặc GV đồng hướng dẫn và là người chấm),
      * trả về đề tài đã nạp đủ sinh viên / học kỳ / GVHD.
      */
     private ThesisTopic loadOwnedSheetTopic(EvaluationSheet sheet, Teacher teacher) {
@@ -353,7 +366,7 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
         }
         ThesisTopic topic = thesisTopicService.getTopicByPublicId(sheet.getThesisTopic().getPublicId())
                 .orElseThrow(() -> new AppException(ErrorCode.THESIS_TOPIC_NOT_FOUND));
-        if (!isMainSupervisor(topic, teacher)) {
+        if (!AdvisorGradingRules.isAdvisor(topic, teacher)) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
         checkEvaluator(sheet, teacher);

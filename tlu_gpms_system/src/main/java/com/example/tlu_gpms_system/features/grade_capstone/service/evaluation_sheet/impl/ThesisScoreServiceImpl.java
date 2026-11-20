@@ -6,7 +6,6 @@ import com.example.tlu_gpms_system.features.grade_capstone.entity.ThesisScore;
 import com.example.tlu_gpms_system.features.grade_capstone.repository.ThesisScoreRepository;
 import com.example.tlu_gpms_system.features.grade_capstone.service.evaluation_sheet.EvaluationSheetCommandService;
 import com.example.tlu_gpms_system.features.grade_capstone.service.evaluation_sheet.ThesisScoreService;
-import com.example.tlu_gpms_system.features.grade_capstone.service.helper.EvaluationScoreCalculator;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.score_config.entity.ScoreWeightConfig;
 import com.example.tlu_gpms_system.features.score_config.service.ScoreWeightConfigService;
@@ -43,7 +42,7 @@ public class ThesisScoreServiceImpl implements ThesisScoreService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void recalculateFinalScores(Collection<Long> semesterIds, ScoreWeightConfig config) {
+    public void refreshWeightSnapshots(Collection<Long> semesterIds, ScoreWeightConfig config) {
         if (semesterIds == null || semesterIds.isEmpty()) {
             return;
         }
@@ -55,16 +54,14 @@ public class ThesisScoreServiceImpl implements ThesisScoreService {
     }
 
     /**
-     * Lưu bản chụp trọng số của cấu hình và tính lại điểm Tổng kết.
-     * config = null (kỳ chưa có cấu hình) -> xóa trọng số, finalScore = null.
+     * Lưu bản chụp trọng số của cấu hình (chỉ để hiển thị).
+     * config = null (kỳ chưa có cấu hình) -> xóa trọng số.
+     * Không đụng tới finalScore: điểm Tổng kết tính theo QĐ1305 ở phần bảo vệ (DefenseScoreCalculator).
      */
     private void applyWeights(ThesisScore thesisScore, ScoreWeightConfig config) {
         thesisScore.setAdvisorWeight(config == null ? null : config.getAdvisorWeight());
         thesisScore.setExaminerWeight(config == null ? null : config.getExaminerWeight());
         thesisScore.setCouncilWeight(config == null ? null : config.getCouncilWeight());
-        thesisScore.setFinalScore(EvaluationScoreCalculator.finalScore(
-                thesisScore.getAdvisorScore(), thesisScore.getExaminerScore(), thesisScore.getCouncilScore(),
-                thesisScore.getAdvisorWeight(), thesisScore.getExaminerWeight(), thesisScore.getCouncilWeight()));
     }
 
     /**

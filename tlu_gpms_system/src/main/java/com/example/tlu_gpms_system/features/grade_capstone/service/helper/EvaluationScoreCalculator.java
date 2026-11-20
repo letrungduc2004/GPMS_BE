@@ -44,24 +44,6 @@ public final class EvaluationScoreCalculator {
     }
 
     /**
-     * Điểm Tổng kết = round1((điểm HD * trọng số HD + điểm PB * trọng số PB + điểm HĐ * trọng số HĐ) / 100), HALF_UP.
-     * Trọng số tính theo %, tổng = 100 (đã kiểm tra lúc cấu hình).
-     * Thiếu một trong 3 điểm hoặc chưa có trọng số (kỳ chưa cấu hình) -> null ("chưa có điểm").
-     */
-    public static BigDecimal finalScore(BigDecimal advisorScore, BigDecimal examinerScore, BigDecimal councilScore,
-                                        BigDecimal advisorWeight, BigDecimal examinerWeight, BigDecimal councilWeight) {
-        if (advisorScore == null || examinerScore == null || councilScore == null
-                || advisorWeight == null || examinerWeight == null || councilWeight == null) {
-            return null;
-        }
-        // chia thẳng về 1 chữ số để chỉ làm tròn một lần
-        return advisorScore.multiply(advisorWeight)
-                .add(examinerScore.multiply(examinerWeight))
-                .add(councilScore.multiply(councilWeight))
-                .divide(HUNDRED, 1, RoundingMode.HALF_UP);
-    }
-
-    /**
      * Điểm đóng góp tối đa của tiêu chí vào thang 10 = weight / 10.
      */
     public static BigDecimal maxScore(BigDecimal weight) {

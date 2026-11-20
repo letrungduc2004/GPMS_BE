@@ -63,7 +63,7 @@ public class StudentScoreServiceImpl implements StudentScoreService {
             response.setFinalScore(score.getFinalScore());
         }
 
-        // Trọng số: ưu tiên bản chụp đã dùng tính finalScore; chưa có dòng điểm thì lấy cấu hình đang áp dụng cho kỳ
+        // Trọng số (chỉ hiển thị): ưu tiên bản chụp trên dòng điểm; chưa có dòng điểm thì lấy cấu hình đang áp dụng cho kỳ
         if (score != null && score.getAdvisorWeight() != null) {
             response.setAdvisorWeight(score.getAdvisorWeight());
             response.setExaminerWeight(score.getExaminerWeight());

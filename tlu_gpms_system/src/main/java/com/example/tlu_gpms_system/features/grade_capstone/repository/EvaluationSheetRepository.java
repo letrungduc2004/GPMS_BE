@@ -54,19 +54,24 @@ public interface EvaluationSheetRepository extends JpaRepository<EvaluationSheet
 
     // ----- Chấm điểm -----
 
-    // Phiếu loại type của đề tài (mỗi đề tài có tối đa 1 phiếu ADVISOR)
-    Optional<EvaluationSheet> findByThesisTopicIdAndType(Long thesisTopicId, EvaluationType type);
+    // Phiếu loại type của đề tài do 1 giảng viên chấm (GVHD chính và GV đồng hướng dẫn mỗi người 1 phiếu ADVISOR)
+    Optional<EvaluationSheet> findByThesisTopicIdAndTypeAndEvaluatorId(Long thesisTopicId, EvaluationType type,
+                                                                      Long evaluatorId);
 
     /**
-     * Như findByThesisTopicIdAndType nhưng đọc có khóa ghi.
+     * Như findByThesisTopicIdAndTypeAndEvaluatorId nhưng đọc có khóa ghi.
      * Đọc có khóa (SELECT ... FOR UPDATE) luôn thấy bản đã commit mới nhất,
      * dùng để đọc lại phiếu vừa tạo ở transaction riêng.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT s FROM EvaluationSheet s WHERE s.thesisTopic.id = :thesisTopicId AND s.type = :type")
-    Optional<EvaluationSheet> findByThesisTopicIdAndTypeForUpdate(@Param("thesisTopicId") Long thesisTopicId,
-                                                                  @Param("type") EvaluationType type);
-
+    @Query("""
+        SELECT s FROM EvaluationSheet s
+        WHERE s.thesisTopic.id = :thesisTopicId AND s.type = :type AND s.evaluator.id = :evaluatorId
+    """)
+    Optional<EvaluationSheet> findByThesisTopicIdAndTypeAndEvaluatorIdForUpdate(
+            @Param("thesisTopicId") Long thesisTopicId,
+            @Param("type") EvaluationType type,
+            @Param("evaluatorId") Long evaluatorId);
     /**
      * Phiếu theo publicId, kèm đề tài / rubric / người chấm (JOIN sang entity của feature khác chỉ để đọc).
      */

@@ -151,9 +151,9 @@ public class ScoreWeightConfigServiceImpl implements ScoreWeightConfigService {
         config.setUpdatedAt(LocalDateTime.now());
         flushOrConflict();
 
-        // Cấu hình đang áp dụng: tính lại điểm Tổng kết các kỳ trong khoảng theo trọng số mới
+        // Cấu hình đang áp dụng: cập nhật bản chụp trọng số các kỳ trong khoảng
         if (TemplateStatusRules.isApplied(status)) {
-            thesisScoreServiceProvider.getObject().recalculateFinalScores(idsOf(range), config);
+            thesisScoreServiceProvider.getObject().refreshWeightSnapshots(idsOf(range), config);
         }
     }
 
@@ -227,8 +227,8 @@ public class ScoreWeightConfigServiceImpl implements ScoreWeightConfigService {
         config.setUpdatedBy(authenticationService.getAccountInfo());
         flushOrConflict();
 
-        // Kỳ trong khoảng đang chưa có cấu hình (không trùng kỳ với cấu hình khác) -> tính điểm Tổng kết theo cấu hình này
-        thesisScoreServiceProvider.getObject().recalculateFinalScores(idsOf(change.inRange()), config);
+        // Kỳ trong khoảng đang chưa có cấu hình (không trùng kỳ với cấu hình khác) -> lưu bản chụp trọng số theo cấu hình này
+        thesisScoreServiceProvider.getObject().refreshWeightSnapshots(idsOf(change.inRange()), config);
     }
 
     @Override
@@ -249,10 +249,10 @@ public class ScoreWeightConfigServiceImpl implements ScoreWeightConfigService {
         config.setUpdatedBy(authenticationService.getAccountInfo());
         flushOrConflict();
 
-        // Kỳ trong khoảng mới -> tính theo cấu hình này; kỳ rời khoảng -> không còn cấu hình, chưa có điểm Tổng kết
+        // Kỳ trong khoảng mới -> lưu bản chụp trọng số của cấu hình này; kỳ rời khoảng -> xóa bản chụp trọng số
         ThesisScoreService thesisScoreService = thesisScoreServiceProvider.getObject();
-        thesisScoreService.recalculateFinalScores(idsOf(change.inRange()), config);
-        thesisScoreService.recalculateFinalScores(idsOf(change.released()), null);
+        thesisScoreService.refreshWeightSnapshots(idsOf(change.inRange()), config);
+        thesisScoreService.refreshWeightSnapshots(idsOf(change.released()), null);
     }
 
     @Override
@@ -270,7 +270,7 @@ public class ScoreWeightConfigServiceImpl implements ScoreWeightConfigService {
         flushOrConflict();
 
         // Các kỳ trong khoảng không còn cấu hình, không tự gán cấu hình khác
-        thesisScoreServiceProvider.getObject().recalculateFinalScores(idsOf(released), null);
+        thesisScoreServiceProvider.getObject().refreshWeightSnapshots(idsOf(released), null);
     }
 
     // ===================== Dùng nội bộ cho feature khác =====================

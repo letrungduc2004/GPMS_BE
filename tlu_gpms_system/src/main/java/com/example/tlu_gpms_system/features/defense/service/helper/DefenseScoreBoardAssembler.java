@@ -7,6 +7,7 @@ import com.example.tlu_gpms_system.features.defense.dto.response.DefenseScoreEnt
 import com.example.tlu_gpms_system.features.defense.entity.DefenseCouncilMember;
 import com.example.tlu_gpms_system.features.defense.entity.ExaminerAssignment;
 import com.example.tlu_gpms_system.features.defense.enums.DefenseScoreGroup;
+import com.example.tlu_gpms_system.features.defense.enums.DefenseStatus;
 import com.example.tlu_gpms_system.features.defense.enums.ScoreEntryStatus;
 import com.example.tlu_gpms_system.features.score_config.constant.ScoreConstants;
 import com.example.tlu_gpms_system.features.grade_capstone.entity.EvaluationSheetStatus;
@@ -33,12 +34,17 @@ public final class DefenseScoreBoardAssembler {
      */
     public static DefenseScoreBoardResponse toResponse(DefenseScoreSnapshot snapshot, Long viewerTeacherId,
                                                        boolean fullView, long version) {
-        boolean showAll = fullView || snapshot.allCouncilSubmitted();
+        // Ủy viên thấy toàn bộ khi đủ 5/5 phiếu hoặc bảo vệ đã hoàn tất (thành viên vắng không bao giờ nộp)
+        boolean showAll = fullView || snapshot.allCouncilSubmitted()
+                || snapshot.assignment().getDefenseStatus() == DefenseStatus.COMPLETED;
         DefenseScoreCalculator.Outcome outcome = snapshot.outcome();
 
-        DefenseScoreEntryResponse advisor = snapshot.advisorTeacher() == null ? null
-                : entry(snapshot, snapshot.advisorTeacher(), snapshot.advisorSheet(), viewerTeacherId, showAll)
-                        .build();
+        // GVHD chính và GV đồng hướng dẫn (nếu có), mỗi người 1 phiếu ADVISOR
+        List<Teacher> advisorTeachers = snapshot.advisorTeachers();
+        DefenseScoreEntryResponse advisor = advisorTeachers.isEmpty() ? null
+                : advisorEntry(snapshot, advisorTeachers.get(0), viewerTeacherId, showAll);
+        DefenseScoreEntryResponse coAdvisor = advisorTeachers.size() < 2 ? null
+                : advisorEntry(snapshot, advisorTeachers.get(1), viewerTeacherId, showAll);
 
         List<DefenseScoreEntryResponse> examiners = snapshot.examiners().stream()
                 .map(ea -> examinerEntry(snapshot, ea, viewerTeacherId, showAll))
@@ -54,14 +60,21 @@ public final class DefenseScoreBoardAssembler {
                 .updatedAt(LocalDateTime.now())
                 .defenseStatus(snapshot.assignment().getDefenseStatus())
                 .advisor(advisor)
+                .coAdvisor(coAdvisor)
                 .examiners(examiners)
                 .council(council)
                 .submittedCouncilCount(snapshot.submittedCouncilCount())
                 .councilScore(showAll ? outcome.councilScore() : null)
                 .finalScore(showAll ? outcome.finalScore() : null)
                 .result(showAll ? outcome.result() : null)
-                .allInvalidGroup(showAll ? outcome.allInvalidGroup() : null)
+                .hasDeviation(showAll && outcome.hasDeviation())
                 .scoreHidden(!showAll)
+                .build();
+    }
+
+    private static DefenseScoreEntryResponse advisorEntry(DefenseScoreSnapshot snapshot, Teacher teacher,
+                                                          Long viewerTeacherId, boolean showAll) {
+        return entry(snapshot, teacher, snapshot.advisorSheetByTeacherId().get(teacher.getId()), viewerTeacherId, showAll)
                 .build();
     }
 
@@ -95,15 +108,15 @@ public final class DefenseScoreBoardAssembler {
         if (submitted && visible) {
             b.score(ScoreConstants.round1(sheet.getTotalScore()));
         }
-        // Kết quả xét điểm không hợp lệ chỉ hiện khi người xem được thấy toàn bộ (tránh lộ điểm người khác qua độ lệch)
+        // Cảnh báo lệch chỉ hiện khi người xem được thấy toàn bộ (tránh lộ điểm người khác qua độ lệch)
         if (submitted && showAll) {
             DefenseScoreCalculator.ScoreCheck check = snapshot.checkBySheetId().get(sheet.getId());
-            if (check != null && check.valid() != null) {
-                b.validForFinal(check.valid())
+            if (check != null && check.deviated() != null) {
+                b.deviated(check.deviated())
                         .deviation(check.deviation().setScale(2, RoundingMode.HALF_UP));
-                if (!check.valid()) {
+                if (check.deviated()) {
                     DefenseScoreGroup group = snapshot.groupBySheetId().get(sheet.getId());
-                    b.invalidStep(group);
+                    b.deviationStep(group);
                 }
             }
         }

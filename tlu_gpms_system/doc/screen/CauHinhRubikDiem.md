@@ -50,11 +50,7 @@ Mỗi đề tài sinh viên có tối đa **8 phiếu chấm điểm** độc l�
 | **3. Điểm Hướng dẫn** | Tổng điểm của 1 phiếu GVHD. | Làm tròn **1 chữ số**. |
 | **3. Điểm Phản biện** | Trung bình tổng điểm của 2 phiếu phản biện. | Làm tròn **1 chữ số**. |
 | **3. Điểm Hội đồng** | Trung bình tổng điểm của **đủ 5 phiếu hội đồng đã nộp** (5/5 thành viên). | Làm tròn **1 chữ số**. |
-| **4. Điểm Tổng kết ĐATN** | Tính từ **3 điểm thành phần đã làm tròn** nhân trọng số (%) của kỳ (mục II.8). | Làm tròn **1 chữ số**. |
-
-$$\text{Điểm Tổng kết ĐATN} = \text{round}_1\left(\frac{\text{Điểm Hướng dẫn} \times TS_{HD} + \text{Điểm Phản biện} \times TS_{PB} + \text{Điểm Hội đồng} \times TS_{HĐ}}{100}\right)$$
-
-VD: trọng số 30% / 30% / 40%, điểm 8.0 / 7.0 / 8.2 → $(240 + 210 + 328) / 100 = 7.78$ → **7.8**.
+| **4. Điểm Tổng kết ĐATN** | Theo QĐ1305: trung bình cộng **tất cả điểm cá nhân** của GVHD (có GV đồng hướng dẫn thì lấy TB 2 phiếu, tính là 1 điểm), 2 GVPB và các thành viên Hội đồng đã chấm (người vắng không tính, tối thiểu 3); điểm lệch ≥ 1.5 chỉ cảnh báo, vẫn được tính; Đạt khi Điểm Hội đồng và Điểm tổng kết đều ≥ 5.5; làm tròn 1 chữ số `[QĐ1305 – Điều 9.1]` (phần bảo vệ tính, xem `work_flow/inter_3.md` Pha 1b). **Không** dùng trọng số mục II.8. | Làm tròn **1 chữ số**. |
 
 Trong đó:
 * $\text{Điểm Hướng dẫn} = \text{round}_1(\text{Tổng điểm phiếu GVHD})$
@@ -82,7 +78,7 @@ Trong đó:
 ### 3. Điều kiện tính Điểm Tổng kết
 * Chỉ tính Điểm Hội đồng và Điểm Tổng kết khi đã có đủ phiếu **đã nộp (`SUBMITTED`)**: **1** phiếu hướng dẫn, **2** phiếu phản biện và **đủ 5/5** phiếu hội đồng.
 * Khi chưa đủ 5/5 phiếu hội đồng (kể cả sau khi hết thời gian `DEFENSE_SESSION`), `council_score` và `final_score` giữ trạng thái **"chưa có điểm"** (`null`).
-* Kỳ **chưa có cấu hình trọng số** (mục II.8) thì `final_score` cũng để `null`, **không** dùng trọng số mặc định. Khi Trưởng ngành áp dụng cấu hình cho kỳ, hệ thống tự tính lại `final_score` của các đề tài trong kỳ.
+* `final_score` **không phụ thuộc** cấu hình trọng số (mục II.8): kỳ chưa có cấu hình vẫn có Điểm Tổng kết theo QĐ1305.
 
 ### 4. Điều kiện qua phản biện
 * So sánh trên **Điểm Phản biện đã làm tròn** (VD: trung bình 4.96 → 5.0 → đạt).
@@ -183,14 +179,14 @@ Các quy tắc (service kiểm tra, xét **theo từng loại phiếu**):
 * **`SUBMITTED`:** muốn nộp phải chấm **đủ mọi tiêu chí**. Tổng điểm phiếu do **server tính**, không nhận từ client.
 * Phiếu đã nộp không quay về nháp. Phiếu `EXAMINER` / `COUNCIL` bị **khóa vĩnh viễn**. Riêng phiếu `ADVISOR` được **nộp lại** (sửa điểm) cho đến khi qua `endDate` mốc `TO_CHUC_HOI_DONG_BAO_VE`. Màn hình nộp phải hỏi xác nhận rõ ràng trước khi nộp.
 
-### 8. Cấu hình trọng số điểm Tổng kết (ScoreWeightConfig)
+### 8. Cấu hình trọng số 3 đầu điểm (ScoreWeightConfig) – chỉ hiển thị
 * **Ai cấu hình:** chỉ Trưởng ngành (`HEAD_OF_MAJOR`).
-* **Giá trị:** 3 trọng số theo % cho 3 nhóm điểm: Hướng dẫn / Phản biện / Hội đồng. Mỗi trọng số > 0, ≤ 100, tối đa 2 chữ số thập phân; **tổng phải bằng 100%** (`SCORE_WEIGHT_TOTAL_INVALID` 3139).
+* **Giá trị:** 3 trọng số theo % cho 3 nhóm điểm: Hướng dẫn / Phản biện / Hội đồng. Mỗi trọng số > 0, ≤ 100, tối đa 2 chữ số thập phân; **tổng phải bằng 100%** (`SCORE_WEIGHT_TOTAL_INVALID` 3179).
 * **Phạm vi:** theo khoảng kỳ "Từ kỳ – Đến kỳ", cùng vòng đời với rubric (mục II.6): Nháp → Áp dụng (đặt khoảng kỳ) → Đổi khoảng kỳ / Hủy áp dụng; trạng thái suy ra từ khoảng kỳ, không lưu DB. Các khoảng kỳ của các cấu hình **không được chồng nhau**.
 * **Khóa sửa:** khi một kỳ trong khoảng đã có phiếu chấm `SUBMITTED` (bất kỳ loại nào) thì không sửa được trọng số, và không được loại kỳ đó ra khỏi khoảng (đổi khoảng / hủy áp dụng). Chỉ xóa được cấu hình Nháp.
-* **Sửa đồng thời:** request sửa gửi kèm `version`; lệch phiên bản → `SCORE_WEIGHT_CONFIG_VERSION_CONFLICT` (3133, 409).
-* **Tính lại điểm:** khi áp dụng / sửa / đổi khoảng kỳ / hủy áp dụng, hệ thống tính lại `final_score` (và bản chụp trọng số trên `thesis_score`) của mọi đề tài trong các kỳ bị ảnh hưởng. Kỳ bị loại khỏi khoảng → trọng số và `final_score` về `null`.
-* **Khi chấm:** mỗi lần cập nhật `thesis_score`, hệ thống lấy cấu hình đang áp dụng cho kỳ của đề tài, chụp 3 trọng số vào `thesis_score` rồi tính `final_score`.
+* **Sửa đồng thời:** request sửa gửi kèm `version`; lệch phiên bản → `SCORE_WEIGHT_CONFIG_VERSION_CONFLICT` (3173, 409).
+* **Cập nhật bản chụp:** khi áp dụng / sửa / đổi khoảng kỳ / hủy áp dụng, hệ thống cập nhật bản chụp trọng số trên `thesis_score` của mọi đề tài trong các kỳ bị ảnh hưởng (kỳ bị loại khỏi khoảng → trọng số về `null`). **Không** tính lại `final_score`.
+* **Khi chấm hướng dẫn:** hệ thống chụp 3 trọng số của cấu hình đang áp dụng vào `thesis_score` (chỉ để hiển thị cho sinh viên). `final_score` tính theo QĐ1305 ở phần bảo vệ.
 
 **API (feature `score_config`):**
 
@@ -336,10 +332,10 @@ Các quy tắc (service kiểm tra, xét **theo từng loại phiếu**):
 | `examiner_score` | `BigDecimal` (`DECIMAL(3,1)`) | Nullable | Điểm Phản biện (đã làm tròn), chỉ có khi đủ 2 phiếu |
 | `examiner_passed` | `Boolean` | Nullable | `true` nếu Điểm Phản biện ≥ 5.0; `null` khi chưa đủ phiếu |
 | `council_score` | `BigDecimal` (`DECIMAL(3,1)`) | Nullable | Điểm Hội đồng (đã làm tròn), chỉ có khi đủ 5/5 phiếu |
-| `advisor_weight` | `BigDecimal` (`DECIMAL(5,2)`) | Nullable | Bản chụp trọng số (%) Hướng dẫn đã dùng tính `final_score`; `null` = kỳ chưa có cấu hình trọng số |
+| `advisor_weight` | `BigDecimal` (`DECIMAL(5,2)`) | Nullable | Bản chụp trọng số (%) Hướng dẫn (chỉ hiển thị, không dùng tính `final_score`); `null` = kỳ chưa có cấu hình trọng số |
 | `examiner_weight` | `BigDecimal` (`DECIMAL(5,2)`) | Nullable | Bản chụp trọng số (%) Phản biện |
 | `council_weight` | `BigDecimal` (`DECIMAL(5,2)`) | Nullable | Bản chụp trọng số (%) Hội đồng |
-| `final_score` | `BigDecimal` (`DECIMAL(3,1)`) | Nullable | Điểm Tổng kết ĐATN (chỉ có khi đủ 1 HD + 2 PB + 5/5 HĐ **và** kỳ đã có cấu hình trọng số); `null` = "chưa có điểm" |
+| `final_score` | `BigDecimal` (`DECIMAL(3,1)`) | Nullable | Điểm Tổng kết ĐATN theo QĐ1305 (phần bảo vệ tính khi đủ 1 HD + 2 PB + 5/5 HĐ); `null` = "chưa có điểm" |
 | `created_at` | `LocalDateTime` | Not Null | Thời điểm tạo |
 | `updated_at` | `LocalDateTime` | Nullable | Thời điểm cập nhật gần nhất |
 

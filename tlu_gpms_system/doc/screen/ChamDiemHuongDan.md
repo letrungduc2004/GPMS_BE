@@ -1,7 +1,7 @@
 # ĐẶC TẢ CHỨC NĂNG CHẤM ĐIỂM HƯỚNG DẪN (PHIẾU `ADVISOR`)
 
 > Tài liệu gốc về rubric, công thức điểm và entity: [CauHinhRubikDiem.md](CauHinhRubikDiem.md). Mẫu phiếu giấy: [TeamplatePhieuCham.md](TeamplatePhieuCham.md).
-> Tài liệu này chỉ đặc tả **phiếu chấm hướng dẫn** do GVHD chính chấm. Phiếu phản biện (`EXAMINER`) và hội đồng (`COUNCIL`) đặc tả riêng.
+> Tài liệu này chỉ đặc tả **phiếu chấm hướng dẫn** do GVHD chính và GV đồng hướng dẫn chấm (mỗi người 1 phiếu riêng). Phiếu phản biện (`EXAMINER`) và hội đồng (`COUNCIL`) đặc tả riêng.
 
 ---
 
@@ -30,7 +30,7 @@ flowchart LR
 
 ### BR-ADV-01. Người chấm
 * Chỉ GVHD **chính** (`thesis_topic.lecturer`) được mở, lưu và nộp phiếu.
-* GV đồng hướng dẫn (`co_lecturer`) **không** có phiếu và **không** thấy phiếu hướng dẫn trong phạm vi chức năng này.
+* (Cập nhật 20/11/2026) GV đồng hướng dẫn (`co_lecturer`) **có phiếu riêng**, chấm cùng khung thời gian với GVHD chính; mỗi người chỉ thấy phiếu của mình. Điểm Hướng dẫn = `round1(TB phiếu đã nộp của mọi GVHD)`, còn GVHD chưa nộp thì chưa có điểm. Ở phần bảo vệ, điểm GVHD = TB 2 phiếu, tính là 1 điểm cá nhân trong điểm Tổng kết.
 * `@PreAuthorize("hasRole('SUPERVISOR')")` chỉ chặn theo role. Service kiểm tra thêm `topic.lecturer` = giáo viên của tài khoản hiện tại (`AuthenticationService.getAccountInfo()`), sai người thì ném `FORBIDDEN` (2001).
 * Mỗi đề tài có **tối đa 1** phiếu `ADVISOR` (bảng đã có unique `(thesis_topic_id, evaluator_id, type)`; service tìm phiếu theo `(thesis_topic_id, type)`).
 * **Không đổi GVHD khi đã có phiếu:** lúc chấm điểm (stage 4) đã qua giai đoạn chốt danh sách GVHD, nên `evaluator` của phiếu luôn trùng `thesis_topic.lecturer`. Nếu dữ liệu lệch (phiếu thuộc GV khác), service trả `FORBIDDEN`, không tự chuyển phiếu.
@@ -40,7 +40,7 @@ flowchart LR
 * **Khóa chấm** theo mốc **`TO_CHUC_HOI_DONG_BAO_VE`** trong `semester_deadlines` của **học kỳ của đề tài**, lấy theo **ngành của sinh viên** (`student.major`), qua `DeadlineCheckService.getToChucHoiDongBaoVeDeadline(semesterId, majorId)`.
 * Khóa khi `now > endDate` của mốc. Đúng thời điểm `endDate` vẫn sửa được. Không xét `startDate` (trước khi hội đồng bắt đầu vẫn chấm bình thường).
 * Ngành chưa có mốc, hoặc mốc chưa có `endDate` → **chưa khóa**, vẫn cho chấm.
-* Đã khóa thì 3 thao tác ghi (**mở phiếu lần đầu**, **lưu nháp**, **nộp / nộp lại phiếu**) bị chặn bằng `ADVISOR_GRADING_LOCKED` (3128, 403). Xem phiếu không bị giới hạn thời gian.
+* Đã khóa thì 3 thao tác ghi (**mở phiếu lần đầu**, **lưu nháp**, **nộp / nộp lại phiếu**) bị chặn bằng `ADVISOR_GRADING_LOCKED` (3168, 403). Xem phiếu không bị giới hạn thời gian.
 * TBM muốn cho sửa tiếp thì gia hạn mốc `TO_CHUC_HOI_DONG_BAO_VE` của ngành (chức năng gia hạn deadline đã có).
 
 ### BR-ADV-03. Điều kiện đề tài
@@ -54,12 +54,12 @@ flowchart LR
 
 ### BR-ADV-05. Mở phiếu (lấy hoặc tạo)
 * Phiếu được tạo khi GVHD bấm **Chấm điểm** lần đầu. Không có nút "Tạo phiếu" riêng.
-* Thứ tự kiểm tra: đề tài tồn tại → đúng GVHD chính → đã có phiếu thì **trả phiếu đó** (bỏ qua các kiểm tra sau) → điều kiện đề tài (BR-ADV-03) → chưa khóa chấm (BR-ADV-02) → học kỳ có rubric (BR-ADV-04) → tạo phiếu `DRAFT`, `evaluator = topic.lecturer`, `type = ADVISOR`, chưa có `EvaluationDetail`.
+* Thứ tự kiểm tra: đề tài tồn tại → đúng GVHD (chính hoặc đồng hướng dẫn) → đã có phiếu thì **trả phiếu đó** (bỏ qua các kiểm tra sau) → điều kiện đề tài (BR-ADV-03) → chưa khóa chấm (BR-ADV-02) → học kỳ có rubric (BR-ADV-04) → tạo phiếu `DRAFT`, `evaluator = topic.lecturer`, `type = ADVISOR`, chưa có `EvaluationDetail`.
 * Gọi 2 lần liền (double click) không được tạo 2 phiếu: nếu `save` vi phạm unique thì đọc lại phiếu vừa được tạo và trả về.
 
 ### BR-ADV-06. Lưu nháp
 * Chỉ lưu nháp khi phiếu đang `DRAFT`. Phiếu `SUBMITTED` → `EVALUATION_SHEET_ALREADY_SUBMITTED` ("Phiếu đã nộp, không thể lưu nháp. Vui lòng nộp lại phiếu"): phiếu đã nộp không quay về nháp, muốn sửa thì dùng nộp lại (C5).
-* Thứ tự kiểm tra: phiếu tồn tại → đúng GVHD chính → phiếu `DRAFT` → điều kiện đề tài (BR-ADV-03) → chưa khóa chấm (BR-ADV-02).
+* Thứ tự kiểm tra: phiếu tồn tại → đúng GVHD (chính hoặc đồng hướng dẫn) → phiếu `DRAFT` → điều kiện đề tài (BR-ADV-03) → chưa khóa chấm (BR-ADV-02).
 * Request gửi **toàn bộ** danh sách tiêu chí của phiếu (thay thế toàn phần): tiêu chí có `score` thì thêm/cập nhật `EvaluationDetail`; `score = null` nghĩa là chưa chấm, xóa `EvaluationDetail` nếu có; tiêu chí không gửi lên cũng coi là chưa chấm.
 * Điểm từng tiêu chí: **0 → 10**, tối đa **1 chữ số thập phân** (8.5 hợp lệ, 8.55 bị chặn).
 * `criteriaId` phải thuộc rubric của phiếu (`EVALUATION_CRITERIA_NOT_IN_TEMPLATE`), không được lặp trong request (`EVALUATION_CRITERIA_DUPLICATED`).
@@ -93,7 +93,7 @@ flowchart LR
 * Lỗi gửi thông báo **không** làm rollback việc nộp phiếu (bắt lỗi, ghi log WARN không kèm dữ liệu cá nhân).
 
 ### BR-ADV-09. Quyền xem
-* GVHD chính xem được phiếu của mình ở mọi trạng thái, kể cả khi đã khóa chấm hoặc đề tài đã bị loại.
+* GVHD (chính hoặc đồng hướng dẫn) xem được phiếu của mình ở mọi trạng thái, kể cả khi đã khóa chấm hoặc đề tài đã bị loại.
 * Sinh viên **không** gọi được các API của tài liệu này (chặn bằng role). Sinh viên xem điểm cuối qua `ThesisScore` ở màn "Điểm của Sinh viên" (ngoài phạm vi tài liệu này).
 
 ---
@@ -201,9 +201,9 @@ Mọi API: role `SUPERVISOR` (`@PreAuthorize` đặt ở `SupervisorGradeService
 | Lỗi | Khi nào |
 | :--- | :--- |
 | `THESIS_TOPIC_NOT_FOUND` (3049, 404) | Không có đề tài |
-| `FORBIDDEN` (2001, 403) | Không phải GVHD chính của đề tài |
+| `FORBIDDEN` (2001, 403) | Không phải GVHD chính hoặc GV đồng hướng dẫn của đề tài |
 | `GRADING_TOPIC_NOT_ELIGIBLE` (409) | Chưa có phiếu và đề tài không đủ điều kiện (BR-ADV-03) |
-| `ADVISOR_GRADING_LOCKED` (3128, 403) | Chưa có phiếu và đã qua `endDate` mốc hội đồng |
+| `ADVISOR_GRADING_LOCKED` (3168, 403) | Chưa có phiếu và đã qua `endDate` mốc hội đồng |
 | `SEMESTER_ADVISOR_TEMPLATE_NOT_ASSIGNED` (409) | Chưa có phiếu và học kỳ chưa gán rubric hướng dẫn |
 
 ### C3. Xem chi tiết phiếu
@@ -277,7 +277,7 @@ Mọi API: role `SUPERVISOR` (`@PreAuthorize` đặt ở `SupervisorGradeService
 | `EVALUATION_SHEET_NOT_FOUND` / `FORBIDDEN` | Như C3 |
 | `EVALUATION_SHEET_ALREADY_SUBMITTED` (409) | Phiếu đã nộp (dùng C5 để nộp lại) |
 | `GRADING_TOPIC_NOT_ELIGIBLE` (409) | Đề tài không còn đủ điều kiện |
-| `ADVISOR_GRADING_LOCKED` (3128, 403) | Đã qua `endDate` mốc hội đồng |
+| `ADVISOR_GRADING_LOCKED` (3168, 403) | Đã qua `endDate` mốc hội đồng |
 | `EVALUATION_CRITERIA_NOT_IN_TEMPLATE` (400) | `criteriaId` không thuộc rubric của phiếu |
 | `EVALUATION_CRITERIA_DUPLICATED` (400) | `criteriaId` lặp trong request |
 | `EVALUATION_SCORE_INVALID` (4000) | Điểm ngoài 0–10 hoặc quá 1 chữ số thập phân |
@@ -286,7 +286,7 @@ Mọi API: role `SUPERVISOR` (`@PreAuthorize` đặt ở `SupervisorGradeService
 `POST /advisor-grade/sheet/{sheetPublicId}/submit` — body giống C4.
 
 * Xử lý theo BR-ADV-07, BR-ADV-08.
-* Nhận cả phiếu `DRAFT` (nộp lần đầu) và phiếu `SUBMITTED` (nộp lại). Thứ tự kiểm tra: phiếu tồn tại → đúng GVHD chính → điều kiện đề tài → chưa khóa chấm → đủ tiêu chí → có nhận xét.
+* Nhận cả phiếu `DRAFT` (nộp lần đầu) và phiếu `SUBMITTED` (nộp lại). Thứ tự kiểm tra: phiếu tồn tại → đúng GVHD (chính hoặc đồng hướng dẫn) → điều kiện đề tài → chưa khóa chấm → đủ tiêu chí → có nhận xét.
 * Response `data` giống C3 (phiếu đã ở `SUBMITTED`, có `totalScore`, `advisorScore` chính thức để FE hiện trong toast), `message = "Nộp phiếu thành công"`. Ngoại lệ của quy ước API ghi, vì FE cần con số chính thức do server tính.
 * Lỗi: toàn bộ lỗi của C4 (trừ `EVALUATION_SHEET_ALREADY_SUBMITTED`), thêm:
 
@@ -314,7 +314,7 @@ Tiếp nối dải `3101–3114` của phần cấu hình rubric:
 | `EVALUATION_DETAILS_REQUIRED` | 4000 | Danh sách điểm tiêu chí không được để trống | 400 |
 | `EVALUATION_CRITERIA_ID_REQUIRED` | 4000 | Mã tiêu chí không được để trống | 400 |
 | `EVALUATION_SCORE_INVALID` | 4000 | Điểm tiêu chí phải từ 0 đến 10, tối đa 1 chữ số thập phân | 400 |
-| `ADVISOR_GRADING_LOCKED` | 3128 | Đã qua thời gian tổ chức hội đồng bảo vệ, không thể chấm hoặc sửa điểm hướng dẫn | 403 |
+| `ADVISOR_GRADING_LOCKED` | 3168 | Đã qua thời gian tổ chức hội đồng bảo vệ, không thể chấm hoặc sửa điểm hướng dẫn | 403 |
 
 Dùng lại: `FORBIDDEN` (2001), `THESIS_TOPIC_NOT_FOUND` (3049), lỗi học kỳ của `SemesterService`. Chức năng này không còn trả `DEADLINE_NOT_CONFIGURED` / `DEADLINE_NOT_OPEN` / `DEADLINE_EXPIRED`.
 
@@ -338,7 +338,7 @@ Bố cục chi tiết theo [CauHinhRubikDiem.md](CauHinhRubikDiem.md) mục VI.4
 | :--- | :--- | :--- |
 | 1 | GVHD chính mở phiếu lần đầu, chưa khóa chấm, đề tài stage 4 hoặc stage 5 | Tạo phiếu `DRAFT`, template = `semester.advisor_template` |
 | 2 | Mở phiếu lần 2 | Trả đúng phiếu cũ, không tạo thêm |
-| 3 | GV đồng hướng dẫn / GV khác mở phiếu | `FORBIDDEN` |
+| 3 | GV đồng hướng dẫn mở phiếu / GV khác mở phiếu | GV đồng hướng dẫn: mở / tạo phiếu của riêng mình; GV khác: `FORBIDDEN` |
 | 4 | Đề tài stage 3, stage 6 hoặc `DISQUALIFIED` | `GRADING_TOPIC_NOT_ELIGIBLE` |
 | 5 | Đúng `endDate` / sau `endDate` mốc hội đồng / ngành chưa có mốc | Chấm được / `ADVISOR_GRADING_LOCKED` / chấm được |
 | 6 | Học kỳ chưa gán rubric hướng dẫn | `SEMESTER_ADVISOR_TEMPLATE_NOT_ASSIGNED` |

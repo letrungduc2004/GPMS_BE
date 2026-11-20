@@ -12,10 +12,10 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
- * Cấu hình trọng số 3 đầu điểm (Hướng dẫn / Phản biện / Hội đồng) để tính điểm Tổng kết ĐATN.
+ * Cấu hình trọng số 3 đầu điểm (Hướng dẫn / Phản biện / Hội đồng) của ĐATN, dùng để hiển thị kèm điểm.
+ * Điểm Tổng kết KHÔNG tính theo trọng số: tính theo QĐ1305 ở phần bảo vệ (DefenseScoreCalculator).
  *
  * - Trọng số tính theo %, mỗi đầu điểm > 0, tổng 3 đầu điểm = 100.
- *   Điểm Tổng kết = round1_HALF_UP((HD × wHD + PB × wPB + HĐ × wHĐ) / 100).
  * - Áp dụng theo khoảng học kỳ [from_semester, to_semester] giống rubric (thứ tự kỳ so theo semester.start_date):
  *   + from_semester = null: cấu hình Nháp (chưa áp dụng), được sửa / xóa tự do.
  *   + to_semester = null: áp dụng cho đến khi Trưởng ngành đặt "Đến kỳ".
@@ -24,7 +24,7 @@ import java.util.UUID;
  *   + R1 - R4 giống rubric (Từ kỳ chưa kết thúc, Đến kỳ không trước Từ kỳ, các khoảng không giao nhau, cho phép kỳ trống).
  *   + Khóa khi đã chấm: khoảng kỳ có phiếu chấm SUBMITTED (bất kỳ loại phiếu) thì không được sửa trọng số,
  *     đổi "Từ kỳ" hay hủy áp dụng; kỳ có phiếu SUBMITTED không được rời khoảng (R5).
- * - Kỳ không thuộc cấu hình nào thì KHÔNG có điểm Tổng kết (final_score = null) cho tới khi Trưởng ngành cấu hình.
+ * - Kỳ không thuộc cấu hình nào thì thesis_score không có bản chụp trọng số (advisor_weight... = null).
  */
 @Table(
     name = "score_weight_config",
