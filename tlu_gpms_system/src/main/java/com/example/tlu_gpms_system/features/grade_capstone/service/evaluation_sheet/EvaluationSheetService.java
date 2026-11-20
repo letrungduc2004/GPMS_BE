@@ -4,6 +4,7 @@ import com.example.tlu_gpms_system.features.score_config.enums.EvaluationType;
 
 import java.util.Collection;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Truy vấn phiếu chấm cho feature khác (score_config, semester).
@@ -25,4 +26,10 @@ public interface EvaluationSheetService {
      * Số phiếu chấm theo từng rubric (key = templateId). Rubric chưa có phiếu không có trong map.
      */
     Map<Long, Long> countByTemplateIds(Collection<Long> templateIds);
+
+    /**
+     * Id các học kỳ (trong semesterIds) đã có phiếu chấm nộp chính thức (SUBMITTED), mọi loại phiếu.
+     * Dùng để khóa sửa cấu hình trọng số 3 đầu điểm của kỳ đã chấm.
+     */
+    Set<Long> findSemesterIdsWithSubmittedSheets(Collection<Long> semesterIds);
 }

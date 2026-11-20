@@ -87,9 +87,8 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
                 .filter(topic -> isMainSupervisor(topic, teacher))
                 .toList();
 
-        SemesterDeadline deadline = deadlineCheckService
-                .getNopBaoCaoVaPhieuTheoDoiDeadline(semester.getId())
-                .orElse(null);
+        // Mốc tổ chức hội đồng bảo vệ theo ngành của sinh viên: mỗi ngành chỉ truy vấn một lần
+        Map<Long, Optional<SemesterDeadline>> councilDeadlineByMajorId = new HashMap<>();
         EvaluationTemplate semesterTemplate = semester.getAdvisorTemplate();
 
         // Phiếu ADVISOR của các đề tài (mỗi đề tài tối đa 1 phiếu)
@@ -132,8 +131,9 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
         for (ThesisTopic topic : topics) {
             EvaluationSheet sheet = sheetByTopicId.get(topic.getId());
             Long templateId = templateIdByTopicId.get(topic.getId());
+            SemesterDeadline councilDeadline = findCouncilDeadline(topic, semester.getId(), councilDeadlineByMajorId);
             AdvisorGradeTopicResponse item = toTopicItem(topic, sheet, templateId, gradedBySheetId,
-                    totalByTemplateId, deadline, now);
+                    totalByTemplateId, councilDeadline, now);
             items.add(item);
 
             switch (item.getSheetStatus()) {
@@ -146,7 +146,6 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
 
         return AdvisorGradeTopicListResponse.builder()
                 .semesterId(semester.getPublicId())
-                .deadline(EvaluationSheetAssembler.toDeadlineResponse(deadline, now))
                 .summary(SheetStatusSummaryResponse.builder()
                         .notStarted(notStarted)
                         .draft(draft)
@@ -169,7 +168,7 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
 
-        // Đã có phiếu thì trả luôn, kể cả khi đã hết hạn hoặc đề tài đổi trạng thái (FE hiển thị chế độ chỉ xem)
+        // Đã có phiếu thì trả luôn, kể cả khi đã khóa chấm hoặc đề tài đổi trạng thái (FE hiển thị chế độ chỉ xem)
         Optional<EvaluationSheet> existing = evaluationSheetRepository.findByThesisTopicIdAndType(topic.getId(), SHEET_TYPE);
         if (existing.isPresent()) {
             EvaluationSheet sheet = existing.get();
@@ -177,11 +176,11 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
             return buildSheetResponse(sheet, topic, evaluationDetailRepository.findBySheetId(sheet.getId()));
         }
 
-        // Chưa có phiếu: chỉ tạo khi đề tài đủ điều kiện, trong hạn chấm và học kỳ đã có rubric hướng dẫn
+        // Chưa có phiếu: chỉ tạo khi đề tài đủ điều kiện, chưa khóa chấm và học kỳ đã có rubric hướng dẫn
         if (!AdvisorGradingRules.isTopicEligible(topic)) {
             throw new AppException(ErrorCode.GRADING_TOPIC_NOT_ELIGIBLE);
         }
-        deadlineCheckService.checkNopBaoCaoVaPhieuTheoDoi(topic.getSemester().getId());
+        checkNotLocked(topic);
         EvaluationTemplate template = topic.getSemester().getAdvisorTemplate();
         if (template == null) {
             throw new AppException(ErrorCode.SEMESTER_ADVISOR_TEMPLATE_NOT_ASSIGNED);
@@ -223,7 +222,7 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
         Teacher teacher = getCurrentTeacher();
         EvaluationSheet sheet = lockSheet(sheetPublicId);
         ThesisTopic topic = loadOwnedSheetTopic(sheet, teacher);
-        checkEditable(sheet, topic);
+        checkCanSaveDraft(sheet, topic);
 
         List<EvaluationCriteria> criteria = evaluationTemplateService.getCriteriaOfTemplate(sheet.getTemplate().getId());
         Map<UUID, BigDecimal> scores = collectScores(request.getDetails(), criteria);
@@ -243,7 +242,8 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
         Teacher teacher = getCurrentTeacher();
         EvaluationSheet sheet = lockSheet(sheetPublicId);
         ThesisTopic topic = loadOwnedSheetTopic(sheet, teacher);
-        checkEditable(sheet, topic);
+        // Phiếu đã nộp vẫn được nộp lại (sửa điểm) cho đến khi khóa chấm
+        checkCanSubmit(topic);
 
         List<EvaluationCriteria> criteria = evaluationTemplateService.getCriteriaOfTemplate(sheet.getTemplate().getId());
         Map<UUID, BigDecimal> scores = collectScores(request.getDetails(), criteria);
@@ -258,7 +258,8 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
             throw new AppException(ErrorCode.EVALUATION_GENERAL_COMMENT_REQUIRED);
         }
 
-        // Lưu nội dung gửi lên rồi khóa phiếu
+        // Lưu nội dung gửi lên rồi chuyển phiếu sang đã nộp; nộp lại thì tính lại điểm và cập nhật thời điểm nộp
+        boolean resubmit = sheet.getStatus() == EvaluationSheetStatus.SUBMITTED;
         sheet.setGeneralComment(comment);
         List<EvaluationDetail> details = applyDetails(sheet, scores, criteria);
         LocalDateTime now = LocalDateTime.now();
@@ -271,7 +272,7 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
         // Đi qua ThesisScoreService để khóa dòng điểm, tránh ghi đè điểm Phản biện / Hội đồng chấm cùng lúc
         thesisScoreService.updateAdvisorScore(topic, EvaluationScoreCalculator.round1(sheet.getTotalScore()));
 
-        notifyStudentAfterCommit(topic);
+        notifyStudentAfterCommit(topic, resubmit);
         return buildSheetResponse(sheet, topic, details);
     }
 
@@ -293,9 +294,9 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
     private AdvisorGradeTopicResponse toTopicItem(ThesisTopic topic, EvaluationSheet sheet, Long templateId,
                                                   Map<Long, Integer> gradedBySheetId,
                                                   Map<Long, Integer> totalByTemplateId,
-                                                  SemesterDeadline deadline, LocalDateTime now) {
+                                                  SemesterDeadline councilDeadline, LocalDateTime now) {
         EvaluationSheetStatus status = sheet != null ? sheet.getStatus() : null;
-        GradingReadonlyReason reason = AdvisorGradingRules.resolve(status, topic, deadline, templateId != null, now);
+        GradingReadonlyReason reason = AdvisorGradingRules.resolve(topic, councilDeadline, templateId != null, now);
         Student student = topic.getStudent();
         boolean submitted = status == EvaluationSheetStatus.SUBMITTED;
 
@@ -313,6 +314,7 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
                 .gradedCount(sheet != null ? gradedBySheetId.getOrDefault(sheet.getId(), 0) : 0)
                 .totalCriteria(templateId != null ? totalByTemplateId.getOrDefault(templateId, 0) : null)
                 .advisorScore(submitted ? EvaluationScoreCalculator.round1(sheet.getTotalScore()) : null)
+                .lockAt(councilDeadline != null ? councilDeadline.getEndDate() : null)
                 .canGrade(reason == null)
                 .readonlyReason(reason)
                 .build();
@@ -358,15 +360,58 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
         return topic;
     }
 
-    // Điều kiện lưu nháp / nộp: phiếu chưa nộp, đề tài đủ điều kiện, đang trong hạn chấm
-    private void checkEditable(EvaluationSheet sheet, ThesisTopic topic) {
+    // Điều kiện lưu nháp: phiếu chưa nộp (phiếu đã nộp chỉ được nộp lại) và đủ điều kiện nộp
+    private void checkCanSaveDraft(EvaluationSheet sheet, ThesisTopic topic) {
         if (sheet.getStatus() == EvaluationSheetStatus.SUBMITTED) {
             throw new AppException(ErrorCode.EVALUATION_SHEET_ALREADY_SUBMITTED);
         }
+        checkCanSubmit(topic);
+    }
+
+    // Điều kiện nộp / nộp lại: đề tài đủ điều kiện và chưa khóa chấm
+    private void checkCanSubmit(ThesisTopic topic) {
         if (!AdvisorGradingRules.isTopicEligible(topic)) {
             throw new AppException(ErrorCode.GRADING_TOPIC_NOT_ELIGIBLE);
         }
-        deadlineCheckService.checkNopBaoCaoVaPhieuTheoDoi(topic.getSemester().getId());
+        checkNotLocked(topic);
+    }
+
+    // Đã qua endDate mốc tổ chức hội đồng bảo vệ của ngành thì khóa chấm
+    private void checkNotLocked(ThesisTopic topic) {
+        if (AdvisorGradingRules.lockReason(findCouncilDeadline(topic), LocalDateTime.now()) != null) {
+            throw new AppException(ErrorCode.ADVISOR_GRADING_LOCKED);
+        }
+    }
+
+    /**
+     * Mốc TO_CHUC_HOI_DONG_BAO_VE theo ngành của sinh viên; null nếu đề tài chưa có sinh viên / ngành hoặc ngành chưa có mốc.
+     */
+    private SemesterDeadline findCouncilDeadline(ThesisTopic topic) {
+        Long majorId = majorIdOf(topic);
+        if (majorId == null) {
+            return null;
+        }
+        return deadlineCheckService.getToChucHoiDongBaoVeDeadline(topic.getSemester().getId(), majorId).orElse(null);
+    }
+
+    // Bản có cache theo ngành, dùng cho màn danh sách (mỗi ngành chỉ truy vấn một lần)
+    private SemesterDeadline findCouncilDeadline(ThesisTopic topic, Long semesterId,
+                                                 Map<Long, Optional<SemesterDeadline>> cacheByMajorId) {
+        Long majorId = majorIdOf(topic);
+        if (majorId == null) {
+            return null;
+        }
+        return cacheByMajorId
+                .computeIfAbsent(majorId, id -> deadlineCheckService.getToChucHoiDongBaoVeDeadline(semesterId, id))
+                .orElse(null);
+    }
+
+    private Long majorIdOf(ThesisTopic topic) {
+        Student student = topic.getStudent();
+        if (student == null || student.getMajor() == null) {
+            return null;
+        }
+        return student.getMajor().getId();
     }
 
     /**
@@ -455,24 +500,23 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
                                                        Collection<EvaluationDetail> details) {
         LocalDateTime now = LocalDateTime.now();
         List<EvaluationCriteria> criteria = evaluationTemplateService.getCriteriaOfTemplate(sheet.getTemplate().getId());
-        SemesterDeadline deadline = deadlineCheckService
-                .getNopBaoCaoVaPhieuTheoDoiDeadline(topic.getSemester().getId())
-                .orElse(null);
-        GradingReadonlyReason reason = AdvisorGradingRules.resolve(sheet.getStatus(), topic, deadline, true, now);
-        return EvaluationSheetAssembler.toSheetResponse(sheet, criteria, details, deadline, reason, now);
+        SemesterDeadline councilDeadline = findCouncilDeadline(topic);
+        GradingReadonlyReason reason = AdvisorGradingRules.resolve(topic, councilDeadline, true, now);
+        return EvaluationSheetAssembler.toSheetResponse(sheet, criteria, details, councilDeadline, reason, now);
     }
 
     /**
-     * Thông báo cho sinh viên sau khi nộp phiếu (không kèm số điểm).
+     * Thông báo cho sinh viên sau khi nộp / nộp lại phiếu (không kèm số điểm).
      * Gửi sau khi commit, trong transaction riêng: lỗi gửi thông báo không hủy việc nộp phiếu.
      */
-    private void notifyStudentAfterCommit(ThesisTopic topic) {
+    private void notifyStudentAfterCommit(ThesisTopic topic, boolean resubmit) {
         Student student = topic.getStudent();
         Account recipient = student != null ? student.getAccount() : null;
         if (recipient == null) {
             return;
         }
-        String message = "Giảng viên hướng dẫn đã chấm điểm hướng dẫn cho đồ án \"" + topic.getName() + "\" của bạn.";
+        String action = resubmit ? "cập nhật" : "chấm";
+        String message = "Giảng viên hướng dẫn đã " + action + " điểm hướng dẫn cho đồ án \"" + topic.getName() + "\" của bạn.";
         Runnable send = () -> {
             try {
                 evaluationSheetCommandService.sendNotification(message, recipient);

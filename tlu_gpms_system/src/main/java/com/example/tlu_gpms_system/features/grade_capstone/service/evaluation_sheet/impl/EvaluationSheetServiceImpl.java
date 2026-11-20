@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.grade_capstone.service.evaluation_sheet.impl;
 
+import com.example.tlu_gpms_system.features.grade_capstone.entity.EvaluationSheetStatus;
 import com.example.tlu_gpms_system.features.grade_capstone.repository.EvaluationSheetRepository;
 import com.example.tlu_gpms_system.features.grade_capstone.service.evaluation_sheet.EvaluationSheetService;
 import com.example.tlu_gpms_system.features.score_config.enums.EvaluationType;
@@ -9,7 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -46,5 +49,15 @@ public class EvaluationSheetServiceImpl implements EvaluationSheetService {
             result.put((Long) row[0], (Long) row[1]);
         }
         return result;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<Long> findSemesterIdsWithSubmittedSheets(Collection<Long> semesterIds) {
+        if (semesterIds == null || semesterIds.isEmpty()) {
+            return Set.of();
+        }
+        return new HashSet<>(evaluationSheetRepository.findSemesterIdsWithStatus(
+                semesterIds, EvaluationSheetStatus.SUBMITTED));
     }
 }
