@@ -5,6 +5,7 @@ import com.example.tlu_gpms_system.common.dto.PageResponse;
 import com.example.tlu_gpms_system.features.semester.dto.request.SemesterConfigRequest;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterConfigResponse;
 import com.example.tlu_gpms_system.features.semester.dto.request.SemesterRequest;
+import com.example.tlu_gpms_system.features.semester.dto.response.SemesterEvaluationTemplateResponse;
 import com.example.tlu_gpms_system.features.semester.dto.response.SemesterResponse;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import jakarta.validation.Valid;
@@ -14,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -92,6 +94,15 @@ public class SemesterController {
         return APIResponse.<Void>builder()
                 .code(1000)
                 .message("Cập nhật thời gian học kỳ thành công")
+                .build();
+    }
+
+    // B1 - Rubric của học kỳ theo 3 loại phiếu
+    @GetMapping("/semester/{id}/evaluation-template")
+    public APIResponse<List<SemesterEvaluationTemplateResponse>> getEvaluationTemplates(@PathVariable("id") UUID id) {
+        return APIResponse.<List<SemesterEvaluationTemplateResponse>>builder()
+                .code(1000)
+                .data(semesterService.getEvaluationTemplates(id))
                 .build();
     }
 

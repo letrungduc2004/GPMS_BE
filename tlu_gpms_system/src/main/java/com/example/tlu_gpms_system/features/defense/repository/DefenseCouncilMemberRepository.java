@@ -76,6 +76,6 @@ public interface DefenseCouncilMemberRepository extends JpaRepository<DefenseCou
            "WHERE da.council.id = :councilId " +
            "AND es.thesisTopic.id = da.thesisTopic.id " +
            "AND es.evaluator.id = :teacherId " +
-           "AND es.type = com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationType.COUNCIL")
+           "AND es.type = com.example.tlu_gpms_system.features.score_config.enums.EvaluationType.COUNCIL")
     boolean existsCouncilSheetByTeacherInCouncil(@Param("councilId") Long councilId, @Param("teacherId") Long teacherId);
 }

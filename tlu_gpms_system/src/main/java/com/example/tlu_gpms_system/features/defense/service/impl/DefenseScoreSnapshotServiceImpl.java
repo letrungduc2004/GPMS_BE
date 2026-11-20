@@ -12,10 +12,10 @@ import com.example.tlu_gpms_system.features.defense.service.helper.DefenseScoreC
 import com.example.tlu_gpms_system.features.defense.service.helper.DefenseScoreCalculator.ScoreCheck;
 import com.example.tlu_gpms_system.features.defense.service.helper.DefenseScoreSnapshot;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
-import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationSheetStatus;
-import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationType;
-import com.example.tlu_gpms_system.features.score_config.entity.evaluate.EvaluationSheet;
-import com.example.tlu_gpms_system.features.score_config.service.EvaluationSheetService;
+import com.example.tlu_gpms_system.features.grade_capstone.entity.EvaluationSheetStatus;
+import com.example.tlu_gpms_system.features.score_config.enums.EvaluationType;
+import com.example.tlu_gpms_system.features.grade_capstone.entity.EvaluationSheet;
+import com.example.tlu_gpms_system.features.score_config.service.EvaluationSheetManageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +29,7 @@ public class DefenseScoreSnapshotServiceImpl implements DefenseScoreSnapshotServ
 
     private final DefenseCouncilMemberRepository memberRepository;
     private final ExaminerAssignmentRepository examinerAssignmentRepository;
-    private final EvaluationSheetService evaluationSheetService;
+    private final EvaluationSheetManageService evaluationSheetService;
 
     @Override
     @Transactional(readOnly = true)

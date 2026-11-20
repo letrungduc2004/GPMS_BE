@@ -27,7 +27,7 @@ public interface SemesterRepository extends JpaRepository<Semester, Long> {
 
     Optional<Semester> findFirstByStatus(SemesterStatus status);
 
-    // Các học kỳ bắt đầu từ ngày fromDate trở đi (dùng khi gán lại rubric sau khi rubric đổi thời gian hiệu lực)
+    // Các học kỳ bắt đầu từ ngày fromDate trở đi (dùng để tính các học kỳ thuộc khoảng áp dụng của rubric)
     List<Semester> findByStartDateGreaterThanEqual(LocalDate fromDate);
 
     @Query("SELECT s FROM Semester s WHERE :date BETWEEN s.startDate AND s.endDate")

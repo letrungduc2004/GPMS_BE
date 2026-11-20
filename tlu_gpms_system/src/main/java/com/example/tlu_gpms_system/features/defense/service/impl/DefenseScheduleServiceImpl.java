@@ -26,8 +26,8 @@ import com.example.tlu_gpms_system.features.notification.service.NotificationSer
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
 import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
-import com.example.tlu_gpms_system.features.score_config.entity.evaluate.ThesisScore;
-import com.example.tlu_gpms_system.features.score_config.service.EvaluationSheetService;
+import com.example.tlu_gpms_system.features.grade_capstone.entity.ThesisScore;
+import com.example.tlu_gpms_system.features.score_config.service.EvaluationSheetManageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -73,7 +73,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
     private final DefenseAssignmentRepository assignmentRepository;
     private final AccountQueryService accountQueryService;
     private final AuthenticationService authenticationService;
-    private final EvaluationSheetService evaluationSheetService;
+    private final EvaluationSheetManageService evaluationSheetService;
     private final DeadlineCheckService deadlineCheckService;
     private final NotificationService notificationService;
     private final CouncilPermissionService councilPermissionService;

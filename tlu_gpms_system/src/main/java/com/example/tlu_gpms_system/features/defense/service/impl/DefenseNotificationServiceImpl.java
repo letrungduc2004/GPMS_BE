@@ -18,8 +18,8 @@ import com.example.tlu_gpms_system.features.notification.service.NotificationSer
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
 import com.example.tlu_gpms_system.features.score_config.constant.ScoreConstants;
-import com.example.tlu_gpms_system.features.score_config.entity.evaluate.ThesisScore;
-import com.example.tlu_gpms_system.features.score_config.service.EvaluationSheetService;
+import com.example.tlu_gpms_system.features.grade_capstone.entity.ThesisScore;
+import com.example.tlu_gpms_system.features.score_config.service.EvaluationSheetManageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -51,7 +51,7 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
     private final DefenseAssignmentRepository assignmentRepository;
     private final DefenseRevisionRepository revisionRepository;
     private final DefenseCouncilMemberRepository memberRepository;
-    private final EvaluationSheetService evaluationSheetService;
+    private final EvaluationSheetManageService evaluationSheetService;
     private final DeadlineCheckService deadlineCheckService;
     private final NotificationService notificationService;
     private final MailFuncation mailFuncation;

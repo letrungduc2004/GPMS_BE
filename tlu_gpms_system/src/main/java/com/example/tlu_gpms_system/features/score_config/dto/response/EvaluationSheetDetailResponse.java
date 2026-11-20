@@ -1,7 +1,7 @@
 package com.example.tlu_gpms_system.features.score_config.dto.response;
 
-import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationSheetStatus;
-import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationType;
+import com.example.tlu_gpms_system.features.grade_capstone.entity.EvaluationSheetStatus;
+import com.example.tlu_gpms_system.features.score_config.enums.EvaluationType;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 

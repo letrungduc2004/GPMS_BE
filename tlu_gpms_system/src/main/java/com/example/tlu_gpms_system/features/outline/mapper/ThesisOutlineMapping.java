@@ -35,6 +35,7 @@ public interface ThesisOutlineMapping {
                 .reviewerPublicId(reviewer != null ? reviewer.getPublicId() : null)
                 .reviewerName(formatFullName(reviewerAccount))
                 .reviewFeedback(history.getReviewFeedback())
+                .advisorFeedback(history.getAdvisorFeedback())
                 .reviewedAt(history.getReviewedAt())
                 .build();
     }

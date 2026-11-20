@@ -7,13 +7,13 @@
 Hệ thống đánh giá điểm đồ án tốt nghiệp Trường Đại học Thủy Lợi (TLU GPMS) được xây dựng theo **chuẩn Rubric phân tầng**, bảo đảm tính minh bạch, khách quan và phân định rõ ràng giữa các vai trò đánh giá.
 
 Hệ thống gồm 2 tầng tách biệt:
-* **Tầng thư viện Rubric (dùng chung nhiều kỳ):** Mỗi loại phiếu (`ADVISOR`, `EXAMINER`, `COUNCIL`) có một chuỗi rubric nối tiếp nhau theo **thời gian áp dụng** (`effective_from` → `effective_to`). `effective_to = null` nghĩa là rubric **vẫn đang áp dụng**. Khi thang điểm / tiêu chí thay đổi thì **tạo rubric mới**, không sửa rubric cũ. Rubric dùng **chung cho mọi ngành**; chỉ Trưởng ngành (`HEAD_OF_MAJOR`) được tạo và áp dụng rubric.
-* **Học kỳ trỏ tới rubric:** Mỗi học kỳ có **3 khóa ngoại** (`advisor_template_id`, `examiner_template_id`, `council_template_id`) tới rubric áp dụng cho kỳ đó, mặc định là rubric có hiệu lực tại `start_date` của kỳ.
+* **Tầng thư viện Rubric (dùng chung nhiều kỳ):** Mỗi loại phiếu (`ADVISOR`, `EXAMINER`, `COUNCIL`) có các rubric áp dụng theo **khoảng học kỳ** ("Từ kỳ" `from_semester` → "Đến kỳ" `to_semester`), **không theo ngày**. `to_semester = null` nghĩa là rubric áp dụng **cho đến khi Trưởng ngành đặt kỳ kết thúc**, kể cả các kỳ được tạo sau này. Khi thang điểm / tiêu chí thay đổi thì **tạo rubric mới**, không sửa rubric đã có phiếu chấm. Rubric dùng **chung cho mọi ngành**; chỉ Trưởng ngành (`HEAD_OF_MAJOR`) được tạo và áp dụng rubric.
+* **Học kỳ trỏ tới rubric:** Mỗi học kỳ có **3 khóa ngoại** (`advisor_template_id`, `examiner_template_id`, `council_template_id`) tới rubric áp dụng cho kỳ đó. Khóa ngoại do **hệ thống tự đồng bộ** theo khoảng học kỳ của rubric, Trưởng ngành không gán tay. Kỳ không thuộc khoảng của rubric nào thì khóa ngoại để `null`.
 * **Tầng phiếu chấm của sinh viên:** Mỗi đầu điểm (hướng dẫn, phản biện, hội đồng) có các phiếu chấm riêng thuộc về đề tài của sinh viên đó. Phiếu lấy rubric từ khóa ngoại cùng loại của học kỳ.
 
 ```mermaid
 graph TD
-    A["Học kỳ (Semester)<br/>• advisor / examiner / council_template_id"] -- "3 khóa ngoại" --> B["Biểu mẫu Rubric (EvaluationTemplate)<br/>• effective_from / effective_to<br/>• Dùng chung mọi ngành, nhiều kỳ"]
+    A["Học kỳ (Semester)<br/>• advisor / examiner / council_template_id"] -- "3 khóa ngoại (hệ thống đồng bộ)" --> B["Biểu mẫu Rubric (EvaluationTemplate)<br/>• from_semester / to_semester<br/>• Dùng chung mọi ngành, nhiều kỳ"]
     B --> G1["Nhóm tiêu chí (EvaluationCriteriaGroup)"]
     G1 --> C["Tiêu chí (EvaluationCriteria)<br/>• Tên tiêu chí<br/>• Trọng số %"]
 
@@ -88,72 +88,87 @@ Trong đó:
   * **Điểm Phản biện < 5.0:** **tự động** chuyển `thesis_topic.status = DISQUALIFIED` và ghi `disqualification_reason`.
 
 ### 5. Thời gian chấm điểm
-* Dùng 2 loại mốc trong `DeadlineType`: `ADVISOR_GRADING` (**chấm hướng dẫn**) và `EXAMINER_GRADING` (**chấm phản biện**). Trưởng ngành đặt các mốc này như các deadline khác.
+* **Chấm hướng dẫn** dùng mốc có sẵn `NOP_BAO_CAO_VA_PHIEU_THEO_DOI` ("Hạn nộp báo cáo ĐATN & Phiếu theo dõi") trong `semester_deadlines` của học kỳ. Ngoài hạn thì chặn chấm; TBM muốn cho chấm tiếp thì gia hạn mốc này. Chi tiết: [ChamDiemHuongDan.md](ChamDiemHuongDan.md) mục BR-ADV-02.
+* **Chấm phản biện** dùng mốc `EXAMINER_GRADING` (chưa có trong code, chốt khi làm phiếu phản biện). Trưởng ngành đặt mốc này như các deadline khác.
 * Phiếu hội đồng chấm trong thời gian của mốc `DEFENSE_SESSION`.
 * Ngoài thời gian chấm của loại phiếu tương ứng, hệ thống không cho tạo, sửa hoặc nộp phiếu.
 * Không cho chấm đề tài có `status` là `DISQUALIFIED` hoặc `CANCELLED`.
 
 ### 6. Vòng đời biểu mẫu Rubric (EvaluationTemplate)
 
-#### 6.1. Thời gian áp dụng
-Mỗi rubric có 2 cột ngày, là căn cứ cho mọi thay đổi:
+#### 6.1. Khoảng học kỳ áp dụng
+Rubric áp dụng theo **học kỳ**, không theo ngày. Mỗi rubric có 2 khóa ngoại tới bảng `semester`:
 
 | Cột | Ai đặt | Ý nghĩa |
 | :--- | :--- | :--- |
-| `effective_from` | Trưởng ngành nhập khi **áp dụng** rubric | Ngày bắt đầu áp dụng. `null` = rubric **Nháp**. |
-| `effective_to` | **Hệ thống tự đặt**, người dùng không nhập | Ngày hết áp dụng. `null` = rubric **vẫn đang áp dụng**. |
+| `from_semester_id` ("Từ kỳ") | Trưởng ngành chọn khi **áp dụng**, bắt buộc | Kỳ đầu tiên dùng rubric. `null` = rubric **Nháp**. |
+| `to_semester_id` ("Đến kỳ") | Trưởng ngành chọn, **không bắt buộc** | Kỳ cuối cùng dùng rubric. `null` = áp dụng **cho đến khi Trưởng ngành đặt kỳ kết thúc**, kể cả các kỳ tạo sau này. |
+
+* **Thứ tự học kỳ** so theo `semester.start_date`. Kỳ S thuộc khoảng của rubric khi `from.start_date ≤ S.start_date` và (`to = null` hoặc `S.start_date ≤ to.start_date`).
+* **Kỳ đã kết thúc:** `semester.end_date < hôm nay`.
 
 Các quy tắc (service kiểm tra, xét **theo từng loại phiếu**):
-* **R1 – Bắt buộc ngày bắt đầu khi áp dụng:** rubric đã áp dụng phải có `effective_from`. `effective_from` **không được ở quá khứ** (≥ hôm nay).
-* **R2 – Hợp lệ khoảng ngày:** `effective_to ≥ effective_from` (nếu có).
-* **R3 – Không chồng lấn:** các rubric cùng loại không được có khoảng ngày giao nhau; **tối đa 1 rubric** cùng loại có `effective_to = null`. MySQL không có unique index có điều kiện nên service kiểm tra trong transaction và **khóa các rubric cùng loại** (`SELECT ... FOR UPDATE`) để 2 request áp dụng đồng thời không cùng thành công.
-* **R4 – Liền mạch:** khi áp dụng rubric mới, rubric đang mở cùng loại được đóng với `effective_to = effective_from (mới) − 1 ngày`. Không có khoảng trống giữa 2 rubric liên tiếp.
+* **R1 – Từ kỳ chưa kết thúc:** khi áp dụng hoặc đổi "Từ kỳ", kỳ được chọn phải **chưa kết thúc** (kỳ đang diễn ra hoặc kỳ tương lai). Kỳ đang diễn ra chọn được nếu kỳ đó chưa có phiếu chấm loại tương ứng (R5).
+* **R2 – Hợp lệ khoảng kỳ:** "Đến kỳ" (nếu có) không được trước "Từ kỳ" (`to.start_date ≥ from.start_date`). Chỉ chọn được kỳ đã có trong hệ thống.
+* **R3 – Không trùng kỳ:** khoảng kỳ của các rubric cùng loại đã áp dụng không được giao nhau. Hệ quả: tối đa 1 rubric cùng loại có "Đến kỳ" để trống. Vi phạm thì **báo lỗi** nêu tên rubric bị trùng; hệ thống **không tự cắt** rubric khác, Trưởng ngành phải tự sửa "Đến kỳ" của rubric kia trước. MySQL không có unique index có điều kiện nên service kiểm tra trong transaction và **khóa các rubric cùng loại** (`SELECT ... FOR UPDATE`) để 2 request đồng thời không cùng thành công.
+* **R4 – Cho phép kỳ trống:** các rubric **không bắt buộc liền mạch**. Kỳ không thuộc khoảng của rubric nào thì khóa ngoại để `null`; màn học kỳ cảnh báo "Chưa có rubric" và giảng viên không chấm được loại phiếu đó cho tới khi Trưởng ngành áp dụng rubric cho kỳ.
+* **R5 – Bảo vệ kỳ đã có phiếu:** kỳ đã có phiếu chấm loại nào thì **luôn phải nằm trong khoảng** của rubric mà các phiếu đó đang dùng. Mọi thao tác (sửa Từ kỳ / Đến kỳ, hủy áp dụng) làm kỳ đó rời khỏi khoảng đều bị chặn.
 
-#### 6.2. Trạng thái (suy ra từ ngày, không lưu DB)
+**Ví dụ (phiếu Hướng dẫn), hôm nay HK1 2026–2027 đang diễn ra, chưa có phiếu:**
+
+| Bước | Thao tác | Kết quả |
+| :--- | :--- | :--- |
+| 1 | Áp dụng rubric A: Từ HK1 2026–2027, Đến *(trống)* | Hợp lệ. HK1 2026–2027 và mọi kỳ sau dùng A. |
+| 2 | Áp dụng rubric B: Từ HK1 2027–2028, Đến *(trống)* | **Báo lỗi trùng kỳ** với A (R3). |
+| 3 | Sửa "Đến kỳ" của A thành HK2 2026–2027, rồi áp dụng lại B | Hợp lệ. A: HK1–HK2 2026–2027; B: từ HK1 2027–2028. |
+| 3' | Nếu ở bước 3 sửa "Đến kỳ" của A thành HK1 2026–2027 | Hợp lệ (R4). HK2 2026–2027 không có rubric, màn học kỳ cảnh báo. |
+
+#### 6.2. Trạng thái (suy ra, không lưu DB)
 
 | Trạng thái | Điều kiện | Được làm gì |
 | :--- | :--- | :--- |
-| **Nháp** | `effective_from = null` | Thêm, sửa, xóa nhóm tiêu chí / tiêu chí; sửa tên; **xóa rubric**; áp dụng. |
-| **Sắp áp dụng** | `effective_from > hôm nay` | Sửa nội dung và sửa `effective_from` nếu **chưa có phiếu nào** dùng; hủy áp dụng. |
-| **Đang áp dụng** | `effective_from ≤ hôm nay` và (`effective_to = null` hoặc `≥ hôm nay`) | **Chỉ xem.** Muốn đổi thì **tạo rubric mới** (nhân bản rồi sửa). |
-| **Hết áp dụng** | `effective_to < hôm nay` | **Chỉ xem.** |
+| **Nháp** | `from_semester = null` | Thêm, sửa, xóa nhóm tiêu chí / tiêu chí; sửa tên; **xóa rubric**; áp dụng. |
+| **Sắp áp dụng** | `from.start_date > hôm nay` | Sửa nội dung, sửa Từ kỳ / Đến kỳ, hủy áp dụng (rubric này chưa thể có phiếu). |
+| **Đang áp dụng** | `from.start_date ≤ hôm nay` và (`to = null` hoặc `to.end_date ≥ hôm nay`) | Sửa "Đến kỳ" (theo R2, R3, R5). **Chưa có phiếu** nào dùng thì được thêm: sửa nội dung, sửa Từ kỳ, hủy áp dụng. Đã có phiếu thì nội dung **chỉ xem**; muốn đổi thang điểm thì **tạo rubric mới** (nhân bản rồi sửa). |
+| **Hết áp dụng** | `to.end_date < hôm nay` | **Chỉ xem.** |
 
 * Rubric mới tạo (hoặc nhân bản) luôn ở trạng thái **Nháp**.
-* Chỉ **Trưởng ngành** (`HEAD_OF_MAJOR`) được tạo, sửa, áp dụng, hủy áp dụng rubric. Mọi Trưởng ngành đều thao tác được (rubric dùng chung mọi ngành), lưu `updated_by` để biết ai sửa gần nhất.
+* Rubric đã áp dụng thì nội dung luôn phải hợp lệ (tổng trọng số **100%**, mỗi nhóm có ít nhất 1 tiêu chí), kể cả khi sửa nội dung sau khi áp dụng.
+* Chỉ **Trưởng ngành** (`HEAD_OF_MAJOR`) được tạo, sửa, áp dụng, sửa khoảng kỳ, hủy áp dụng rubric. Mọi Trưởng ngành đều thao tác được (rubric dùng chung mọi ngành), lưu `updated_by` để biết ai sửa gần nhất.
 * Mỗi loại phiếu có **bộ tiêu chí riêng** nhưng **cùng cấu trúc**: nhóm tiêu chí, tiêu chí, trọng số, điểm tối đa (hiển thị), điểm đánh giá.
 * **Trọng số và Điểm tối đa:** chỉ lưu `weight`. Điểm tối đa = `weight × 10 / 100` (tổng biểu mẫu luôn là 10), tính ra khi hiển thị. Trên giao diện sửa ô nào thì ô kia tự cập nhật theo, nhưng gửi về BE chỉ có `weight`.
 
 #### 6.3. Các thao tác
 
 **a. Áp dụng rubric (Nháp → Sắp áp dụng / Đang áp dụng)**
+* Trưởng ngành chọn **Từ kỳ** (bắt buộc) và **Đến kỳ** (không bắt buộc).
 * Điều kiện nội dung: tổng trọng số đúng **100%**, mỗi nhóm có **ít nhất 1** tiêu chí.
-* Điều kiện ngày: `effective_from ≥ hôm nay` và **lớn hơn** `effective_from` của rubric mới nhất cùng loại (chỉ được nối vào cuối dòng thời gian, không chèn vào giữa).
+* Điều kiện kỳ: R1, R2, R3. Được chọn khoảng nằm giữa 2 rubric khác (lấp kỳ trống), miễn không trùng kỳ.
 * Trong 1 transaction:
   1. Khóa các rubric cùng loại.
-  2. Đóng rubric đang mở cùng loại: `effective_to = effective_from (mới) − 1`.
-  3. Gán lại khóa ngoại cùng loại cho các học kỳ có `start_date ≥ effective_from (mới)` **và chưa có phiếu** loại đó.
+  2. Kiểm tra R1–R3.
+  3. Gán khóa ngoại cùng loại = rubric này cho mọi học kỳ thuộc khoảng (các kỳ này đang `null` vì không trùng kỳ với rubric khác).
 
-**b. Sửa nội dung rubric:** chỉ khi Nháp, hoặc Sắp áp dụng mà chưa có phiếu nào dùng. Rubric Đang áp dụng / Hết áp dụng thì cấm sửa → tạo rubric mới.
+**b. Sửa nội dung rubric:** khi Nháp, hoặc đã áp dụng (Sắp áp dụng / Đang áp dụng) mà **chưa có phiếu nào dùng**. Rubric đã có phiếu hoặc Hết áp dụng thì cấm sửa → tạo rubric mới.
 
-**c. Sửa `effective_from`:** chỉ với rubric **mới nhất** cùng loại, chưa đến ngày áp dụng và chưa có phiếu. Ngày mới vẫn phải thỏa R1–R4; hệ thống cập nhật lại `effective_to` của rubric liền trước và gán lại khóa ngoại học kỳ như bước a.3.
+**c. Sửa khoảng kỳ áp dụng** (rubric Sắp áp dụng / Đang áp dụng):
+* **Sửa "Đến kỳ":** kéo dài, rút ngắn, hoặc để trống. Phải thỏa R2, R3; rút ngắn không được bỏ ra ngoài kỳ đã có phiếu dùng rubric này (R5). Đây là cách nhường chỗ cho rubric mới (ví dụ bước 3 mục 6.1).
+* **Sửa "Từ kỳ":** chỉ khi rubric **chưa có phiếu** nào dùng; kỳ mới phải thỏa R1–R3.
+* Trong 1 transaction: khóa các rubric cùng loại → kiểm tra → kỳ **rời khỏi** khoảng: khóa ngoại về `null`; kỳ **mới vào** khoảng: khóa ngoại = rubric này.
 
-**d. Hủy áp dụng:** chỉ với rubric **mới nhất** cùng loại và chưa có phiếu nào dùng. Rubric quay về **Nháp** (`effective_from = null`); rubric liền trước được **mở lại** (`effective_to = null`); các học kỳ đang trỏ tới rubric bị hủy quay về trỏ rubric liền trước.
+**d. Hủy áp dụng:** chỉ khi rubric **chưa có phiếu nào dùng**. Rubric quay về **Nháp** (`from_semester = to_semester = null`); các học kỳ đang trỏ tới rubric này về `null`, **không** tự gán rubric khác. Trưởng ngành tự áp dụng rubric khác cho các kỳ đó nếu cần.
 
-**e. Dừng áp dụng mà không có rubric thay thế:** **không hỗ trợ**. Muốn dừng thì áp dụng rubric mới.
+**e. Dừng áp dụng:** đặt "Đến kỳ" (thao tác c). Các kỳ sau "Đến kỳ" không có rubric cho tới khi áp dụng rubric khác.
 
 **f. Xóa rubric:** chỉ rubric **Nháp**, xóa theo toàn bộ nhóm tiêu chí và tiêu chí. Service vẫn kiểm tra không còn học kỳ / phiếu nào trỏ tới.
 
 #### 6.4. Rubric của học kỳ (3 khóa ngoại trên `semester`)
-* Học kỳ dùng rubric **có hiệu lực tại `start_date`** của kỳ, và **giữ nguyên suốt kỳ** dù sau đó có rubric mới.
-* **Tự gán khi tạo học kỳ:** với mỗi loại phiếu, hệ thống tìm rubric có `effective_from ≤ start_date` và (`effective_to = null` hoặc `effective_to ≥ start_date`). Không tìm thấy thì để `null` và cảnh báo "Chưa có rubric áp dụng cho loại phiếu này".
-* **Đổi thủ công:** Trưởng ngành được chọn rubric khác cho kỳ, **chỉ khi kỳ chưa có phiếu** loại đó.
-  * Danh sách chọn: **mọi rubric đã áp dụng cùng loại** (Sắp áp dụng / Đang áp dụng / Hết áp dụng, bỏ Nháp), **không bắt buộc** khoảng hiệu lực chứa `start_date` của kỳ.
-  * Lý do: các rubric cùng loại không chồng lấn (R3), nên chỉ có đúng 1 rubric chứa `start_date`, là rubric kỳ đang dùng. Nếu giới hạn theo `start_date` thì nút đổi vô nghĩa. Trường hợp chính cần đổi tay: kỳ **đã bắt đầu** nhưng chưa có phiếu, muốn dùng rubric mới áp dụng sau `start_date` (R1 không cho áp dụng lùi ngày nên hệ thống không tự gán được).
-* **Lựa chọn thủ công không được bảo vệ khỏi gán lại tự động** (không có cờ "gán thủ công"). Kỳ chưa có phiếu loại đó vẫn bị tính lại theo rubric hiệu lực tại `start_date` khi:
-  * Sửa `start_date` của kỳ.
-  * Áp dụng / Đổi ngày / Hủy áp dụng rubric có `effective_from ≤ start_date` của kỳ (chỉ xảy ra với kỳ **chưa bắt đầu**, vì `effective_from ≥ hôm nay`).
-  * Khi gán lại làm thay đổi rubric đang gán thì ghi log WARN (không ghi dữ liệu cá nhân) để truy vết.
-* Sau khi đã có phiếu loại đó trong kỳ thì khóa ngoại tương ứng bị khóa.
+* Khóa ngoại là **bản chốt do hệ thống đồng bộ** từ khoảng kỳ của rubric, để phần chấm điểm đọc trực tiếp, không phải tìm khoảng mỗi lần.
+* Trưởng ngành **không đổi tay** rubric của kỳ: màn học kỳ **không có** nút "Đổi rubric". Mọi thay đổi làm qua Áp dụng / Sửa khoảng kỳ / Hủy áp dụng của rubric.
+* **Tự gán khi tạo học kỳ:** với mỗi loại phiếu, hệ thống tìm rubric đã áp dụng có khoảng kỳ chứa kỳ mới (thường là rubric có "Đến kỳ" để trống). Không tìm thấy thì để `null`.
+* **Sửa `start_date` của kỳ:** thứ tự kỳ có thể đổi nên hệ thống tính lại khóa ngoại cho kỳ đó nếu kỳ **chưa có phiếu** loại tương ứng; đã có phiếu thì giữ nguyên. Khóa ngoại thay đổi thì ghi log WARN (không ghi dữ liệu cá nhân) để truy vết.
+* Khóa ngoại `null` → màn học kỳ cảnh báo "Chưa có rubric"; tạo phiếu loại đó bị chặn ("Học kỳ chưa có rubric áp dụng", mục 7).
+* Kỳ đã có phiếu loại đó thì khóa ngoại tương ứng không đổi được (R5).
 
 ### 7. Vòng đời phiếu chấm (EvaluationSheet)
 * Phiếu được tạo khi giảng viên **mở màn hình chấm lần đầu**. Lúc đó hệ thống kiểm tra:
@@ -184,9 +199,10 @@ Các quy tắc (service kiểm tra, xét **theo từng loại phiếu**):
 
 ### 2. Entity `EvaluationTemplate` (Biểu mẫu Rubric)
 * **Bảng Database:** `evaluation_template`
-* **Mục đích:** Quản lý mẫu phiếu chấm chuẩn cho từng loại phiếu (`ADVISOR`, `EXAMINER`, `COUNCIL`), dùng chung cho mọi ngành và nhiều học kỳ. **Không** gắn với học kỳ; học kỳ trỏ tới rubric (xem mục 8).
-* **Quy tắc:** các rubric cùng `type` nối tiếp nhau theo `effective_from` / `effective_to`, không chồng lấn, tối đa 1 rubric `effective_to = null` (R1–R4, mục II.6.1). Service kiểm tra trong transaction (có khóa bản ghi).
-* **Index:** (`type`, `effective_from`) và (`type`, `effective_to`) để tìm rubric hiệu lực tại một ngày.
+* **Mục đích:** Quản lý mẫu phiếu chấm chuẩn cho từng loại phiếu (`ADVISOR`, `EXAMINER`, `COUNCIL`), dùng chung cho mọi ngành và nhiều học kỳ. Rubric lưu khoảng học kỳ áp dụng; học kỳ trỏ tới rubric qua khóa ngoại do hệ thống đồng bộ (xem mục 8).
+* **Quy tắc:** các rubric cùng `type` đã áp dụng có khoảng kỳ không giao nhau, tối đa 1 rubric `to_semester = null`, được phép có kỳ trống (R1–R5, mục II.6.1). Service kiểm tra trong transaction (có khóa bản ghi).
+* **Index:** (`type`, `from_semester_id`).
+* **Chuyển đổi DB:** `ddl-auto=update` chỉ thêm cột mới, **không xóa** cột cũ `effective_from` / `effective_to`. Phải xóa tay 2 cột này (và dữ liệu test cũ) sau khi chuyển code.
 
 | Tên trường (Field) | Kiểu dữ liệu | Ràng buộc | Diễn giải nghiệp vụ |
 | :--- | :--- | :--- | :--- |
@@ -194,8 +210,8 @@ Các quy tắc (service kiểm tra, xét **theo từng loại phiếu**):
 | `public_id` | `UUID` | Unique, Not Null | Định danh an toàn giao tiếp API |
 | `name` | `String (255)` | Not Null | Tên biểu mẫu (VD: *"Rubric đánh giá ĐATN - Cán bộ hướng dẫn"*) |
 | `type` | `EvaluationType` | `@Enumerated(STRING)`, Not Null | Loại phiếu: `ADVISOR`, `EXAMINER`, `COUNCIL` |
-| `effective_from` | `LocalDate` | Nullable | Ngày bắt đầu áp dụng; `null` = rubric Nháp. Không được ở quá khứ khi áp dụng. |
-| `effective_to` | `LocalDate` | Nullable | Ngày hết áp dụng, **hệ thống tự đặt**; `null` = vẫn đang áp dụng |
+| `from_semester` | `Semester` | `@ManyToOne(LAZY)`, Nullable | "Từ kỳ" (`from_semester_id`); `null` = rubric Nháp. Khi áp dụng phải là kỳ chưa kết thúc. |
+| `to_semester` | `Semester` | `@ManyToOne(LAZY)`, Nullable | "Đến kỳ" (`to_semester_id`), Trưởng ngành chọn; `null` = áp dụng cho đến khi đặt kỳ kết thúc |
 | `created_by` | `Account` | `@ManyToOne`, Not Null | Trưởng ngành tạo biểu mẫu |
 | `updated_by` | `Account` | `@ManyToOne`, Nullable | Trưởng ngành sửa gần nhất |
 | `created_at` | `LocalDateTime` | Not Null | Thời điểm tạo |
@@ -301,7 +317,7 @@ Các quy tắc (service kiểm tra, xét **theo từng loại phiếu**):
 
 ### 8. Bổ sung vào Entity `Semester` (Học kỳ)
 * **Bảng Database:** `semester` (thuộc feature `semester`).
-* Thêm 3 khóa ngoại tới rubric áp dụng cho kỳ. Cách gán và khóa: xem mục II.6.4.
+* Thêm 3 khóa ngoại tới rubric áp dụng cho kỳ. Khóa ngoại do hệ thống đồng bộ theo khoảng kỳ của rubric, Trưởng ngành không gán tay: xem mục II.6.4.
 
 | Tên trường (Field) | Kiểu dữ liệu | Ràng buộc | Diễn giải nghiệp vụ |
 | :--- | :--- | :--- | :--- |
@@ -326,7 +342,7 @@ Các quy tắc (service kiểm tra, xét **theo từng loại phiếu**):
 
 * Module **Hội đồng** (thành lập hội đồng, phân công thành viên, gán sinh viên) chưa được xây dựng.
 * Chức năng **phân công Giảng viên phản biện** chưa được xây dựng.
-* *(Đã bổ sung `ADVISOR_GRADING` và `EXAMINER_GRADING` vào `DeadlineType`)*
+* *(Phiếu `ADVISOR` dùng mốc có sẵn `NOP_BAO_CAO_VA_PHIEU_THEO_DOI`, không cần thêm loại mốc mới. Mốc `EXAMINER_GRADING` chưa có trong code)*
 * $\rightarrow$ Phiếu `ADVISOR` có thể làm trước. Phiếu `EXAMINER` và `COUNCIL` chỉ chấm được sau khi có các module trên, vì cần biết giảng viên nào được phân công chấm.
 
 ---
@@ -337,7 +353,7 @@ Các quy tắc (service kiểm tra, xét **theo từng loại phiếu**):
 * **Công nghệ:** hệ thống component tự dựng theo phong cách shadcn/ui, dùng Tailwind CSS v4 + Class Variance Authority (CVA) + Lucide React. **Không** dùng Ant Design, MUI, Chakra UI hay Radix UI → Dialog, Panel, Tooltip tự xử lý focus trap, phím `Esc` và thuộc tính `aria-*`.
 * **Thiết bị:** tối ưu cho **máy tính / laptop** (màn hình rộng, bàn phím). Không cần tối ưu cảm ứng.
 * **Rule nằm ở BE:** FE không tự suy luận quyền hay trạng thái mà hiển thị theo cờ BE trả về:
-  * `GET /templates/{id}` → `displayStatus` (`DRAFT` / `SCHEDULED` / `ACTIVE` / `EXPIRED`), `canEdit`, `canApply`, `applyBlockedReason`, `canChangeEffectiveFrom`, `canCancelApply`, `canDelete`.
+  * `GET /templates/{id}` → `displayStatus` (`DRAFT` / `SCHEDULED` / `ACTIVE` / `EXPIRED`), `canEdit`, `canApply`, `applyBlockedReason`, `canChangeFromSemester`, `canChangeToSemester`, `canCancelApply`, `canDelete`.
   * `GET /sheets/{id}` → `canEdit`, `readonlyReason`.
 * **Hiển thị số:** dấu phẩy thập phân kiểu Việt Nam (`8,5`). Giá trị `null` hiển thị **"Chưa có điểm"**, không để trống, không hiện `0`.
 * **Component dùng chung (CVA variants):** `Badge` (`draft` / `scheduled` / `active` / `expired` / `submitted` / `disqualified`), `ScoreInput`, `WeightBar`, `ConfirmDialog`, `ReadonlyBanner`, `Breadcrumb`, `StickyActionBar`.
@@ -349,53 +365,58 @@ Các quy tắc (service kiểm tra, xét **theo từng loại phiếu**):
 | Trưởng ngành | (khối "Rubric áp dụng" trong màn chi tiết học kỳ) | – |
 | Giảng viên | `/grading?semester={id}&type={ADVISOR\|EXAMINER\|COUNCIL}` – Danh sách sinh viên cần chấm | `/grading/sheets/{publicId}` – Phiếu chấm của 1 sinh viên |
 
-### 2. Trạng thái hiển thị của rubric (suy ra từ ngày, không lưu DB)
+### 2. Trạng thái hiển thị của rubric (suy ra từ khoảng kỳ, không lưu DB)
 
 | `displayStatus` | Điều kiện | Badge | Thao tác |
 | :--- | :--- | :--- | :--- |
-| `DRAFT` | `effective_from = null` | **Nháp** (xám) | Sửa, xóa, **Áp dụng** |
-| `SCHEDULED` | `effective_from > hôm nay` | **Sắp áp dụng từ {dd/MM/yyyy}** (xanh dương) | Sửa nội dung, đổi ngày, **Hủy áp dụng** (khi chưa có phiếu) |
-| `ACTIVE` | đang trong khoảng hiệu lực | **Đang áp dụng** (xanh lá) | Chỉ xem; nút **Nhân bản để tạo rubric mới** |
-| `EXPIRED` | `effective_to < hôm nay` | **Hết áp dụng** (xám nhạt) | Chỉ xem; nút Nhân bản |
+| `DRAFT` | `from_semester = null` | **Nháp** (xám) | Sửa, xóa, **Áp dụng** |
+| `SCHEDULED` | "Từ kỳ" chưa bắt đầu | **Sắp áp dụng từ {tên Từ kỳ}** (xanh dương) | Sửa nội dung, **Sửa kỳ áp dụng**, **Hủy áp dụng** |
+| `ACTIVE` | hôm nay nằm trong khoảng kỳ | **Đang áp dụng** (xanh lá) | **Sửa kỳ áp dụng** (chỉ "Đến kỳ" nếu đã có phiếu). Chưa có phiếu: thêm sửa nội dung, Hủy áp dụng. Đã có phiếu: nội dung chỉ xem, nút **Nhân bản để tạo rubric mới** |
+| `EXPIRED` | "Đến kỳ" đã kết thúc | **Hết áp dụng** (xám nhạt) | Chỉ xem; nút Nhân bản |
 
 ### 3. Cấu hình rubric (Trưởng ngành) – 2 màn + khối trong màn học kỳ
 
 #### 3a. Màn Thư viện rubric
-* **API:** `GET /templates?type={type}` trả danh sách rút gọn (không kèm tiêu chí), sắp theo `effective_from` giảm dần, Nháp ở đầu: `publicId`, `name`, `evaluationType`, `displayStatus`, `effectiveFrom`, `effectiveTo`, `totalWeight`, `criteriaCount`, `isValid`, `updatedBy`, `updatedAt`, `semesterCount` (số học kỳ đang trỏ tới), `sheetCount` (số phiếu đang dùng).
+* **API:** `GET /templates?type={type}` trả danh sách rút gọn (không kèm tiêu chí), sắp theo `start_date` của "Từ kỳ" giảm dần, Nháp ở đầu: `publicId`, `name`, `evaluationType`, `displayStatus`, `fromSemester`, `toSemester` (mỗi field gồm `publicId`, `name`; `null` nếu chưa có), `totalWeight`, `criteriaCount`, `isValid`, `updatedBy`, `updatedAt`, `semesterCount` (số học kỳ đang trỏ tới), `sheetCount` (số phiếu đang dùng).
 * **Đầu trang:** tiêu đề "Cấu hình phiếu chấm", **tab loại phiếu** (Hướng dẫn / Phản biện / Hội đồng), nút **Tạo rubric** (loại theo tab đang chọn).
-* **Thẻ "Đang áp dụng"** ở đầu tab: tên rubric, "Áp dụng từ {from}", số học kỳ đang dùng. Chưa có rubric nào áp dụng thì cảnh báo amber "Chưa có rubric áp dụng cho loại phiếu này".
-* **Bảng rubric dạng dòng thời gian.** Cột: Tên · Trạng thái (badge) · Áp dụng từ · Đến (trống = "Đang áp dụng" / "–") · Tổng trọng số (đỏ nếu ≠ 100%) · Số tiêu chí · Số học kỳ · Sửa gần nhất · Thao tác.
+* **Thẻ "Đang áp dụng"** ở đầu tab: tên rubric, "Áp dụng: {Từ kỳ} → {Đến kỳ hoặc 'chưa xác định'}", số học kỳ đang dùng. Chưa có rubric nào áp dụng thì cảnh báo amber "Chưa có rubric áp dụng cho loại phiếu này".
+* **Bảng rubric dạng dòng thời gian.** Cột: Tên · Trạng thái (badge) · Từ kỳ · Đến kỳ (trống = "Chưa xác định", Nháp = "–") · Tổng trọng số (đỏ nếu ≠ 100%) · Số tiêu chí · Số học kỳ · Sửa gần nhất · Thao tác.
   * Nháp chưa hợp lệ (`isValid=false`) hiện icon cảnh báo cạnh tên, tooltip "Chưa đủ điều kiện áp dụng".
   * Thao tác: **Mở** (bấm cả dòng cũng được) · menu `⋯` gồm Nhân bản, Xóa (chỉ Nháp).
   * **Không** áp dụng từ danh sách: áp dụng cần kiểm tra lỗi và chỉ ra chỗ sai, làm ở màn chi tiết.
 * Tạo hoặc nhân bản xong thì **chuyển thẳng sang màn chi tiết** của rubric mới.
 
 #### 3b. Màn Chi tiết rubric
-* **API:** `GET /templates/{publicId}` trả cả cây (nhóm, tiêu chí), `effectiveFrom`, `effectiveTo` và các cờ ở mục 1.
+* **API:** `GET /templates/{publicId}` trả cả cây (nhóm, tiêu chí), `fromSemester`, `toSemester` và các cờ ở mục 1.
 * **Đầu trang (gọn, 2 dòng):**
   * Dòng 1: `Breadcrumb` "Cấu hình phiếu chấm › Phiếu hướng dẫn › {tên rubric}", nút ← quay lại.
-  * Dòng 2: tên rubric (sửa được khi Nháp / Sắp áp dụng) + badge trạng thái + "Áp dụng: {from} → {to hoặc 'nay'}" + chấm "Chưa lưu" nếu có thay đổi · `WeightBar` thu nhỏ (VD `90% / 100%`) · "Sửa gần nhất: {updated_by} lúc {updated_at}" · menu `⋯` (Nhân bản, Xóa, Hủy áp dụng, Đổi ngày áp dụng – theo cờ BE).
-  * `ReadonlyBanner` (nếu chỉ đọc) nằm ngay dưới, VD "Rubric đang áp dụng không sửa được. Muốn thay đổi thang điểm, hãy tạo rubric mới", kèm nút **Nhân bản để tạo rubric mới**.
+  * Dòng 2: tên rubric (sửa được khi `canEdit`) + badge trạng thái + "Áp dụng: {Từ kỳ} → {Đến kỳ hoặc 'chưa xác định'}" + chấm "Chưa lưu" nếu có thay đổi · `WeightBar` thu nhỏ (VD `90% / 100%`) · "Sửa gần nhất: {updated_by} lúc {updated_at}" · menu `⋯` (Nhân bản, Xóa, Sửa kỳ áp dụng, Hủy áp dụng – theo cờ BE).
+  * `ReadonlyBanner` (nếu chỉ đọc) nằm ngay dưới, VD "Rubric đã có phiếu chấm nên không sửa được nội dung. Muốn thay đổi thang điểm, hãy tạo rubric mới", kèm nút **Nhân bản để tạo rubric mới**.
 * **Nội dung chính:** bảng tiêu chí đánh giá chiếm toàn bộ chiều rộng (mô tả bên dưới). Không có tab.
 * **Thanh thao tác dính đáy** (`StickyActionBar`): tóm tắt lỗi ("2 lỗi cần sửa", bấm thì nhảy tới lỗi đầu tiên) · nút **Lưu thay đổi** · nút **Áp dụng** (chỉ khi Nháp). Rubric chỉ đọc thì không hiện thanh này.
 * **Bảng tiêu chí đánh giá** giống phiếu giấy của trường, 4 cột: Tiêu chí đánh giá · Trọng số · Điểm tối đa · Điểm đánh giá.
     * Dòng nhóm (tiêu chí lớn): tên nhóm, tổng trọng số và tổng điểm tối đa của nhóm (tính ra). Dòng cuối "TỔNG": 100% · 10,0.
     * Dòng tiêu chí (tiêu chí nhỏ, đánh số 1.1, 1.2... tự động): tên, trọng số, điểm tối đa.
-    * Ở rubric sửa được (Nháp / Sắp áp dụng chưa có phiếu), mọi ô **sửa trực tiếp trong bảng**. Trọng số và điểm tối đa đồng bộ hai chiều (sửa 5% thì điểm tối đa thành 0,5 và ngược lại). Cột "Điểm đánh giá" được thay bằng cột thao tác (kéo thả `display_order`, xóa).
+    * Ở rubric sửa được (Nháp, hoặc đã áp dụng nhưng chưa có phiếu), mọi ô **sửa trực tiếp trong bảng**. Trọng số và điểm tối đa đồng bộ hai chiều (sửa 5% thì điểm tối đa thành 0,5 và ngược lại). Cột "Điểm đánh giá" được thay bằng cột thao tác (kéo thả `display_order`, xóa).
     * Nhóm chưa có tiêu chí hiện lỗi ngay tại chỗ: "Nhóm cần ít nhất 1 tiêu chí".
 * **Lưu:** sửa trên màn hình rồi bấm **Lưu thay đổi** một lần.
   * FE giữ cả cây biểu mẫu trong state, có cờ chưa lưu và cảnh báo khi rời trang (`beforeunload` + chặn chuyển route).
-  * BE nhận cả cây qua `PUT /templates/{id}` và validate trong 1 transaction.
+  * BE nhận cả cây qua `PUT /templates/{id}` và validate trong 1 transaction. Rubric đã áp dụng thì BE kiểm tra lại tổng 100%.
   * Dùng optimistic lock (`@Version`): khi 2 Trưởng ngành sửa cùng lúc, BE trả `409` → FE báo "Biểu mẫu vừa được người khác sửa. Tải lại để xem bản mới".
 * **Áp dụng (rubric Nháp):**
   * Nếu chưa hợp lệ thì cuộn tới chỗ lỗi đầu tiên. Còn thay đổi chưa lưu thì hỏi "Lưu rồi áp dụng?".
-  * Hộp thoại có ô **"Áp dụng từ ngày"** (date picker): chặn ngày quá khứ và ngày ≤ `effective_from` của rubric mới nhất cùng loại; không có ô "Đến ngày".
-  * Hộp xác nhận nêu rõ (BE cung cấp số liệu trước khi xác nhận): "Rubric {X} sẽ hết áp dụng vào {from − 1}. {N} học kỳ bắt đầu từ {from} sẽ chuyển sang rubric này. {M} học kỳ đã có phiếu chấm sẽ giữ rubric cũ".
-* **Đổi ngày áp dụng / Hủy áp dụng (rubric Sắp áp dụng, mới nhất, chưa có phiếu):** hộp xác nhận nêu rubric liền trước sẽ được mở lại hoặc đổi ngày hết áp dụng, và các học kỳ bị ảnh hưởng.
+  * Hộp thoại có 2 ô chọn học kỳ:
+    * **Từ kỳ** (bắt buộc): chỉ liệt kê kỳ chưa kết thúc.
+    * **Đến kỳ** (không bắt buộc, để trống = "Chưa xác định"): chỉ liệt kê kỳ từ "Từ kỳ" trở về sau.
+    * Kỳ đã thuộc rubric khác cùng loại hiện mờ, tooltip tên rubric đó. BE vẫn kiểm tra R1–R3 và trả lỗi trùng kỳ nêu tên rubric bị trùng.
+  * Hộp xác nhận nêu rõ (BE cung cấp số liệu qua API xem trước): "{N} học kỳ sẽ dùng rubric này: {danh sách kỳ}".
+* **Sửa kỳ áp dụng (rubric Sắp áp dụng / Đang áp dụng):** hộp thoại giống Áp dụng; ô "Từ kỳ" bị khóa khi rubric đã có phiếu (`canChangeFromSemester = false`). Hộp xác nhận nêu các học kỳ sẽ **chuyển sang** rubric này và các học kỳ sẽ **không còn rubric**. Bỏ kỳ đã có phiếu ra khỏi khoảng thì BE trả lỗi nêu tên kỳ.
+* **Hủy áp dụng (chưa có phiếu):** hộp xác nhận nêu các học kỳ sẽ **không còn rubric** sau khi hủy.
 
-#### 3c. Khối "Rubric áp dụng" trong màn chi tiết học kỳ
-* 3 dòng (Hướng dẫn / Phản biện / Hội đồng): tên rubric đang gán + khoảng áp dụng + link mở rubric. Khóa ngoại `null` thì cảnh báo amber "Chưa có rubric áp dụng".
-* Nút **Đổi rubric** (chọn trong danh sách mọi rubric đã áp dụng cùng loại, bỏ Nháp, không lọc theo `start_date` của kỳ; mỗi dòng hiện tên + khoảng áp dụng) chỉ hiện khi kỳ chưa có phiếu loại đó. Hộp xác nhận ghi chú: "Rubric gán tay có thể bị tính lại nếu đổi ngày bắt đầu kỳ hoặc áp dụng rubric mới trước ngày bắt đầu kỳ"; ngược lại hiện icon khóa, tooltip "Kỳ đã có phiếu chấm, không đổi được rubric".
+#### 3c. Khối "Rubric áp dụng" trong màn chi tiết học kỳ (chỉ xem)
+* 3 dòng (Hướng dẫn / Phản biện / Hội đồng): tên rubric đang gán + khoảng kỳ áp dụng (VD "HK1 2026–2027 → chưa xác định") + link mở rubric.
+* Khóa ngoại `null` thì cảnh báo amber "Chưa có rubric áp dụng cho kỳ này. Giảng viên chưa chấm được loại phiếu này", kèm link sang Thư viện rubric của loại tương ứng.
+* **Không có** nút "Đổi rubric". Muốn đổi thì vào Thư viện rubric, dùng Áp dụng / Sửa kỳ áp dụng / Hủy áp dụng.
 
 ### 4. Chấm điểm (Giảng viên) – 2 màn
 

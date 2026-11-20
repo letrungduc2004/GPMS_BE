@@ -5,7 +5,7 @@ import com.example.tlu_gpms_system.features.defense.entity.DefenseAssignment;
 import com.example.tlu_gpms_system.features.defense.entity.DefenseCouncilMember;
 import com.example.tlu_gpms_system.features.defense.entity.ExaminerAssignment;
 import com.example.tlu_gpms_system.features.defense.enums.DefenseScoreGroup;
-import com.example.tlu_gpms_system.features.score_config.entity.evaluate.EvaluationSheet;
+import com.example.tlu_gpms_system.features.grade_capstone.entity.EvaluationSheet;
 
 import java.util.List;
 import java.util.Map;

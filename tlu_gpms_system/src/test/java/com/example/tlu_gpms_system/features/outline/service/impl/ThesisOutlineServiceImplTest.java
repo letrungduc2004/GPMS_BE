@@ -335,6 +335,52 @@ class ThesisOutlineServiceImplTest {
     }
 
     @Test
+    @UnitTestCase(id = "UTC446", method = "submitOutline", type = Type.NORMAL,
+            precondition = "Đề cương đang PENDING (chưa chấm), còn hạn nộp bài",
+            input = "file = de_cuong_gpms.pdf; submissionNote = \"Bản nộp đè\"; title = \"Đề cương nộp lại\"",
+            returns = "void; cập nhật đè vào bản ghi history PENDING hiện tại thay vì tạo mới")
+    void UTC446_submitOutline_resubmitWhilePending_updatesExistingPendingHistory() {
+        assignedOutline.setStatus(OutlineStatus.PENDING);
+        assignedOutline.setOutlineFile("https://res.cloudinary.com/demo/initial.pdf");
+
+        ThesisOutlineHistory existingPendingHistory = ThesisOutlineHistory.builder()
+                .id(101L)
+                .thesisOutline(assignedOutline)
+                .outlineHistoryFile("https://res.cloudinary.com/demo/initial.pdf")
+                .submissionNote("Bản nộp đầu")
+                .status(OutlineStatus.PENDING)
+                .submittedAt(LocalDateTime.now().minusHours(2))
+                .build();
+
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
+        given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(stage2Topic));
+        given(thesisOutlineRepository.findByThesisTopicId(stage2Topic.getId()))
+                .willReturn(Optional.of(assignedOutline));
+        given(cloudinaryFunction.uploadFile(validFile))
+                .willReturn("https://res.cloudinary.com/demo/overwrite.pdf");
+        given(thesisOutlineHistoryRepository.findFirstByThesisOutlineIdAndStatusOrderBySubmittedAtDesc(
+                assignedOutline.getId(),
+                OutlineStatus.PENDING
+        )).willReturn(Optional.of(existingPendingHistory));
+
+        thesisOutlineService.submitOutline(validFile, "Bản nộp đè", "Đề cương nộp lại");
+
+        ArgumentCaptor<ThesisOutlineHistory> historyCaptor = ArgumentCaptor.forClass(ThesisOutlineHistory.class);
+        verify(thesisOutlineHistoryRepository).save(historyCaptor.capture());
+        ThesisOutlineHistory savedHistory = historyCaptor.getValue();
+        assertThat(savedHistory.getId()).isEqualTo(101L);
+        assertThat(savedHistory.getOutlineHistoryFile()).isEqualTo("https://res.cloudinary.com/demo/overwrite.pdf");
+        assertThat(savedHistory.getSubmissionNote()).isEqualTo("Bản nộp đè");
+        assertThat(savedHistory.getStatus()).isEqualTo(OutlineStatus.PENDING);
+
+        assertThat(assignedOutline.getTitle()).isEqualTo("Đề cương nộp lại");
+        assertThat(assignedOutline.getStatus()).isEqualTo(OutlineStatus.PENDING);
+        assertThat(assignedOutline.getOutlineFile()).isEqualTo("https://res.cloudinary.com/demo/overwrite.pdf");
+    }
+
+    @Test
     @UnitTestCase(id = "UTC358", method = "submitOutline", type = Type.ABNORMAL,
             precondition = "File truyền lên rỗng (0 byte)",
             input = "file = empty MockMultipartFile; submissionNote = null; title = null",
@@ -1245,6 +1291,141 @@ class ThesisOutlineServiceImplTest {
         thesisOutlineService.processExpiredOutlineSubmissionDeadlines();
 
         verify(thesisTopicRepository, never()).findTopicsForOutlineScan(any());
+    }
+
+    // ===== advisorFeedback in outline history (BUG_Outline_History_Advisor_Feedback_Misplaced) =====
+
+    @Test
+    @UnitTestCase(id = "UTC447", method = "submitOutline", type = Type.NORMAL,
+            precondition = "Đề cương đang REQUEST_CHANGES có advisorFeedback và reviewFeedback cũ",
+            input = "file = de_cuong_v2.pdf; submissionNote = \"Đã sửa theo góp ý\"; title = \"Đề cương v2\"",
+            returns = "void; targetOutline được reset advisorFeedback và reviewFeedback về null, lưu history PENDING mới")
+    void UTC447_submitOutline_resubmitAfterRequestChanges_preservesOldFeedbackAndResetsOutline() {
+        assignedOutline.setStatus(OutlineStatus.REQUEST_CHANGES);
+        assignedOutline.setOutlineFile("https://res.cloudinary.com/demo/v1.pdf");
+        assignedOutline.setAdvisorFeedback("Góp ý của GVHD lần 1");
+        assignedOutline.setReviewFeedback("Yêu cầu sửa của TBM lần 1");
+        assignedOutline.setReviewedAt(LocalDateTime.now().minusDays(1));
+
+        ThesisOutlineHistory previousHistory = ThesisOutlineHistory.builder()
+                .id(201L)
+                .thesisOutline(assignedOutline)
+                .outlineHistoryFile("https://res.cloudinary.com/demo/v1.pdf")
+                .submissionNote("Lần nộp 1")
+                .status(OutlineStatus.REQUEST_CHANGES)
+                .reviewFeedback("Yêu cầu sửa của TBM lần 1")
+                .advisorFeedback("Góp ý của GVHD lần 1")
+                .submittedAt(LocalDateTime.now().minusDays(2))
+                .build();
+
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
+        given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(stage2Topic));
+        given(thesisOutlineRepository.findByThesisTopicId(stage2Topic.getId()))
+                .willReturn(Optional.of(assignedOutline));
+        given(cloudinaryFunction.uploadFile(validFile))
+                .willReturn("https://res.cloudinary.com/demo/v2.pdf");
+        given(thesisOutlineHistoryRepository.findFirstByThesisOutlineIdOrderBySubmittedAtDesc(assignedOutline.getId()))
+                .willReturn(Optional.of(previousHistory));
+
+        thesisOutlineService.submitOutline(validFile, "Đã sửa theo góp ý", "Đề cương v2");
+
+        // targetOutline đã được reset feedback cho lần nộp mới
+        assertThat(assignedOutline.getAdvisorFeedback()).isNull();
+        assertThat(assignedOutline.getReviewFeedback()).isNull();
+        assertThat(assignedOutline.getReviewedAt()).isNull();
+        assertThat(assignedOutline.getStatus()).isEqualTo(OutlineStatus.PENDING);
+        assertThat(assignedOutline.getOutlineFile()).isEqualTo("https://res.cloudinary.com/demo/v2.pdf");
+
+        // Bản ghi history mới được tạo cho lần nộp 2
+        ArgumentCaptor<ThesisOutlineHistory> historyCaptor = ArgumentCaptor.forClass(ThesisOutlineHistory.class);
+        verify(thesisOutlineHistoryRepository).save(historyCaptor.capture());
+        ThesisOutlineHistory newHistory = historyCaptor.getValue();
+        assertThat(newHistory.getOutlineHistoryFile()).isEqualTo("https://res.cloudinary.com/demo/v2.pdf");
+        assertThat(newHistory.getSubmissionNote()).isEqualTo("Đã sửa theo góp ý");
+        assertThat(newHistory.getStatus()).isEqualTo(OutlineStatus.PENDING);
+        assertThat(newHistory.getAdvisorFeedback()).isNull();
+        assertThat(newHistory.getReviewFeedback()).isNull();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC448", method = "writeAdvisorFeedback", type = Type.NORMAL,
+            precondition = "GVHD chính góp ý đề cương có bản ghi lịch sử nộp",
+            input = "outlinePublicId = <uuid>; request = {feedback: \"Cần làm rõ chương 3\"}",
+            returns = "void; lưu advisorFeedback vào cả ThesisOutline và ThesisOutlineHistory gần nhất")
+    void UTC448_writeAdvisorFeedback_mainSupervisorValid_updatesLatestHistoryAdvisorFeedback() {
+        assignedOutline.setStatus(OutlineStatus.PENDING);
+        assignedOutline.setOutlineFile("https://res.cloudinary.com/demo/v1.pdf");
+        assignedOutline.setDeadline(extendedDeadline);
+
+        ThesisOutlineHistory latestHistory = ThesisOutlineHistory.builder()
+                .id(301L)
+                .thesisOutline(assignedOutline)
+                .outlineHistoryFile("https://res.cloudinary.com/demo/v1.pdf")
+                .status(OutlineStatus.PENDING)
+                .submittedAt(LocalDateTime.now().minusHours(1))
+                .build();
+
+        OutlineAdvisorFeedbackRequest request = OutlineAdvisorFeedbackRequest.builder()
+                .feedback("Cần làm rõ chương 3")
+                .build();
+
+        given(authenticationService.getAccountInfo()).willReturn(mainTeacherAccount);
+        given(teacherService.findTeacherByEmail(mainTeacherAccount.getEmail())).willReturn(Optional.of(mainTeacher));
+        given(thesisOutlineRepository.findByPublicId(assignedOutline.getPublicId()))
+                .willReturn(Optional.of(assignedOutline));
+        given(thesisOutlineHistoryRepository.findFirstByThesisOutlineIdOrderBySubmittedAtDesc(assignedOutline.getId()))
+                .willReturn(Optional.of(latestHistory));
+
+        thesisOutlineService.writeAdvisorFeedback(assignedOutline.getPublicId(), request);
+
+        assertThat(assignedOutline.getAdvisorFeedback()).isEqualTo("Cần làm rõ chương 3");
+        assertThat(latestHistory.getAdvisorFeedback()).isEqualTo("Cần làm rõ chương 3");
+        verify(thesisOutlineRepository).save(assignedOutline);
+        verify(thesisOutlineHistoryRepository).save(latestHistory);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC449", method = "getOutlineDetail", type = Type.NORMAL,
+            precondition = "Sinh viên xem chi tiết đề cương có lịch sử chứa advisorFeedback",
+            input = "outlinePublicId = <uuid>",
+            returns = "ThesisOutlineResponse chứa histories với advisorFeedback được ánh xạ đầy đủ")
+    void UTC449_getOutlineDetail_includesAdvisorFeedbackInHistories() {
+        assignedOutline.setStatus(OutlineStatus.PENDING);
+        assignedOutline.setOutlineFile("https://res.cloudinary.com/demo/v2.pdf");
+
+        ThesisOutlineHistory h1 = ThesisOutlineHistory.builder()
+                .id(1L)
+                .thesisOutline(assignedOutline)
+                .outlineHistoryFile("https://res.cloudinary.com/demo/v1.pdf")
+                .status(OutlineStatus.REQUEST_CHANGES)
+                .reviewFeedback("Sửa lại mục tiêu")
+                .advisorFeedback("Cần chi tiết hơn")
+                .submittedAt(LocalDateTime.now().minusDays(3))
+                .build();
+
+        ThesisOutlineHistory h2 = ThesisOutlineHistory.builder()
+                .id(2L)
+                .thesisOutline(assignedOutline)
+                .outlineHistoryFile("https://res.cloudinary.com/demo/v2.pdf")
+                .status(OutlineStatus.PENDING)
+                .submittedAt(LocalDateTime.now().minusDays(1))
+                .build();
+
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(thesisOutlineRepository.findByPublicId(assignedOutline.getPublicId()))
+                .willReturn(Optional.of(assignedOutline));
+        given(thesisOutlineHistoryRepository.findAllByThesisOutlineIdOrderBySubmittedAtDesc(assignedOutline.getId()))
+                .willReturn(List.of(h2, h1));
+
+        ThesisOutlineResponse response = thesisOutlineService.getOutlineDetail(assignedOutline.getPublicId());
+
+        assertThat(response).isNotNull();
+        assertThat(response.getHistories()).hasSize(2);
+        assertThat(response.getHistories().get(0).getAdvisorFeedback()).isNull();
+        assertThat(response.getHistories().get(1).getAdvisorFeedback()).isEqualTo("Cần chi tiết hơn");
+        assertThat(response.getHistories().get(1).getReviewFeedback()).isEqualTo("Sửa lại mục tiêu");
     }
 }
 

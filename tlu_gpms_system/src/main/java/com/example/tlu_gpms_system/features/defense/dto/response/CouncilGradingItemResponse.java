@@ -2,7 +2,7 @@ package com.example.tlu_gpms_system.features.defense.dto.response;
 
 import com.example.tlu_gpms_system.features.defense.enums.DefenseMinutesStatus;
 import com.example.tlu_gpms_system.features.defense.enums.DefenseStatus;
-import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationSheetStatus;
+import com.example.tlu_gpms_system.features.grade_capstone.entity.EvaluationSheetStatus;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
