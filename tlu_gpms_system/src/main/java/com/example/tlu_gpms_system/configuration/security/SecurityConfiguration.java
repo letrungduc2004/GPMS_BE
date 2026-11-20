@@ -29,6 +29,8 @@ public class SecurityConfiguration {
             "/login-postman", "/login", "/refresh-token", "/log-out"
     };
     private final String[] PUBLIC_GET_ENDPOINT = {};
+    // Handshake WebSocket bảng điểm bảo vệ: cho qua filter, xác thực JWT ở frame STOMP CONNECT
+    private final String[] WEBSOCKET_ENDPOINT = {"/ws", "/ws/**"};
 
     private final CustomJwtDecoder jwtDecoder;
     private final CustomAuthenticationEntryPoint authenticationEntryPoint;
@@ -43,6 +45,7 @@ public class SecurityConfiguration {
         http.authorizeHttpRequests(config -> config.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.POST, PUBLIC_POST_ENDPOINT).permitAll()
                 .requestMatchers(HttpMethod.GET, PUBLIC_GET_ENDPOINT).permitAll()
+                .requestMatchers(WEBSOCKET_ENDPOINT).permitAll()
                 .anyRequest().authenticated());
 
         // Cấu hình protected endpoint (hỗ trợ đọc token từ Header & HttpOnly Cookie)
@@ -101,6 +104,12 @@ public class SecurityConfiguration {
                         return null;
                     }
                 }
+            }
+
+            // Handshake /ws: không xác thực ở filter (cookie hết hạn sẽ bị 401 trước khi tới STOMP),
+            // token được kiểm tra ở frame CONNECT trong WebSocketAuthChannelInterceptor
+            if (path.equals("/ws") || path.startsWith("/ws/")) {
+                return null;
             }
 
             // 1. Ưu tiên kiểm tra Header "Authorization: Bearer ..." trước (để test trên

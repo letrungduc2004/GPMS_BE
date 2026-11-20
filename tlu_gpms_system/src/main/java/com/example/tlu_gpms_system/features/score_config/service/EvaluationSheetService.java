@@ -62,4 +62,24 @@ public interface EvaluationSheetService {
      * examinerScore = null: chưa đủ 2 phiếu; examinerPassed = null: chưa có kết quả.
      */
     ThesisScore updateExaminerResult(ThesisTopic topic, BigDecimal examinerScore, Boolean examinerPassed);
+
+    /**
+     * Ghi điểm Hướng dẫn vào thesis_score (tạo bản ghi nếu chưa có). advisorScore = null: phiếu GVHD chưa nộp.
+     */
+    ThesisScore updateAdvisorScore(ThesisTopic topic, BigDecimal advisorScore);
+
+    /**
+     * Ghi kết quả bảo vệ (Bước 14 – Pha 1b) vào thesis_score: councilScore, finalScore (đã làm tròn).
+     * Không đụng examinerScore / examinerPassed của Bước 12.
+     */
+    ThesisScore updateDefenseResult(ThesisTopic topic, BigDecimal councilScore, BigDecimal finalScore);
+
+    /**
+     * Đánh dấu kết quả xét điểm không hợp lệ của 1 phiếu (validForFinal, deviation).
+     * Truyền null cả 2 để xóa kết quả xét (chưa đủ dữ liệu).
+     */
+    void updateSheetValidity(Long sheetId, Boolean validForFinal, BigDecimal deviation);
+
+    // Xóa kết quả xét điểm không hợp lệ trên mọi phiếu của đề tài (dữ liệu chưa đủ để xét)
+    void clearSheetValidity(Long topicId);
 }

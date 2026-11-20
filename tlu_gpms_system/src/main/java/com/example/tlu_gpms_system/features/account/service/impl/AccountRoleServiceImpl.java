@@ -67,6 +67,15 @@ public class AccountRoleServiceImpl implements AccountRoleService {
         }
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean roleHasPermission(String roleName, String permissionName) {
+        if (roleName == null || permissionName == null) {
+            return false;
+        }
+        return roleRepository.existsPermission(roleName, permissionName);
+    }
+
     private Account findAccount(Long accountId) {
         return accountRepository.findById(accountId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));

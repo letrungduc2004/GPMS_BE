@@ -3,11 +3,9 @@ package com.example.tlu_gpms_system.features.outline.service.impl;
 import com.example.tlu_gpms_system.common.enums.Role;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
-import com.example.tlu_gpms_system.features.account.entity.Account;
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
-import com.example.tlu_gpms_system.features.account.repository.AccountRepository;
-import com.example.tlu_gpms_system.features.account.repository.RoleRepository;
 import com.example.tlu_gpms_system.features.account.repository.TeacherRepository;
+import com.example.tlu_gpms_system.features.account.service.AccountRoleService;
 import com.example.tlu_gpms_system.features.advisor.entity.SemesterAdvisor;
 import com.example.tlu_gpms_system.features.advisor.service.AdvisorService;
 import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScope;
@@ -25,8 +23,6 @@ import com.example.tlu_gpms_system.features.outline.repository.ThesisTopicReposi
 import com.example.tlu_gpms_system.features.outline.service.CommentingAssignmentService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Tuple;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +30,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -52,11 +49,7 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
     private final ThesisOutlineRepository thesisOutlineRepository;
     private final CommentingLecturerMapping commentingLecturerMapping;
     private final MajorScopeResolver majorScopeResolver;
-    private final RoleRepository roleRepository;
-    private final AccountRepository accountRepository;
-
-    @PersistenceContext
-    private EntityManager entityManager;
+    private final AccountRoleService accountRoleService;
 
     @Override
     @PreAuthorize("hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR') or hasAuthority('ASSIGN_OUTLINE_REVIEWER')")
@@ -222,6 +215,7 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
                 .stream().collect(Collectors.toMap(o -> o.getThesisTopic().getId(), o -> o));
 
         List<ThesisOutline> outlinesToSave = new ArrayList<>();
+        List<Teacher> replacedReviewers = new ArrayList<>();
         for (ThesisTopic topic : topics) {
             // Ưu tiên outline đã JOIN FETCH từ query trước (nếu có), fallback map đã load
             ThesisOutline outline = topic.getOutline() != null
@@ -242,13 +236,12 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
             outlinesToSave.add(outline);
 
             if (oldReviewer != null && !oldReviewer.getId().equals(commentingTeacher.getId())) {
-                reassignCommentingLecturerRole(oldReviewer, commentingTeacher);
-            } else if (oldReviewer == null) {
-                ensureCommentingLecturerRole(commentingTeacher);
+                replacedReviewers.add(oldReviewer);
             }
         }
 
         thesisOutlineRepository.saveAll(outlinesToSave);
+        updateCommentingLecturerRoles(List.of(commentingTeacher), replacedReviewers);
     }
 
     @Override
@@ -395,6 +388,7 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
                     .stream().collect(Collectors.toMap(o -> o.getThesisTopic().getId(), o -> o));
 
             List<ThesisOutline> outlinesToSave = new ArrayList<>();
+            List<Teacher> replacedReviewers = new ArrayList<>();
             for (ThesisTopic topic : sortedTopics) {
                 Teacher chosenTeacher = assignedTeacherPerTopic.get(topic.getId());
                 // Ưu tiên outline đã JOIN FETCH từ findUnassignedTopicsBySemesterId, fallback
@@ -417,136 +411,59 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
                 outlinesToSave.add(outline);
 
                 if (oldReviewer != null && !oldReviewer.getId().equals(chosenTeacher.getId())) {
-                    reassignCommentingLecturerRole(oldReviewer, chosenTeacher);
-                } else if (oldReviewer == null) {
-                    ensureCommentingLecturerRole(chosenTeacher);
+                    replacedReviewers.add(oldReviewer);
                 }
             }
             thesisOutlineRepository.saveAll(outlinesToSave);
+            updateCommentingLecturerRoles(assignedTeacherPerTopic.values(), replacedReviewers);
         }
 
         return previewResults;
     }
 
     /**
-     * Khi phân công lại giáo viên nhận xét: sửa thẳng ID account trên bản ghi
-     * commenting_lecture trong user_role.
+     * Cập nhật role COMMENTING_LECTURER sau khi phân công (giống cách làm với role EXAMINER của GVPB):
+     * - Cấp role cho giảng viên được phân công (đã có thì bỏ qua) -> thêm 1 dòng vào user_role.
+     * - Giảng viên bị thay: chỉ thu hồi khi không còn nhận xét đề cương nào ở học kỳ chưa kết thúc.
+     * Gọi qua AccountRoleService của feature account (không ghi thẳng user_role).
+     * Role nằm trong JWT nên giảng viên cần đăng nhập lại / refresh token mới nhận thay đổi.
      */
-    private void reassignCommentingLecturerRole(Teacher oldTeacher, Teacher newTeacher) {
-        if (newTeacher == null || newTeacher.getAccount() == null || newTeacher.getAccount().getId() == null) {
-            return;
-        }
-        if (oldTeacher == null || oldTeacher.getAccount() == null || oldTeacher.getAccount().getId() == null) {
-            ensureCommentingLecturerRole(newTeacher);
-            return;
-        }
-        Account oldAccount = oldTeacher.getAccount();
-        Account newAccount = newTeacher.getAccount();
-        if (oldAccount.getId().equals(newAccount.getId())) {
-            ensureCommentingLecturerRole(newTeacher);
-            return;
+    private void updateCommentingLecturerRoles(Collection<Teacher> assignedTeachers, Collection<Teacher> replacedTeachers) {
+        // Đẩy thay đổi reviewer xuống DB trước khi kiểm tra giảng viên cũ còn nhận xét đề cương nào không
+        thesisOutlineRepository.flush();
+
+        Set<Long> assignedIds = new HashSet<>();
+        for (Teacher teacher : assignedTeachers) {
+            if (teacher != null && assignedIds.add(teacher.getId()) && teacher.getAccount() != null) {
+                accountRoleService.grantRole(teacher.getAccount().getId(), Role.COMMENTING_LECTURER);
+            }
         }
 
-        Long oldUserId = oldAccount.getId();
-        Long newUserId = newAccount.getId();
-
-        com.example.tlu_gpms_system.features.account.entity.Role commentingRole = roleRepository
-                .findById(Role.COMMENTING_LECTURER.name())
-                .orElseGet(() -> {
-                    com.example.tlu_gpms_system.features.account.entity.Role r = new com.example.tlu_gpms_system.features.account.entity.Role();
-                    r.setName(Role.COMMENTING_LECTURER.name());
-                    r.setDescription("Giảng viên nhận xét");
-                    return roleRepository.save(r);
-                });
-
-        if (entityManager != null) {
-            try {
-                entityManager.flush();
-                // Sửa thẳng id account trên bản ghi commenting_lecture trong user_role từ
-                // oldUserId sang newUserId
-                int updated = entityManager.createNativeQuery(
-                        "UPDATE user_role SET user_id = :newUserId WHERE user_id = :oldUserId AND role_name = :roleName")
-                        .setParameter("newUserId", newUserId)
-                        .setParameter("oldUserId", oldUserId)
-                        .setParameter("roleName", Role.COMMENTING_LECTURER.name())
-                        .executeUpdate();
-
-                if (updated == 0) {
-                    // Nếu trước đó chưa có bản ghi cũ để update thì insert cho newUserId
-                    entityManager.createNativeQuery(
-                            "INSERT IGNORE INTO user_role (user_id, role_name) VALUES (:userId, :roleName)")
-                            .setParameter("userId", newUserId)
-                            .setParameter("roleName", Role.COMMENTING_LECTURER.name())
-                            .executeUpdate();
-                }
-
-                entityManager.refresh(oldAccount);
-                entityManager.refresh(newAccount);
-            } catch (Exception ex) {
-                // Nếu update bị trùng do newUserId đã có role COMMENTING_LECTURER sẵn trong DB
-                try {
-                    entityManager.createNativeQuery(
-                            "DELETE FROM user_role WHERE user_id = :oldUserId AND role_name = :roleName")
-                            .setParameter("oldUserId", oldUserId)
-                            .setParameter("roleName", Role.COMMENTING_LECTURER.name())
-                            .executeUpdate();
-                    entityManager.refresh(oldAccount);
-                    entityManager.refresh(newAccount);
-                } catch (Exception ignored) {
-                }
+        LocalDate today = LocalDate.now();
+        Set<Long> checkedIds = new HashSet<>();
+        for (Teacher teacher : replacedTeachers) {
+            if (teacher == null || assignedIds.contains(teacher.getId()) || !checkedIds.add(teacher.getId())
+                    || teacher.getAccount() == null) {
+                continue;
             }
-        } else {
-            if (oldAccount.getRoles() != null) {
-                oldAccount.getRoles().removeIf(r -> Role.COMMENTING_LECTURER.name().equalsIgnoreCase(r.getName()));
-                accountRepository.save(oldAccount);
+            if (!thesisOutlineRepository.existsActiveByReviewerId(teacher.getId(), today)) {
+                accountRoleService.revokeRole(teacher.getAccount().getId(), Role.COMMENTING_LECTURER);
             }
-            if (newAccount.getRoles() == null) {
-                newAccount.setRoles(new HashSet<>());
-            }
-            newAccount.getRoles().add(commentingRole);
-            accountRepository.save(newAccount);
         }
     }
 
-    private void ensureCommentingLecturerRole(Teacher teacher) {
-        if (teacher == null || teacher.getAccount() == null || teacher.getAccount().getId() == null) {
-            return;
+    /**
+     * Job hệ thống (gọi từ scheduler, không có người đăng nhập nên không đặt @PreAuthorize):
+     * thu hồi role COMMENTING_LECTURER khi mọi đề cương giảng viên nhận xét đều thuộc học kỳ đã kết thúc.
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int revokeExpiredCommentingLecturerRoles() {
+        List<Long> accountIds = thesisOutlineRepository.findAccountIdsToRevokeCommentingRole(LocalDate.now());
+        for (Long accountId : accountIds) {
+            accountRoleService.revokeRole(accountId, Role.COMMENTING_LECTURER);
         }
-        Account account = teacher.getAccount();
-        Long userId = account.getId();
-
-        com.example.tlu_gpms_system.features.account.entity.Role commentingRole = roleRepository
-                .findById(Role.COMMENTING_LECTURER.name())
-                .orElseGet(() -> {
-                    com.example.tlu_gpms_system.features.account.entity.Role r = new com.example.tlu_gpms_system.features.account.entity.Role();
-                    r.setName(Role.COMMENTING_LECTURER.name());
-                    r.setDescription("Giảng viên nhận xét");
-                    return roleRepository.save(r);
-                });
-
-        boolean hasRole = account.getRoles() != null && account.getRoles().stream()
-                .anyMatch(r -> Role.COMMENTING_LECTURER.name().equalsIgnoreCase(r.getName()));
-        if (!hasRole) {
-            if (entityManager != null) {
-                try {
-                    entityManager.flush();
-                    entityManager.createNativeQuery(
-                            "INSERT IGNORE INTO user_role (user_id, role_name) VALUES (:userId, :roleName)")
-                            .setParameter("userId", userId)
-                            .setParameter("roleName", Role.COMMENTING_LECTURER.name())
-                            .executeUpdate();
-                    entityManager.refresh(account);
-                } catch (Exception ex) {
-                    log.warn("Không thể insert user_role: {}", ex.getMessage());
-                }
-            } else {
-                if (account.getRoles() == null) {
-                    account.setRoles(new HashSet<>());
-                }
-                account.getRoles().add(commentingRole);
-                accountRepository.save(account);
-            }
-        }
+        return accountIds.size();
     }
 
     /**

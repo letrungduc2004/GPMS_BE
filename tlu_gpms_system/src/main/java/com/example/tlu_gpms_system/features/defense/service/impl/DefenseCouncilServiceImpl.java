@@ -115,13 +115,15 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
     }
 
     /**
-     * 2. BƯỚC 11 - PHA 1: Tạo hàng loạt hội đồng theo số lượng & sinh mã tự động (VD: KTPM202601, KTPM202602...)
+     * 2. BƯỚC 11 - PHA 1: Tạo hàng loạt hội đồng & sinh mã tự động (VD: KTPM202601, KTPM202602...)
+     * quantity = tổng số hội đồng sau khi tạo (đã có 2, nhập 5 → tạo thêm 3); quantity <= số đã có → báo lỗi
      */
     @Override
     @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OF_MAJOR')")
     @Transactional(rollbackFor = Exception.class)
     public List<DefenseCouncilResponse> batchCreateCouncils(BatchCreateCouncilRequest req) {
-        if (req.defenseEndTime().isBefore(req.defenseStartTime())) {
+        // Thời gian kết thúc phải sau hẳn thời gian bắt đầu (bằng nhau cũng không hợp lệ)
+        if (!req.defenseEndTime().isAfter(req.defenseStartTime())) {
             throw new AppException(ErrorCode.COUNCIL_DATES_INVALID);
         }
 
@@ -130,16 +132,22 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
 
         majorScopeResolver.requireAllows(major);
 
-        Account creator = authenticationService.getAccountInfo();
-
+        // quantity là TỔNG số hội đồng mong muốn của ngành trong học kỳ: chỉ tạo thêm phần còn thiếu
         int existingCount = councilRepository.countBySemesterIdAndMajorId(semester.getId(), major.getId());
+        if (req.quantity() <= existingCount) {
+            throw new AppException(ErrorCode.COUNCIL_QUANTITY_NOT_GREATER_THAN_EXISTING,
+                    "Số lượng hội đồng phải lớn hơn số hội đồng hiện có của ngành trong học kỳ (" + existingCount + ")");
+        }
+        int toCreate = req.quantity() - existingCount;
+
+        Account creator = authenticationService.getAccountInfo();
         List<DefenseCouncil> createdCouncils = new ArrayList<>();
 
         String cleanCode = cleanMajorCode(major);
         String year = extractYear(semester);
 
         int generatedIndex = existingCount;
-        for (int i = 1; i <= req.quantity(); i++) {
+        for (int i = 1; i <= toCreate; i++) {
             generatedIndex++;
             String suffix = String.format("%02d", generatedIndex);
             String code = cleanCode + year + suffix;
@@ -192,7 +200,7 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
         LocalDateTime newStart = req.defenseStartTime() != null ? req.defenseStartTime() : council.getDefenseStartTime();
         LocalDateTime newEnd = req.defenseEndTime() != null ? req.defenseEndTime() : council.getDefenseEndTime();
 
-        if (newStart != null && newEnd != null && newEnd.isBefore(newStart)) {
+        if (newStart != null && newEnd != null && !newEnd.isAfter(newStart)) {
             throw new AppException(ErrorCode.COUNCIL_DATES_INVALID);
         }
 

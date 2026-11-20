@@ -6,7 +6,9 @@ import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
+import com.example.tlu_gpms_system.common.enums.Role;
 import com.example.tlu_gpms_system.features.account.service.AccountQueryService;
+import com.example.tlu_gpms_system.features.account.service.AccountRoleService;
 import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
 import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
 import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
@@ -34,6 +36,7 @@ import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
 import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
 import com.example.tlu_gpms_system.features.outline.service.ThesisTopicService;
+import com.example.tlu_gpms_system.features.score_config.constant.ScoreConstants;
 import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationSheetStatus;
 import com.example.tlu_gpms_system.features.score_config.entity.enums.EvaluationType;
 import com.example.tlu_gpms_system.features.score_config.entity.evaluate.EvaluationSheet;
@@ -71,6 +74,9 @@ import java.util.stream.Collectors;
  * - Phiếu EXAMINER đã nộp vẫn được sửa / nộp lại trong khung chấm.
  * - Không đạt phản biện chỉ đặt FAILED_REVIEW (đảo lại được), KHÔNG tự đặt DISQUALIFIED.
  * - Sinh viên đã xếp ca bảo vệ (SCHEDULED) / đã hoàn tất thì khóa mọi thay đổi phản biện.
+ * - Role EXAMINER: cấp khi được phân công GVPB; thu hồi khi bị thay mà không còn suất phản biện ở học kỳ
+ *   chưa kết thúc, và job hằng ngày (AssignmentRoleSchedule) thu hồi khi mọi học kỳ có suất phản biện đã kết thúc.
+ *   Role chỉ để FE hiện menu; quyền thao tác vẫn kiểm tra động theo examiner_assignment.
  */
 @Slf4j
 @Service
@@ -80,7 +86,8 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
     private static final String TEACHER_ROLES =
             "hasAnyRole('SUPERVISOR', 'LECTURER', 'HEAD_OF_MAJOR', 'CHAIRPERSON', 'SECRETARY', 'COUNCIL_MEMBER', 'EXAMINER', 'COMMENTING_LECTURER')";
 
-    private static final BigDecimal PASS_SCORE = BigDecimal.valueOf(5);
+    // Điểm đạt phản biện dùng chung (ScoreConstants.PASS_SCORE = 5.5, QĐ1305 – Điều 2.3)
+    private static final BigDecimal PASS_SCORE = ScoreConstants.PASS_SCORE;
     private static final int GRADING_CLOSE_DAYS_BEFORE_DEFENSE = 2;
     private static final String REVIEW_FILE_FOLDER = "gpms/examiner-review";
     private static final Set<String> REVIEW_FILE_EXTENSIONS = Set.of("pdf", "doc", "docx");
@@ -96,6 +103,7 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
     private final DefenseAssignmentRepository assignmentRepository;
     private final ExaminerAssignmentRepository examinerAssignmentRepository;
     private final AccountQueryService accountQueryService;
+    private final AccountRoleService accountRoleService;
     private final AuthenticationService authenticationService;
     private final SemesterService semesterService;
     private final ThesisTopicService thesisTopicService;
@@ -284,6 +292,15 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
         if (!removed.isEmpty()) {
             examinerAssignmentRepository.deleteAll(removed);
             examinerAssignmentRepository.flush();
+            // GVPB bị thay: không còn suất phản biện nào trong học kỳ chưa kết thúc -> thu hồi role EXAMINER
+            LocalDate today = LocalDate.now();
+            for (ExaminerAssignment ea : removed) {
+                Teacher removedTeacher = ea.getCouncilMember().getTeacher();
+                if (removedTeacher.getAccount() != null
+                        && !examinerAssignmentRepository.existsActiveByTeacherId(removedTeacher.getId(), today)) {
+                    accountRoleService.revokeRole(removedTeacher.getAccount().getId(), Role.EXAMINER);
+                }
+            }
         }
 
         // GVPB giữ nguyên thì giữ suất (thứ tự), lịch, quyết định cũ
@@ -316,6 +333,15 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
                     .build();
             examinerAssignmentRepository.save(ea);
             newlyAssigned.add(member);
+        }
+
+        // Cấp role EXAMINER cho cả 2 GVPB (bỏ qua nếu đã có). Role nằm trong JWT nên GVPB cần
+        // đăng nhập lại / refresh token mới nhận role. Quyền thao tác thật vẫn kiểm tra theo examiner_assignment.
+        for (DefenseCouncilMember member : requested) {
+            Account examinerAccount = member.getTeacher().getAccount();
+            if (examinerAccount != null) {
+                accountRoleService.grantRole(examinerAccount.getId(), Role.EXAMINER);
+            }
         }
 
         if (newlyAssigned.isEmpty()) {
@@ -615,13 +641,32 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
     }
 
     // =========================================================================
+    // THU HỒI ROLE EXAMINER KHI HẾT HỌC KỲ (JOB HỆ THỐNG)
+    // =========================================================================
+
+    /**
+     * Không đặt @PreAuthorize: được gọi từ scheduler (không có người đăng nhập).
+     * Chỉ thu hồi khi giảng viên không còn suất phản biện nào trong học kỳ chưa kết thúc,
+     * nên giảng viên vẫn đang phản biện ở học kỳ khác không bị mất role.
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int revokeExpiredExaminerRoles() {
+        List<Long> accountIds = examinerAssignmentRepository.findAccountIdsToRevokeExaminerRole(LocalDate.now());
+        for (Long accountId : accountIds) {
+            accountRoleService.revokeRole(accountId, Role.EXAMINER);
+        }
+        return accountIds.size();
+    }
+
+    // =========================================================================
     // XÉT KẾT QUẢ PHẢN BIỆN
     // =========================================================================
 
     /**
      * Chạy lại mỗi khi 1 trong 2 GVPB đổi quyết định hoặc điểm:
-     * - Có GVPB REJECTED, hoặc đủ 2 phiếu mà TB < 5.0 -> KHÔNG ĐẠT: FAILED_REVIEW, giữ STAGE_4.
-     * - Cả 2 APPROVED + đủ 2 phiếu SUBMITTED + TB >= 5.0 -> ĐẠT: READY_FOR_DEFENSE, STAGE_5_REVIEW_PASSED.
+     * - Có GVPB REJECTED, hoặc đủ 2 phiếu mà TB < PASS_SCORE (5.5) -> KHÔNG ĐẠT: FAILED_REVIEW, giữ STAGE_4.
+     * - Cả 2 APPROVED + đủ 2 phiếu SUBMITTED + TB >= PASS_SCORE (5.5) -> ĐẠT: READY_FOR_DEFENSE, STAGE_5_REVIEW_PASSED.
      * - Còn lại -> chưa đủ dữ liệu: ASSIGNED_TO_COUNCIL, STAGE_4.
      */
     private void evaluateExaminerResult(DefenseAssignment assignment) {

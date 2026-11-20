@@ -248,7 +248,14 @@ Kiểm tra mốc qua `DeadlineCheckService` (`checkDeadline` / `isDeadlineOpen` 
   * Không log token / dữ liệu cá nhân ở mức INFO.
 
 #### Pha 2: Thư ký ghi & chốt biên bản (`saveDefenseMinutes` / `finalizeDefenseMinutes`)
-Giữ nguyên như `GD3_BVe_DoAn.md` (chỉ `SECRETARY` của Hội đồng; `DRAFT` → `FINALIZED`).
+Giữ nguyên như `GD3_BVe_DoAn.md` (chỉ `SECRETARY` của Hội đồng; `DRAFT` → `FINALIZED`), bổ sung:
+
+* 🆕 **Thư ký đánh dấu yêu cầu chỉnh sửa báo cáo sau bảo vệ** ngay trong biên bản (vì yêu cầu chỉnh sửa là một phần kết luận của Hội đồng):
+  * Thêm vào `DefenseMinutes`:
+    * `revisionRequired` (`Boolean`) – sinh viên có phải nộp lại báo cáo cuối cùng không.
+    * `revisionRequirement` (`TEXT`) – nội dung Hội đồng yêu cầu sửa (bắt buộc khi `revisionRequired = true`).
+  * Khi **Chốt biên bản**: bắt buộc chọn `revisionRequired` (có / không), không được để `null`; chọn "có" thì `revisionRequirement` không được trống.
+  * Biên bản đã `FINALIZED` thì không sửa được cờ này nữa (sửa = mở lại biên bản, xem Q12).
 
 #### Pha 3: Chủ tịch / Thư ký bấm "Hoàn tất bảo vệ" (`completeDefense`)
 
@@ -261,10 +268,76 @@ Giữ nguyên như `GD3_BVe_DoAn.md` (chỉ `SECRETARY` của Hội đồng; `DR
 * **Thực thi (1 transaction):**
   * `defenseStatus = COMPLETED`, `completedAt = now()`.
   * 🆕 Rẽ nhánh theo kết quả `[QĐ1305 – Điều 9.1, 14.1]`:
-    * **Đạt** (`councilScore >= PASS_SCORE`): `thesisTopic.currentStage = STAGE_6_DEFENSE_COMPLETED`, `thesisTopic.status = COMPLETED` (qua Service của feature `outline`).
+    * **Đạt** (`councilScore >= PASS_SCORE`): `thesisTopic.currentStage = STAGE_6_DEFENSE_COMPLETED` (qua Service của feature `outline`), sau đó:
+      * `minutes.revisionRequired = false` → `thesisTopic.status = COMPLETED` (xong hẳn).
+      * 🆕 `minutes.revisionRequired = true` → **giữ `thesisTopic.status = IN_PROGRESS`**, tạo bản ghi `DefenseRevision` (`status = REQUIRED`) và chuyển sang **Pha 3b**. Điểm đã chốt, không thay đổi.
     * **Không đạt** (`councilScore < PASS_SCORE`, `finalScore = null`): giữ `STAGE_5_REVIEW_PASSED`, `thesisTopic.status = DISQUALIFIED`, `disqualificationReason = "Điểm trung bình Hội đồng dưới trung bình"` (xem Q10).
   * Nếu mọi `DefenseAssignment` của Hội đồng đều `COMPLETED`/`FAILED_REVIEW` → `council.status = COMPLETED`.
   * Thông báo kết quả cho sinh viên và GVHD.
+
+#### 🆕 Pha 3b: Sinh viên nộp lại báo cáo cuối cùng sau bảo vệ (chỉ SV có `revisionRequired = true`)
+
+> Dùng mốc đã có sẵn **`HOAN_THIEN_HO_SO_SAU_BAO_VE`** ("Sinh viên chỉnh sửa theo góp ý của Hội đồng và nộp hồ sơ lưu chiểu", `DeadlineCheckService` đã có hàm kiểm tra).
+> Tạo entity **mới** trong feature `defense`, **không** dùng lại `ThesisFinalReport` (bảng đó là báo cáo GĐ4 do GVHD duyệt, có kiểm tra đạo văn, trạng thái riêng) để tránh lẫn luồng.
+
+* **Entity `DefenseRevision`** (bảng `defense_revision`, quan hệ 1–1 với `DefenseAssignment`):
+  * `defenseAssignment`, `requirement` (copy từ `minutes.revisionRequirement` lúc tạo).
+  * `revisedReportFile` (báo cáo đã sửa), `explanationFile` (bản giải trình các điểm đã sửa theo góp ý), `studentNote`.
+  * `status` – enum mới `RevisionStatus`: `REQUIRED` → `SUBMITTED` → `APPROVED` | `RETURNED` (trả lại, nộp lại) | `OVERDUE` (quá hạn).
+  * `submittedAt`, `reviewedBy` (`Teacher`), `reviewedAt`, `reviewNote`, `lastReminderType` (`D3` / `D1`, chống gửi nhắc trùng), `createdAt`, `updatedAt`.
+  * Mỗi lần nộp lại lưu lịch sử (bảng `defense_revision_history`, giống cách `ThesisFinalReportHistory` đang làm).
+
+* **Bước 1 – Thông báo sinh viên phải nộp lại** (🆕 bắt buộc):
+  * **Thời điểm:** ngay khi Chủ tịch / Thư ký bấm "Hoàn tất bảo vệ" và sinh viên có `revisionRequired = true`.
+    Gửi **sau khi transaction commit** (`@TransactionalEventListener(phase = AFTER_COMMIT)`) → không gửi nhầm nếu thao tác bị rollback.
+  * **Người nhận:**
+    * Sinh viên (bắt buộc).
+    * GVHD chính và đồng GVHD (để nắm và hỗ trợ sinh viên sửa).
+  * **Kênh gửi:**
+    1. **Thông báo trong hệ thống**: `notificationService.pushNotification(message, studentAccount)` → lưu vào danh sách thông báo + đẩy realtime qua SSE (`/connection`) nếu sinh viên đang online.
+    2. **Email** đến email tài khoản sinh viên qua `MailFuncation.sendMessage(title, content, email)` – vì sinh viên có thể không đăng nhập trong thời gian này. Gửi mail lỗi **không được** làm hỏng thao tác "Hoàn tất bảo vệ" (bắt lỗi, ghi log mức WARN, không log email ở mức INFO).
+  * **Nội dung** (không đưa điểm từng thành viên vào thông báo):
+    ```text
+    Tiêu đề: [GPMS] Yêu cầu chỉnh sửa và nộp lại báo cáo ĐATN sau bảo vệ
+    Bạn đã hoàn thành bảo vệ đồ án "<tên đề tài>" tại Hội đồng <mã HĐ>.
+    Hội đồng yêu cầu bạn chỉnh sửa và nộp lại báo cáo cuối cùng.
+    Nội dung cần chỉnh sửa: <revisionRequirement>
+    Hạn nộp: <endDate của mốc HOAN_THIEN_HO_SO_SAU_BAO_VE> (dd/MM/yyyy HH:mm)
+    Hồ sơ cần nộp: báo cáo đã chỉnh sửa + bản giải trình chỉnh sửa.
+    Nộp tại: GPMS > Đồ án của tôi > Nộp báo cáo sau bảo vệ.
+    ```
+  * Nếu kỳ chưa cấu hình mốc `HOAN_THIEN_HO_SO_SAU_BAO_VE` → thông báo ghi "Hạn nộp: sẽ được thông báo sau", và gửi lại thông báo khi TBM cấu hình mốc.
+  * **Trên giao diện sinh viên:** hiển thị banner cố định ở trang đồ án (nội dung yêu cầu + hạn nộp + nút "Nộp báo cáo sau bảo vệ") cho tới khi bản sửa được `APPROVED`.
+
+* **Thông báo ở các bước sau của luồng nộp lại:**
+
+  | Sự kiện | Người nhận | Kênh | Nội dung chính |
+  | :--- | :--- | :--- | :--- |
+  | Nhắc hạn (còn 3 ngày, còn 1 ngày) khi `status ∈ {REQUIRED, RETURNED}` | Sinh viên | Hệ thống + Email | Sắp hết hạn nộp, hạn nộp |
+  | SV nộp bản sửa (`SUBMITTED`) | Người duyệt (Thư ký), GVHD | Hệ thống | SV đã nộp, chờ duyệt |
+  | Trả lại (`RETURNED`) | Sinh viên, GVHD | Hệ thống + Email | Lý do trả lại (`reviewNote`), hạn nộp còn lại |
+  | Duyệt (`APPROVED`) | Sinh viên, GVHD | Hệ thống | Đồ án đã hoàn thành |
+  | Quá hạn (`OVERDUE`) | Sinh viên, GVHD, TBM | Hệ thống + Email | Quá hạn chưa nộp / chưa được duyệt |
+
+  * **Nhắc hạn:** thêm job vào `configuration/schedule/` (giống `StageDeadlineSchedule`, chạy định kỳ). Lưu `lastReminderType` (`D3`, `D1`) trên `DefenseRevision` để **không gửi trùng** mỗi lần job chạy.
+
+* **Bước 2 – Sinh viên nộp bản sửa (`submitDefenseRevision`):**
+  * Actor: `STUDENT` – chủ của đề tài.
+  * Điều kiện: `revision.status ∈ {REQUIRED, RETURNED}`; trong mốc `HOAN_THIEN_HO_SO_SAU_BAO_VE` (`startDate <= now <= endDate`).
+  * Bắt buộc file báo cáo đã sửa (PDF/DOCX, upload qua `CloudinaryFunction`); file giải trình khuyến nghị bắt buộc (xem Q12).
+  * Thực thi: lưu file, `status = SUBMITTED`, `submittedAt = now()`, ghi lịch sử; thông báo cho người duyệt.
+
+* **Bước 3 – Duyệt bản sửa (`reviewDefenseRevision`):**
+  * Actor đề xuất: **Thư ký** của Hội đồng (người ghi yêu cầu sửa); cho phép thêm **Chủ tịch** (xem Q12 – có thể là GVHD).
+  * Điều kiện: `status == SUBMITTED`.
+  * `APPROVED` → `revision.status = APPROVED`; **`thesisTopic.status = COMPLETED`** (đồ án xong hẳn); thông báo SV + GVHD.
+  * `RETURNED` → bắt buộc `reviewNote`; SV được nộp lại nếu còn trong mốc.
+
+* **Bước 4 – Quá hạn:** job định kỳ (cùng chỗ các job quét hạn hiện có) khi mốc `HOAN_THIEN_HO_SO_SAU_BAO_VE` kết thúc: revision còn `REQUIRED` / `RETURNED` → `OVERDUE`, thông báo SV + GVHD + TBM. Xử lý tiếp theo (vẫn giữ điểm hay không công nhận) – xem Q12.
+
+* **Hiển thị:**
+  * Màn hình Hội đồng / TBM: cột "Chỉnh sửa sau bảo vệ" (Không yêu cầu / Chờ nộp / Đã nộp – chờ duyệt / Đã duyệt / Quá hạn).
+  * Hội đồng chuyển `COMPLETED` khi mọi sinh viên đã `COMPLETED` / `FAILED_REVIEW` (theo `defenseStatus`), **không** phải chờ chỉnh sửa báo cáo.
 
 #### Pha 4: Kết thúc học kỳ
 Toàn bộ đề tài đã hoàn tất hoặc bị đình chỉ và hết thời gian học kỳ → `semester.status = COMPLETED`; TBM xuất thống kê từ `thesis_score`.
@@ -285,8 +358,10 @@ Toàn bộ đề tài đã hoàn tất hoặc bị đình chỉ và hết thời
 | 14.1 | 5 TVHĐ chấm | Trong mốc `TO_CHUC_HOI_DONG_BAO_VE` | – | – |
 | 14.1b | Xét điểm không hợp lệ | Loại điểm lệch ≥ 1.5 theo thứ tự HĐ → PB → HD | Đánh dấu phiếu bị loại | `councilScore`; `finalScore` = TB mọi điểm cá nhân hợp lệ (chỉ khi `councilScore ≥ 5.5`) |
 | 14.1c | Đẩy bảng điểm realtime | Sau commit mỗi lần lưu / nộp phiếu; chỉ người thuộc HĐ / TBM / ADMIN | WebSocket `/topic/defense-score/{id}` | – |
-| 14.2 | Thư ký chốt biên bản | – | Minutes `FINALIZED` | – |
-| 14.3 | Hoàn tất bảo vệ – Đạt | Đủ 5/5 điểm + biên bản đã nộp, `councilScore ≥ 5.5` | `COMPLETED` | `STAGE_6_DEFENSE_COMPLETED`, `COMPLETED` |
+| 14.2 | Thư ký chốt biên bản | Bắt buộc chọn có / không yêu cầu sửa báo cáo | Minutes `FINALIZED` (+ `revisionRequired`) | – |
+| 14.3 | Hoàn tất bảo vệ – Đạt, không phải sửa | Đủ 5/5 điểm + biên bản đã nộp, `councilScore ≥ 5.5` | `COMPLETED` | `STAGE_6_DEFENSE_COMPLETED`, `COMPLETED` |
+| 14.3a | Hoàn tất bảo vệ – Đạt, phải sửa | Như trên + `revisionRequired = true` | `COMPLETED`; tạo `DefenseRevision` `REQUIRED` | `STAGE_6_DEFENSE_COMPLETED`, giữ `IN_PROGRESS` |
+| 14.3b | SV nộp bản sửa → Thư ký duyệt | Trong mốc `HOAN_THIEN_HO_SO_SAU_BAO_VE` | Revision `SUBMITTED` → `APPROVED` / `RETURNED` / `OVERDUE` | `APPROVED` → `COMPLETED` |
 | 14.3' | Hoàn tất bảo vệ – Không đạt | `councilScore < 5.5` | `COMPLETED` | `DISQUALIFIED` (Xem Q10) |
 
 ---
@@ -307,3 +382,9 @@ Toàn bộ đề tài đã hoàn tất hoặc bị đình chỉ và hết thời
   * Ủy viên có được thấy điểm của thành viên khác **trước khi** mình nộp không? Quy chế yêu cầu Hội đồng chấm bằng phiếu độc lập `[QĐ1305 – Điều 8.3]`, nên đề xuất chỉ cho Chủ tịch / Thư ký / TBM thấy điểm ngay.
   * Có đẩy cả điểm **nháp** (`DRAFT`) hay chỉ khi **nộp** (`SUBMITTED`)?
   * Sinh viên / GVHD có được xem không? Quy chế: CTHĐ **công bố kết quả cuối mỗi buổi** → đề xuất sinh viên chỉ thấy kết quả sau khi "Hoàn tất bảo vệ".
+* **Q12 – Nộp lại báo cáo sau bảo vệ:**
+  * Ai duyệt bản sửa: Thư ký (đề xuất), Chủ tịch, hay GVHD?
+  * Có bắt buộc nộp kèm **bản giải trình chỉnh sửa** không?
+  * Quá hạn mà chưa nộp / chưa được duyệt thì sao: vẫn giữ điểm và chỉ đánh dấu "chưa hoàn thiện hồ sơ", hay không công nhận kết quả (`DISQUALIFIED`)?
+  * Biên bản đã chốt mà Thư ký đánh dấu nhầm thì cho mở lại (ai được mở, trước khi "Hoàn tất bảo vệ" hay cả sau)?
+  * Thông báo có cần gửi **email** ngoài thông báo trong hệ thống không (đề xuất: có, cho thông báo yêu cầu nộp lại, trả lại, nhắc hạn, quá hạn)? Nhắc hạn trước 3 ngày và 1 ngày có phù hợp không?

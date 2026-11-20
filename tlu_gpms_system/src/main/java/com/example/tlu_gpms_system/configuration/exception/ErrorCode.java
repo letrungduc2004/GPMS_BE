@@ -523,6 +523,44 @@ public enum ErrorCode {
         EVALUATION_SHEET_INCOMPLETE(3136, "Phải chấm đủ điểm tất cả tiêu chí trước khi nộp phiếu", HttpStatus.BAD_REQUEST),
         EXAMINER_DECISION_INVALID(3137, "Quyết định phản biện chỉ được là Đồng ý (APPROVED) hoặc Không đồng ý (REJECTED)", HttpStatus.BAD_REQUEST),
 
+        // DEFENSE - BƯỚC 13: XẾP CA BẢO VỆ
+        DEFENSE_SLOT_NOT_ELIGIBLE(3138, "Chỉ được xếp ca bảo vệ cho sinh viên đã đạt phản biện (Đủ điều kiện bảo vệ hoặc Đã xếp ca)", HttpStatus.CONFLICT),
+        DEFENSE_SLOT_TIME_INVALID(3139, "Thời gian bắt đầu ca bảo vệ phải trước thời gian kết thúc", HttpStatus.BAD_REQUEST),
+        DEFENSE_SLOT_OUT_OF_DEADLINE(3140, "Ca bảo vệ phải nằm trong mốc Thời gian tổ chức Hội đồng bảo vệ ĐATN", HttpStatus.BAD_REQUEST),
+        DEFENSE_SLOT_OUT_OF_COUNCIL_TIME(3141, "Ca bảo vệ phải nằm trong khung lịch bảo vệ của Hội đồng", HttpStatus.BAD_REQUEST),
+        DEFENSE_SLOT_OVERLAP(3142, "Ca bảo vệ bị chồng lấn thời gian với ca của sinh viên khác trong Hội đồng", HttpStatus.CONFLICT),
+        DEFENSE_SLOT_ORDER_DUPLICATE(3143, "Số thứ tự ca bảo vệ đã được dùng cho sinh viên khác trong Hội đồng", HttpStatus.CONFLICT),
+        DEFENSE_SLOT_NOT_SCHEDULED(3144, "Sinh viên chưa được xếp ca bảo vệ", HttpStatus.CONFLICT),
+        DEFENSE_ROOM_REQUIRED(3145, "Chưa nhập phòng bảo vệ và Hội đồng chưa có địa điểm mặc định", HttpStatus.BAD_REQUEST),
+        COUNCIL_PERMISSION_DENIED(3146, "Vai trò của bạn trong Hội đồng không có quyền thực hiện thao tác này", HttpStatus.FORBIDDEN),
+
+        // DEFENSE - BƯỚC 11: TẠO HỘI ĐỒNG THEO TỔNG SỐ LƯỢNG
+        COUNCIL_QUANTITY_NOT_GREATER_THAN_EXISTING(3146, "Số lượng hội đồng phải lớn hơn số hội đồng hiện có của ngành trong học kỳ", HttpStatus.CONFLICT),
+
+        // DEFENSE - BƯỚC 14: CHẤM ĐIỂM HỘI ĐỒNG, BIÊN BẢN, HOÀN TẤT BẢO VỆ
+        COUNCIL_TEMPLATE_NOT_CONFIGURED(3147, "Học kỳ chưa được cấu hình Rubric phiếu Hội đồng", HttpStatus.CONFLICT),
+        ADVISOR_TEMPLATE_NOT_CONFIGURED(3148, "Học kỳ chưa được cấu hình Rubric phiếu hướng dẫn", HttpStatus.CONFLICT),
+        DEFENSE_EVALUATION_NOT_ALLOWED(3149, "Sinh viên chưa đạt phản biện, đã hoàn tất bảo vệ hoặc không còn thực hiện đồ án, không thể thao tác chấm điểm / biên bản bảo vệ", HttpStatus.CONFLICT),
+        DEFENSE_MINUTES_NOT_FOUND(3150, "Thư ký chưa lập biên bản bảo vệ cho sinh viên này", HttpStatus.NOT_FOUND),
+        DEFENSE_MINUTES_FINALIZED(3151, "Biên bản bảo vệ đã được chốt, không thể chỉnh sửa", HttpStatus.CONFLICT),
+        DEFENSE_MINUTES_INCOMPLETE(3152, "Biên bản phải có đủ tóm tắt trình bày, nội dung hỏi đáp và kết luận của Hội đồng trước khi chốt", HttpStatus.BAD_REQUEST),
+        DEFENSE_REVISION_FLAG_REQUIRED(3153, "Phải chọn sinh viên có phải chỉnh sửa và nộp lại báo cáo sau bảo vệ hay không trước khi chốt biên bản", HttpStatus.BAD_REQUEST),
+        DEFENSE_REVISION_REQUIREMENT_REQUIRED(3154, "Phải nhập nội dung Hội đồng yêu cầu chỉnh sửa khi chọn sinh viên phải nộp lại báo cáo", HttpStatus.BAD_REQUEST),
+        DEFENSE_MINUTES_NOT_FINALIZED(3155, "Thư ký chưa chốt biên bản bảo vệ", HttpStatus.CONFLICT),
+        DEFENSE_COUNCIL_SCORE_INCOMPLETE(3156, "Chưa đủ 5/5 thành viên Hội đồng nộp phiếu chấm bảo vệ", HttpStatus.CONFLICT),
+        DEFENSE_SCORE_INCOMPLETE(3157, "Chưa đủ điểm Hướng dẫn, Phản biện hoặc Hội đồng để hoàn tất bảo vệ", HttpStatus.CONFLICT),
+        DEFENSE_SCORE_GROUP_ALL_INVALID(3158, "Một nhóm điểm bị loại hết do lệch từ 1,5 điểm trở lên, Hội đồng cần chấm lại trước khi hoàn tất bảo vệ", HttpStatus.CONFLICT),
+        NOT_MAIN_SUPERVISOR(3159, "Chỉ Giảng viên hướng dẫn chính của đề tài mới được chấm phiếu hướng dẫn", HttpStatus.FORBIDDEN),
+        ADVISOR_EVALUATION_NOT_ALLOWED(3160, "Đề tài chưa đến giai đoạn chấm điểm hướng dẫn, đã hoàn tất bảo vệ hoặc không còn thực hiện", HttpStatus.CONFLICT),
+        ADVISOR_EVALUATION_DEADLINE_CLOSED(3161, "Ngoài thời gian chấm phiếu hướng dẫn (cùng mốc nộp báo cáo ĐATN & Phiếu theo dõi tiến độ)", HttpStatus.CONFLICT),
+
+        // DEFENSE - BƯỚC 14 PHA 3B: NỘP LẠI BÁO CÁO SAU BẢO VỆ
+        DEFENSE_REVISION_NOT_FOUND(3162, "Không tìm thấy yêu cầu chỉnh sửa báo cáo sau bảo vệ", HttpStatus.NOT_FOUND),
+        DEFENSE_REVISION_SUBMIT_NOT_ALLOWED(3163, "Chỉ được nộp bản sửa khi yêu cầu đang ở trạng thái Chờ nộp hoặc Bị trả lại", HttpStatus.CONFLICT),
+        DEFENSE_REVISION_REVIEW_NOT_ALLOWED(3164, "Chỉ được duyệt bản sửa đang ở trạng thái Đã nộp – chờ duyệt", HttpStatus.CONFLICT),
+        DEFENSE_REVISION_DECISION_INVALID(3165, "Kết quả duyệt chỉ được là Duyệt (APPROVED) hoặc Trả lại (RETURNED)", HttpStatus.BAD_REQUEST),
+        DEFENSE_REVISION_REVIEW_NOTE_REQUIRED(3166, "Phải nhập lý do khi trả lại bản sửa", HttpStatus.BAD_REQUEST),
+
         // DEFENSE - BƯỚC 12 - validate request
         EXAMINER_MEMBER_1_NULL(4000, "Chưa chọn Giảng viên phản biện 1", HttpStatus.BAD_REQUEST),
         EXAMINER_MEMBER_2_NULL(4000, "Chưa chọn Giảng viên phản biện 2", HttpStatus.BAD_REQUEST),
@@ -536,10 +574,16 @@ public enum ErrorCode {
         REVIEW_FILE_EMPTY(4000, "File nhận xét phản biện không được để trống", HttpStatus.BAD_REQUEST),
         REVIEW_FILE_INVALID_FORMAT(4000, "File nhận xét phản biện chỉ chấp nhận định dạng PDF, DOC, DOCX", HttpStatus.BAD_REQUEST),
 
+        // DEFENSE - BƯỚC 13 - validate request
+        DEFENSE_SLOT_ORDER_NULL(4000, "Số thứ tự ca bảo vệ không được để trống", HttpStatus.BAD_REQUEST),
+        DEFENSE_SLOT_ORDER_MIN(4000, "Số thứ tự ca bảo vệ phải lớn hơn hoặc bằng 1", HttpStatus.BAD_REQUEST),
+        DEFENSE_SLOT_START_NULL(4000, "Thời gian bắt đầu ca bảo vệ không được để trống", HttpStatus.BAD_REQUEST),
+        DEFENSE_SLOT_END_NULL(4000, "Thời gian kết thúc ca bảo vệ không được để trống", HttpStatus.BAD_REQUEST),
+        DEFENSE_ROOM_TOO_LONG(4000, "Phòng bảo vệ tối đa 255 ký tự", HttpStatus.BAD_REQUEST),
+
         // DEFENSE COUNCIL - validate request
         COUNCIL_QUANTITY_NULL(4000, "Số lượng hội đồng không được để trống", HttpStatus.BAD_REQUEST),
         COUNCIL_QUANTITY_MIN(4000, "Số lượng hội đồng tối thiểu là 1", HttpStatus.BAD_REQUEST),
-        COUNCIL_QUANTITY_MAX(4000, "Số lượng hội đồng tạo tối đa là 20", HttpStatus.BAD_REQUEST),
         COUNCIL_DEFENSE_START_NULL(4000, "Thời gian bắt đầu bảo vệ không được để trống", HttpStatus.BAD_REQUEST),
         COUNCIL_DEFENSE_END_NULL(4000, "Thời gian kết thúc bảo vệ không được để trống", HttpStatus.BAD_REQUEST),
         COUNCIL_MEMBERS_EMPTY(4000, "Danh sách thành viên hội đồng không được để trống", HttpStatus.BAD_REQUEST),

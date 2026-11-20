@@ -19,4 +19,8 @@ public interface AccountRoleService {
 
     // Kích hoạt tài khoản (status = true); đang hoạt động thì bỏ qua
     void activateAccount(Long accountId);
+
+    // Role (theo tên, ví dụ vai trò trong Hội đồng CHAIRPERSON) có permission này trong bảng role_permission không.
+    // Dùng cho quyền gắn động (không nằm trong user_role / JWT)
+    boolean roleHasPermission(String roleName, String permissionName);
 }

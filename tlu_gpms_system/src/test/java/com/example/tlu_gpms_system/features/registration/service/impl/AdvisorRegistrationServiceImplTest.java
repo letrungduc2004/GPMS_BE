@@ -125,8 +125,8 @@ class AdvisorRegistrationServiceImplTest {
         Account teacherAccount = Account.builder()
                 .id(200L)
                 .email("gv01@tlu.edu.vn")
-                .firstName("Bình")
-                .lastName("Trần")
+                .firstName("Trần")
+                .lastName("Bình")
                 .status(true)
                 .build();
 

@@ -52,6 +52,16 @@ public interface DefenseCouncilMemberRepository extends JpaRepository<DefenseCou
     // Vai trò của giảng viên trong 1 Hội đồng (quyền gắn động theo từng Hội đồng)
     Optional<DefenseCouncilMember> findByCouncilIdAndTeacherId(Long councilId, Long teacherId);
 
+    // Vai trò của giảng viên trong 1 Hội đồng thuộc đúng học kỳ (dùng để phân quyền theo bảng thành viên Hội đồng)
+    @Query("SELECT m FROM DefenseCouncilMember m " +
+           "JOIN FETCH m.council c " +
+           "WHERE c.id = :councilId " +
+           "AND c.semester.id = :semesterId " +
+           "AND m.teacher.id = :teacherId")
+    Optional<DefenseCouncilMember> findMembership(@Param("councilId") Long councilId,
+                                                 @Param("semesterId") Long semesterId,
+                                                 @Param("teacherId") Long teacherId);
+
     // Các Hội đồng mà giảng viên là thành viên (màn của Chủ tịch / Thư ký / Ủy viên)
     @Query("SELECT m FROM DefenseCouncilMember m " +
            "JOIN FETCH m.council c " +

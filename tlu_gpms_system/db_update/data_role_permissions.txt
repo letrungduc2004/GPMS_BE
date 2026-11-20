@@ -136,6 +136,8 @@ INSERT INTO permission (name, description) VALUES
 ('ASSIGN_OPPONENT', 'Phân công giáo viên phản biện (2 trong 5 thành viên hội đồng)'),
 ('GRADE_COUNCIL', 'Chấm điểm hội đồng'),
 ('VIEW_COUNCIL_FINAL_SCORES', 'Xem điểm tổng (final) của 5 thành viên hội đồng'),
+('COMPLETE_DEFENSE', 'Hoàn tất bảo vệ cho sinh viên (chốt kết quả bảo vệ)'),
+('REVIEW_DEFENSE_REVISION', 'Xem danh sách, duyệt / trả lại bản sửa báo cáo sau bảo vệ'),
 
 -- Thư ký
 ('VIEW_MINUTES', 'Xem danh sách, chi tiết, tìm kiếm biên bản bảo vệ'),
@@ -280,16 +282,18 @@ INSERT INTO role_permission (role_name, permession_name) VALUES
 ('CHAIRPERSON', 'REQUEST_DEFENSE_RESCHEDULE'),
 ('CHAIRPERSON', 'ASSIGN_OPPONENT'),
 ('CHAIRPERSON', 'GRADE_COUNCIL'),
-('CHAIRPERSON', 'VIEW_COUNCIL_FINAL_SCORES');
+('CHAIRPERSON', 'VIEW_COUNCIL_FINAL_SCORES'),
+('CHAIRPERSON', 'VIEW_MINUTES'),
+('CHAIRPERSON', 'COMPLETE_DEFENSE'),
+('CHAIRPERSON', 'REVIEW_DEFENSE_REVISION');
 
--- COUNCIL_SECRETARY (Thư ký): toàn bộ quyền của Chủ tịch + quyền biên bản
+-- COUNCIL_SECRETARY (Thư ký): toàn bộ quyền của Chủ tịch (kể cả VIEW_MINUTES) + quyền ghi biên bản
 INSERT INTO role_permission (role_name, permession_name)
 SELECT 'SECRETARY', permession_name
 FROM role_permission
 WHERE role_name = 'CHAIRPERSON';
 
 INSERT INTO role_permission (role_name, permession_name) VALUES
-('SECRETARY', 'VIEW_MINUTES'),
 ('SECRETARY', 'CREATE_MINUTES'),
 ('SECRETARY', 'UPDATE_MINUTES'),
 ('SECRETARY', 'DELETE_MINUTES');
@@ -299,7 +303,8 @@ INSERT INTO role_permission (role_name, permession_name) VALUES
 ('COUNCIL_MEMBER', 'VIEW_ASSIGNED_COUNCIL'),
 ('COUNCIL_MEMBER', 'VIEW_ASSIGNED_COUNCIL_STUDENT'),
 ('COUNCIL_MEMBER', 'VIEW_ASSIGNED_DEFENSE_PLAN'),
-('COUNCIL_MEMBER', 'GRADE_COUNCIL');
+('COUNCIL_MEMBER', 'GRADE_COUNCIL'),
+('COUNCIL_MEMBER', 'VIEW_MINUTES');
 
 
 -- =====================================================================
@@ -409,3 +414,24 @@ COMMIT;
 -- JOIN account a ON a.id = m.head_account_id
 -- JOIN user_role ur ON ur.user_id = a.id
 -- GROUP BY m.code, a.email, a.first_name, a.last_name;
+
+
+-- =====================================================================
+-- 6. MIGRATION BƯỚC 14 (Inter 3) cho DB ĐANG CHẠY: chấm điểm Hội đồng, biên bản,
+-- hoàn tất bảo vệ, nộp lại báo cáo sau bảo vệ. DB mới tinh đã có ở mục 1–3, bỏ qua mục này.
+-- =====================================================================
+START TRANSACTION;
+
+INSERT IGNORE INTO permission (name, description) VALUES
+('COMPLETE_DEFENSE', 'Hoàn tất bảo vệ cho sinh viên (chốt kết quả bảo vệ)'),
+('REVIEW_DEFENSE_REVISION', 'Xem danh sách, duyệt / trả lại bản sửa báo cáo sau bảo vệ');
+
+INSERT IGNORE INTO role_permission (role_name, permession_name) VALUES
+('CHAIRPERSON', 'VIEW_MINUTES'),
+('CHAIRPERSON', 'COMPLETE_DEFENSE'),
+('CHAIRPERSON', 'REVIEW_DEFENSE_REVISION'),
+('SECRETARY', 'COMPLETE_DEFENSE'),
+('SECRETARY', 'REVIEW_DEFENSE_REVISION'),
+('COUNCIL_MEMBER', 'VIEW_MINUTES');
+
+COMMIT;

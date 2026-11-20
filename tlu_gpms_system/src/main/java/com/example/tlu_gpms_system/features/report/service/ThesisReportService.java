@@ -5,7 +5,9 @@ import com.example.tlu_gpms_system.features.report.dto.response.ThesisProgressRe
 import com.example.tlu_gpms_system.features.report.entity.FinalReportStatus;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public interface ThesisReportService {
@@ -55,5 +57,11 @@ public interface ThesisReportService {
      * Pha 4: Job tự động quét xử lý vi phạm khi hết hạn nộp Báo cáo Final (NOP_BAO_CAO_VA_PHIEU_THEO_DOI)
      */
     void processExpiredReportSubmissionDeadlines();
+
+    /**
+     * Link file Báo cáo Final mới nhất theo từng đề tài (topicId -> url), dùng cho feature khác
+     * (Hội đồng xem "Báo cáo sinh viên" khi chấm). Gọi nội bộ, không đặt @PreAuthorize.
+     */
+    Map<Long, String> findFinalReportFiles(Collection<Long> topicIds);
 }
 
