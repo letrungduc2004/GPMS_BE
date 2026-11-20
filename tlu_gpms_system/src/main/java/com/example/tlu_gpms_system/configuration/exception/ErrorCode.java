@@ -391,6 +391,9 @@ public enum ErrorCode {
                         HttpStatus.BAD_REQUEST),
         NO_UNASSIGNED_STUDENTS_TO_DISTRIBUTE(3070, "Không còn sinh viên nào cần phân công giảng viên nhận xét",
                         HttpStatus.BAD_REQUEST),
+        COMMENTING_TOPIC_NOT_CONFIRMED(3167,
+                        "Chỉ phân công giảng viên nhận xét cho đề tài đã chốt tên (từ giai đoạn 2 trở lên)",
+                        HttpStatus.CONFLICT),
 
         // VALIDATION KEYS FOR COMMENTING LECTURER
         COMMENTING_LECTURER_ID_REQUIRED(4000, "Mã giảng viên nhận xét không được để trống", HttpStatus.BAD_REQUEST),

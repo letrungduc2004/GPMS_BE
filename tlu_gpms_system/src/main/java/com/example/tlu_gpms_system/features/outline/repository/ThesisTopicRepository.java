@@ -246,7 +246,8 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
             @Param("publicIds") Collection<UUID> publicIds
     );
 
-    // Lấy danh sách đề tài chưa có giảng viên nhận xét trong học kỳ (kiểm tra từ thesis_outline)
+    // Lấy danh sách đề tài chưa có giảng viên nhận xét trong học kỳ (kiểm tra từ thesis_outline),
+    // đang thực hiện và đã chốt tên (từ STAGE_2_TOPIC_CONFIRMED trở lên)
     @Query("""
             SELECT t FROM ThesisTopic t
             JOIN FETCH t.student s
@@ -262,6 +263,12 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
             WHERE t.semester.id = :semesterId 
               AND (o.id IS NULL OR o.reviewer IS NULL)
               AND t.status = com.example.tlu_gpms_system.features.outline.enums.TopicStatus.IN_PROGRESS
+              AND t.currentStage IN (
+                  com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_2_TOPIC_CONFIRMED,
+                  com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_3_OUTLINE_APPROVED,
+                  com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_4_REPORT_APPROVED,
+                  com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_5_REVIEW_PASSED,
+                  com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_6_DEFENSE_COMPLETED)
             ORDER BY t.id ASC
             """)
     List<ThesisTopic> findUnassignedTopicsBySemesterId(@Param("semesterId") Long semesterId);
@@ -277,26 +284,32 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
             LEFT JOIN FETCH l.academicTitle lat
             WHERE t.semester.id = :semesterId
               AND s.major.id = :majorId
-              AND t.currentStage = com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_4_REPORT_APPROVED
               AND t.status NOT IN (com.example.tlu_gpms_system.features.outline.enums.TopicStatus.DISQUALIFIED, com.example.tlu_gpms_system.features.outline.enums.TopicStatus.CANCELLED)
-              AND ((:assigned = true AND EXISTS (
-                   SELECT 1 FROM DefenseAssignment da WHERE da.thesisTopic.id = t.id
-              )) OR (:assigned = false AND NOT EXISTS (
-                   SELECT 1 FROM DefenseAssignment da WHERE da.thesisTopic.id = t.id
-              )))
+              AND ((:assigned = true
+                    AND t.currentStage IN (
+                        com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_4_REPORT_APPROVED,
+                        com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_5_REVIEW_PASSED,
+                        com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_6_DEFENSE_COMPLETED)
+                    AND EXISTS (SELECT 1 FROM DefenseAssignment da WHERE da.thesisTopic.id = t.id))
+                OR (:assigned = false
+                    AND t.currentStage = com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_4_REPORT_APPROVED
+                    AND NOT EXISTS (SELECT 1 FROM DefenseAssignment da WHERE da.thesisTopic.id = t.id)))
             """,
             countQuery = """
             SELECT COUNT(t) FROM ThesisTopic t
             JOIN t.student s
             WHERE t.semester.id = :semesterId
               AND s.major.id = :majorId
-              AND t.currentStage = com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_4_REPORT_APPROVED
               AND t.status NOT IN (com.example.tlu_gpms_system.features.outline.enums.TopicStatus.DISQUALIFIED, com.example.tlu_gpms_system.features.outline.enums.TopicStatus.CANCELLED)
-              AND ((:assigned = true AND EXISTS (
-                   SELECT 1 FROM DefenseAssignment da WHERE da.thesisTopic.id = t.id
-              )) OR (:assigned = false AND NOT EXISTS (
-                   SELECT 1 FROM DefenseAssignment da WHERE da.thesisTopic.id = t.id
-              )))
+              AND ((:assigned = true
+                    AND t.currentStage IN (
+                        com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_4_REPORT_APPROVED,
+                        com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_5_REVIEW_PASSED,
+                        com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_6_DEFENSE_COMPLETED)
+                    AND EXISTS (SELECT 1 FROM DefenseAssignment da WHERE da.thesisTopic.id = t.id))
+                OR (:assigned = false
+                    AND t.currentStage = com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_4_REPORT_APPROVED
+                    AND NOT EXISTS (SELECT 1 FROM DefenseAssignment da WHERE da.thesisTopic.id = t.id)))
             """)
     org.springframework.data.domain.Page<ThesisTopic> findEligibleTopicsForDefense(
             @Param("semesterId") Long semesterId,

@@ -16,6 +16,7 @@ import com.example.tlu_gpms_system.features.outline.dto.response.CommentingLectu
 import com.example.tlu_gpms_system.features.outline.dto.response.StudentAssignmentResponseDTO;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisOutline;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
+import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
 import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
 import com.example.tlu_gpms_system.features.outline.mapper.CommentingLecturerMapping;
 import com.example.tlu_gpms_system.features.outline.repository.ThesisOutlineRepository;
@@ -140,7 +141,10 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
     @Transactional(readOnly = true)
     public List<StudentAssignmentResponseDTO> getAllStudents(String semesterId, String status) {
         Semester semester = semesterService.resolveSemesterEntity(semesterId);
-        List<ThesisTopic> topics = thesisTopicRepository.findAllWithAllDetailsBySemesterId(semester.getId());
+        // Đã có GVNX: luôn hiện. Chưa có GVNX: chỉ hiện khi đề tài đủ điều kiện phân công
+        List<ThesisTopic> topics = thesisTopicRepository.findAllWithAllDetailsBySemesterId(semester.getId()).stream()
+                .filter(t -> hasCommentingLecturer(t) || isEligibleForCommenting(t))
+                .collect(Collectors.toList());
 
         if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status)) {
             if ("UNASSIGNED".equalsIgnoreCase(status)) {
@@ -155,6 +159,18 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
         }
 
         return commentingLecturerMapping.toListStudentDto(topics);
+    }
+
+    // Đề tài đã được phân công giảng viên nhận xét
+    private boolean hasCommentingLecturer(ThesisTopic topic) {
+        return topic.getOutline() != null && topic.getOutline().getReviewer() != null;
+    }
+
+    // Đề tài đủ điều kiện phân công GVNX: đang thực hiện và đã chốt tên (từ STAGE_2_TOPIC_CONFIRMED trở lên)
+    private boolean isEligibleForCommenting(ThesisTopic topic) {
+        return topic.getStatus() == TopicStatus.IN_PROGRESS
+                && topic.getCurrentStage() != null
+                && topic.getCurrentStage().getOrder() >= ThesisStage.STAGE_2_TOPIC_CONFIRMED.getOrder();
     }
 
     @Override
@@ -198,6 +214,11 @@ public class CommentingAssignmentServiceImpl implements CommentingAssignmentServ
             // Chỉ phân công cho đề tài đang thực hiện (chưa bị loại)
             if (topic.getStatus() != TopicStatus.IN_PROGRESS) {
                 throw new AppException(ErrorCode.TOPIC_NOT_IN_PROGRESS);
+            }
+            // Chỉ phân công cho đề tài đã chốt tên (từ STAGE_2_TOPIC_CONFIRMED trở lên)
+            if (topic.getCurrentStage() == null
+                    || topic.getCurrentStage().getOrder() < ThesisStage.STAGE_2_TOPIC_CONFIRMED.getOrder()) {
+                throw new AppException(ErrorCode.COMMENTING_TOPIC_NOT_CONFIRMED);
             }
             // Ràng buộc logic BR-05: commenting_lecturer_id != supervisor_id
             if (topic.getLecturer() != null && topic.getLecturer().getId().equals(commentingTeacher.getId())) {

@@ -34,6 +34,12 @@ public class StudentAssignmentResponseDTO {
 
     String topicTitle;
 
+    // Trạng thái đề tài (IN_PROGRESS, COMPLETED, ...)
+    String topicStatus;
+
+    // Giai đoạn hiện tại của đề tài (STAGE_1_..., STAGE_2_TOPIC_CONFIRMED, ...)
+    String currentStage;
+
     Long supervisorId;
 
     UUID supervisorPublicId;

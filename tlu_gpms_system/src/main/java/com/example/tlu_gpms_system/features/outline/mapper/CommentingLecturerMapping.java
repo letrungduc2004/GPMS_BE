@@ -63,6 +63,8 @@ public interface CommentingLecturerMapping {
                 .topicId(topic.getId())
                 .topicPublicId(topic.getPublicId())
                 .topicTitle(topic.getName())
+                .topicStatus(topic.getStatus() != null ? topic.getStatus().name() : null)
+                .currentStage(topic.getCurrentStage() != null ? topic.getCurrentStage().name() : null)
                 .supervisorId(supervisor != null ? supervisor.getId() : null)
                 .supervisorPublicId(supervisor != null ? supervisor.getPublicId() : null)
                 .supervisorName(mapTeacherFullName(supervisor))

@@ -98,7 +98,7 @@ public class DefenseCouncilController {
     }
 
     /**
-     * 6. Tab 3: Lấy danh sách sinh viên đủ điều kiện (STAGE_4_REPORT_APPROVED & không đình chỉ)
+     * 6. Tab 3: Lấy danh sách sinh viên đủ điều kiện (không đình chỉ/hủy). Chưa gán: đúng STAGE_4_REPORT_APPROVED; Đã gán: từ STAGE_4 trở lên
      */
     @GetMapping("/defense-council/student")
     public APIResponse<Page<EligibleStudentTopicResponse>> getEligibleStudents(
