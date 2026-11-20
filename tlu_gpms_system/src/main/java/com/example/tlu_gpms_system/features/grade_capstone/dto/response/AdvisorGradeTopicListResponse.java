@@ -17,8 +17,6 @@ import java.util.UUID;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class AdvisorGradeTopicListResponse {
     UUID semesterId;
-    // null khi học kỳ chưa thiết lập mốc
-    GradingDeadlineResponse deadline;
     SheetStatusSummaryResponse summary;
     List<AdvisorGradeTopicResponse> items;
 }

@@ -6,6 +6,7 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
@@ -36,6 +37,9 @@ public class AdvisorGradeTopicResponse {
 
     // Chỉ có khi phiếu đã nộp
     BigDecimal advisorScore;
+
+    // Thời điểm khóa chấm = endDate mốc TO_CHUC_HOI_DONG_BAO_VE của ngành sinh viên; null nếu ngành chưa có mốc
+    LocalDateTime lockAt;
 
     Boolean canGrade;
     GradingReadonlyReason readonlyReason;

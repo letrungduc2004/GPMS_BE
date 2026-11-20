@@ -55,7 +55,7 @@ public class ApplicationInitConfig implements ApplicationRunner {
     }
 
     private void initAdminAccount() {
-        String adminEmail = "letrungduc19022004@gmail.com";
+        String adminEmail = "letrungduc10022004@gmail.com";
         if (!accountRepository.existsByEmail(adminEmail)) {
             List<Role> role = roleRepository.findAllById(List.of(com.example.tlu_gpms_system.common.enums.Role.ADMIN.name()));
             String phone = "031234568";

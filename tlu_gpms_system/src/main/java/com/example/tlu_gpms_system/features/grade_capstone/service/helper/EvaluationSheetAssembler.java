@@ -31,7 +31,7 @@ public final class EvaluationSheetAssembler {
      *
      * @param criteria       tiêu chí của rubric, đã sắp theo thứ tự nhóm rồi thứ tự tiêu chí
      * @param details        điểm đã chấm của phiếu
-     * @param deadline       mốc hạn chấm (có thể null)
+     * @param deadline       mốc TO_CHUC_HOI_DONG_BAO_VE của ngành sinh viên (có thể null)
      * @param readonlyReason lý do chỉ xem, null = được sửa
      */
     public static EvaluationSheetResponse toSheetResponse(EvaluationSheet sheet,
@@ -76,16 +76,16 @@ public final class EvaluationSheetAssembler {
     }
 
     /**
-     * Hạn chấm; null nếu mốc chưa được thiết lập đủ ngày.
+     * Mốc tổ chức hội đồng bảo vệ của ngành (mốc khóa chấm); null nếu ngành chưa có mốc hoặc mốc chưa có endDate.
      */
-    public static GradingDeadlineResponse toDeadlineResponse(SemesterDeadline deadline, LocalDateTime now) {
-        if (!AdvisorGradingRules.isConfigured(deadline)) {
+    public static GradingDeadlineResponse toDeadlineResponse(SemesterDeadline councilDeadline, LocalDateTime now) {
+        if (!AdvisorGradingRules.isLockConfigured(councilDeadline)) {
             return null;
         }
         return GradingDeadlineResponse.builder()
-                .startDate(deadline.getStartDate())
-                .endDate(deadline.getEndDate())
-                .open(AdvisorGradingRules.deadlineReason(deadline, now) == null)
+                .startDate(councilDeadline.getStartDate())
+                .endDate(councilDeadline.getEndDate())
+                .locked(AdvisorGradingRules.lockReason(councilDeadline, now) != null)
                 .build();
     }
 

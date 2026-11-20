@@ -177,8 +177,11 @@ Chỉ Chủ tịch hoặc Thư ký của hội đồng mới có quyền phân c
 ## BR-07
 Điểm ra hội đồng sinh viên được tính bằng trung bình cộng điểm của 5 thành viên hội đồng.
 Điểm phản biện được tính bằng trung bình cộng điểm của 2 giáo viên phản biện.
-Điểm cuối cùng (Điểm tổng kết) gồm 3 đầu điểm, mỗi đầu điểm có hệ số 1:
-Điểm tổng kết = (Điểm hướng dẫn + Điểm phản biện + Điểm hội đồng) / 3
+Điểm cuối cùng (Điểm tổng kết) gồm 3 đầu điểm, mỗi đầu điểm có trọng số (%) do Trưởng ngành cấu hình theo khoảng kỳ (tổng 3 trọng số = 100%):
+Điểm tổng kết = round_1((Điểm hướng dẫn × TS_HD + Điểm phản biện × TS_PB + Điểm hội đồng × TS_HĐ) / 100)
+Kỳ chưa có cấu hình trọng số thì chưa tính Điểm tổng kết (để trống) cho tới khi Trưởng ngành cấu hình.
+Cấu hình trọng số bị khóa sửa khi một kỳ trong khoảng đã có phiếu chấm đã nộp (SUBMITTED).
+Sinh viên chỉ xem được 3 điểm nhóm, trọng số và Điểm tổng kết, không xem điểm tiêu chí hay điểm từng phiếu.
 
 ---
 

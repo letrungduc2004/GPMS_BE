@@ -1,7 +1,6 @@
 package com.example.tlu_gpms_system.features.grade_capstone.service.helper;
 
 import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
-import com.example.tlu_gpms_system.features.grade_capstone.entity.EvaluationSheetStatus;
 import com.example.tlu_gpms_system.features.grade_capstone.enums.GradingReadonlyReason;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
@@ -11,7 +10,10 @@ import java.time.LocalDateTime;
 
 /**
  * Quy tắc được chấm / được sửa phiếu hướng dẫn.
- * Lý do chỉ xem xét theo thứ tự ưu tiên: phiếu đã nộp -> trạng thái đề tài -> hạn chấm -> rubric của học kỳ.
+ * - Được chấm từ khi báo cáo được GVHD duyệt, kể cả khi đề tài đã đạt phản biện.
+ * - Phiếu đã nộp vẫn sửa và nộp lại được cho đến khi khóa.
+ * - Khóa sau endDate của mốc TO_CHUC_HOI_DONG_BAO_VE theo ngành của sinh viên; ngành chưa có mốc thì chưa khóa.
+ * Lý do chỉ xem xét theo thứ tự ưu tiên: trạng thái đề tài -> khóa theo mốc hội đồng -> rubric của học kỳ.
  */
 public final class AdvisorGradingRules {
 
@@ -19,7 +21,7 @@ public final class AdvisorGradingRules {
     }
 
     /**
-     * Đề tài đủ điều kiện chấm hướng dẫn: đang thực hiện và báo cáo đã được GVHD duyệt (STAGE_4_REPORT_APPROVED).
+     * Đề tài đủ điều kiện chấm hướng dẫn: đang thực hiện và ở STAGE_4_REPORT_APPROVED hoặc STAGE_5_REVIEW_PASSED.
      */
     public static boolean isTopicEligible(ThesisTopic topic) {
         return topicReason(topic) == null;
@@ -36,25 +38,21 @@ public final class AdvisorGradingRules {
         if (status == TopicStatus.CANCELLED) {
             return GradingReadonlyReason.TOPIC_CANCELLED;
         }
-        if (status != TopicStatus.IN_PROGRESS || topic.getCurrentStage() != ThesisStage.STAGE_4_REPORT_APPROVED) {
+        ThesisStage stage = topic.getCurrentStage();
+        boolean stageAllowed = stage == ThesisStage.STAGE_4_REPORT_APPROVED || stage == ThesisStage.STAGE_5_REVIEW_PASSED;
+        if (status != TopicStatus.IN_PROGRESS || !stageAllowed) {
             return GradingReadonlyReason.TOPIC_NOT_READY;
         }
         return null;
     }
 
     /**
-     * Lý do theo hạn chấm (mốc NOP_BAO_CAO_VA_PHIEU_THEO_DOI); null nếu đang trong hạn.
-     * Biên giống DeadlineCheckService: đúng startDate / endDate vẫn tính là trong hạn.
+     * Lý do khóa theo mốc TO_CHUC_HOI_DONG_BAO_VE; null nếu chưa khóa.
+     * Chưa có mốc hoặc mốc chưa có endDate thì chưa khóa. Đúng endDate vẫn được sửa.
      */
-    public static GradingReadonlyReason deadlineReason(SemesterDeadline deadline, LocalDateTime now) {
-        if (!isConfigured(deadline)) {
-            return GradingReadonlyReason.DEADLINE_NOT_CONFIGURED;
-        }
-        if (now.isBefore(deadline.getStartDate())) {
-            return GradingReadonlyReason.DEADLINE_NOT_OPEN;
-        }
-        if (now.isAfter(deadline.getEndDate())) {
-            return GradingReadonlyReason.DEADLINE_EXPIRED;
+    public static GradingReadonlyReason lockReason(SemesterDeadline councilDeadline, LocalDateTime now) {
+        if (isLockConfigured(councilDeadline) && now.isAfter(councilDeadline.getEndDate())) {
+            return GradingReadonlyReason.GRADING_LOCKED;
         }
         return null;
     }
@@ -62,20 +60,16 @@ public final class AdvisorGradingRules {
     /**
      * Lý do tổng hợp theo thứ tự ưu tiên; null = được chấm / được sửa.
      *
-     * @param sheetStatus       trạng thái phiếu, null nếu chưa có phiếu
+     * @param councilDeadline   mốc TO_CHUC_HOI_DONG_BAO_VE của ngành sinh viên, null nếu chưa có
      * @param templateAvailable đã có rubric để chấm (rubric của phiếu, hoặc rubric hướng dẫn của học kỳ khi chưa có phiếu)
      */
-    public static GradingReadonlyReason resolve(EvaluationSheetStatus sheetStatus, ThesisTopic topic,
-                                                SemesterDeadline deadline, boolean templateAvailable,
-                                                LocalDateTime now) {
-        if (sheetStatus == EvaluationSheetStatus.SUBMITTED) {
-            return GradingReadonlyReason.SUBMITTED;
-        }
+    public static GradingReadonlyReason resolve(ThesisTopic topic, SemesterDeadline councilDeadline,
+                                                boolean templateAvailable, LocalDateTime now) {
         GradingReadonlyReason reason = topicReason(topic);
         if (reason != null) {
             return reason;
         }
-        reason = deadlineReason(deadline, now);
+        reason = lockReason(councilDeadline, now);
         if (reason != null) {
             return reason;
         }
@@ -83,9 +77,9 @@ public final class AdvisorGradingRules {
     }
 
     /**
-     * Mốc đã được thiết lập đủ ngày bắt đầu và kết thúc.
+     * Mốc đã có endDate (đủ để xác định thời điểm khóa).
      */
-    public static boolean isConfigured(SemesterDeadline deadline) {
-        return deadline != null && deadline.getStartDate() != null && deadline.getEndDate() != null;
+    public static boolean isLockConfigured(SemesterDeadline councilDeadline) {
+        return councilDeadline != null && councilDeadline.getEndDate() != null;
     }
 }

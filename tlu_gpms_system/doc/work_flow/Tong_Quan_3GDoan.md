@@ -246,8 +246,9 @@
   1. Sinh viên thuyết trình bảo vệ trước Hội đồng.
   2. Thư ký ghi biên bản bảo vệ.
   3. Cả 5 thành viên Hội đồng chấm điểm độc lập (BR-07: điểm Hội đồng là trung bình cộng của 5 thành viên).
-  4. Hệ thống tổng hợp điểm cuối cùng theo công thức BR-07, 3 đầu điểm đều có hệ số 1:
-     $$\text{Điểm tổng kết} = \frac{\text{Điểm GVHD} + \text{Điểm phản biện (TB 2 GV)} + \text{Điểm Hội đồng (TB 5 GV)}}{3}$$
+  4. Hệ thống tổng hợp điểm cuối cùng theo công thức BR-07, trọng số (%) 3 đầu điểm do Trưởng ngành cấu hình theo khoảng kỳ (tổng = 100%):
+     $$\text{Điểm tổng kết} = \text{round}_1\left(\frac{\text{Điểm GVHD} \times TS_{HD} + \text{Điểm phản biện (TB 2 GV)} \times TS_{PB} + \text{Điểm Hội đồng (TB 5 GV)} \times TS_{HĐ}}{100}\right)$$
+     Kỳ chưa có cấu hình trọng số thì Điểm tổng kết để trống cho tới khi Trưởng ngành cấu hình.
 * **Biến động trạng thái CUỐI CÙNG:**
   * 👉 `thesis_topic.current_stage` = `STAGE_6_DEFENSE_COMPLETED` (Hoàn thành toàn bộ quy trình bảo vệ).
   * 👉 `thesis_topic.status` = `COMPLETED` (Đồ án đã kết thúc thành công).
