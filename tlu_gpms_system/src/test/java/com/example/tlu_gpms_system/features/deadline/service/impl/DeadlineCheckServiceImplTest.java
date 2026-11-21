@@ -3,13 +3,11 @@ package com.example.tlu_gpms_system.features.deadline.service.impl;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.deadline.constant.DeadlineCodeConstants;
-import com.example.tlu_gpms_system.features.deadline.entity.DeadlineScope;
 import com.example.tlu_gpms_system.features.deadline.entity.DeadlineStage;
 import com.example.tlu_gpms_system.features.deadline.entity.DeadlineTemplate;
 import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
 import com.example.tlu_gpms_system.features.deadline.repository.DeadlineTemplateRepository;
 import com.example.tlu_gpms_system.features.deadline.repository.SemesterDeadlineRepository;
-import com.example.tlu_gpms_system.features.faculty.entity.Major;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -20,6 +18,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -38,7 +37,6 @@ class DeadlineCheckServiceImplTest {
     private DeadlineCheckServiceImpl deadlineCheckService;
 
     private Semester sampleSemester;
-    private Major sampleMajor;
     private DeadlineTemplate sampleTemplate;
 
     @BeforeEach
@@ -46,15 +44,11 @@ class DeadlineCheckServiceImplTest {
         sampleSemester = new Semester();
         sampleSemester.setId(10L);
 
-        sampleMajor = new Major();
-        sampleMajor.setId(5L);
-
         sampleTemplate = DeadlineTemplate.builder()
                 .id(1L)
                 .code(DeadlineCodeConstants.DANG_KY_GVHD)
-                .name("Đăng kí gvhd")
+                .name("Đăng kí giáo viên hướng dẫn")
                 .stage(DeadlineStage.GIAO_NHAN)
-                .scope(DeadlineScope.GLOBAL)
                 .build();
     }
 
@@ -63,8 +57,8 @@ class DeadlineCheckServiceImplTest {
     void checkDangKyGvhd_NotConfigured_ThrowsException() {
         when(deadlineTemplateRepository.findByCode(DeadlineCodeConstants.DANG_KY_GVHD))
                 .thenReturn(Optional.of(sampleTemplate));
-        when(semesterDeadlineRepository.findBySemesterIdAndTemplateCodeAndMajorIsNull(10L, DeadlineCodeConstants.DANG_KY_GVHD))
-                .thenReturn(Optional.empty());
+        when(semesterDeadlineRepository.findBySemesterIdAndTemplateCode(10L, DeadlineCodeConstants.DANG_KY_GVHD))
+                .thenReturn(List.of());
 
         AppException ex = assertThrows(AppException.class, () ->
                 deadlineCheckService.checkDangKyGvhd(sampleSemester)
@@ -89,8 +83,8 @@ class DeadlineCheckServiceImplTest {
 
         when(deadlineTemplateRepository.findByCode(DeadlineCodeConstants.DANG_KY_GVHD))
                 .thenReturn(Optional.of(sampleTemplate));
-        when(semesterDeadlineRepository.findBySemesterIdAndTemplateCodeAndMajorIsNull(10L, DeadlineCodeConstants.DANG_KY_GVHD))
-                .thenReturn(Optional.of(sd));
+        when(semesterDeadlineRepository.findBySemesterIdAndTemplateCode(10L, DeadlineCodeConstants.DANG_KY_GVHD))
+                .thenReturn(List.of(sd));
 
         AppException ex = assertThrows(AppException.class, () ->
                 deadlineCheckService.checkDangKyGvhd(sampleSemester)
@@ -115,8 +109,8 @@ class DeadlineCheckServiceImplTest {
 
         when(deadlineTemplateRepository.findByCode(DeadlineCodeConstants.DANG_KY_GVHD))
                 .thenReturn(Optional.of(sampleTemplate));
-        when(semesterDeadlineRepository.findBySemesterIdAndTemplateCodeAndMajorIsNull(10L, DeadlineCodeConstants.DANG_KY_GVHD))
-                .thenReturn(Optional.of(sd));
+        when(semesterDeadlineRepository.findBySemesterIdAndTemplateCode(10L, DeadlineCodeConstants.DANG_KY_GVHD))
+                .thenReturn(List.of(sd));
 
         AppException ex = assertThrows(AppException.class, () ->
                 deadlineCheckService.checkDangKyGvhd(sampleSemester)
@@ -141,15 +135,15 @@ class DeadlineCheckServiceImplTest {
 
         when(deadlineTemplateRepository.findByCode(DeadlineCodeConstants.DANG_KY_GVHD))
                 .thenReturn(Optional.of(sampleTemplate));
-        when(semesterDeadlineRepository.findBySemesterIdAndTemplateCodeAndMajorIsNull(10L, DeadlineCodeConstants.DANG_KY_GVHD))
-                .thenReturn(Optional.of(sd));
+        when(semesterDeadlineRepository.findBySemesterIdAndTemplateCode(10L, DeadlineCodeConstants.DANG_KY_GVHD))
+                .thenReturn(List.of(sd));
 
         assertDoesNotThrow(() -> deadlineCheckService.checkDangKyGvhd(sampleSemester));
         assertTrue(deadlineCheckService.isDangKyGvhdOpen(10L));
     }
 
     @Test
-    @DisplayName("checkThanhLapHoiDong (theo ngành): Đang trong thời hạn -> Thành công")
+    @DisplayName("checkThanhLapHoiDong (chung cả khoa): Đang trong thời hạn -> Thành công")
     void checkThanhLapHoiDong_Valid_Success() {
         LocalDateTime start = LocalDateTime.now().minusHours(2);
         LocalDateTime end = LocalDateTime.now().plusHours(2);
@@ -159,24 +153,22 @@ class DeadlineCheckServiceImplTest {
                 .code(DeadlineCodeConstants.THANH_LAP_HOI_DONG)
                 .name("Thành lập hội đồng")
                 .stage(DeadlineStage.DANH_GIA)
-                .scope(DeadlineScope.MAJOR_SPECIFIC)
                 .build();
 
         SemesterDeadline sd = SemesterDeadline.builder()
                 .template(majorTemplate)
                 .semester(sampleSemester)
-                .major(sampleMajor)
                 .startDate(start)
                 .endDate(end)
                 .build();
 
         when(deadlineTemplateRepository.findByCode(DeadlineCodeConstants.THANH_LAP_HOI_DONG))
                 .thenReturn(Optional.of(majorTemplate));
-        when(semesterDeadlineRepository.findBySemesterIdAndTemplateCodeAndMajorId(10L, DeadlineCodeConstants.THANH_LAP_HOI_DONG, 5L))
-                .thenReturn(Optional.of(sd));
+        when(semesterDeadlineRepository.findBySemesterIdAndTemplateCode(10L, DeadlineCodeConstants.THANH_LAP_HOI_DONG))
+                .thenReturn(List.of(sd));
 
-        assertDoesNotThrow(() -> deadlineCheckService.checkThanhLapHoiDong(sampleSemester, sampleMajor));
-        assertTrue(deadlineCheckService.isThanhLapHoiDongOpen(10L, 5L));
+        assertDoesNotThrow(() -> deadlineCheckService.checkThanhLapHoiDong(sampleSemester));
+        assertTrue(deadlineCheckService.isThanhLapHoiDongOpen(10L));
     }
 }
 

@@ -7,7 +7,6 @@ import com.example.tlu_gpms_system.features.deadline.dto.request.DeadlineItemUpd
 import com.example.tlu_gpms_system.features.deadline.dto.request.InitSemesterDeadlinesRequest;
 import com.example.tlu_gpms_system.features.deadline.dto.response.DeadlineGroupedResponse;
 import com.example.tlu_gpms_system.features.deadline.dto.response.DeadlineResponse;
-import com.example.tlu_gpms_system.features.deadline.entity.DeadlineScope;
 import com.example.tlu_gpms_system.features.deadline.entity.DeadlineStage;
 import com.example.tlu_gpms_system.features.deadline.entity.DeadlineStatus;
 import com.example.tlu_gpms_system.features.deadline.entity.DeadlineTemplate;
@@ -16,8 +15,6 @@ import com.example.tlu_gpms_system.features.deadline.mapper.DeadlineMapping;
 import com.example.tlu_gpms_system.features.deadline.repository.DeadlineTemplateRepository;
 import com.example.tlu_gpms_system.features.deadline.repository.SemesterDeadlineRepository;
 import com.example.tlu_gpms_system.features.deadline.service.SemesterDeadlineService;
-import com.example.tlu_gpms_system.features.faculty.entity.Major;
-import com.example.tlu_gpms_system.features.faculty.service.MajorService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
 import lombok.AccessLevel;
@@ -27,16 +24,15 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * Service Implementation xử lý toàn bộ logic nghiệp vụ của kế hoạch và mốc thời hạn (Deadline) đồ án.
  * Tuân thủ quy chuẩn dự án:
  * - Transactional đặt ở cấp method (readOnly = true cho hàm đọc, rollbackFor = Exception.class cho hàm ghi)
- * - Giao tiếp với các feature khác qua Service Interface (SemesterService, MajorService), không inject Repository chéo
+ * - Giao tiếp với các feature khác qua Service Interface (SemesterService), không inject Repository chéo
  * - Phân quyền rõ ràng qua @PreAuthorize
  */
 @Service
@@ -47,68 +43,40 @@ public class SemesterDeadlineServiceImpl implements SemesterDeadlineService {
     SemesterDeadlineRepository semesterDeadlineRepository;
     DeadlineTemplateRepository deadlineTemplateRepository;
     SemesterService semesterService;
-    MajorService majorService;
     DeadlineMapping deadlineMapping;
 
     /**
-     * Lấy danh sách toàn bộ các mốc thời hạn theo học kỳ, gom nhóm theo 3 giai đoạn:
-     * - Giai đoạn 1: Giao nhận đồ án (GLOBAL, major = null)
-     * - Giai đoạn 2: Thực hiện đồ án (GLOBAL, major = null)
-     * - Giai đoạn 3: Đánh giá đồ án (MAJOR_SPECIFIC, lọc theo majorId truyền vào)
-     * Tự động khởi tạo toàn bộ mốc từ template nếu học kỳ chưa có dữ liệu mốc thời hạn.
+     * Lấy danh sách toàn bộ các mốc thời hạn theo học kỳ, gom nhóm theo 3 giai đoạn
+     * (Giao nhận, Thực hiện, Đánh giá). Mọi mốc áp dụng chung cả khoa.
      */
     @Override
     @Transactional(readOnly = true)
     @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OF_MAJOR', 'SUPERVISOR', 'STUDENT') or hasAuthority('VIEW_SCHEDULE')")
-    public DeadlineGroupedResponse getDeadlines(String semesterIdStr, String majorIdStr) {
+    public DeadlineGroupedResponse getDeadlines(String semesterIdStr) {
         // 1. Xác thực và lấy thực thể học kỳ qua SemesterService (hỗ trợ cả UUID lẫn Long ID)
         Semester semester = semesterService.resolveSemesterEntity(semesterIdStr);
-
-        // 2. Xác thực và lấy thực thể chuyên ngành (nếu người dùng có truyền lên)
-        Major major = null;
-        Long majorDbId = null;
-        if (majorIdStr != null && !majorIdStr.isBlank()) {
-            try {
-                major = majorService.getMajorEntity(majorIdStr);
-                if (major != null) {
-                    majorDbId = major.getId();
-                }
-            } catch (Exception ignored) {
-            }
-        }
 
         // Đảm bảo danh mục template mẫu luôn sẵn sàng
         ensureTemplatesExist();
 
-        // 3. Lấy toàn bộ danh mục template chuẩn của trường
+        // 2. Lấy toàn bộ danh mục template chuẩn của trường
         List<DeadlineTemplate> templates = deadlineTemplateRepository.findAllByOrderByStageAscOrderIndexAsc();
 
-        // 4. Lấy các mốc thực tế ĐÃ ĐƯỢC THIẾT LẬP NGÀY và lưu trong DB của học kỳ này
-        List<SemesterDeadline> savedDeadlines = semesterDeadlineRepository.findAllBySemesterId(semester.getId());
-
-        // Gom map theo templateId:
-        // - Mốc GLOBAL: lưu theo templateId
-        // - Mốc MAJOR_SPECIFIC: chỉ lấy mốc thuộc chuyên ngành đang chọn (nếu có)
+        // 3. Lấy các mốc thực tế ĐÃ ĐƯỢC THIẾT LẬP NGÀY và lưu trong DB của học kỳ này,
+        // gom theo templateId (nếu dữ liệu cũ còn trùng thì giữ bản ghi đầu tiên)
         Map<Long, SemesterDeadline> savedMap = new HashMap<>();
-        for (SemesterDeadline sd : savedDeadlines) {
-            if (sd.getTemplate().getScope() == DeadlineScope.GLOBAL) {
-                savedMap.put(sd.getTemplate().getId(), sd);
-            } else if (sd.getTemplate().getScope() == DeadlineScope.MAJOR_SPECIFIC) {
-                if (majorDbId == null || (sd.getMajor() != null && sd.getMajor().getId().equals(majorDbId))) {
-                    savedMap.put(sd.getTemplate().getId(), sd);
-                }
-            }
+        for (SemesterDeadline sd : semesterDeadlineRepository.findAllBySemesterId(semester.getId())) {
+            savedMap.putIfAbsent(sd.getTemplate().getId(), sd);
         }
 
-        // 5. Kết hợp: Luôn hiển thị đầy đủ các mốc theo template thông qua DeadlineMapping.
+        // 4. Kết hợp: Luôn hiển thị đầy đủ các mốc theo template thông qua DeadlineMapping.
         // - Nếu mốc đã được lưu trong DB: lấy ngày và publicId từ DB.
         // - Nếu mốc chưa được set ngày: hiển thị từ template với ngày = null (chưa lưu vào DB).
-        final Major finalMajor = major;
         List<DeadlineResponse> dtoList = templates.stream()
-                .map(t -> deadlineMapping.toResponse(t, savedMap.get(t.getId()), finalMajor))
+                .map(t -> deadlineMapping.toResponse(t, savedMap.get(t.getId())))
                 .toList();
 
-        // 6. Gom nhóm thành 3 danh sách riêng biệt phục vụ trực tiếp cho 3 Tabs giao diện thông qua mapper
+        // 5. Gom nhóm thành 3 danh sách riêng biệt phục vụ trực tiếp cho 3 Tabs giao diện thông qua mapper
         return deadlineMapping.toGroupedResponse(dtoList);
     }
 
@@ -123,12 +91,17 @@ public class SemesterDeadlineServiceImpl implements SemesterDeadlineService {
         // 1. Kiểm tra học kỳ tồn tại
         Semester semester = semesterService.resolveSemesterEntity(request.getSemesterId().toString());
 
-        // 2. Kiểm tra tính hợp lệ của khoảng thời gian: startDate <= endDate
+        // 2. Kiểm tra tính hợp lệ của khoảng thời gian:
+        // - startDate <= endDate
+        // - cả startDate và endDate phải nằm trong [ngày bắt đầu, ngày kết thúc] của học kỳ
         for (DeadlineItemUpdateRequest item : request.getDeadlines()) {
             if (item.getStartDate() != null && item.getEndDate() != null) {
                 if (item.getStartDate().isAfter(item.getEndDate())) {
                     throw new AppException(ErrorCode.DEADLINE_INVALID_DATE_RANGE);
                 }
+            }
+            if (isOutsideSemester(item.getStartDate(), semester) || isOutsideSemester(item.getEndDate(), semester)) {
+                throw new AppException(ErrorCode.DEADLINE_OUT_OF_SEMESTER_RANGE);
             }
         }
 
@@ -153,27 +126,15 @@ public class SemesterDeadlineServiceImpl implements SemesterDeadlineService {
                 DeadlineTemplate template = deadlineTemplateRepository.findByPublicId(searchTemplatePublicId)
                         .orElseThrow(() -> new AppException(ErrorCode.DEADLINE_TEMPLATE_NOT_FOUND));
 
-                Major targetMajor = null;
-                if (template.getScope() == DeadlineScope.MAJOR_SPECIFIC && item.getMajorId() != null) {
-                    try {
-                        targetMajor = majorService.getMajorEntity(item.getMajorId().toString());
-                    } catch (Exception ignored) {
-                    }
-                }
-
-                // Kiểm tra xem đã có bản ghi trong DB chưa (tránh trùng lặp)
-                Long majorId = targetMajor != null ? targetMajor.getId() : null;
-                if (template.getScope() == DeadlineScope.GLOBAL) {
-                    deadline = semesterDeadlineRepository.findBySemesterIdAndTemplateIdAndMajorIsNull(semester.getId(), template.getId()).orElse(null);
-                } else if (majorId != null) {
-                    deadline = semesterDeadlineRepository.findBySemesterIdAndTemplateIdAndMajorId(semester.getId(), template.getId(), majorId).orElse(null);
-                }
+                // Kiểm tra xem học kỳ đã có bản ghi cho mốc này chưa (tránh trùng lặp)
+                deadline = semesterDeadlineRepository
+                        .findFirstBySemesterIdAndTemplateIdOrderByIdAsc(semester.getId(), template.getId())
+                        .orElse(null);
 
                 if (deadline == null) {
                     deadline = SemesterDeadline.builder()
                             .semester(semester)
                             .template(template)
-                            .major(template.getScope() == DeadlineScope.MAJOR_SPECIFIC ? targetMajor : null)
                             .build();
                 }
             }
@@ -181,11 +142,6 @@ public class SemesterDeadlineServiceImpl implements SemesterDeadlineService {
             // Kiểm tra bảo mật logic: mốc này có đúng thuộc học kỳ đang chỉnh sửa không
             if (deadline.getSemester() != null && !deadline.getSemester().getId().equals(semester.getId())) {
                 throw new AppException(ErrorCode.DEADLINE_SEMESTER_MISMATCH);
-            }
-
-            // Mốc GLOBAL áp dụng chung toàn kỳ: luôn ép major = null (dọn dữ liệu cũ bị dính major)
-            if (deadline.getTemplate() != null && deadline.getTemplate().getScope() == DeadlineScope.GLOBAL) {
-                deadline.setMajor(null);
             }
 
             deadline.setStartDate(item.getStartDate());
@@ -223,6 +179,19 @@ public class SemesterDeadlineServiceImpl implements SemesterDeadlineService {
     }
 
     /**
+     * Kiểm tra thời điểm có nằm ngoài khoảng ngày của học kỳ không (so theo ngày, tính cả 2 đầu mút).
+     * Thời điểm null thì bỏ qua (đã được validate @NotNull ở DTO).
+     */
+    private boolean isOutsideSemester(LocalDateTime time, Semester semester) {
+        if (time == null) {
+            return false;
+        }
+        LocalDate date = time.toLocalDate();
+        return (semester.getStartDate() != null && date.isBefore(semester.getStartDate()))
+                || (semester.getEndDate() != null && date.isAfter(semester.getEndDate()));
+    }
+
+    /**
      * Đảm bảo danh mục 9 khuôn mẫu sự kiện chuẩn luôn tồn tại trong DB.
      * Tự động khởi tạo nếu bảng deadline_templates đang trống.
      */
@@ -232,15 +201,15 @@ public class SemesterDeadlineServiceImpl implements SemesterDeadlineService {
         }
 
         List<DeadlineTemplate> defaultTemplates = List.of(
-                DeadlineTemplate.builder().name("Đăng kí gvhd").code("DANG_KY_GVHD").stage(DeadlineStage.GIAO_NHAN).scope(DeadlineScope.GLOBAL).orderIndex(1).description("Sinh viên đăng ký nguyện vọng giảng viên hướng dẫn").build(),
-                DeadlineTemplate.builder().name("Hạn TBM chốt & gửi danh sách GVHD dự kiến").code("TBM_CHOT_DS_GVHD_DU_KIEN").stage(DeadlineStage.GIAO_NHAN).scope(DeadlineScope.GLOBAL).orderIndex(2).description("Trưởng bộ môn rà soát, chốt và gửi danh sách phân công GVHD dự kiến").build(),
-                DeadlineTemplate.builder().name("Hạn sinh viên chỉnh sửa & nộp lại đề cương").code("SV_CHINH_SUA_NOP_LAI_DE_CUONG").stage(DeadlineStage.GIAO_NHAN).scope(DeadlineScope.GLOBAL).orderIndex(3).description("Sinh viên hoàn thiện và nộp lại đề cương chi tiết sau khi góp ý").build(),
-                DeadlineTemplate.builder().name("Hạn nộp báo cáo ĐATN & Phiếu theo dõi").code("NOP_BAO_CAO_VA_PHIEU_THEO_DOI").stage(DeadlineStage.THUC_HIEN).scope(DeadlineScope.GLOBAL).orderIndex(1).description("Nộp báo cáo đồ án tốt nghiệp định kỳ và phiếu theo dõi tiến độ").build(),
-                DeadlineTemplate.builder().name("Thành lập hội đồng").code("THANH_LAP_HOI_DONG").stage(DeadlineStage.DANH_GIA).scope(DeadlineScope.MAJOR_SPECIFIC).orderIndex(1).description("Trưởng bộ môn ra quyết định và thành lập các hội đồng chấm bảo vệ").build(),
-                DeadlineTemplate.builder().name("Phân công gvpb").code("PHAN_CONG_GVPB").stage(DeadlineStage.DANH_GIA).scope(DeadlineScope.MAJOR_SPECIFIC).orderIndex(2).description("Phân công giảng viên phản biện cho từng đồ án tốt nghiệp").build(),
-                DeadlineTemplate.builder().name("Hạn GVPB nộp bản mềm nhận xét phản biện").code("GVPB_NOP_BAN_MEM_NHAN_XET").stage(DeadlineStage.DANH_GIA).scope(DeadlineScope.MAJOR_SPECIFIC).orderIndex(3).description("Giảng viên phản biện nộp bản mềm nhận xét và chấm điểm phản biện").build(),
-                DeadlineTemplate.builder().name("Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN").code("TO_CHUC_HOI_DONG_BAO_VE").stage(DeadlineStage.DANH_GIA).scope(DeadlineScope.MAJOR_SPECIFIC).orderIndex(4).description("Tổ chức các buổi lễ bảo vệ đồ án tốt nghiệp trước Hội đồng").build(),
-                DeadlineTemplate.builder().name("Hạn hoàn thiện hồ sơ sau bảo vệ").code("HOAN_THIEN_HO_SO_SAU_BAO_VE").stage(DeadlineStage.DANH_GIA).scope(DeadlineScope.MAJOR_SPECIFIC).orderIndex(5).description("Sinh viên chỉnh sửa theo góp ý của Hội đồng và nộp hồ sơ lưu chiểu").build()
+                DeadlineTemplate.builder().name("Đăng kí giáo viên hướng dẫn").code("DANG_KY_GVHD").stage(DeadlineStage.GIAO_NHAN).orderIndex(1).description("Sinh viên đăng ký nguyện vọng giảng viên hướng dẫn").build(),
+                DeadlineTemplate.builder().name("Hạn TBM chốt & gửi danh sách GVHD dự kiến").code("TBM_CHOT_DS_GVHD_DU_KIEN").stage(DeadlineStage.GIAO_NHAN).orderIndex(2).description("Trưởng bộ môn rà soát, chốt và gửi danh sách phân công GVHD dự kiến").build(),
+                DeadlineTemplate.builder().name("Hạn sinh viên chỉnh sửa & nộp lại đề cương").code("SV_CHINH_SUA_NOP_LAI_DE_CUONG").stage(DeadlineStage.GIAO_NHAN).orderIndex(3).description("Sinh viên hoàn thiện và nộp lại đề cương chi tiết sau khi góp ý").build(),
+                DeadlineTemplate.builder().name("Hạn nộp báo cáo ĐATN & Phiếu theo dõi").code("NOP_BAO_CAO_VA_PHIEU_THEO_DOI").stage(DeadlineStage.THUC_HIEN).orderIndex(1).description("Nộp báo cáo đồ án tốt nghiệp định kỳ và phiếu theo dõi tiến độ").build(),
+                DeadlineTemplate.builder().name("Thành lập hội đồng").code("THANH_LAP_HOI_DONG").stage(DeadlineStage.DANH_GIA).orderIndex(1).description("Trưởng bộ môn ra quyết định và thành lập các hội đồng chấm bảo vệ").build(),
+                DeadlineTemplate.builder().name("Phân công gvpb").code("PHAN_CONG_GVPB").stage(DeadlineStage.DANH_GIA).orderIndex(2).description("Phân công giảng viên phản biện cho từng đồ án tốt nghiệp").build(),
+                DeadlineTemplate.builder().name("Hạn nộp phiếu chấm phản biện").code("GVPB_NOP_BAN_MEM_NHAN_XET").stage(DeadlineStage.DANH_GIA).orderIndex(3).description("Giảng viên phản biện nộp phiếu nhận xét và chấm điểm phản biện").build(),
+                DeadlineTemplate.builder().name("Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN").code("TO_CHUC_HOI_DONG_BAO_VE").stage(DeadlineStage.DANH_GIA).orderIndex(4).description("Tổ chức các buổi lễ bảo vệ đồ án tốt nghiệp trước Hội đồng").build(),
+                DeadlineTemplate.builder().name("Hoàn thiện báo cáo cần nộp lại").code("HOAN_THIEN_HO_SO_SAU_BAO_VE").stage(DeadlineStage.DANH_GIA).orderIndex(5).description("Sinh viên chỉnh sửa báo cáo theo góp ý của Hội đồng và nộp lại").build()
         );
 
         deadlineTemplateRepository.saveAll(defaultTemplates);

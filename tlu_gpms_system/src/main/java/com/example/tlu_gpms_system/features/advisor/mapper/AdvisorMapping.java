@@ -48,6 +48,7 @@ public interface AdvisorMapping {
     @Mapping(target = "maxStudents", source = "maxStudents")
     @Mapping(target = "status", source = "status")
     @Mapping(target = "currentStudents", ignore = true)
+    @Mapping(target = "pendingRegistrations", ignore = true)
     @Mapping(target = "assignedByName", source = "assignedBy", qualifiedByName = "mapAssignedByName")
     @Mapping(target = "createdAt", source = "createdAt")
     SemesterAdvisorResponse toResponse(SemesterAdvisor semesterAdvisor);

@@ -96,7 +96,7 @@
 * **Actor:** Chủ tịch (`CHAIRPERSON`) hoặc Thư ký (`SECRETARY`) của Hội đồng.
 * **Input:** `defenseAssignmentId`, danh sách 2 suất phân công (`councilMemberId1`, `councilMemberId2` tương ứng `examinerOrder` = 1 và 2).
 * **Ràng buộc mốc thời gian bắt buộc:**
-  * Thao tác Chủ tịch hoặc Thư ký phân công GVPB **bắt buộc phải nằm trong mốc thời gian "Phân công GVPB" (`PHAN_CONG_GVPB`)** theo ngành phụ trách của Hội đồng (`startDate <= now <= endDate` và mốc chưa ở trạng thái `COMPLETED`).
+  * Thao tác Chủ tịch hoặc Thư ký phân công GVPB **bắt buộc phải nằm trong mốc thời gian "Phân công GVPB" (`PHAN_CONG_GVPB`)** của học kỳ (mốc chung cả khoa) (`startDate <= now <= endDate` và mốc chưa ở trạng thái `COMPLETED`).
   * Nếu nằm ngoài thời hạn này: hệ thống chặn thao tác và báo lỗi `EXAMINER_ASSIGNMENT_DEADLINE_CLOSED`.
 * **Luồng xử lý trong Service:**
   1. **Validate quyền hạn (BR-06):**

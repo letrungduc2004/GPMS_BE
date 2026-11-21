@@ -37,7 +37,7 @@ flowchart LR
 
 ### BR-ADV-02. Thời điểm khóa chấm
 * **Không có mốc mở chấm riêng.** Đề tài đủ điều kiện (BR-ADV-03) là chấm được ngay. Không còn dùng mốc `NOP_BAO_CAO_VA_PHIEU_THEO_DOI`.
-* **Khóa chấm** theo mốc **`TO_CHUC_HOI_DONG_BAO_VE`** trong `semester_deadlines` của **học kỳ của đề tài**, lấy theo **ngành của sinh viên** (`student.major`), qua `DeadlineCheckService.getToChucHoiDongBaoVeDeadline(semesterId, majorId)`.
+* **Khóa chấm** theo mốc **`TO_CHUC_HOI_DONG_BAO_VE`** trong `semester_deadlines` của **học kỳ của đề tài** (mốc chung cả khoa, không phụ thuộc ngành), qua `DeadlineCheckService.getToChucHoiDongBaoVeDeadline(semesterId)`.
 * Khóa khi `now > endDate` của mốc. Đúng thời điểm `endDate` vẫn sửa được. Không xét `startDate` (trước khi hội đồng bắt đầu vẫn chấm bình thường).
 * Ngành chưa có mốc, hoặc mốc chưa có `endDate` → **chưa khóa**, vẫn cho chấm.
 * Đã khóa thì 3 thao tác ghi (**mở phiếu lần đầu**, **lưu nháp**, **nộp / nộp lại phiếu**) bị chặn bằng `ADVISOR_GRADING_LOCKED` (3168, 403). Xem phiếu không bị giới hạn thời gian.
@@ -110,8 +110,8 @@ Các entity đã có, không thêm cột mới:
 | `EvaluationTemplate` / `EvaluationCriteriaGroup` / `EvaluationCriteria` | `score_config` | Cây rubric (nhóm, tiêu chí, `weight`, `display_order`) |
 | `ThesisTopic` | `outline` | `student`, `lecturer`, `semester`, `status`, `current_stage` |
 | `Semester` | `semester` | `advisor_template` |
-| `SemesterDeadline` | `deadline` | mốc `TO_CHUC_HOI_DONG_BAO_VE` theo ngành (thời điểm khóa chấm) |
-| `Student` | `account` | `major` (chọn mốc hội đồng theo ngành) |
+| `SemesterDeadline` | `deadline` | mốc `TO_CHUC_HOI_DONG_BAO_VE` của học kỳ (thời điểm khóa chấm) |
+| `Student` | `account` | (không dùng để chọn mốc: mốc chung cả khoa) |
 
 **Phần cần bổ sung trong `grade_capstone`:**
 * `EvaluationDetailRepository`, `ThesisScoreRepository`.

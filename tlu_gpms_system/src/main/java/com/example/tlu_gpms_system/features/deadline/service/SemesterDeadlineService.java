@@ -10,15 +10,12 @@ import com.example.tlu_gpms_system.features.deadline.dto.response.DeadlineGroupe
 public interface SemesterDeadlineService {
 
     /**
-     * Lấy danh sách toàn bộ các mốc thời hạn được gom nhóm theo 3 giai đoạn:
-     * - Tự động nạp các mốc Chung (Giai đoạn 1 & 2, scope = GLOBAL)
-     * - Tự động nạp các mốc Riêng theo ngành (Giai đoạn 3, scope = MAJOR_SPECIFIC)
+     * Lấy danh sách toàn bộ các mốc thời hạn (chung cả khoa) được gom nhóm theo 3 giai đoạn.
      *
      * @param semesterIdStr ID hoặc publicId (UUID) của học kỳ
-     * @param majorIdStr ID hoặc publicId (UUID) của chuyên ngành (tùy chọn)
      * @return DTO gom nhóm theo 3 giai đoạn (giaoNhanDeadlines, thucHienDeadlines, danhGiaDeadlines)
      */
-    DeadlineGroupedResponse getDeadlines(String semesterIdStr, String majorIdStr);
+    DeadlineGroupedResponse getDeadlines(String semesterIdStr);
 
     /**
      * Cập nhật hàng loạt (batch update) thời gian bắt đầu và kết thúc cho danh sách mốc thời hạn.

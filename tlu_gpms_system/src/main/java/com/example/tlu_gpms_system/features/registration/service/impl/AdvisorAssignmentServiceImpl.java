@@ -143,29 +143,24 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
             studentItems.add(item);
         }
 
-        // Sắp xếp sinh viên: Nhóm đã phân công (APPROVED) sắp xếp theo assignedAt DESC
-        // (mới nhất lên đầu)
-        studentItems.sort((a, b) -> {
-            boolean aApproved = "APPROVED".equals(a.getStatus());
-            boolean bApproved = "APPROVED".equals(b.getStatus());
-            if (aApproved && bApproved) {
-                LocalDateTime timeA = a.getAssignedAt();
-                LocalDateTime timeB = b.getAssignedAt();
-                if (timeA != null && timeB != null) {
-                    int cmp = timeB.compareTo(timeA);
-                    if (cmp != 0)
-                        return cmp;
-                } else if (timeA != null) {
-                    return -1;
-                } else if (timeB != null) {
-                    return 1;
-                }
-                return (a.getStudentCode() != null && b.getStudentCode() != null)
-                        ? a.getStudentCode().compareTo(b.getStudentCode())
-                        : 0;
-            }
-            return 0;
-        });
+        // Sắp xếp sinh viên: nhóm chưa duyệt (RECEIVED / UNASSIGNED) giữ nguyên thứ tự,
+        // nhóm đã phân công (APPROVED) xếp sau, theo assignedAt DESC (mới nhất lên đầu) rồi mã SV.
+        // Comparator phải bắc cầu: bản cũ trả 0 khi so SV APPROVED với SV chưa duyệt nhưng lại
+        // phân thứ tự giữa 2 SV APPROVED → TimSort ném IllegalArgumentException
+        // "Comparison method violates its general contract!" (danh sách >= 32 SV) → API workspace lỗi 500.
+        studentItems.sort(Comparator
+                .comparing((StudentAssignmentItemResponse item) -> "APPROVED".equals(item.getStatus()))
+                .thenComparing((a, b) -> {
+                    if (!"APPROVED".equals(a.getStatus())) {
+                        return 0;
+                    }
+                    return Comparator
+                            .comparing(StudentAssignmentItemResponse::getAssignedAt,
+                                    Comparator.nullsLast(Comparator.<LocalDateTime>reverseOrder()))
+                            .thenComparing(StudentAssignmentItemResponse::getStudentCode,
+                                    Comparator.nullsLast(Comparator.<String>naturalOrder()))
+                            .compare(a, b);
+                }));
 
         // 4. Lấy danh sách TOÀN BỘ giảng viên có lọc (cột phải)
         List<LecturerAssignmentItemResponse> lecturerItems = getLecturersInternal(
@@ -730,17 +725,13 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
                 advisorRegistrationRepository.save(currentReg);
             }
 
-            String initialTopicName = existingRegs.stream()
-                    .map(AdvisorRegistration::getTopicName)
-                    .filter(name -> name != null && !name.isBlank())
-                    .findFirst()
-                    .orElse(topic.getName());
-
+            // Đơn đổi GVHD là đơn mới do TBM tạo, sinh viên không đề xuất đề tài
+            // nên để trống tên đề tài dự kiến
             AdvisorRegistration newReg = AdvisorRegistration.builder()
                     .student(topic.getStudent())
                     .lecturer(newTeacher)
                     .semester(semester)
-                    .topicName(initialTopicName)
+                    .topicName(null)
                     .status(RegistrationStatus.ASSIGNED_BY_HOD)
                     .submittedAt(LocalDateTime.now())
                     .processedAt(LocalDateTime.now())
@@ -1053,7 +1044,7 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
         if (regDeadlineOpt.isEmpty() || regDeadlineOpt.get().getStartDate() == null
                 || regDeadlineOpt.get().getEndDate() == null) {
             throw new AppException(ErrorCode.DEADLINE_NOT_CONFIGURED,
-                    "Thời hạn 'Đăng kí GVHD' chưa được thiết lập cho học kỳ này");
+                    "Thời hạn 'Đăng kí giáo viên hướng dẫn' chưa được thiết lập cho học kỳ này");
         }
 
         if (deadlineCheckService.isDangKyGvhdOpen(semester)
@@ -1202,6 +1193,7 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
             // sang GV khác)
             // và đơn PENDING cũ sang REJECTED
             String initialTopicName = null;
+            boolean isChangeAdvisor = false;
             for (AdvisorRegistration oldReg : existingRegs) {
                 if (oldReg.getTopicName() != null && !oldReg.getTopicName().isBlank() && initialTopicName == null) {
                     initialTopicName = oldReg.getTopicName();
@@ -1216,10 +1208,14 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
                     oldReg.setStatus(RegistrationStatus.HOD_REJECTED);
                     oldReg.setProcessedAt(LocalDateTime.now());
                     oldRegsToUpdate.add(oldReg);
+                    isChangeAdvisor = true;
                 }
             }
 
-            if (initialTopicName == null && topic != null) {
+            if (isChangeAdvisor) {
+                // Đơn đổi GVHD là đơn mới do TBM tạo, để trống tên đề tài dự kiến
+                initialTopicName = null;
+            } else if (initialTopicName == null && topic != null) {
                 initialTopicName = topic.getName();
             }
 

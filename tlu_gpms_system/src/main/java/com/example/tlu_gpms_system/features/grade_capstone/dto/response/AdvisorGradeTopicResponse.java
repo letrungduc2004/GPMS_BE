@@ -38,7 +38,7 @@ public class AdvisorGradeTopicResponse {
     // Chỉ có khi phiếu đã nộp
     BigDecimal advisorScore;
 
-    // Thời điểm khóa chấm = endDate mốc TO_CHUC_HOI_DONG_BAO_VE của ngành sinh viên; null nếu ngành chưa có mốc
+    // Thời điểm khóa chấm = endDate mốc TO_CHUC_HOI_DONG_BAO_VE của học kỳ (chung cả khoa); null nếu học kỳ chưa có mốc
     LocalDateTime lockAt;
 
     Boolean canGrade;

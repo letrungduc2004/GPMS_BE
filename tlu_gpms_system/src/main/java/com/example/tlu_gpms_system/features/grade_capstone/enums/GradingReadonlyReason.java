@@ -8,6 +8,6 @@ public enum GradingReadonlyReason {
     TOPIC_DISQUALIFIED,      // Đề tài đã bị đình chỉ
     TOPIC_CANCELLED,         // Đề tài đã bị hủy
     TOPIC_NOT_READY,         // Đề tài chưa được duyệt báo cáo (hoặc đã bảo vệ xong)
-    GRADING_LOCKED,          // Đã qua mốc tổ chức hội đồng bảo vệ của ngành
+    GRADING_LOCKED,          // Đã qua mốc tổ chức hội đồng bảo vệ của học kỳ
     TEMPLATE_NOT_ASSIGNED    // Học kỳ chưa có rubric hướng dẫn
 }
