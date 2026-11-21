@@ -95,7 +95,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
                 council, me, CouncilPermissionService.VIEW_ASSIGNED_DEFENSE_PLAN);
 
         SemesterDeadline deadline = deadlineCheckService
-                .getToChucHoiDongBaoVeDeadline(council.getSemester().getId(), council.getMajor().getId())
+                .getToChucHoiDongBaoVeDeadline(council.getSemester().getId())
                 .orElse(null);
         ScheduleBlockedReason blockedReason = null;
         if (!councilPermissionService.hasPermission(myMembership, CouncilPermissionService.CREATE_DEFENSE_SLOT)) {
@@ -173,12 +173,12 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
 
         // 3. Ca nằm trong mốc TO_CHUC_HOI_DONG_BAO_VE: startDate <= start < end <= endDate
         SemesterDeadline deadline = deadlineCheckService
-                .getToChucHoiDongBaoVeDeadline(council.getSemester().getId(), council.getMajor().getId())
+                .getToChucHoiDongBaoVeDeadline(council.getSemester().getId())
                 .orElseThrow(() -> new AppException(ErrorCode.DEADLINE_NOT_CONFIGURED,
-                        "Chưa thiết lập mốc 'Thời gian tổ chức Hội đồng bảo vệ' cho ngành của Hội đồng"));
+                        "Chưa thiết lập mốc 'Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN' cho học kỳ của Hội đồng"));
         if (!isWithin(start, end, deadline.getStartDate(), deadline.getEndDate())) {
             throw new AppException(ErrorCode.DEFENSE_SLOT_OUT_OF_DEADLINE, String.format(
-                    "Ca bảo vệ phải nằm trong mốc Thời gian tổ chức Hội đồng bảo vệ: %s - %s",
+                    "Ca bảo vệ phải nằm trong mốc Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN: %s - %s",
                     format(deadline.getStartDate()), format(deadline.getEndDate())));
         }
 

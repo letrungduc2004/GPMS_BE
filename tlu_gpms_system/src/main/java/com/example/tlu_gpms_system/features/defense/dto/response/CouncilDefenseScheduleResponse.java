@@ -32,7 +32,7 @@ public class CouncilDefenseScheduleResponse {
     LocalDateTime defenseStartTime;
     LocalDateTime defenseEndTime;
 
-    // Mốc TO_CHUC_HOI_DONG_BAO_VE (null nếu ngành chưa cấu hình)
+    // Mốc TO_CHUC_HOI_DONG_BAO_VE (null nếu học kỳ chưa cấu hình)
     LocalDateTime deadlineStartAt;
     LocalDateTime deadlineEndAt;
 

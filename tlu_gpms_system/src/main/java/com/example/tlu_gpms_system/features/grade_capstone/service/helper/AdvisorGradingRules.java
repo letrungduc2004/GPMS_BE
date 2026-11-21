@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  * - GVHD chính và GV đồng hướng dẫn (nếu có) mỗi người chấm 1 phiếu riêng; Điểm Hướng dẫn = TB các phiếu đó.
  * - Được chấm từ khi báo cáo được GVHD duyệt, kể cả khi đề tài đã đạt phản biện.
  * - Phiếu đã nộp vẫn sửa và nộp lại được cho đến khi khóa.
- * - Khóa sau endDate của mốc TO_CHUC_HOI_DONG_BAO_VE theo ngành của sinh viên; ngành chưa có mốc thì chưa khóa.
+ * - Khóa sau endDate của mốc TO_CHUC_HOI_DONG_BAO_VE của học kỳ (chung cả khoa); học kỳ chưa có mốc thì chưa khóa.
  * Lý do chỉ xem xét theo thứ tự ưu tiên: trạng thái đề tài -> khóa theo mốc hội đồng -> rubric của học kỳ.
  */
 public final class AdvisorGradingRules {
@@ -117,7 +117,7 @@ public final class AdvisorGradingRules {
     /**
      * Lý do tổng hợp theo thứ tự ưu tiên; null = được chấm / được sửa.
      *
-     * @param councilDeadline   mốc TO_CHUC_HOI_DONG_BAO_VE của ngành sinh viên, null nếu chưa có
+     * @param councilDeadline   mốc TO_CHUC_HOI_DONG_BAO_VE của học kỳ, null nếu chưa có
      * @param templateAvailable đã có rubric để chấm (rubric của phiếu, hoặc rubric hướng dẫn của học kỳ khi chưa có phiếu)
      */
     public static GradingReadonlyReason resolve(ThesisTopic topic, SemesterDeadline councilDeadline,

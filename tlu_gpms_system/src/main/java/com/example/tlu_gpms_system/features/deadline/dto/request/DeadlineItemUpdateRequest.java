@@ -25,9 +25,6 @@ public class DeadlineItemUpdateRequest {
     // publicId của khuôn mẫu template chuẩn (bắt buộc khi lưu mốc lần đầu)
     UUID templateId;
 
-    // publicId của chuyên ngành (đối với mốc Đánh giá đồ án MAJOR_SPECIFIC)
-    UUID majorId;
-
     // Thời gian bắt đầu mới
     @NotNull(message = "START_DATE_REQUIRED")
     LocalDateTime startDate;

@@ -68,7 +68,7 @@ Tài liệu gồm các phần:
 * **Bảng tác động:** `semester_deadlines` (mốc mẫu lấy từ `deadline_templates`).
 * **Nguyên tắc chung:**
   * Danh mục mốc mẫu `deadline_templates` cố định 9 mốc (không có mốc riêng cho chốt tên), được tạo tự động nếu bảng đang trống (`POST /api/v1/deadlines/init-semester`). TBM không tạo loại mốc mới, chỉ đặt ngày cho các mốc có sẵn.
-  * Mỗi học kỳ có tối đa **1 dòng** `semester_deadlines` cho mỗi mốc `GLOBAL` (mốc `MAJOR_SPECIFIC` thì 1 dòng mỗi ngành). Thiết lập lần đầu và gia hạn đều là sửa ngày / trạng thái của chính dòng đó, không tạo dòng mới.
+  * Mỗi học kỳ có tối đa **1 dòng** `semester_deadlines` cho mỗi mốc (mọi mốc áp dụng chung cả khoa, không thiết lập riêng theo ngành). Thiết lập lần đầu và gia hạn đều là sửa ngày / trạng thái của chính dòng đó, không tạo dòng mới.
   * Dòng của một mốc chỉ được tạo khi TBM lưu ngày cho mốc đó lần đầu. Chưa có dòng thì các thao tác GĐ 2–4 dùng mốc đó bị chặn (Quy tắc chung).
 
 ### Xem mốc (`getDeadlines`)
@@ -77,7 +77,7 @@ Tài liệu gồm các phần:
 ### Thiết lập / gia hạn mốc (`batchUpdateDeadlines`)
 * `PUT /api/v1/deadlines/batch-update`, lưu nhiều mốc của 1 học kỳ trong 1 lần.
 * **Input:** `semesterId` (bắt buộc) và danh sách `deadlines` (không rỗng). Mỗi phần tử gồm:
-  * `deadlineId` (sửa dòng đã có), hoặc `templateId` + `majorId` (tìm / tạo dòng theo mốc mẫu; `majorId` chỉ dùng cho mốc `MAJOR_SPECIFIC`).
+  * `deadlineId` (sửa dòng đã có), hoặc `templateId` (tìm / tạo dòng theo mốc mẫu).
   * `startDate`, `endDate` (bắt buộc).
   * `status` (tùy chọn).
 * **Luồng xử lý trong Service:**

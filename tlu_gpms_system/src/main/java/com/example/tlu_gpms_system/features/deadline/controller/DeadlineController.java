@@ -26,17 +26,14 @@ public class DeadlineController {
     SemesterDeadlineService semesterDeadlineService;
 
     /**
-     * GET /api/v1/deadlines?semesterId={id}&majorId={id}
-     * Lấy danh sách toàn bộ các mốc thời hạn theo học kỳ được gom nhóm theo 3 giai đoạn:
-     * - Tự động nạp các mốc Chung (Giai đoạn 1 & 2)
-     * - Tự động nạp các mốc Riêng theo majorId truyền vào (Giai đoạn 3)
+     * GET /api/v1/deadlines?semesterId={id}
+     * Lấy danh sách toàn bộ các mốc thời hạn (chung cả khoa) theo học kỳ, gom nhóm theo 3 giai đoạn.
      */
     @GetMapping({"/api/v1/deadlines", "/api/v1/milestones"})
     public APIResponse<DeadlineGroupedResponse> getDeadlines(
-            @RequestParam("semesterId") String semesterId,
-            @RequestParam(value = "majorId", required = false) String majorId
+            @RequestParam("semesterId") String semesterId
     ) {
-        DeadlineGroupedResponse data = semesterDeadlineService.getDeadlines(semesterId, majorId);
+        DeadlineGroupedResponse data = semesterDeadlineService.getDeadlines(semesterId);
         return APIResponse.<DeadlineGroupedResponse>builder()
                 .code(1000)
                 .data(data)

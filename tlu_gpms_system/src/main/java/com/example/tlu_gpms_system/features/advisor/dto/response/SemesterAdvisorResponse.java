@@ -33,6 +33,7 @@ public class SemesterAdvisorResponse {
     String unitType;            // "INTERNAL" | "EXTERNAL"
     Integer maxStudents;        // Hạn mức SV tối đa nhận hướng dẫn kỳ này
     Integer currentStudents;    // Số lượng sinh viên đã đăng ký / đang được hướng dẫn trong kỳ
+    Integer pendingRegistrations; // Số đơn PENDING đang chờ GV duyệt (còn > 0 thì không loại bỏ GV khỏi kỳ được)
     String status;              // Trạng thái phân công: ACTIVE
     String assignedByName;      // Người thực hiện phân công
     LocalDateTime createdAt;    // Thời điểm phân công

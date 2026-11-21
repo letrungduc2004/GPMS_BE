@@ -87,7 +87,7 @@ Trong đó:
   * **Điểm Phản biện < 5.0:** **tự động** chuyển `thesis_topic.status = DISQUALIFIED` và ghi `disqualification_reason`.
 
 ### 5. Thời gian chấm điểm
-* **Chấm hướng dẫn** không có mốc mở chấm riêng: đề tài đã duyệt báo cáo (`STAGE_4_REPORT_APPROVED` / `STAGE_5_REVIEW_PASSED`) là chấm được. Khóa chấm khi qua `endDate` của mốc `TO_CHUC_HOI_DONG_BAO_VE` theo ngành của sinh viên; ngành chưa có mốc thì vẫn cho chấm. TBM muốn cho sửa tiếp thì gia hạn mốc này. Chi tiết: [ChamDiemHuongDan.md](ChamDiemHuongDan.md) mục BR-ADV-02.
+* **Chấm hướng dẫn** không có mốc mở chấm riêng: đề tài đã duyệt báo cáo (`STAGE_4_REPORT_APPROVED` / `STAGE_5_REVIEW_PASSED`) là chấm được. Khóa chấm khi qua `endDate` của mốc `TO_CHUC_HOI_DONG_BAO_VE` của học kỳ (mốc chung cả khoa); học kỳ chưa có mốc thì vẫn cho chấm. TBM muốn cho sửa tiếp thì gia hạn mốc này. Chi tiết: [ChamDiemHuongDan.md](ChamDiemHuongDan.md) mục BR-ADV-02.
 * **Chấm phản biện** dùng mốc `EXAMINER_GRADING` (chưa có trong code, chốt khi làm phiếu phản biện). Trưởng ngành đặt mốc này như các deadline khác.
 * Phiếu hội đồng chấm trong thời gian của mốc `DEFENSE_SESSION`.
 * Ngoài thời gian chấm của loại phiếu tương ứng, hệ thống không cho tạo, sửa hoặc nộp phiếu.

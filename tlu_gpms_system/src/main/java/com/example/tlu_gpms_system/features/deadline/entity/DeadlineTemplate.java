@@ -11,6 +11,7 @@ import java.util.UUID;
 /**
  * Entity DeadlineTemplate:
  * Định nghĩa danh mục khuôn mẫu các mốc thời hạn (Deadline) chuẩn của đồ án tốt nghiệp.
+ * Mọi mốc đều áp dụng chung cho cả khoa (không thiết lập riêng theo ngành).
  */
 @Table(name = "deadline_templates")
 @Entity
@@ -43,11 +44,6 @@ public class DeadlineTemplate {
     @Enumerated(EnumType.STRING)
     @Column(name = "stage", nullable = false)
     DeadlineStage stage;
-
-    // Phạm vi áp dụng (GLOBAL: Toàn trường, MAJOR_SPECIFIC: Theo từng ngành)
-    @Enumerated(EnumType.STRING)
-    @Column(name = "scope", nullable = false)
-    DeadlineScope scope;
 
     // Thứ tự hiển thị trong giai đoạn
     @Column(name = "order_index", nullable = false)

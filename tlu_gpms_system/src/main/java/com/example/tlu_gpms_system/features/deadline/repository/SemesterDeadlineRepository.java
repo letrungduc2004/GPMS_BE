@@ -12,6 +12,7 @@ import java.util.UUID;
 
 /**
  * Repository quản lý các mốc thời hạn thực tế theo học kỳ (SemesterDeadline).
+ * Mọi mốc áp dụng chung cả khoa: mỗi (học kỳ, mốc) chỉ có một bản ghi.
  */
 @Repository
 public interface SemesterDeadlineRepository extends JpaRepository<SemesterDeadline, Long> {
@@ -25,74 +26,31 @@ public interface SemesterDeadlineRepository extends JpaRepository<SemesterDeadli
     // Kiểm tra học kỳ đã được khởi tạo mốc thời hạn chưa
     boolean existsBySemesterId(Long semesterId);
 
-    // Tìm mốc theo học kỳ, template và phạm vi toàn trường (major is null)
-    Optional<SemesterDeadline> findBySemesterIdAndTemplateIdAndMajorIsNull(Long semesterId, Long templateId);
+    // Tìm mốc theo học kỳ và template
+    Optional<SemesterDeadline> findFirstBySemesterIdAndTemplateIdOrderByIdAsc(Long semesterId, Long templateId);
 
-    // Tìm mốc theo học kỳ, template và chuyên ngành cụ thể
-    Optional<SemesterDeadline> findBySemesterIdAndTemplateIdAndMajorId(Long semesterId, Long templateId, Long majorId);
-
-    // Tìm mốc theo học kỳ, mã template và phạm vi toàn trường (major is null)
+    // Tìm mốc theo học kỳ và mã template
     @Query("""
         SELECT sd FROM SemesterDeadline sd
         JOIN FETCH sd.template t
         WHERE sd.semester.id = :semesterId
           AND t.code = :templateCode
-          AND sd.major IS NULL
+        ORDER BY sd.id ASC
     """)
-    Optional<SemesterDeadline> findBySemesterIdAndTemplateCodeAndMajorIsNull(
+    List<SemesterDeadline> findBySemesterIdAndTemplateCode(
             @Param("semesterId") Long semesterId,
             @Param("templateCode") String templateCode
     );
 
-    // Tìm mốc theo học kỳ, mã template và chuyên ngành cụ thể
-    @Query("""
-        SELECT sd FROM SemesterDeadline sd
-        JOIN FETCH sd.template t
-        WHERE sd.semester.id = :semesterId
-          AND t.code = :templateCode
-          AND sd.major.id = :majorId
-    """)
-    Optional<SemesterDeadline> findBySemesterIdAndTemplateCodeAndMajorId(
-            @Param("semesterId") Long semesterId,
-            @Param("templateCode") String templateCode,
-            @Param("majorId") Long majorId
-    );
-
     /**
-     * TRUY VẤN TỐI ƯU CỐT LÕI:
-     * 1. JOIN FETCH m.template và LEFT JOIN FETCH m.major để nạp đầy đủ thông tin chỉ trong 1 câu SQL JOIN,
-     *    loại bỏ hoàn toàn vấn đề N+1 query.
-     * 2. Xử lý điều kiện lọc phạm vi:
-     *    - Nếu template.scope = 'GLOBAL': Lấy bản ghi chung (m.major IS NULL), phục vụ Giai đoạn 1 & 2.
-     *    - Nếu template.scope = 'MAJOR_SPECIFIC': Chỉ lấy bản ghi khớp với :majorId truyền vào, phục vụ Giai đoạn 3.
-     *      (Nếu :majorId truyền vào là null thì lấy tất cả bản ghi của mọi ngành để hiển thị tổng quan).
-     * 3. Sắp xếp kết quả theo giai đoạn (stage) và thứ tự hiển thị (orderIndex).
+     * Lấy toàn bộ mốc của học kỳ, JOIN FETCH template trong 1 câu SQL để tránh N+1 query,
+     * sắp xếp theo giai đoạn (stage) và thứ tự hiển thị (orderIndex).
      */
     @Query("""
         SELECT m FROM SemesterDeadline m
         JOIN FETCH m.template t
-        LEFT JOIN FETCH m.major maj
         WHERE m.semester.id = :semesterId
-        ORDER BY t.stage ASC, t.orderIndex ASC
+        ORDER BY t.stage ASC, t.orderIndex ASC, m.id ASC
     """)
     List<SemesterDeadline> findAllBySemesterId(@Param("semesterId") Long semesterId);
-
-    @Query("""
-        SELECT m FROM SemesterDeadline m
-        JOIN FETCH m.template t
-        LEFT JOIN FETCH m.major maj
-        WHERE m.semester.id = :semesterId
-          AND (
-            (t.scope = com.example.tlu_gpms_system.features.deadline.entity.DeadlineScope.GLOBAL AND m.major IS NULL)
-            OR
-            (t.scope = com.example.tlu_gpms_system.features.deadline.entity.DeadlineScope.MAJOR_SPECIFIC
-             AND (:majorId IS NULL OR maj.id = :majorId))
-          )
-        ORDER BY t.stage ASC, t.orderIndex ASC
-    """)
-    List<SemesterDeadline> findDeadlinesBySemesterAndMajor(
-            @Param("semesterId") Long semesterId,
-            @Param("majorId") Long majorId
-    );
 }
-

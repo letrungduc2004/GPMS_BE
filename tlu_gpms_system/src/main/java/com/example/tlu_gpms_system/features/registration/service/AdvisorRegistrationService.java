@@ -18,6 +18,8 @@ public interface AdvisorRegistrationService {
     RegistrationOverviewResponse getRegistrationOverview(UUID semesterPublicId);
     long countActiveRegistrationsByLecturer(Long semesterId, Long lecturerId);
     long countUsedQuotaByLecturer(Long semesterId, Long lecturerId);
+    // Số đơn PENDING (sinh viên đã gửi, giảng viên chưa xử lý) của giảng viên trong kỳ
+    long countPendingRegistrationsByLecturer(Long semesterId, Long lecturerId);
 
     boolean hasRegistrationsWithLecturer(Long lecturerId);
 

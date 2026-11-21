@@ -491,6 +491,8 @@ public class AdvisorServiceImpl implements AdvisorService {
                     SemesterAdvisorResponse resp = advisorMapping.toResponse(sa);
                     Long teacherId = sa.getTeacher() != null ? sa.getTeacher().getId() : null;
                     resp.setCurrentStudents(getCurrentStudentCount(semester, teacherId, assignedTopicCounts));
+                    resp.setPendingRegistrations((int) advisorRegistrationService
+                            .countPendingRegistrationsByLecturer(semester.getId(), teacherId));
                     return resp;
                 })
                 .toList();
@@ -574,7 +576,15 @@ public class AdvisorServiceImpl implements AdvisorService {
     public List<AdvisorTitleQuotaDTO> getAdvisorTitleQuotas(String semesterId, String majorIdParam) {
         Semester sem = findSemesterSafely(semesterId);
         Major targetMajor = resolveTargetMajor(majorIdParam);
+        return findTitleQuotas(sem, targetMajor);
+    }
 
+    /**
+     * Tra bảng hạn mức theo chức danh của ngành (fallback dần về cấu hình chung), KHÔNG kiểm tra
+     * phạm vi ngành của người gọi. Chỉ dùng nội bộ để tính hạn mức mặc định cho một giảng viên;
+     * API trả cấu hình cho người dùng phải đi qua {@link #getAdvisorTitleQuotas(String, String)}.
+     */
+    private List<AdvisorTitleQuotaDTO> findTitleQuotas(Semester sem, Major targetMajor) {
         List<AdvisorTitleQuota> entities = Collections.emptyList();
         if (targetMajor != null) {
             if (sem != null) {
@@ -893,12 +903,11 @@ public class AdvisorServiceImpl implements AdvisorService {
         if (requestedQuota != null && requestedQuota >= 0) {
             return requestedQuota;
         }
-        String majorIdParam = (teacher != null && teacher.getMajor() != null && teacher.getMajor().getId() != null)
-                ? String.valueOf(teacher.getMajor().getId())
-                : null;
-        List<AdvisorTitleQuotaDTO> quotas = getAdvisorTitleQuotas(
-                semester != null ? String.valueOf(semester.getId()) : null,
-                majorIdParam);
+        // Không đi qua getAdvisorTitleQuotas(): hàm đó kiểm tra phạm vi ngành của TBM, nên GV thuộc
+        // ngành khác (vd. màn phân công liệt kê toàn bộ GV) sẽ ném MAJOR_NOT_IN_SCOPE (403) và làm hỏng
+        // cả API. Ở đây chỉ đọc hạn mức mặc định theo ngành của chính GV.
+        Major teacherMajor = teacher != null ? teacher.getMajor() : null;
+        List<AdvisorTitleQuotaDTO> quotas = findTitleQuotas(semester, teacherMajor);
         return resolveQuotaWithQuotas(teacher, quotas, requestedQuota);
     }
 
@@ -1188,8 +1197,9 @@ public class AdvisorServiceImpl implements AdvisorService {
         }
 
         Semester semester = findSemesterSafely(semesterId);
+        // Endpoint /advisors/{teacherId}/quota truyền teacherId → ưu tiên tra theo teacher.id
         SemesterAdvisor advisor = findSemesterAdvisor(semester != null ? semester.getId() : null,
-                teacherOrAdvisorId.trim());
+                teacherOrAdvisorId.trim(), true);
         if (advisor == null) {
             throw new AppException(ErrorCode.ADVISOR_NOT_FOUND);
         }
@@ -1249,6 +1259,16 @@ public class AdvisorServiceImpl implements AdvisorService {
      * dạng định danh khác nhau.
      */
     private SemesterAdvisor findSemesterAdvisor(Long semesterId, String teacherOrAdvisorId) {
+        return findSemesterAdvisor(semesterId, teacherOrAdvisorId, false);
+    }
+
+    /**
+     * @param preferTeacherId true khi endpoint truyền {teacherId}: ID số được hiểu là teacher.id trước,
+     *                        chỉ khi không thấy mới thử semester_advisor.id. Nếu tra theo
+     *                        semester_advisor.id trước, teacher.id của GV này có thể trùng số với id
+     *                        bản ghi phân công của GV khác trong cùng kỳ → cập nhật nhầm người.
+     */
+    private SemesterAdvisor findSemesterAdvisor(Long semesterId, String teacherOrAdvisorId, boolean preferTeacherId) {
         Long targetSemId = semesterId;
         if (targetSemId == null) {
             targetSemId = semesterRepository.findFirstByStatus(SemesterStatus.ONGOING)
@@ -1259,11 +1279,18 @@ public class AdvisorServiceImpl implements AdvisorService {
         // 1. Thử parse ID số (có thể là advisor ID hoặc teacher ID)
         try {
             Long id = Long.parseLong(teacherOrAdvisorId);
+            if (preferTeacherId && targetSemId != null) {
+                Optional<SemesterAdvisor> byTeacher = semesterAdvisorRepository
+                        .findBySemesterIdAndTeacherId(targetSemId, id);
+                if (byTeacher.isPresent()) {
+                    return byTeacher.get();
+                }
+            }
             Optional<SemesterAdvisor> saOpt = semesterAdvisorRepository.findById(id);
             if (saOpt.isPresent() && (semesterId == null || saOpt.get().getSemester().getId().equals(semesterId))) {
                 return saOpt.get();
             }
-            if (targetSemId != null) {
+            if (!preferTeacherId && targetSemId != null) {
                 saOpt = semesterAdvisorRepository.findBySemesterIdAndTeacherId(targetSemId, id);
                 if (saOpt.isPresent()) {
                     return saOpt.get();
@@ -1376,8 +1403,10 @@ public class AdvisorServiceImpl implements AdvisorService {
         }
 
         Semester semester = findSemesterSafely(semesterId);
+        // Endpoint /semesters/{semesterId}/advisors/{teacherId} truyền teacherId → ưu tiên teacher.id;
+        // alias /api/advisors/by-id/{advisorId} không có semesterId → giữ ưu tiên semester_advisor.id
         SemesterAdvisor advisor = findSemesterAdvisor(semester != null ? semester.getId() : null,
-                teacherOrAdvisorId.trim());
+                teacherOrAdvisorId.trim(), semester != null);
         if (advisor == null) {
             throw new AppException(ErrorCode.ADVISOR_NOT_FOUND);
         }
@@ -1411,14 +1440,23 @@ public class AdvisorServiceImpl implements AdvisorService {
                                 advisorMapping.mapTeacherFullNameWithTitle(teacher)));
             }
 
-            // 2. Kiểm tra trong advisor_registration: GV có đơn đăng ký nào của sinh viên
-            // chưa bị từ chối không
-            long activeRegs = advisorRegistrationService.countActiveRegistrationsByLecturer(semester.getId(),
-                    teacherId);
-            if (activeRegs > 0) {
+            // 2. Kiểm tra trong advisor_registration: tách đơn đã nhận (chiếm chỉ tiêu) và đơn đang
+            // chờ GV duyệt (PENDING) để báo rõ lý do. Cột "Đã nhận" trên giao diện không tính đơn
+            // PENDING, nên nếu gộp chung, TBM thấy GV nhận 0 SV mà vẫn bị chặn không rõ vì sao.
+            String teacherName = advisorMapping.mapTeacherFullNameWithTitle(teacher);
+            long usedRegs = advisorRegistrationService.countUsedQuotaByLecturer(semester.getId(), teacherId);
+            if (usedRegs > 0) {
                 throw new AppException(ErrorCode.ADVISOR_HAS_STUDENTS,
-                        String.format("Không thể loại bỏ giảng viên %s khỏi học kỳ vì đang có %d sinh viên đăng ký",
-                                advisorMapping.mapTeacherFullNameWithTitle(teacher), activeRegs));
+                        String.format("Không thể loại bỏ giảng viên %s khỏi học kỳ vì đang nhận hướng dẫn %d sinh viên",
+                                teacherName, usedRegs));
+            }
+            long pendingRegs = advisorRegistrationService.countPendingRegistrationsByLecturer(semester.getId(),
+                    teacherId);
+            if (pendingRegs > 0) {
+                throw new AppException(ErrorCode.ADVISOR_HAS_STUDENTS,
+                        String.format("Không thể loại bỏ giảng viên %s khỏi học kỳ vì còn %d đơn đăng ký của sinh viên "
+                                + "đang chờ giảng viên duyệt. Giảng viên cần duyệt hoặc từ chối các đơn này trước.",
+                                teacherName, pendingRegs));
             }
         }
 

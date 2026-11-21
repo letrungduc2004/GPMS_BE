@@ -109,7 +109,7 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
         List<Account> supervisors = supervisorsOf(topic);
         String student = studentLabel(topic);
         SemesterDeadline deadline = deadlineCheckService
-                .getHoanThienHoSoSauBaoVeDeadline(council.getSemester().getId(), council.getMajor().getId())
+                .getHoanThienHoSoSauBaoVeDeadline(council.getSemester().getId())
                 .orElse(null);
         LocalDateTime end = deadline != null ? deadline.getEndDate() : null;
         String deadlineText = end != null ? end.format(DEADLINE_FORMATTER) : DEADLINE_LATER;

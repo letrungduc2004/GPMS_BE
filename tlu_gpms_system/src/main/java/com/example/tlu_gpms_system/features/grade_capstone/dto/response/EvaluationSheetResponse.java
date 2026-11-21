@@ -40,7 +40,7 @@ public class EvaluationSheetResponse {
     // Thời điểm lưu gần nhất (chưa sửa lần nào thì là lúc tạo phiếu)
     LocalDateTime updatedAt;
 
-    // Mốc TO_CHUC_HOI_DONG_BAO_VE của ngành sinh viên; null khi ngành chưa có mốc hoặc mốc chưa có endDate
+    // Mốc TO_CHUC_HOI_DONG_BAO_VE của học kỳ (chung cả khoa); null khi học kỳ chưa có mốc hoặc mốc chưa có endDate
     GradingDeadlineResponse deadline;
     Boolean canEdit;
     GradingReadonlyReason readonlyReason;
