@@ -1,13 +1,13 @@
 package com.example.tlu_gpms_system.features.deadline.service;
 
 import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
-import com.example.tlu_gpms_system.features.faculty.entity.Major;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 
 import java.util.Optional;
 
 /**
  * Service chuyên trách kiểm tra hạn (Deadline Checker) cho toàn bộ hệ thống.
+ * Mọi mốc thời hạn áp dụng chung cả khoa (không thiết lập riêng theo ngành).
  * Cung cấp method riêng biệt cho từng mốc thời hạn.
  * Bất kỳ chức năng/feature nào cần kiểm tra thời hạn chỉ cần inject interface này và gọi method tương ứng.
  * 
@@ -23,7 +23,7 @@ public interface DeadlineCheckService {
     // =========================================================================
 
     /**
-     * Mốc 1: Đăng kí gvhd (Sinh viên đăng ký nguyện vọng GVHD)
+     * Mốc 1: Đăng kí giáo viên hướng dẫn (Sinh viên đăng ký nguyện vọng GVHD)
      */
     void checkDangKyGvhd(Long semesterId);
     void checkDangKyGvhd(Semester semester);
@@ -64,53 +64,53 @@ public interface DeadlineCheckService {
     Optional<SemesterDeadline> getNopBaoCaoVaPhieuTheoDoiDeadline(Long semesterId);
 
     // =========================================================================
-    // GIAI ĐOẠN 3: ĐÁNH GIÁ ĐỒ ÁN (MAJOR_SPECIFIC - THEO CHUYÊN NGÀNH)
+    // GIAI ĐOẠN 3: ĐÁNH GIÁ ĐỒ ÁN (GLOBAL)
     // =========================================================================
 
     /**
      * Mốc 5: Thành lập hội đồng chấm bảo vệ
      */
-    void checkThanhLapHoiDong(Long semesterId, Long majorId);
-    void checkThanhLapHoiDong(Semester semester, Major major);
-    boolean isThanhLapHoiDongOpen(Long semesterId, Long majorId);
-    boolean isThanhLapHoiDongOpen(Semester semester, Major major);
-    Optional<SemesterDeadline> getThanhLapHoiDongDeadline(Long semesterId, Long majorId);
+    void checkThanhLapHoiDong(Long semesterId);
+    void checkThanhLapHoiDong(Semester semester);
+    boolean isThanhLapHoiDongOpen(Long semesterId);
+    boolean isThanhLapHoiDongOpen(Semester semester);
+    Optional<SemesterDeadline> getThanhLapHoiDongDeadline(Long semesterId);
 
     /**
      * Mốc 6: Phân công giảng viên phản biện (GVPB)
      */
-    void checkPhanCongGvpb(Long semesterId, Long majorId);
-    void checkPhanCongGvpb(Semester semester, Major major);
-    boolean isPhanCongGvpbOpen(Long semesterId, Long majorId);
-    boolean isPhanCongGvpbOpen(Semester semester, Major major);
-    Optional<SemesterDeadline> getPhanCongGvpbDeadline(Long semesterId, Long majorId);
+    void checkPhanCongGvpb(Long semesterId);
+    void checkPhanCongGvpb(Semester semester);
+    boolean isPhanCongGvpbOpen(Long semesterId);
+    boolean isPhanCongGvpbOpen(Semester semester);
+    Optional<SemesterDeadline> getPhanCongGvpbDeadline(Long semesterId);
 
     /**
-     * Mốc 7: Hạn GVPB nộp bản mềm nhận xét phản biện
+     * Mốc 7: Hạn nộp phiếu chấm phản biện
      */
-    void checkGvpbNopNhanXet(Long semesterId, Long majorId);
-    void checkGvpbNopNhanXet(Semester semester, Major major);
-    boolean isGvpbNopNhanXetOpen(Long semesterId, Long majorId);
-    boolean isGvpbNopNhanXetOpen(Semester semester, Major major);
-    Optional<SemesterDeadline> getGvpbNopNhanXetDeadline(Long semesterId, Long majorId);
+    void checkGvpbNopNhanXet(Long semesterId);
+    void checkGvpbNopNhanXet(Semester semester);
+    boolean isGvpbNopNhanXetOpen(Long semesterId);
+    boolean isGvpbNopNhanXetOpen(Semester semester);
+    Optional<SemesterDeadline> getGvpbNopNhanXetDeadline(Long semesterId);
 
     /**
      * Mốc 8: Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN
      */
-    void checkToChucHoiDongBaoVe(Long semesterId, Long majorId);
-    void checkToChucHoiDongBaoVe(Semester semester, Major major);
-    boolean isToChucHoiDongBaoVeOpen(Long semesterId, Long majorId);
-    boolean isToChucHoiDongBaoVeOpen(Semester semester, Major major);
-    Optional<SemesterDeadline> getToChucHoiDongBaoVeDeadline(Long semesterId, Long majorId);
+    void checkToChucHoiDongBaoVe(Long semesterId);
+    void checkToChucHoiDongBaoVe(Semester semester);
+    boolean isToChucHoiDongBaoVeOpen(Long semesterId);
+    boolean isToChucHoiDongBaoVeOpen(Semester semester);
+    Optional<SemesterDeadline> getToChucHoiDongBaoVeDeadline(Long semesterId);
 
     /**
-     * Mốc 9: Hạn hoàn thiện hồ sơ sau bảo vệ
+     * Mốc 9: Hoàn thiện báo cáo cần nộp lại
      */
-    void checkHoanThienHoSoSauBaoVe(Long semesterId, Long majorId);
-    void checkHoanThienHoSoSauBaoVe(Semester semester, Major major);
-    boolean isHoanThienHoSoSauBaoVeOpen(Long semesterId, Long majorId);
-    boolean isHoanThienHoSoSauBaoVeOpen(Semester semester, Major major);
-    Optional<SemesterDeadline> getHoanThienHoSoSauBaoVeDeadline(Long semesterId, Long majorId);
+    void checkHoanThienHoSoSauBaoVe(Long semesterId);
+    void checkHoanThienHoSoSauBaoVe(Semester semester);
+    boolean isHoanThienHoSoSauBaoVeOpen(Long semesterId);
+    boolean isHoanThienHoSoSauBaoVeOpen(Semester semester);
+    Optional<SemesterDeadline> getHoanThienHoSoSauBaoVeDeadline(Long semesterId);
 
     // =========================================================================
     // PHƯƠNG THỨC GENERIC (DÙNG KHI CÓ MÃ CODE ĐỘNG)
@@ -119,16 +119,16 @@ public interface DeadlineCheckService {
     /**
      * Kiểm tra thời hạn bất kỳ theo mã template code (ném ngoại lệ nếu chưa thiết lập hoặc hết hạn).
      */
-    void checkDeadline(String templateCode, Long semesterId, Long majorId);
+    void checkDeadline(String templateCode, Long semesterId);
 
     /**
      * Kiểm tra xem mốc thời hạn bất kỳ có đang mở tại thời điểm này không (trả về true/false).
      */
-    boolean isDeadlineOpen(String templateCode, Long semesterId, Long majorId);
+    boolean isDeadlineOpen(String templateCode, Long semesterId);
 
     /**
      * Lấy thực thể SemesterDeadline của một mốc thời hạn bất kỳ.
      */
-    Optional<SemesterDeadline> getDeadline(String templateCode, Long semesterId, Long majorId);
+    Optional<SemesterDeadline> getDeadline(String templateCode, Long semesterId);
 }
 

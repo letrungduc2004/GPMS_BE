@@ -202,13 +202,9 @@ public class AdvisorEvaluationServiceImpl implements AdvisorEvaluationService {
         }
     }
 
-    // Mốc tổ chức Hội đồng bảo vệ theo ngành của sinh viên đang mở
+    // Mốc tổ chức Hội đồng bảo vệ (chung cả khoa) của học kỳ đang mở
     private boolean isDefenseWindowOpen(ThesisTopic topic) {
-        if (topic.getStudent() == null || topic.getStudent().getMajor() == null) {
-            return false;
-        }
-        return deadlineCheckService.isToChucHoiDongBaoVeOpen(
-                topic.getSemester().getId(), topic.getStudent().getMajor().getId());
+        return deadlineCheckService.isToChucHoiDongBaoVeOpen(topic.getSemester().getId());
     }
 
     private ThesisTopic findTopic(UUID topicPublicId) {

@@ -2,12 +2,10 @@ package com.example.tlu_gpms_system.features.deadline.mapper;
 
 import com.example.tlu_gpms_system.features.deadline.dto.response.DeadlineGroupedResponse;
 import com.example.tlu_gpms_system.features.deadline.dto.response.DeadlineResponse;
-import com.example.tlu_gpms_system.features.deadline.entity.DeadlineScope;
 import com.example.tlu_gpms_system.features.deadline.entity.DeadlineStage;
 import com.example.tlu_gpms_system.features.deadline.entity.DeadlineStatus;
 import com.example.tlu_gpms_system.features.deadline.entity.DeadlineTemplate;
 import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
-import com.example.tlu_gpms_system.features.faculty.entity.Major;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -25,7 +23,6 @@ class DeadlineMappingTest {
     private DeadlineMapping deadlineMapping;
     private DeadlineTemplate globalTemplate;
     private DeadlineTemplate majorTemplate;
-    private Major major;
     private Semester semester;
 
     @BeforeEach
@@ -35,10 +32,9 @@ class DeadlineMappingTest {
         globalTemplate = DeadlineTemplate.builder()
                 .id(1L)
                 .publicId(UUID.randomUUID())
-                .name("Đăng kí gvhd")
+                .name("Đăng kí giáo viên hướng dẫn")
                 .code("DANG_KY_GVHD")
                 .stage(DeadlineStage.GIAO_NHAN)
-                .scope(DeadlineScope.GLOBAL)
                 .orderIndex(1)
                 .description("Sinh viên đăng ký nguyện vọng GVHD")
                 .build();
@@ -49,16 +45,8 @@ class DeadlineMappingTest {
                 .name("Thành lập hội đồng")
                 .code("THANH_LAP_HOI_DONG")
                 .stage(DeadlineStage.DANH_GIA)
-                .scope(DeadlineScope.MAJOR_SPECIFIC)
                 .orderIndex(1)
                 .description("Trưởng bộ môn ra quyết định thành lập hội đồng")
-                .build();
-
-        major = Major.builder()
-                .id(10L)
-                .publicId(UUID.randomUUID())
-                .name("Kỹ thuật phần mềm")
-                .code("KTPM")
                 .build();
 
         semester = Semester.builder()
@@ -78,7 +66,6 @@ class DeadlineMappingTest {
                 .publicId(UUID.randomUUID())
                 .semester(semester)
                 .template(majorTemplate)
-                .major(major)
                 .startDate(start)
                 .endDate(end)
                 .status(DeadlineStatus.IN_PROGRESS)
@@ -92,11 +79,8 @@ class DeadlineMappingTest {
         assertThat(res.getName()).isEqualTo(majorTemplate.getName());
         assertThat(res.getCode()).isEqualTo(majorTemplate.getCode());
         assertThat(res.getStage()).isEqualTo(DeadlineStage.DANH_GIA);
-        assertThat(res.getScope()).isEqualTo(DeadlineScope.MAJOR_SPECIFIC);
         assertThat(res.getOrderIndex()).isEqualTo(1);
         assertThat(res.getDescription()).isEqualTo(majorTemplate.getDescription());
-        assertThat(res.getMajorId()).isEqualTo(major.getPublicId());
-        assertThat(res.getMajorName()).isEqualTo(major.getName());
         assertThat(res.getStartDate()).isEqualTo(start);
         assertThat(res.getEndDate()).isEqualTo(end);
         assertThat(res.getStatus()).isEqualTo(DeadlineStatus.IN_PROGRESS);
@@ -105,17 +89,14 @@ class DeadlineMappingTest {
     @Test
     @DisplayName("toResponseFromTemplate: Map từ DeadlineTemplate khi mốc chưa có ngày lưu DB")
     void toResponseFromTemplate_success() {
-        DeadlineResponse res = deadlineMapping.toResponseFromTemplate(globalTemplate, null);
+        DeadlineResponse res = deadlineMapping.toResponseFromTemplate(globalTemplate);
 
         assertThat(res).isNotNull();
         assertThat(res.getDeadlineId()).isEqualTo(globalTemplate.getPublicId());
         assertThat(res.getTemplateId()).isEqualTo(globalTemplate.getPublicId());
-        assertThat(res.getName()).isEqualTo("Đăng kí gvhd");
+        assertThat(res.getName()).isEqualTo("Đăng kí giáo viên hướng dẫn");
         assertThat(res.getCode()).isEqualTo("DANG_KY_GVHD");
         assertThat(res.getStage()).isEqualTo(DeadlineStage.GIAO_NHAN);
-        assertThat(res.getScope()).isEqualTo(DeadlineScope.GLOBAL);
-        assertThat(res.getMajorId()).isNull();
-        assertThat(res.getMajorName()).isNull();
         assertThat(res.getStartDate()).isNull();
         assertThat(res.getEndDate()).isNull();
         assertThat(res.getStatus()).isEqualTo(DeadlineStatus.NOT_STARTED);

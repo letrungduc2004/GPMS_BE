@@ -93,8 +93,10 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
                 .filter(topic -> AdvisorGradingRules.isAdvisor(topic, teacher))
                 .toList();
 
-        // Mốc tổ chức hội đồng bảo vệ theo ngành của sinh viên: mỗi ngành chỉ truy vấn một lần
-        Map<Long, Optional<SemesterDeadline>> councilDeadlineByMajorId = new HashMap<>();
+        // Mốc tổ chức hội đồng bảo vệ chung cả khoa: chỉ truy vấn một lần cho cả học kỳ (không có đề tài thì bỏ qua)
+        SemesterDeadline councilDeadline = topics.isEmpty() ? null : deadlineCheckService
+                .getToChucHoiDongBaoVeDeadline(semester.getId())
+                .orElse(null);
         EvaluationTemplate semesterTemplate = semester.getAdvisorTemplate();
 
         // Phiếu ADVISOR của chính giảng viên trong các đề tài (mỗi GVHD 1 phiếu / đề tài)
@@ -140,7 +142,6 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
         for (ThesisTopic topic : topics) {
             EvaluationSheet sheet = sheetByTopicId.get(topic.getId());
             Long templateId = templateIdByTopicId.get(topic.getId());
-            SemesterDeadline councilDeadline = findCouncilDeadline(topic, semester.getId(), councilDeadlineByMajorId);
             AdvisorGradeTopicResponse item = toTopicItem(topic, sheet, templateId, gradedBySheetId,
                     totalByTemplateId, councilDeadline, now);
             items.add(item);
@@ -389,7 +390,7 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
         checkNotLocked(topic);
     }
 
-    // Đã qua endDate mốc tổ chức hội đồng bảo vệ của ngành thì khóa chấm
+    // Đã qua endDate mốc tổ chức hội đồng bảo vệ của học kỳ thì khóa chấm
     private void checkNotLocked(ThesisTopic topic) {
         if (AdvisorGradingRules.lockReason(findCouncilDeadline(topic), LocalDateTime.now()) != null) {
             throw new AppException(ErrorCode.ADVISOR_GRADING_LOCKED);
@@ -397,34 +398,10 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
     }
 
     /**
-     * Mốc TO_CHUC_HOI_DONG_BAO_VE theo ngành của sinh viên; null nếu đề tài chưa có sinh viên / ngành hoặc ngành chưa có mốc.
+     * Mốc TO_CHUC_HOI_DONG_BAO_VE (chung cả khoa) của học kỳ chứa đề tài; null nếu học kỳ chưa có mốc.
      */
     private SemesterDeadline findCouncilDeadline(ThesisTopic topic) {
-        Long majorId = majorIdOf(topic);
-        if (majorId == null) {
-            return null;
-        }
-        return deadlineCheckService.getToChucHoiDongBaoVeDeadline(topic.getSemester().getId(), majorId).orElse(null);
-    }
-
-    // Bản có cache theo ngành, dùng cho màn danh sách (mỗi ngành chỉ truy vấn một lần)
-    private SemesterDeadline findCouncilDeadline(ThesisTopic topic, Long semesterId,
-                                                 Map<Long, Optional<SemesterDeadline>> cacheByMajorId) {
-        Long majorId = majorIdOf(topic);
-        if (majorId == null) {
-            return null;
-        }
-        return cacheByMajorId
-                .computeIfAbsent(majorId, id -> deadlineCheckService.getToChucHoiDongBaoVeDeadline(semesterId, id))
-                .orElse(null);
-    }
-
-    private Long majorIdOf(ThesisTopic topic) {
-        Student student = topic.getStudent();
-        if (student == null || student.getMajor() == null) {
-            return null;
-        }
-        return student.getMajor().getId();
+        return deadlineCheckService.getToChucHoiDongBaoVeDeadline(topic.getSemester().getId()).orElse(null);
     }
 
     /**

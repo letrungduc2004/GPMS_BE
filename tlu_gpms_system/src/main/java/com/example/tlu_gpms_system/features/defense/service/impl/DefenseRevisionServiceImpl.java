@@ -132,7 +132,7 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
             throw new AppException(ErrorCode.DEFENSE_REVISION_SUBMIT_NOT_ALLOWED);
         }
         // Trong mốc HOAN_THIEN_HO_SO_SAU_BAO_VE: startDate <= now <= endDate
-        deadlineCheckService.checkHoanThienHoSoSauBaoVe(council.getSemester().getId(), council.getMajor().getId());
+        deadlineCheckService.checkHoanThienHoSoSauBaoVe(council.getSemester().getId());
 
         // File báo cáo đã sửa bắt buộc; file giải trình tùy chọn
         DocumentFileValidator.validateDocumentFile(revisedReportFile,
@@ -313,7 +313,7 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
     public DefenseRevision createRevision(DefenseAssignment assignment, DefenseMinutes minutes) {
         DefenseCouncil council = assignment.getCouncil();
         boolean deadlineConfigured = deadlineCheckService
-                .getHoanThienHoSoSauBaoVeDeadline(council.getSemester().getId(), council.getMajor().getId())
+                .getHoanThienHoSoSauBaoVeDeadline(council.getSemester().getId())
                 .map(d -> d.getEndDate() != null)
                 .orElse(false);
 
@@ -338,15 +338,14 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
             return;
         }
         LocalDateTime now = LocalDateTime.now();
-        Map<String, Optional<SemesterDeadline>> deadlineCache = new HashMap<>();
+        // Mốc chung cả khoa: mỗi học kỳ chỉ truy vấn một lần
+        Map<Long, Optional<SemesterDeadline>> deadlineCache = new HashMap<>();
 
         for (DefenseRevision r : pending) {
             DefenseCouncil council = r.getDefenseAssignment().getCouncil();
             Long semesterId = council.getSemester().getId();
-            Long majorId = council.getMajor().getId();
             SemesterDeadline deadline = deadlineCache
-                    .computeIfAbsent(semesterId + ":" + majorId,
-                            k -> deadlineCheckService.getHoanThienHoSoSauBaoVeDeadline(semesterId, majorId))
+                    .computeIfAbsent(semesterId, deadlineCheckService::getHoanThienHoSoSauBaoVeDeadline)
                     .orElse(null);
             if (deadline == null || deadline.getEndDate() == null) {
                 // Chưa cấu hình mốc: chờ TBM cấu hình
@@ -429,7 +428,7 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
         DefenseCouncil council = a.getCouncil();
         ThesisTopic topic = a.getThesisTopic();
         SemesterDeadline deadline = deadlineCheckService
-                .getHoanThienHoSoSauBaoVeDeadline(council.getSemester().getId(), council.getMajor().getId())
+                .getHoanThienHoSoSauBaoVeDeadline(council.getSemester().getId())
                 .orElse(null);
         LocalDateTime now = LocalDateTime.now();
         boolean submitOpen = (r.getStatus() == RevisionStatus.REQUIRED || r.getStatus() == RevisionStatus.RETURNED)

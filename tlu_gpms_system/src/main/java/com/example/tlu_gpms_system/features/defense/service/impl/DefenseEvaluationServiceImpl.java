@@ -169,7 +169,7 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                 .toList();
 
         SemesterDeadline deadline = deadlineCheckService
-                .getToChucHoiDongBaoVeDeadline(council.getSemester().getId(), council.getMajor().getId())
+                .getToChucHoiDongBaoVeDeadline(council.getSemester().getId())
                 .orElse(null);
 
         return CouncilGradingBoardResponse.builder()
@@ -183,8 +183,7 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                 .myName(fullName(me.getAccount()))
                 .gradingStartAt(deadline != null ? deadline.getStartDate() : null)
                 .gradingEndAt(deadline != null ? deadline.getEndDate() : null)
-                .gradingOpen(deadlineCheckService.isToChucHoiDongBaoVeOpen(
-                        council.getSemester().getId(), council.getMajor().getId()))
+                .gradingOpen(deadlineCheckService.isToChucHoiDongBaoVeOpen(council.getSemester().getId()))
                 .canViewMinutes(councilPermissionService.hasPermission(membership, CouncilPermissionService.VIEW_MINUTES))
                 .canEditMinutes(councilPermissionService.hasPermission(membership, CouncilPermissionService.UPDATE_MINUTES))
                 .canCompleteDefense(councilPermissionService.hasPermission(membership, CouncilPermissionService.COMPLETE_DEFENSE))
@@ -210,7 +209,7 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                 .findSheet(topic.getId(), me.getId(), EvaluationType.COUNCIL)
                 .orElse(null);
         SemesterDeadline deadline = deadlineCheckService
-                .getToChucHoiDongBaoVeDeadline(council.getSemester().getId(), council.getMajor().getId())
+                .getToChucHoiDongBaoVeDeadline(council.getSemester().getId())
                 .orElse(null);
 
         return CouncilEvaluationResponse.builder()
@@ -228,8 +227,7 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                 .room(assignment.getRoom())
                 .gradingStartAt(deadline != null ? deadline.getStartDate() : null)
                 .gradingEndAt(deadline != null ? deadline.getEndDate() : null)
-                .gradingOpen(deadlineCheckService.isToChucHoiDongBaoVeOpen(
-                        council.getSemester().getId(), council.getMajor().getId()))
+                .gradingOpen(deadlineCheckService.isToChucHoiDongBaoVeOpen(council.getSemester().getId()))
                 .editable(council.getStatus() == CouncilStatus.PUBLISHED && isEvaluable(assignment))
                 .sheet(evaluationSheetService.getSheetDetail(template, sheet))
                 .build();
@@ -248,7 +246,7 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
         requireCouncilPublished(council);
         requireEvaluable(assignment);
         // Trong mốc TO_CHUC_HOI_DONG_BAO_VE
-        deadlineCheckService.checkToChucHoiDongBaoVe(council.getSemester().getId(), council.getMajor().getId());
+        deadlineCheckService.checkToChucHoiDongBaoVe(council.getSemester().getId());
         EvaluationTemplate template = requireCouncilTemplate(council);
 
         evaluationSheetService.saveSheet(

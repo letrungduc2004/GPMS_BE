@@ -8,7 +8,6 @@ import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
 import com.example.tlu_gpms_system.features.deadline.repository.DeadlineTemplateRepository;
 import com.example.tlu_gpms_system.features.deadline.repository.SemesterDeadlineRepository;
 import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
-import com.example.tlu_gpms_system.features.faculty.entity.Major;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -40,7 +39,7 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
     // =========================================================================
     @Override
     public void checkDangKyGvhd(Long semesterId) {
-        checkDeadline(DeadlineCodeConstants.DANG_KY_GVHD, semesterId, null);
+        checkDeadline(DeadlineCodeConstants.DANG_KY_GVHD, semesterId);
     }
 
     @Override
@@ -50,7 +49,7 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
 
     @Override
     public boolean isDangKyGvhdOpen(Long semesterId) {
-        return isDeadlineOpen(DeadlineCodeConstants.DANG_KY_GVHD, semesterId, null);
+        return isDeadlineOpen(DeadlineCodeConstants.DANG_KY_GVHD, semesterId);
     }
 
     @Override
@@ -60,7 +59,7 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
 
     @Override
     public Optional<SemesterDeadline> getDangKyGvhdDeadline(Long semesterId) {
-        return getDeadline(DeadlineCodeConstants.DANG_KY_GVHD, semesterId, null);
+        return getDeadline(DeadlineCodeConstants.DANG_KY_GVHD, semesterId);
     }
 
     // =========================================================================
@@ -68,7 +67,7 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
     // =========================================================================
     @Override
     public void checkTbmChotDsGvhd(Long semesterId) {
-        checkDeadline(DeadlineCodeConstants.TBM_CHOT_DS_GVHD_DU_KIEN, semesterId, null);
+        checkDeadline(DeadlineCodeConstants.TBM_CHOT_DS_GVHD_DU_KIEN, semesterId);
     }
 
     @Override
@@ -78,7 +77,7 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
 
     @Override
     public boolean isTbmChotDsGvhdOpen(Long semesterId) {
-        return isDeadlineOpen(DeadlineCodeConstants.TBM_CHOT_DS_GVHD_DU_KIEN, semesterId, null);
+        return isDeadlineOpen(DeadlineCodeConstants.TBM_CHOT_DS_GVHD_DU_KIEN, semesterId);
     }
 
     @Override
@@ -88,7 +87,7 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
 
     @Override
     public Optional<SemesterDeadline> getTbmChotDsGvhdDeadline(Long semesterId) {
-        return getDeadline(DeadlineCodeConstants.TBM_CHOT_DS_GVHD_DU_KIEN, semesterId, null);
+        return getDeadline(DeadlineCodeConstants.TBM_CHOT_DS_GVHD_DU_KIEN, semesterId);
     }
 
     // =========================================================================
@@ -96,7 +95,7 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
     // =========================================================================
     @Override
     public void checkSvNopDeCuong(Long semesterId) {
-        checkDeadline(DeadlineCodeConstants.SV_CHINH_SUA_NOP_LAI_DE_CUONG, semesterId, null);
+        checkDeadline(DeadlineCodeConstants.SV_CHINH_SUA_NOP_LAI_DE_CUONG, semesterId);
     }
 
     @Override
@@ -106,7 +105,7 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
 
     @Override
     public boolean isSvNopDeCuongOpen(Long semesterId) {
-        return isDeadlineOpen(DeadlineCodeConstants.SV_CHINH_SUA_NOP_LAI_DE_CUONG, semesterId, null);
+        return isDeadlineOpen(DeadlineCodeConstants.SV_CHINH_SUA_NOP_LAI_DE_CUONG, semesterId);
     }
 
     @Override
@@ -116,7 +115,7 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
 
     @Override
     public Optional<SemesterDeadline> getSvNopDeCuongDeadline(Long semesterId) {
-        return getDeadline(DeadlineCodeConstants.SV_CHINH_SUA_NOP_LAI_DE_CUONG, semesterId, null);
+        return getDeadline(DeadlineCodeConstants.SV_CHINH_SUA_NOP_LAI_DE_CUONG, semesterId);
     }
 
     // =========================================================================
@@ -124,7 +123,7 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
     // =========================================================================
     @Override
     public void checkNopBaoCaoVaPhieuTheoDoi(Long semesterId) {
-        checkDeadline(DeadlineCodeConstants.NOP_BAO_CAO_VA_PHIEU_THEO_DOI, semesterId, null);
+        checkDeadline(DeadlineCodeConstants.NOP_BAO_CAO_VA_PHIEU_THEO_DOI, semesterId);
     }
 
     @Override
@@ -134,7 +133,7 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
 
     @Override
     public boolean isNopBaoCaoVaPhieuTheoDoiOpen(Long semesterId) {
-        return isDeadlineOpen(DeadlineCodeConstants.NOP_BAO_CAO_VA_PHIEU_THEO_DOI, semesterId, null);
+        return isDeadlineOpen(DeadlineCodeConstants.NOP_BAO_CAO_VA_PHIEU_THEO_DOI, semesterId);
     }
 
     @Override
@@ -144,177 +143,147 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
 
     @Override
     public Optional<SemesterDeadline> getNopBaoCaoVaPhieuTheoDoiDeadline(Long semesterId) {
-        return getDeadline(DeadlineCodeConstants.NOP_BAO_CAO_VA_PHIEU_THEO_DOI, semesterId, null);
+        return getDeadline(DeadlineCodeConstants.NOP_BAO_CAO_VA_PHIEU_THEO_DOI, semesterId);
     }
 
     // =========================================================================
-    // 5. MỐC: THÀNH LẬP HỘI ĐỒNG (MAJOR_SPECIFIC)
+    // 5. MỐC: THÀNH LẬP HỘI ĐỒNG (GLOBAL)
     // =========================================================================
     @Override
-    public void checkThanhLapHoiDong(Long semesterId, Long majorId) {
-        checkDeadline(DeadlineCodeConstants.THANH_LAP_HOI_DONG, semesterId, majorId);
+    public void checkThanhLapHoiDong(Long semesterId) {
+        checkDeadline(DeadlineCodeConstants.THANH_LAP_HOI_DONG, semesterId);
     }
 
     @Override
-    public void checkThanhLapHoiDong(Semester semester, Major major) {
-        checkThanhLapHoiDong(
-                semester != null ? semester.getId() : null,
-                major != null ? major.getId() : null
-        );
+    public void checkThanhLapHoiDong(Semester semester) {
+        checkThanhLapHoiDong(semester != null ? semester.getId() : null);
     }
 
     @Override
-    public boolean isThanhLapHoiDongOpen(Long semesterId, Long majorId) {
-        return isDeadlineOpen(DeadlineCodeConstants.THANH_LAP_HOI_DONG, semesterId, majorId);
+    public boolean isThanhLapHoiDongOpen(Long semesterId) {
+        return isDeadlineOpen(DeadlineCodeConstants.THANH_LAP_HOI_DONG, semesterId);
     }
 
     @Override
-    public boolean isThanhLapHoiDongOpen(Semester semester, Major major) {
-        return isThanhLapHoiDongOpen(
-                semester != null ? semester.getId() : null,
-                major != null ? major.getId() : null
-        );
+    public boolean isThanhLapHoiDongOpen(Semester semester) {
+        return isThanhLapHoiDongOpen(semester != null ? semester.getId() : null);
     }
 
     @Override
-    public Optional<SemesterDeadline> getThanhLapHoiDongDeadline(Long semesterId, Long majorId) {
-        return getDeadline(DeadlineCodeConstants.THANH_LAP_HOI_DONG, semesterId, majorId);
+    public Optional<SemesterDeadline> getThanhLapHoiDongDeadline(Long semesterId) {
+        return getDeadline(DeadlineCodeConstants.THANH_LAP_HOI_DONG, semesterId);
     }
 
     // =========================================================================
-    // 6. MỐC: PHÂN CÔNG GVPB (MAJOR_SPECIFIC)
+    // 6. MỐC: PHÂN CÔNG GVPB (GLOBAL)
     // =========================================================================
     @Override
-    public void checkPhanCongGvpb(Long semesterId, Long majorId) {
-        checkDeadline(DeadlineCodeConstants.PHAN_CONG_GVPB, semesterId, majorId);
+    public void checkPhanCongGvpb(Long semesterId) {
+        checkDeadline(DeadlineCodeConstants.PHAN_CONG_GVPB, semesterId);
     }
 
     @Override
-    public void checkPhanCongGvpb(Semester semester, Major major) {
-        checkPhanCongGvpb(
-                semester != null ? semester.getId() : null,
-                major != null ? major.getId() : null
-        );
+    public void checkPhanCongGvpb(Semester semester) {
+        checkPhanCongGvpb(semester != null ? semester.getId() : null);
     }
 
     @Override
-    public boolean isPhanCongGvpbOpen(Long semesterId, Long majorId) {
-        return isDeadlineOpen(DeadlineCodeConstants.PHAN_CONG_GVPB, semesterId, majorId);
+    public boolean isPhanCongGvpbOpen(Long semesterId) {
+        return isDeadlineOpen(DeadlineCodeConstants.PHAN_CONG_GVPB, semesterId);
     }
 
     @Override
-    public boolean isPhanCongGvpbOpen(Semester semester, Major major) {
-        return isPhanCongGvpbOpen(
-                semester != null ? semester.getId() : null,
-                major != null ? major.getId() : null
-        );
+    public boolean isPhanCongGvpbOpen(Semester semester) {
+        return isPhanCongGvpbOpen(semester != null ? semester.getId() : null);
     }
 
     @Override
-    public Optional<SemesterDeadline> getPhanCongGvpbDeadline(Long semesterId, Long majorId) {
-        return getDeadline(DeadlineCodeConstants.PHAN_CONG_GVPB, semesterId, majorId);
+    public Optional<SemesterDeadline> getPhanCongGvpbDeadline(Long semesterId) {
+        return getDeadline(DeadlineCodeConstants.PHAN_CONG_GVPB, semesterId);
     }
 
     // =========================================================================
-    // 7. MỐC: HẠN GVPB NỘP BẢN MỀM NHẬN XÉT PHẢN BIỆN (MAJOR_SPECIFIC)
+    // 7. MỐC: HẠN GVPB NỘP BẢN MỀM NHẬN XÉT PHẢN BIỆN (GLOBAL)
     // =========================================================================
     @Override
-    public void checkGvpbNopNhanXet(Long semesterId, Long majorId) {
-        checkDeadline(DeadlineCodeConstants.GVPB_NOP_BAN_MEM_NHAN_XET, semesterId, majorId);
+    public void checkGvpbNopNhanXet(Long semesterId) {
+        checkDeadline(DeadlineCodeConstants.GVPB_NOP_BAN_MEM_NHAN_XET, semesterId);
     }
 
     @Override
-    public void checkGvpbNopNhanXet(Semester semester, Major major) {
-        checkGvpbNopNhanXet(
-                semester != null ? semester.getId() : null,
-                major != null ? major.getId() : null
-        );
+    public void checkGvpbNopNhanXet(Semester semester) {
+        checkGvpbNopNhanXet(semester != null ? semester.getId() : null);
     }
 
     @Override
-    public boolean isGvpbNopNhanXetOpen(Long semesterId, Long majorId) {
-        return isDeadlineOpen(DeadlineCodeConstants.GVPB_NOP_BAN_MEM_NHAN_XET, semesterId, majorId);
+    public boolean isGvpbNopNhanXetOpen(Long semesterId) {
+        return isDeadlineOpen(DeadlineCodeConstants.GVPB_NOP_BAN_MEM_NHAN_XET, semesterId);
     }
 
     @Override
-    public boolean isGvpbNopNhanXetOpen(Semester semester, Major major) {
-        return isGvpbNopNhanXetOpen(
-                semester != null ? semester.getId() : null,
-                major != null ? major.getId() : null
-        );
+    public boolean isGvpbNopNhanXetOpen(Semester semester) {
+        return isGvpbNopNhanXetOpen(semester != null ? semester.getId() : null);
     }
 
     @Override
-    public Optional<SemesterDeadline> getGvpbNopNhanXetDeadline(Long semesterId, Long majorId) {
-        return getDeadline(DeadlineCodeConstants.GVPB_NOP_BAN_MEM_NHAN_XET, semesterId, majorId);
+    public Optional<SemesterDeadline> getGvpbNopNhanXetDeadline(Long semesterId) {
+        return getDeadline(DeadlineCodeConstants.GVPB_NOP_BAN_MEM_NHAN_XET, semesterId);
     }
 
     // =========================================================================
-    // 8. MỐC: THỜI GIAN TỔ CHỨC HỘI ĐỒNG CHẤM BẢO VỆ ĐATN (MAJOR_SPECIFIC)
+    // 8. MỐC: THỜI GIAN TỔ CHỨC HỘI ĐỒNG CHẤM BẢO VỆ ĐATN (GLOBAL)
     // =========================================================================
     @Override
-    public void checkToChucHoiDongBaoVe(Long semesterId, Long majorId) {
-        checkDeadline(DeadlineCodeConstants.TO_CHUC_HOI_DONG_BAO_VE, semesterId, majorId);
+    public void checkToChucHoiDongBaoVe(Long semesterId) {
+        checkDeadline(DeadlineCodeConstants.TO_CHUC_HOI_DONG_BAO_VE, semesterId);
     }
 
     @Override
-    public void checkToChucHoiDongBaoVe(Semester semester, Major major) {
-        checkToChucHoiDongBaoVe(
-                semester != null ? semester.getId() : null,
-                major != null ? major.getId() : null
-        );
+    public void checkToChucHoiDongBaoVe(Semester semester) {
+        checkToChucHoiDongBaoVe(semester != null ? semester.getId() : null);
     }
 
     @Override
-    public boolean isToChucHoiDongBaoVeOpen(Long semesterId, Long majorId) {
-        return isDeadlineOpen(DeadlineCodeConstants.TO_CHUC_HOI_DONG_BAO_VE, semesterId, majorId);
+    public boolean isToChucHoiDongBaoVeOpen(Long semesterId) {
+        return isDeadlineOpen(DeadlineCodeConstants.TO_CHUC_HOI_DONG_BAO_VE, semesterId);
     }
 
     @Override
-    public boolean isToChucHoiDongBaoVeOpen(Semester semester, Major major) {
-        return isToChucHoiDongBaoVeOpen(
-                semester != null ? semester.getId() : null,
-                major != null ? major.getId() : null
-        );
+    public boolean isToChucHoiDongBaoVeOpen(Semester semester) {
+        return isToChucHoiDongBaoVeOpen(semester != null ? semester.getId() : null);
     }
 
     @Override
-    public Optional<SemesterDeadline> getToChucHoiDongBaoVeDeadline(Long semesterId, Long majorId) {
-        return getDeadline(DeadlineCodeConstants.TO_CHUC_HOI_DONG_BAO_VE, semesterId, majorId);
+    public Optional<SemesterDeadline> getToChucHoiDongBaoVeDeadline(Long semesterId) {
+        return getDeadline(DeadlineCodeConstants.TO_CHUC_HOI_DONG_BAO_VE, semesterId);
     }
 
     // =========================================================================
-    // 9. MỐC: HẠN HOÀN THIỆN HỒ SƠ SAU BẢO VỆ (MAJOR_SPECIFIC)
+    // 9. MỐC: HẠN HOÀN THIỆN HỒ SƠ SAU BẢO VỆ (GLOBAL)
     // =========================================================================
     @Override
-    public void checkHoanThienHoSoSauBaoVe(Long semesterId, Long majorId) {
-        checkDeadline(DeadlineCodeConstants.HOAN_THIEN_HO_SO_SAU_BAO_VE, semesterId, majorId);
+    public void checkHoanThienHoSoSauBaoVe(Long semesterId) {
+        checkDeadline(DeadlineCodeConstants.HOAN_THIEN_HO_SO_SAU_BAO_VE, semesterId);
     }
 
     @Override
-    public void checkHoanThienHoSoSauBaoVe(Semester semester, Major major) {
-        checkHoanThienHoSoSauBaoVe(
-                semester != null ? semester.getId() : null,
-                major != null ? major.getId() : null
-        );
+    public void checkHoanThienHoSoSauBaoVe(Semester semester) {
+        checkHoanThienHoSoSauBaoVe(semester != null ? semester.getId() : null);
     }
 
     @Override
-    public boolean isHoanThienHoSoSauBaoVeOpen(Long semesterId, Long majorId) {
-        return isDeadlineOpen(DeadlineCodeConstants.HOAN_THIEN_HO_SO_SAU_BAO_VE, semesterId, majorId);
+    public boolean isHoanThienHoSoSauBaoVeOpen(Long semesterId) {
+        return isDeadlineOpen(DeadlineCodeConstants.HOAN_THIEN_HO_SO_SAU_BAO_VE, semesterId);
     }
 
     @Override
-    public boolean isHoanThienHoSoSauBaoVeOpen(Semester semester, Major major) {
-        return isHoanThienHoSoSauBaoVeOpen(
-                semester != null ? semester.getId() : null,
-                major != null ? major.getId() : null
-        );
+    public boolean isHoanThienHoSoSauBaoVeOpen(Semester semester) {
+        return isHoanThienHoSoSauBaoVeOpen(semester != null ? semester.getId() : null);
     }
 
     @Override
-    public Optional<SemesterDeadline> getHoanThienHoSoSauBaoVeDeadline(Long semesterId, Long majorId) {
-        return getDeadline(DeadlineCodeConstants.HOAN_THIEN_HO_SO_SAU_BAO_VE, semesterId, majorId);
+    public Optional<SemesterDeadline> getHoanThienHoSoSauBaoVeDeadline(Long semesterId) {
+        return getDeadline(DeadlineCodeConstants.HOAN_THIEN_HO_SO_SAU_BAO_VE, semesterId);
     }
 
     // =========================================================================
@@ -322,7 +291,7 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
     // =========================================================================
 
     @Override
-    public void checkDeadline(String templateCode, Long semesterId, Long majorId) {
+    public void checkDeadline(String templateCode, Long semesterId) {
         if (semesterId == null) {
             throw new AppException(ErrorCode.SEMESTER_NOT_FOUND, "Không tìm thấy thông tin học kỳ để kiểm tra thời hạn");
         }
@@ -333,7 +302,7 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
         String milestoneName = (template != null) ? template.getName() : templateCode;
 
         // Lấy thời hạn thực tế đã lưu trong học kỳ
-        Optional<SemesterDeadline> deadlineOpt = getDeadline(templateCode, semesterId, majorId);
+        Optional<SemesterDeadline> deadlineOpt = getDeadline(templateCode, semesterId);
 
         // Trường hợp 1: Mốc chưa được Trưởng bộ môn thiết lập ngày (chưa lưu vào DB hoặc ngày null)
         if (deadlineOpt.isEmpty() || deadlineOpt.get().getStartDate() == null || deadlineOpt.get().getEndDate() == null) {
@@ -370,12 +339,12 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
     }
 
     @Override
-    public boolean isDeadlineOpen(String templateCode, Long semesterId, Long majorId) {
+    public boolean isDeadlineOpen(String templateCode, Long semesterId) {
         if (semesterId == null) {
             return false;
         }
 
-        Optional<SemesterDeadline> deadlineOpt = getDeadline(templateCode, semesterId, majorId);
+        Optional<SemesterDeadline> deadlineOpt = getDeadline(templateCode, semesterId);
         if (deadlineOpt.isEmpty() || deadlineOpt.get().getStartDate() == null || deadlineOpt.get().getEndDate() == null) {
             return false;
         }
@@ -387,16 +356,15 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
     }
 
     @Override
-    public Optional<SemesterDeadline> getDeadline(String templateCode, Long semesterId, Long majorId) {
+    public Optional<SemesterDeadline> getDeadline(String templateCode, Long semesterId) {
         if (semesterId == null) {
             return Optional.empty();
         }
 
-        if (majorId != null) {
-            return semesterDeadlineRepository.findBySemesterIdAndTemplateCodeAndMajorId(semesterId, templateCode, majorId);
-        }
-
-        return semesterDeadlineRepository.findBySemesterIdAndTemplateCodeAndMajorIsNull(semesterId, templateCode);
+        // Mốc chung cả khoa: mỗi (học kỳ, mốc) chỉ có một bản ghi; lấy bản ghi đầu nếu dữ liệu cũ còn trùng
+        return semesterDeadlineRepository.findBySemesterIdAndTemplateCode(semesterId, templateCode)
+                .stream()
+                .findFirst();
     }
 }
 

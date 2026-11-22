@@ -822,6 +822,16 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
 
     @Override
     @Transactional(readOnly = true)
+    public long countPendingRegistrationsByLecturer(Long semesterId, Long lecturerId) {
+        if (semesterId == null || lecturerId == null) {
+            return 0;
+        }
+        return registrationRepository.countAssignedByLecturer(semesterId, lecturerId,
+                List.of(RegistrationStatus.PENDING));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public long countUsedQuotaByLecturer(Long semesterId, Long lecturerId) {
         if (semesterId == null || lecturerId == null) {
             return 0;

@@ -16,7 +16,7 @@
 | `GVPB_NOP_BAN_MEM_NHAN_XET` | Hạn GVPB nộp bản mềm nhận xét phản biện | Bước 12 – Pha 2 (lịch phản biện), Pha 3 (mở chấm điểm) |
 | `TO_CHUC_HOI_DONG_BAO_VE` | Thời gian tổ chức Hội đồng bảo vệ ĐATN | Bước 12 – Pha 3 (hạn chấm), Bước 13, Bước 14 |
 
-Kiểm tra mốc qua `DeadlineCheckService` (`checkDeadline` / `isDeadlineOpen` / `getDeadline`) theo `semesterId` + `majorId` của Hội đồng.
+Kiểm tra mốc qua `DeadlineCheckService` (`checkDeadline` / `isDeadlineOpen` / `getDeadline`) theo `semesterId` của Hội đồng (mốc chung cả khoa).
 
 ### 2. Trạng thái liên quan
 

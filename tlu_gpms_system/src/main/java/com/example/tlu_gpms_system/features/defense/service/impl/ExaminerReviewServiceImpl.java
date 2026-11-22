@@ -465,9 +465,9 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
         requireReviewEditable(assignment);
 
         // Thời điểm thao tác phải nằm trong mốc GVPB_NOP_BAN_MEM_NHAN_XET
-        deadlineCheckService.checkGvpbNopNhanXet(council.getSemester().getId(), council.getMajor().getId());
+        deadlineCheckService.checkGvpbNopNhanXet(council.getSemester().getId());
         SemesterDeadline gvpbDeadline = deadlineCheckService
-                .getGvpbNopNhanXetDeadline(council.getSemester().getId(), council.getMajor().getId())
+                .getGvpbNopNhanXetDeadline(council.getSemester().getId())
                 .orElseThrow(() -> new AppException(ErrorCode.DEADLINE_NOT_CONFIGURED));
 
         if (!req.getReviewStartTime().isBefore(req.getReviewEndTime())) {
@@ -563,6 +563,17 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
 
         if (req.getDecision() == ExaminerDecision.PENDING) {
             throw new AppException(ErrorCode.EXAMINER_DECISION_INVALID);
+        }
+
+        // Nộp phiếu (không phải lưu nháp): bắt buộc nhận xét và đủ 2 câu hỏi phản biện,
+        // phiếu nộp chính là bản nhận xét phản biện gửi Hội đồng
+        if (req.isSubmit()) {
+            if (trimToNull(req.getGeneralComment()) == null) {
+                throw new AppException(ErrorCode.EVALUATION_GENERAL_COMMENT_REQUIRED);
+            }
+            if (trimToNull(req.getQuestion1()) == null || trimToNull(req.getQuestion2()) == null) {
+                throw new AppException(ErrorCode.EXAMINER_QUESTIONS_REQUIRED);
+            }
         }
 
         evaluationSheetService.saveSheet(
@@ -767,7 +778,7 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
         DefenseCouncil council = assignment.getCouncil();
         return assignment.getDefenseStatus() == DefenseStatus.SCHEDULED
                 && isTopicActive(assignment.getThesisTopic())
-                && deadlineCheckService.isToChucHoiDongBaoVeOpen(council.getSemester().getId(), council.getMajor().getId());
+                && deadlineCheckService.isToChucHoiDongBaoVeOpen(council.getSemester().getId());
     }
 
     /**
@@ -854,7 +865,7 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
         ReviewWindow window = resolveWindow(council);
         if (window.gradingStart() == null || window.gradingClose() == null) {
             throw new AppException(ErrorCode.DEADLINE_NOT_CONFIGURED,
-                    "Chưa thiết lập mốc 'Hạn GVPB nộp bản mềm nhận xét' hoặc 'Thời gian tổ chức Hội đồng bảo vệ' cho ngành của Hội đồng");
+                    "Chưa thiết lập mốc 'Hạn nộp phiếu chấm phản biện' hoặc 'Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN' cho học kỳ của Hội đồng");
         }
         if (!window.isGradingOpen(LocalDateTime.now())) {
             throw new AppException(ErrorCode.EXAMINER_GRADING_CLOSED, String.format(
@@ -865,9 +876,8 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
 
     private ReviewWindow resolveWindow(DefenseCouncil council) {
         Long semesterId = council.getSemester().getId();
-        Long majorId = council.getMajor().getId();
-        SemesterDeadline gvpb = deadlineCheckService.getGvpbNopNhanXetDeadline(semesterId, majorId).orElse(null);
-        SemesterDeadline defense = deadlineCheckService.getToChucHoiDongBaoVeDeadline(semesterId, majorId).orElse(null);
+        SemesterDeadline gvpb = deadlineCheckService.getGvpbNopNhanXetDeadline(semesterId).orElse(null);
+        SemesterDeadline defense = deadlineCheckService.getToChucHoiDongBaoVeDeadline(semesterId).orElse(null);
 
         LocalDateTime scheduleStart = gvpb != null ? gvpb.getStartDate() : null;
         LocalDateTime scheduleEnd = gvpb != null ? gvpb.getEndDate() : null;

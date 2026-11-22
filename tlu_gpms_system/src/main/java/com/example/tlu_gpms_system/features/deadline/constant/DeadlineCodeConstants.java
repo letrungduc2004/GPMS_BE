@@ -10,7 +10,7 @@ public final class DeadlineCodeConstants {
     }
 
     // ==========================================
-    // GIAI ĐOẠN 1: GIAO NHẬN ĐỒ ÁN (GLOBAL)
+    // GIAI ĐOẠN 1: GIAO NHẬN ĐỒ ÁN (chung cả khoa)
     // ==========================================
     /** Sinh viên đăng ký nguyện vọng giảng viên hướng dẫn */
     public static final String DANG_KY_GVHD = "DANG_KY_GVHD";
@@ -25,13 +25,13 @@ public final class DeadlineCodeConstants {
     public static final String SV_CHINH_SUA_NOP_LAI_DE_CUONG = "SV_CHINH_SUA_NOP_LAI_DE_CUONG";
 
     // ==========================================
-    // GIAI ĐOẠN 2: THỰC HIỆN ĐỒ ÁN (GLOBAL)
+    // GIAI ĐOẠN 2: THỰC HIỆN ĐỒ ÁN (chung cả khoa)
     // ==========================================
     /** Nộp báo cáo đồ án tốt nghiệp định kỳ và phiếu theo dõi tiến độ */
     public static final String NOP_BAO_CAO_VA_PHIEU_THEO_DOI = "NOP_BAO_CAO_VA_PHIEU_THEO_DOI";
 
     // ==========================================
-    // GIAI ĐOẠN 3: ĐÁNH GIÁ ĐỒ ÁN (MAJOR_SPECIFIC)
+    // GIAI ĐOẠN 3: ĐÁNH GIÁ ĐỒ ÁN (chung cả khoa)
     // ==========================================
     /** Trưởng bộ môn ra quyết định và thành lập các hội đồng chấm bảo vệ */
     public static final String THANH_LAP_HOI_DONG = "THANH_LAP_HOI_DONG";
@@ -45,7 +45,7 @@ public final class DeadlineCodeConstants {
     /** Tổ chức các buổi lễ bảo vệ đồ án tốt nghiệp trước Hội đồng */
     public static final String TO_CHUC_HOI_DONG_BAO_VE = "TO_CHUC_HOI_DONG_BAO_VE";
 
-    /** Sinh viên chỉnh sửa theo góp ý của Hội đồng và nộp hồ sơ lưu chiểu */
+    /** Hoàn thiện báo cáo cần nộp lại: sinh viên chỉnh sửa báo cáo theo góp ý của Hội đồng và nộp lại */
     public static final String HOAN_THIEN_HO_SO_SAU_BAO_VE = "HOAN_THIEN_HO_SO_SAU_BAO_VE";
 }
 

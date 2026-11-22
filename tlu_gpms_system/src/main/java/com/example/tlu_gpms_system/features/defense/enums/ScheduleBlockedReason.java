@@ -12,7 +12,7 @@ import lombok.RequiredArgsConstructor;
 public enum ScheduleBlockedReason {
     NO_PERMISSION("Vai trò của bạn trong Hội đồng không có quyền xếp ca bảo vệ"),
     COUNCIL_NOT_PUBLISHED("Hội đồng chưa được công bố"),
-    DEADLINE_NOT_CONFIGURED("Ngành chưa thiết lập mốc Thời gian tổ chức Hội đồng bảo vệ");
+    DEADLINE_NOT_CONFIGURED("Học kỳ chưa thiết lập mốc Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN");
 
     private final String description;
 }

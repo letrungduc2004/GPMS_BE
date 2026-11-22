@@ -2,12 +2,9 @@ package com.example.tlu_gpms_system.features.deadline.mapper;
 
 import com.example.tlu_gpms_system.features.deadline.dto.response.DeadlineGroupedResponse;
 import com.example.tlu_gpms_system.features.deadline.dto.response.DeadlineResponse;
-import com.example.tlu_gpms_system.features.deadline.entity.DeadlineScope;
 import com.example.tlu_gpms_system.features.deadline.entity.DeadlineStage;
-import com.example.tlu_gpms_system.features.deadline.entity.DeadlineStatus;
 import com.example.tlu_gpms_system.features.deadline.entity.DeadlineTemplate;
 import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
-import com.example.tlu_gpms_system.features.faculty.entity.Major;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.NullValuePropertyMappingStrategy;
@@ -26,11 +23,8 @@ public interface DeadlineMapping {
     @Mapping(target = "name", source = "template.name")
     @Mapping(target = "code", source = "template.code")
     @Mapping(target = "stage", source = "template.stage")
-    @Mapping(target = "scope", source = "template.scope")
     @Mapping(target = "orderIndex", source = "template.orderIndex")
     @Mapping(target = "description", source = "template.description")
-    @Mapping(target = "majorId", source = "major.publicId")
-    @Mapping(target = "majorName", source = "major.name")
     @Mapping(target = "startDate", source = "startDate")
     @Mapping(target = "endDate", source = "endDate")
     @Mapping(target = "status", source = "status")
@@ -39,32 +33,23 @@ public interface DeadlineMapping {
     /**
      * Map từ DeadlineTemplate khi mốc chưa được thiết lập ngày trong học kỳ (chưa ghi vào DB)
      */
-    @Mapping(target = "deadlineId", source = "template.publicId")
-    @Mapping(target = "templateId", source = "template.publicId")
-    @Mapping(target = "name", source = "template.name")
-    @Mapping(target = "code", source = "template.code")
-    @Mapping(target = "stage", source = "template.stage")
-    @Mapping(target = "scope", source = "template.scope")
-    @Mapping(target = "orderIndex", source = "template.orderIndex")
-    @Mapping(target = "description", source = "template.description")
-    @Mapping(target = "majorId", source = "major.publicId")
-    @Mapping(target = "majorName", source = "major.name")
+    @Mapping(target = "deadlineId", source = "publicId")
+    @Mapping(target = "templateId", source = "publicId")
     @Mapping(target = "startDate", ignore = true)
     @Mapping(target = "endDate", ignore = true)
     @Mapping(target = "status", expression = "java(com.example.tlu_gpms_system.features.deadline.entity.DeadlineStatus.NOT_STARTED)")
-    DeadlineResponse toResponseFromTemplate(DeadlineTemplate template, Major major);
+    DeadlineResponse toResponseFromTemplate(DeadlineTemplate template);
 
     /**
      * Map linh hoạt mốc thời hạn:
      * - Nếu đã có bản ghi SemesterDeadline trong DB: map trực tiếp từ entity đã lưu
      * - Nếu chưa có bản ghi: map từ DeadlineTemplate với ngày null
      */
-    default DeadlineResponse toResponse(DeadlineTemplate template, SemesterDeadline savedDeadline, Major major) {
+    default DeadlineResponse toResponse(DeadlineTemplate template, SemesterDeadline savedDeadline) {
         if (savedDeadline != null) {
             return toResponse(savedDeadline);
         }
-        Major targetMajor = (template != null && template.getScope() == DeadlineScope.MAJOR_SPECIFIC) ? major : null;
-        return toResponseFromTemplate(template, targetMajor);
+        return toResponseFromTemplate(template);
     }
 
     /**
@@ -100,4 +85,3 @@ public interface DeadlineMapping {
                 .build();
     }
 }
-
