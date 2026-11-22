@@ -324,8 +324,16 @@ public class TeacherServiceImpl implements TeacherService {
         if (request.getTeacherCode() == null || request.getTeacherCode().isBlank()) {
             throw new AppException(ErrorCode.TEACHER_CODE_EMPTY);
         }
-        if (teacherRepository.existsByTeacherCode(request.getTeacherCode().trim())) {
-            throw new AppException(ErrorCode.TEACHER_CODE_EXIST);
+        // Mã GV đã thuộc về giáo viên khác (khác email) -> chặn ngay.
+        // Cùng email (nhập lại chính giáo viên đó) -> để pipeline xử lý: đang hoạt động thì cảnh báo, bị khóa thì kích hoạt lại
+        String requestEmail = TextNormalizer.toLowerKey(request.getEmail());
+        Optional<Teacher> codeOwner = teacherRepository.findByTeacherCode(request.getTeacherCode().trim());
+        if (codeOwner.isPresent()) {
+            Account ownerAccount = codeOwner.get().getAccount();
+            String ownerEmail = ownerAccount != null ? TextNormalizer.toLowerKey(ownerAccount.getEmail()) : "";
+            if (requestEmail.isEmpty() || !requestEmail.equals(ownerEmail)) {
+                throw new AppException(ErrorCode.TEACHER_CODE_EXIST);
+            }
         }
         MajorScope scope = currentWriteScope();
 
