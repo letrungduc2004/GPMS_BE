@@ -167,7 +167,7 @@ public interface <EntityName>Mapping {
 ### Bước 8: Viết Test
 - Theo skill `write-tests`
 - Unit test cho Service: `src/test/java/.../features/<feature_name>/service/impl/<EntityName>ServiceImplTest.java`
-- Integration test (khi cần kiểm tra phân quyền/endpoint): `src/test/java/.../features/<feature_name>/controller/<EntityName>ControllerIntegrationTest.java`
+- Integration test (khi đã có màn hình FE, kiểm tra chức năng/phân quyền qua giao diện): Playwright trong `FE/Frontend/e2e/tests/integration/<feature_name>/`, theo skill `integration-test-report-5-2`
 
 ### Bước 9: Tài liệu
 - Tính năng có luồng nghiệp vụ mới → tạo/cập nhật `doc/case_execution/<tinh_nang>.md` (mô tả endpoint, phân quyền, luồng xử lý, ErrorCode)

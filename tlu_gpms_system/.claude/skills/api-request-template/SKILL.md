@@ -91,7 +91,7 @@ description: >-
 
 7. Test cần viết:
    - Unit test ServiceImpl: [Ví dụ: review_success, review_outlineNotFound_throwException, review_notAssigned_throwForbidden, review_wrongStatus_throwException]
-   - Integration test (nếu cần kiểm tra phân quyền): [Ví dụ: STUDENT gọi -> 403, code 2001]
+   - Integration test qua giao diện (khi đã có màn hình FE): [Ví dụ: STUDENT mở màn hình duyệt đề cương -> không hiện dữ liệu, API trả 403, code 2001]
 
 8. Tài liệu:
    - [Có/Không] cập nhật doc/case_execution/<tinh_nang>.md

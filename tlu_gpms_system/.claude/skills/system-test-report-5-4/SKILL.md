@@ -37,7 +37,7 @@ MCP chưa được cấu hình thì báo user, không tự cài. Không có k6 M
 
 1. **Số liệu và Pass/Fail lấy từ lần chạy script thật của user, có file bằng chứng.** Không lấy số đo AI thấy qua MCP để điền cột Actual hay Status. Test fail là kết quả hợp lệ (defect): KHÔNG nới Target, KHÔNG sửa assertion/threshold, KHÔNG `test.skip`, KHÔNG sửa code production hay frontend cho test xanh khi user chưa đồng ý.
 2. **Target và Expected lấy từ yêu cầu, không lấy từ code hay từ số đo thực tế.** Nguồn: `doc/Project_Context.md` mục 6 "Yêu cầu phi chức năng" (hiện có: 200–300 người dùng đồng thời giai đoạn cao điểm; RBAC; chỉ người có thẩm quyền truy cập dữ liệu tương ứng). Ngưỡng tài liệu chưa có (thời gian tải trang, thời gian upload, p95, tỉ lệ lỗi) → đề xuất và **hỏi user chốt** trước khi viết script.
-3. **Không lặp lại báo cáo 5.2.** Sheet SecurityTest của 5.2 đã kiểm tra 401/403 từng API bằng MockMvc. 5.4 chỉ viết case cần cả hệ thống thật (FE + BE + cookie + trình duyệt + Cloudinary). Trước khi viết, Grep `TC-SEC-` trong `src/test/java` để xem 5.2 đã có gì; case trùng (cùng endpoint, cùng role, cùng kết quả) thì bỏ.
+3. **Không lặp lại báo cáo 5.2.** Sheet SecurityTest của 5.2 đã kiểm tra 401/403 của từng chức năng qua giao diện (chưa đăng nhập, sai role, token đã đăng xuất/bị sửa, dữ liệu ngoài phạm vi). 5.4 chỉ viết case bảo mật ở mức toàn hệ thống (XSS, cookie, truy cập file trực tiếp, IDOR qua nhiều màn hình, Cloudinary). Trước khi viết, Grep `TC-SEC-` trong `FE/Frontend/e2e/tests/integration/` (5.2) và `src/test/java` (bộ MockMvc cũ) để xem đã có gì; case trùng (cùng chức năng, cùng role, cùng kết quả) thì bỏ.
 4. **Chỉ chạy trên local.** BE, FE, MySQL đều trên máy dev. Không chạy load test vào server dùng chung, dịch vụ mail hay môi trường thật. Cột Notes của Performance ghi rõ cấu hình máy (CPU, RAM), số lần đo, cách lấy số (trung vị / p95) vì số đo local chỉ mang tính tham khảo.
 5. **Upload phải dọn file sau test.** Mọi file test đẩy lên Cloudinary phải bị xóa sau khi chạy (qua API xóa của GPMS trong `teardown()` / `afterAll`). Không có API xóa phù hợp → báo user, **không chạy** case đó. Load test upload mặc định **≤ 20 VU**; muốn tăng phải hỏi user.
 6. **An toàn:**
@@ -49,7 +49,7 @@ MCP chưa được cấu hình thì báo user, không tự cài. Không có k6 M
 
 ## Thông tin môi trường
 
-Dùng chung bảng "Thông tin môi trường" của skill `system-test-report-5-3` (repo frontend, URL FE/BE local, thư mục Playwright, DB test). Mục nào còn "Chưa xác định" thì hỏi user, không đoán. Thêm:
+Dùng chung bảng "Thông tin môi trường" của skill `system-test-report-5-3` (repo frontend, URL FE/BE local, thư mục Playwright, DB `tlu_gpms_system` local dùng chung với dev, file `.env.e2e`). Mục nào còn "Chưa xác định" thì hỏi user, không đoán. Thêm:
 
 | Mục | Giá trị |
 |---|---|
@@ -93,7 +93,7 @@ Giống 5.3: endpoint public `POST /login-postman` (body là email, trả token 
 Gửi user bảng case dự kiến gồm: mã, scenario, role, Given/When/Then (Security) hoặc Target (Performance), Priority. **Hỏi user** mọi điểm: Target chưa có trong tài liệu, Expected tài liệu không nói rõ, Priority. Chưa chốt thì không viết script cho case đó.
 
 **Mã case:**
-- `TC-SEC-###` dùng **chung một dãy số với 5.2**: Grep `TC-SEC-[0-9]{3}` trong cả `src/test/java` của BE lẫn thư mục Playwright, lấy số lớn nhất + 1. Không đánh lại từ 001.
+- `TC-SEC-###` dùng **chung một dãy số với 5.2**: Grep `TC-SEC-[0-9]{3}` trong cả thư mục Playwright `FE/Frontend/e2e/tests/` (gồm `tests/integration/` của 5.2) lẫn `src/test/java` của BE, lấy số lớn nhất + 1. Không đánh lại từ 001. Annotation của 5.4 có type `TC-SEC`, của 5.2 có type `ITC-SEC`, để reporter mỗi báo cáo chỉ lấy case của mình.
 - `TC-PERF-###`: tiếp nối số lớn nhất trong thư mục Playwright và thư mục k6.
 
 **Cách viết cột:**
