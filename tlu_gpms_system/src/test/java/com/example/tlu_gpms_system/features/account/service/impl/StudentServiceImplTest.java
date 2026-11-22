@@ -153,9 +153,14 @@ class StudentServiceImplTest {
     // getAllStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status, Pageable pageable)
     @Test
     @UnitTestCase(id = "UTC001", method = "getAllStudents", type = Type.NORMAL,
-            precondition = "Sinh viên Lê Trung Đức, khóa K64, ngành Kỹ thuật phần mềm đã chốt tên đề tài trong Học kỳ 1 năm học 2025-2026",
-            input = "semesterId = Học kỳ 1 năm học 2025-2026\nkeyword = \"  Lê   Trung Đức \"\nbatch = \" k64 \"\nmajorId = Kỹ thuật phần mềm\nstatus = \"STAGE_2_TOPIC_CONFIRMED\"\npageable = page 0, size 15, sắp xếp theo name tăng dần",
-            returns = "Danh sách trả về có 1 sinh viên tên \"Lê Trung Đức\", hiển thị trang đầu, mỗi trang 15 dòng, sắp xếp theo Tên rồi Họ tăng dần")
+            precondition = "Student Lê Trung Đức, batch K64, majoring in Kỹ thuật phần mềm, has confirmed the thesis topic in Học kỳ 1 năm học 2025-2026",
+            input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
+                    "keyword = \"  Lê   Trung Đức \"\n" +
+                    "batch = \" k64 \"\n" +
+                    "majorId = Kỹ thuật phần mềm\n" +
+                    "status = \"STAGE_2_TOPIC_CONFIRMED\"\n" +
+                    "pageable = page 0, size 15, sorted by name in ascending order",
+            returns = "The returned list contains 1 student named \"Lê Trung Đức\". The first page is displayed with 15 records per page, sorted by First Name and Last Name in ascending order")
     void UTC001_getAllStudents_validFiltersAndSort_returnMatchingStudents() {
         StudentResponse student = StudentResponse.builder()
                 .publicId(UUID.randomUUID())
@@ -197,9 +202,14 @@ class StudentServiceImplTest {
     // getAllStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status, Pageable pageable)
     @Test
     @UnitTestCase(id = "UTC002", method = "getAllStudents", type = Type.NORMAL,
-            precondition = "Học kỳ hiện tại là Học kỳ 1 năm học 2025-2026 và có 1 sinh viên bị đình chỉ đồ án",
-            input = "semesterId = null\nkeyword = null\nbatch = null\nmajorId = null\nstatus = \"DISQUALIFIED\"\npageable = page 0, size 10",
-            returns = "Tự lấy học kỳ hiện tại, lọc theo trạng thái bị đình chỉ và trả về danh sách có 1 sinh viên, mỗi trang 10 dòng, mới thêm hiện trước")
+            precondition = "The current semester is Học kỳ 1 năm học 2025-2026 and it has 1 student whose thesis is disqualified",
+            input = "semesterId = null\n" +
+                    "keyword = null\n" +
+                    "batch = null\n" +
+                    "majorId = null\n" +
+                    "status = \"DISQUALIFIED\"\n" +
+                    "pageable = page 0, size 10",
+            returns = "The current semester is used automatically; the list is filtered by disqualified status and contains 1 student, 10 records per page, most recently added students first")
     void UTC002_getAllStudents_nullSemesterWithDisqualifiedFilter_useCurrentSemester() {
         StudentResponse student = StudentResponse.builder()
                 .studentCode("2251172346")
@@ -230,9 +240,14 @@ class StudentServiceImplTest {
     // getAllStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status, Pageable pageable)
     @Test
     @UnitTestCase(id = "UTC003", method = "getAllStudents", type = Type.NORMAL,
-            precondition = "Trong Học kỳ 1 năm học 2025-2026 có 1 sinh viên đã hủy đồ án",
-            input = "semesterId = Học kỳ 1 năm học 2025-2026\nkeyword = null\nbatch = null\nmajorId = null\nstatus = \"cancelled\"\npageable = page 0, size 20",
-            returns = "Lọc theo trạng thái đã hủy và trả về danh sách có 1 sinh viên, mỗi trang 20 dòng")
+            precondition = "In Học kỳ 1 năm học 2025-2026 there is 1 student whose thesis has been cancelled",
+            input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
+                    "keyword = null\n" +
+                    "batch = null\n" +
+                    "majorId = null\n" +
+                    "status = \"cancelled\"\n" +
+                    "pageable = page 0, size 20",
+            returns = "The list is filtered by cancelled status and contains 1 student, 20 records per page")
     void UTC003_getAllStudents_cancelledStatus_filterByTopicStatus() {
         StudentResponse student = StudentResponse.builder()
                 .studentCode("2251172347")
@@ -261,9 +276,14 @@ class StudentServiceImplTest {
     // getAllStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status, Pageable pageable)
     @Test
     @UnitTestCase(id = "UTC004", method = "getAllStudents", type = Type.BOUNDARY,
-            precondition = "Hệ thống chưa có học kỳ hiện tại",
-            input = "semesterId = null\nkeyword = null\nbatch = null\nmajorId = null\nstatus = null\npageable = page 0, size 15",
-            returns = "Danh sách trả về rỗng, giữ nguyên cấu hình trang đầu 15 dòng")
+            precondition = "The system has no current semester",
+            input = "semesterId = null\n" +
+                    "keyword = null\n" +
+                    "batch = null\n" +
+                    "majorId = null\n" +
+                    "status = null\n" +
+                    "pageable = page 0, size 15",
+            returns = "The returned list is empty and keeps the first-page setting of 15 records per page")
     void UTC004_getAllStudents_noCurrentSemester_returnEmptyPage() {
         given(semesterService.findCurrentSemesterEntity()).willReturn(Optional.empty());
 
@@ -279,9 +299,14 @@ class StudentServiceImplTest {
     // getAllStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status, Pageable pageable)
     @Test
     @UnitTestCase(id = "UTC005", method = "getAllStudents", type = Type.BOUNDARY,
-            precondition = "Học kỳ 1 năm học 2025-2026 chưa có sinh viên nào",
-            input = "semesterId = Học kỳ 1 năm học 2025-2026\nkeyword = \"   \"\nbatch = \"\"\nmajorId = null\nstatus = \"  \"\npageable = page 0, size 15",
-            returns = "Không lọc theo từ khóa, khóa và trạng thái (chỉ khoảng trắng coi như để trống); danh sách rỗng, hiển thị trang đầu 15 dòng, mới thêm hiện trước")
+            precondition = "Học kỳ 1 năm học 2025-2026 has no students yet",
+            input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
+                    "keyword = \"   \"\n" +
+                    "batch = \"\"\n" +
+                    "majorId = null\n" +
+                    "status = \"  \"\n" +
+                    "pageable = page 0, size 15",
+            returns = "No filtering by keyword, batch or status (values containing only spaces are treated as empty). The list is empty; the first page is displayed with 15 records per page, most recently added students first")
     void UTC005_getAllStudents_blankFilters_treatAsNullAndUseDefaultSort() {
         given(studentRepository.findAllStudents(
                 eq(ongoingSemester.getPublicId()), isNull(), isNull(), isNull(),
@@ -304,7 +329,12 @@ class StudentServiceImplTest {
     // getAllStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status, Pageable pageable)
     @Test
     @UnitTestCase(id = "UTC006", method = "getAllStudents", type = Type.ABNORMAL,
-            input = "semesterId = Học kỳ 1 năm học 2025-2026\nkeyword = null\nbatch = null\nmajorId = null\nstatus = \"INVALID_STATUS\"\npageable = page 0, size 15",
+            input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
+                    "keyword = null\n" +
+                    "batch = null\n" +
+                    "majorId = null\n" +
+                    "status = \"INVALID_STATUS\"\n" +
+                    "pageable = page 0, size 15",
             exception = "Trạng thái lọc không hợp lệ")
     void UTC006_getAllStudents_invalidStatusFilter_throwAppException() {
         assertThatThrownBy(() -> studentService.getAllStudents(
@@ -319,7 +349,12 @@ class StudentServiceImplTest {
     // getAllStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status, Pageable pageable)
     @Test
     @UnitTestCase(id = "UTC007", method = "getAllStudents", type = Type.ABNORMAL,
-            input = "semesterId = Học kỳ 1 năm học 2025-2026\nkeyword = null\nbatch = null\nmajorId = null\nstatus = null\npageable = page 0, size 15, sắp xếp theo email tăng dần",
+            input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
+                    "keyword = null\n" +
+                    "batch = null\n" +
+                    "majorId = null\n" +
+                    "status = null\n" +
+                    "pageable = page 0, size 15, sorted by email in ascending order",
             exception = "Trường sắp xếp không hợp lệ")
     void UTC007_getAllStudents_invalidSortField_throwAppException() {
         Pageable invalidSortPageable = PageRequest.of(0, 15, Sort.by(Sort.Direction.ASC, "email"));
@@ -338,9 +373,14 @@ class StudentServiceImplTest {
     // exportStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status, Sort sort)
     @Test
     @UnitTestCase(id = "UTC008", method = "exportStudents", type = Type.NORMAL,
-            precondition = "Trong Học kỳ 1 năm học 2025-2026 có 1 sinh viên Lê Trung Đức, mã 2251172345, tài khoản đang hoạt động",
-            input = "semesterId = Học kỳ 1 năm học 2025-2026\nkeyword = \"  Lê Trung \"\nbatch = \"k64\"\nmajorId = Kỹ thuật phần mềm\nstatus = \"STAGE_1_REGISTERING_ADVISOR\"\nsort = sắp xếp theo studentCode tăng dần",
-            returns = "Xuất file Excel sheet \"Danh sách sinh viên\" gồm dòng tiêu đề và 1 dòng dữ liệu sinh viên \"2251172345\" trạng thái \"Đang hoạt động\", sắp xếp theo mã sinh viên tăng dần")
+            precondition = "In Học kỳ 1 năm học 2025-2026 there is 1 student Lê Trung Đức, student code 2251172345, with an active account",
+            input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
+                    "keyword = \"  Lê Trung \"\n" +
+                    "batch = \"k64\"\n" +
+                    "majorId = Kỹ thuật phần mềm\n" +
+                    "status = \"STAGE_1_REGISTERING_ADVISOR\"\n" +
+                    "sort = sorted by studentCode in ascending order",
+            returns = "An Excel file with sheet \"Danh sách sinh viên\" is exported, containing the header row and 1 data row for student \"2251172345\" with status \"Đang hoạt động\", sorted by student code in ascending order")
     void UTC008_exportStudents_validFiltersAndData_returnExcelWithRows() throws IOException {
         StudentResponse student = StudentResponse.builder()
                 .studentCode("2251172345")
@@ -385,9 +425,14 @@ class StudentServiceImplTest {
     // exportStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status, Sort sort)
     @Test
     @UnitTestCase(id = "UTC009", method = "exportStudents", type = Type.NORMAL,
-            precondition = "Học kỳ hiện tại là Học kỳ 1 năm học 2025-2026 và có 1 sinh viên có tài khoản bị khóa",
-            input = "semesterId = null\nkeyword = null\nbatch = null\nmajorId = null\nstatus = null\nsort = không sắp xếp",
-            returns = "Tự lấy học kỳ hiện tại với thứ tự mặc định, xuất file Excel có 1 dòng sinh viên trạng thái \"Bị khóa\"")
+            precondition = "The current semester is Học kỳ 1 năm học 2025-2026 and it has 1 student whose account is locked",
+            input = "semesterId = null\n" +
+                    "keyword = null\n" +
+                    "batch = null\n" +
+                    "majorId = null\n" +
+                    "status = null\n" +
+                    "sort = unsorted",
+            returns = "The current semester and the default order are used; the exported Excel file has 1 student row with status \"Bị khóa\"")
     void UTC009_exportStudents_nullSemesterUnsorted_useCurrentSemesterAndDefaultSort() throws IOException {
         StudentResponse student = StudentResponse.builder()
                 .studentCode("2251172346")
@@ -419,9 +464,14 @@ class StudentServiceImplTest {
     // exportStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status, Sort sort)
     @Test
     @UnitTestCase(id = "UTC010", method = "exportStudents", type = Type.BOUNDARY,
-            precondition = "Hệ thống chưa có học kỳ hiện tại",
-            input = "semesterId = null\nkeyword = null\nbatch = null\nmajorId = null\nstatus = null\nsort = không sắp xếp",
-            returns = "Xuất file Excel sheet \"Danh sách sinh viên\" chỉ có dòng tiêu đề, không có dòng dữ liệu sinh viên")
+            precondition = "The system has no current semester",
+            input = "semesterId = null\n" +
+                    "keyword = null\n" +
+                    "batch = null\n" +
+                    "majorId = null\n" +
+                    "status = null\n" +
+                    "sort = unsorted",
+            returns = "An Excel file with sheet \"Danh sách sinh viên\" is exported containing only the header row, with no student data rows")
     void UTC010_exportStudents_noCurrentSemester_returnHeaderOnlyExcel() throws IOException {
         given(semesterService.findCurrentSemesterEntity()).willReturn(Optional.empty());
 
@@ -439,7 +489,12 @@ class StudentServiceImplTest {
     // exportStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status, Sort sort)
     @Test
     @UnitTestCase(id = "UTC011", method = "exportStudents", type = Type.ABNORMAL,
-            input = "semesterId = Học kỳ 1 năm học 2025-2026\nkeyword = null\nbatch = null\nmajorId = null\nstatus = \"SAI_TRANG_THAI\"\nsort = không sắp xếp",
+            input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
+                    "keyword = null\n" +
+                    "batch = null\n" +
+                    "majorId = null\n" +
+                    "status = \"SAI_TRANG_THAI\"\n" +
+                    "sort = unsorted",
             exception = "Trạng thái lọc không hợp lệ")
     void UTC011_exportStudents_invalidStatus_throwAppException() {
         assertThatThrownBy(() -> studentService.exportStudents(
@@ -454,7 +509,12 @@ class StudentServiceImplTest {
     // exportStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status, Sort sort)
     @Test
     @UnitTestCase(id = "UTC012", method = "exportStudents", type = Type.ABNORMAL,
-            input = "semesterId = Học kỳ 1 năm học 2025-2026\nkeyword = null\nbatch = null\nmajorId = null\nstatus = null\nsort = sắp xếp theo email tăng dần",
+            input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
+                    "keyword = null\n" +
+                    "batch = null\n" +
+                    "majorId = null\n" +
+                    "status = null\n" +
+                    "sort = sorted by email in ascending order",
             exception = "Trường sắp xếp không hợp lệ")
     void UTC012_exportStudents_invalidSortField_throwAppException() {
         assertThatThrownBy(() -> studentService.exportStudents(
@@ -471,9 +531,9 @@ class StudentServiceImplTest {
     // getStudentDetail(String publicId)
     @Test
     @UnitTestCase(id = "UTC013", method = "getStudentDetail", type = Type.NORMAL,
-            precondition = "Sinh viên Lê Trung Đức đã tồn tại trong hệ thống",
-            input = "publicId = sinh viên Lê Trung Đức",
-            returns = "Trả về thông tin chi tiết của sinh viên Lê Trung Đức (mã SV, họ tên, email, số điện thoại, ngành, lớp, khóa)")
+            precondition = "Student Lê Trung Đức already exists in the system",
+            input = "publicId = student Lê Trung Đức",
+            returns = "The detailed information of student Lê Trung Đức is returned (student code, full name, email, phone number, major, class, batch)")
     void UTC013_getStudentDetail_existingStudent_returnDetail() {
         UUID studentPublicId = UUID.randomUUID();
         StudentDetailResponse detail = StudentDetailResponse.builder()
@@ -512,8 +572,8 @@ class StudentServiceImplTest {
     // getStudentDetail(String publicId)
     @Test
     @UnitTestCase(id = "UTC015", method = "getStudentDetail", type = Type.ABNORMAL,
-            precondition = "Không có sinh viên ứng với mã định danh được yêu cầu",
-            input = "publicId = mã định danh sinh viên không tồn tại",
+            precondition = "No student matches the requested identifier",
+            input = "publicId = non-existent student identifier",
             exception = "Sinh viên không tồn tại")
     void UTC015_getStudentDetail_notFound_throwAppException() {
         UUID missingId = UUID.randomUUID();
@@ -532,9 +592,9 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC016", method = "importStudents", type = Type.NORMAL,
-            precondition = "Người thao tác phụ trách ngành Kỹ thuật phần mềm; Học kỳ 1 năm học 2025-2026 đang diễn ra; danh mục có ngành Kỹ thuật phần mềm (mã KTPM); hệ thống có vai trò Sinh viên; sinh viên 2251172345 chưa tồn tại",
-            input = "file = file Excel .xlsx gồm 1 dòng sinh viên mới: mã SV \"2251172345\", họ \"Lê Trung\", tên \"Đức\", email \"DUC.LT@gmail.com\", SĐT \"0912345678\", khóa \"k64\", lớp \"64KTPM1\", ngành \"KTPM\"",
-            returns = "Import thành công 1/1 dòng (0 cảnh báo, 0 lỗi); tạo mới tài khoản đang hoạt động với vai trò Sinh viên, hồ sơ sinh viên thuộc ngành Kỹ thuật phần mềm và đề tài Giai đoạn 1 ở học kỳ hiện tại",
+            precondition = "The operator manages the major Kỹ thuật phần mềm; Học kỳ 1 năm học 2025-2026 is ongoing; the catalog contains the major Kỹ thuật phần mềm (code KTPM); the system has the Sinh viên role; student 2251172345 does not exist yet",
+            input = "file = .xlsx file with 1 new student row: student code \"2251172345\", first name \"Lê Trung\", last name \"Đức\", email \"DUC.LT@gmail.com\", phone \"0912345678\", batch \"k64\", class \"64KTPM1\", major \"KTPM\"",
+            returns = "1/1 row imported successfully (0 warnings, 0 errors); a new active account with the Sinh viên role, a student profile in the major Kỹ thuật phần mềm and a Stage 1 thesis topic in the current semester are created",
             log = "Thêm sinh viên thành công")
     void UTC016_importStudents_validNewStudent_createAccountStudentAndTopic() throws IOException {
         MultipartFile file = buildStudentExcel(List.of(
@@ -590,9 +650,9 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC017", method = "importStudents", type = Type.NORMAL,
-            precondition = "Sinh viên Lê Trung Đức (2251172345) đã có trong hệ thống với tài khoản đang bị khóa, đề tài kỳ trước đã bị hủy; học kỳ hiện tại đang diễn ra và ngành Kỹ thuật phần mềm thuộc phạm vi quản lý",
-            input = "file = file Excel .xlsx gồm 1 dòng nhập lại sinh viên 2251172345 với lớp mới \"64KTPM2\" và SĐT mới \"0988888888\"",
-            returns = "Import thành công 1/1 dòng; mở khóa tài khoản, cập nhật lớp \"64KTPM2\" và SĐT \"0988888888\", đồng thời tạo đề tài mới ở học kỳ hiện tại",
+            precondition = "Student Lê Trung Đức (2251172345) already exists with a locked account, and the thesis topic from a previous semester was cancelled; the current semester is ongoing and the major Kỹ thuật phần mềm is within the operator's scope",
+            input = "file = .xlsx file with 1 row re-importing student 2251172345 with the new class \"64KTPM2\" and the new phone number \"0988888888\"",
+            returns = "1/1 row imported successfully; the account is unlocked, class \"64KTPM2\" and phone number \"0988888888\" are updated, and a new thesis topic is created in the current semester",
             log = "Đã thêm sinh viên vào học kỳ. Đã cập nhật: Lớp, Số điện thoại")
     void UTC017_importStudents_existingStoppedInPreviousSemester_unlockUpdateAndCreateTopic() throws IOException {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", false);
@@ -632,9 +692,9 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC018", method = "importStudents", type = Type.NORMAL,
-            precondition = "Sinh viên Lê Trung Đức (2251172345) có đề tài bị đình chỉ ngay trong Học kỳ 1 năm học 2025-2026 và tài khoản đang bị khóa",
-            input = "file = file Excel .xlsx gồm 1 dòng nhập lại sinh viên 2251172345 với thông tin lớp và SĐT giữ nguyên",
-            returns = "Import thành công 1/1 dòng; khôi phục đề tài về trạng thái đang thực hiện, xóa lý do đình chỉ và mở khóa tài khoản",
+            precondition = "Student Lê Trung Đức (2251172345) has a disqualified thesis topic in Học kỳ 1 năm học 2025-2026 and the account is locked",
+            input = "file = .xlsx file with 1 row re-importing student 2251172345 with the same class and phone number",
+            returns = "1/1 row imported successfully; the thesis topic is restored to in progress, the disqualification reason is cleared and the account is unlocked",
             log = "Đã khôi phục đồ án của sinh viên trong học kỳ")
     void UTC018_importStudents_disqualifiedInCurrentSemester_restoreTopicAndUnlock() throws IOException {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", false);
@@ -674,9 +734,9 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC019", method = "importStudents", type = Type.NORMAL,
-            precondition = "Sinh viên Lê Trung Đức (2251172345) đang làm đồ án trong Học kỳ 1 năm học 2025-2026",
-            input = "file = file Excel .xlsx gồm 1 dòng nhập lại sinh viên 2251172345 có thay đổi lớp sang \"64KTPM2\" và SĐT sang \"0977777777\"",
-            returns = "Import thành công 1/1 dòng; cập nhật lớp và số điện thoại mới, giữ nguyên đề tài đang thực hiện",
+            precondition = "Student Lê Trung Đức (2251172345) is working on the thesis in Học kỳ 1 năm học 2025-2026",
+            input = "file = .xlsx file with 1 row re-importing student 2251172345 with the class changed to \"64KTPM2\" and the phone number changed to \"0977777777\"",
+            returns = "1/1 row imported successfully; the new class and phone number are updated and the ongoing thesis topic is kept",
             log = "Đã cập nhật: Lớp, Số điện thoại")
     void UTC019_importStudents_existingInCurrentSemesterChangedClassAndPhone_updateProfileKeepTopic() throws IOException {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -708,10 +768,10 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC020", method = "importStudents", type = Type.NORMAL,
-            precondition = "Người thao tác phụ trách ngành Kỹ thuật phần mềm; sinh viên 2251172346 đã có trong học kỳ hiện tại; sinh viên 2251172345 chưa tồn tại",
-            input = "file = file Excel .xlsx gồm 4 dòng: dòng 2 sinh viên mới 2251172345 hợp lệ; dòng 3 sinh viên 2251172346 không đổi thông tin; dòng 4 email \"an.nv@tlu.edu.vn\" sai đuôi; dòng 5 ngành Công nghệ thông tin ngoài phạm vi",
-            returns = "Xử lý đủ 4 dòng: 1 thành công, 1 cảnh báo, 2 lỗi; chỉ lưu 1 sinh viên mới hợp lệ",
-            log = "Dòng 2: \"Thêm sinh viên thành công\"; Dòng 3: \"Sinh viên đã có trong học kỳ, thông tin không thay đổi\"; Dòng 4: \"Email sinh viên phải có đuôi @gmail.com\"; Dòng 5: \"Bạn không có quyền thao tác trên ngành này\"")
+            precondition = "The operator manages the major Kỹ thuật phần mềm; student 2251172346 is already in the current semester; student 2251172345 does not exist yet",
+            input = "file = .xlsx file with 4 rows: row 2 new valid student 2251172345; row 3 student 2251172346 with unchanged information; row 4 email \"an.nv@tlu.edu.vn\" with a wrong domain; row 5 major Công nghệ thông tin outside the operator's scope",
+            returns = "All 4 rows are processed: 1 success, 1 warning, 2 errors; only the 1 valid new student is saved",
+            log = "Row 2: \"Thêm sinh viên thành công\"; Row 3: \"Sinh viên đã có trong học kỳ, thông tin không thay đổi\"; Row 4: \"Email sinh viên phải có đuôi @gmail.com\"; Row 5: \"Bạn không có quyền thao tác trên ngành này\"")
     void UTC020_importStudents_mixedRows_saveValidOnlyAndReportAllStatuses() throws IOException {
         Account existingAccount = buildAccount(101L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345679", true);
         Student existingStudent = buildStudent(201L, "2251172346", "K64", "64KTPM1", majorKtpm, existingAccount);
@@ -771,9 +831,9 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC021", method = "importStudents", type = Type.BOUNDARY,
-            precondition = "Người thao tác có quyền trên mọi ngành; Học kỳ 1 năm học 2025-2026 đang diễn ra; sinh viên 2251172345 chưa tồn tại",
-            input = "file = file Excel .xlsx có 1 dòng trống hoàn toàn xen giữa dòng tiêu đề và dòng sinh viên 2251172345 hợp lệ",
-            returns = "Bỏ qua dòng trống, chỉ xử lý và lưu thành công 1 dòng dữ liệu hợp lệ (số dòng hiển thị là 3)",
+            precondition = "The operator has access to all majors; Học kỳ 1 năm học 2025-2026 is ongoing; student 2251172345 does not exist yet",
+            input = "file = .xlsx file with 1 completely blank row between the header row and the valid row of student 2251172345",
+            returns = "The blank row is skipped; only the 1 valid data row is processed and saved successfully (displayed row number is 3)",
             log = "Thêm sinh viên thành công")
     void UTC021_importStudents_fileWithBlankGhostRow_skipBlankRow() throws IOException {
         MultipartFile file = buildStudentExcel(List.of(
@@ -801,10 +861,10 @@ class StudentServiceImplTest {
 
     // importStudents(MultipartFile file)
     @Test
-    @UnitTestCase(id = "UTC022", method = "importStudents", type = Type.BOUNDARY,
-            precondition = "Sinh viên Lê Trung Đức (2251172345, lớp 64KTPM1) đang làm đồ án trong Học kỳ 1 năm học 2025-2026",
-            input = "file = file Excel .xlsx gồm 1 dòng nhập lại sinh viên 2251172345 với lớp \"64ktpm1\" (chỉ khác chữ hoa/thường) và các thông tin khác giữ nguyên",
-            returns = "Không lưu thay đổi; trả về 1 cảnh báo, 0 thành công, 0 lỗi",
+    @UnitTestCase(id = "UTC022", method = "importStudents", type = Type.NORMAL,
+            precondition = "Student Lê Trung Đức (2251172345, class 64KTPM1) is working on the thesis in Học kỳ 1 năm học 2025-2026",
+            input = "file = .xlsx file with 1 row re-importing student 2251172345 with class \"64ktpm1\" (only upper/lower case differs) and all other information unchanged",
+            returns = "No changes are saved; 1 warning, 0 successes and 0 errors are returned",
             log = "Sinh viên đã có trong học kỳ, thông tin không thay đổi")
     void UTC022_importStudents_existingInCurrentSemesterNoChange_returnWarning() throws IOException {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -837,10 +897,10 @@ class StudentServiceImplTest {
 
     // importStudents(MultipartFile file)
     @Test
-    @UnitTestCase(id = "UTC023", method = "importStudents", type = Type.BOUNDARY,
-            precondition = "Sinh viên Lê Trung Đức (2251172345) đã hoàn thành đồ án ngay trong Học kỳ 1 năm học 2025-2026",
-            input = "file = file Excel .xlsx gồm 1 dòng nhập lại sinh viên 2251172345",
-            returns = "Không cập nhật hồ sơ; trả về 1 cảnh báo, 0 thành công, 0 lỗi",
+    @UnitTestCase(id = "UTC023", method = "importStudents", type = Type.NORMAL,
+            precondition = "Student Lê Trung Đức (2251172345) has completed the thesis in Học kỳ 1 năm học 2025-2026",
+            input = "file = .xlsx file with 1 row re-importing student 2251172345 with the class changed to \"64KTPM2\" and the phone number changed to \"0988888888\"",
+            returns = "The profile is not updated; the row is returned as 1 warning",
             log = "Sinh viên đã hoàn thành đồ án trong học kỳ này")
     void UTC023_importStudents_completedInCurrentSemester_returnWarning() throws IOException {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -871,7 +931,7 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC024", method = "importStudents", type = Type.ABNORMAL,
-            input = "file = file rỗng (0 byte)",
+            input = "file = empty file (0 bytes)",
             exception = "File import không được để trống")
     void UTC024_importStudents_emptyFile_throwAppException() {
         MultipartFile emptyFile = new MockMultipartFile("file", "students.xlsx", XLSX_CONTENT_TYPE, new byte[0]);
@@ -886,7 +946,7 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC025", method = "importStudents", type = Type.ABNORMAL,
-            input = "file = file \"students.docx\" (không phải định dạng .xlsx)",
+            input = "file = file \"students.docx\" (not in .xlsx format)",
             exception = "File import phải có định dạng .xlsx")
     void UTC025_importStudents_invalidExtension_throwAppException() {
         MultipartFile wrongExt = new MockMultipartFile("file", "students.docx", "application/octet-stream", "abc".getBytes());
@@ -901,7 +961,7 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC026", method = "importStudents", type = Type.ABNORMAL,
-            input = "file = file Excel .xlsx có dòng tiêu đề sai với file mẫu",
+            input = "file = .xlsx file whose header row does not match the template",
             exception = "Dòng tiêu đề không đúng với file mẫu")
     void UTC026_importStudents_invalidHeader_throwAppException() throws IOException {
         MultipartFile badHeader = buildExcelWithHeaders(
@@ -918,7 +978,7 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC027", method = "importStudents", type = Type.ABNORMAL,
-            input = "file = file Excel .xlsx đúng tiêu đề nhưng có ô bị gộp trong vùng dữ liệu",
+            input = "file = .xlsx file with a correct header row but a merged cell in the data area",
             exception = "File import không được chứa ô bị gộp")
     void UTC027_importStudents_mergedCells_throwAppException() throws IOException {
         MultipartFile mergedFile;
@@ -942,7 +1002,7 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC028", method = "importStudents", type = Type.ABNORMAL,
-            input = "file = file Excel .xlsx chỉ có dòng tiêu đề, không có dòng dữ liệu nào",
+            input = "file = .xlsx file containing only the header row and no data rows",
             exception = "File import không có dòng dữ liệu nào")
     void UTC028_importStudents_headerOnlyNoData_throwAppException() throws IOException {
         MultipartFile noDataFile = buildStudentExcel(List.of());
@@ -957,8 +1017,8 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC029", method = "importStudents", type = Type.ABNORMAL,
-            precondition = "Người thao tác đã bị gỡ khỏi tất cả các ngành phụ trách",
-            input = "file = file Excel .xlsx gồm 1 dòng sinh viên 2251172345 hợp lệ",
+            precondition = "The operator has been removed from all managed majors",
+            input = "file = .xlsx file with 1 valid row for student 2251172345",
             exception = "Bạn không có quyền thao tác trên ngành này")
     void UTC029_importStudents_emptyMajorScope_throwAppException() throws IOException {
         MultipartFile file = buildStudentExcel(List.of(
@@ -976,8 +1036,8 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC030", method = "importStudents", type = Type.ABNORMAL,
-            precondition = "Người thao tác có phạm vi ngành Kỹ thuật phần mềm nhưng hệ thống chưa có học kỳ hiện tại",
-            input = "file = file Excel .xlsx gồm 1 dòng sinh viên 2251172345 hợp lệ",
+            precondition = "The operator manages the major Kỹ thuật phần mềm but the system has no current semester",
+            input = "file = .xlsx file with 1 valid row for student 2251172345",
             exception = "Hiện chưa có học kỳ nào đang diễn ra, không thể thêm sinh viên")
     void UTC030_importStudents_noCurrentSemester_throwAppException() throws IOException {
         MultipartFile file = buildStudentExcel(List.of(
@@ -995,8 +1055,8 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC031", method = "importStudents", type = Type.ABNORMAL,
-            precondition = "Học kỳ hiện tại đã qua ngày kết thúc",
-            input = "file = file Excel .xlsx gồm 1 dòng sinh viên 2251172345 hợp lệ",
+            precondition = "The current semester has passed its end date",
+            input = "file = .xlsx file with 1 valid row for student 2251172345",
             exception = "Học kỳ đã kết thúc, không thể thêm sinh viên")
     void UTC031_importStudents_currentSemesterCompleted_throwAppException() throws IOException {
         MultipartFile file = buildStudentExcel(List.of(
@@ -1014,9 +1074,9 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC032", method = "importStudents", type = Type.ABNORMAL,
-            precondition = "Người thao tác phụ trách ngành Kỹ thuật phần mềm; Học kỳ 1 năm học 2025-2026 đang diễn ra",
-            input = "file = file Excel .xlsx gồm 2 dòng trùng mã sinh viên \"2251172345\"",
-            returns = "Không lưu sinh viên nào; cả 2 dòng đều báo lỗi (0 thành công, 2 lỗi)",
+            precondition = "The operator manages the major Kỹ thuật phần mềm; Học kỳ 1 năm học 2025-2026 is ongoing",
+            input = "file = .xlsx file with 2 rows having the same student code \"2251172345\"",
+            returns = "No student is saved; both rows are reported as errors (0 successes, 2 errors)",
             log = "Mã sinh viên bị trùng với dòng khác trong file")
     void UTC032_importStudents_duplicateStudentCodeInFile_markBothRowsError() throws IOException {
         MultipartFile file = buildStudentExcel(List.of(
@@ -1041,9 +1101,9 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC033", method = "importStudents", type = Type.ABNORMAL,
-            precondition = "Người thao tác phụ trách ngành Kỹ thuật phần mềm; Học kỳ 1 năm học 2025-2026 đang diễn ra",
-            input = "file = file Excel .xlsx gồm 1 dòng sai đồng thời Email \"duc@tlu.edu.vn\" và Số điện thoại \"12345\"",
-            returns = "Không lưu sinh viên nào; 1 dòng lỗi với thông báo gộp các trường không hợp lệ",
+            precondition = "The operator manages the major Kỹ thuật phần mềm; Học kỳ 1 năm học 2025-2026 is ongoing",
+            input = "file = .xlsx file with 1 row that has both an invalid Email \"duc@tlu.edu.vn\" and an invalid Số điện thoại \"12345\"",
+            returns = "No student is saved; the row is reported as 1 error with a combined message listing the invalid fields",
             log = "Email và Số điện thoại không hợp lệ, vui lòng kiểm tra lại")
     void UTC033_importStudents_multipleInvalidFieldsInRow_returnCombinedErrorMessage() throws IOException {
         MultipartFile file = buildStudentExcel(List.of(
@@ -1062,9 +1122,9 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC034", method = "importStudents", type = Type.ABNORMAL,
-            precondition = "Hệ thống đã có sinh viên Lê Trung Đức với mã 2251172345 và email duc.lt@gmail.com",
-            input = "file = file Excel .xlsx gồm 1 dòng cùng mã SV \"2251172345\" và email \"duc.lt@gmail.com\" nhưng khác họ \"Nguyễn Văn\"",
-            returns = "Không lưu sinh viên; dòng báo lỗi trùng Mã sinh viên và Email với tài khoản đã tồn tại",
+            precondition = "The system already has student Lê Trung Đức with student code 2251172345 and email duc.lt@gmail.com",
+            input = "file = .xlsx file with 1 row having the same student code \"2251172345\" and email \"duc.lt@gmail.com\" but a different first name \"Nguyễn Văn\"",
+            returns = "The student is not saved; the row reports that the Mã sinh viên and Email duplicate an existing account",
             log = "Mã sinh viên, Email trùng với tài khoản đã tồn tại trong hệ thống")
     void UTC034_importStudents_sameCodeAndEmailDifferentName_reportDuplicatedFields() throws IOException {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -1091,9 +1151,9 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC035", method = "importStudents", type = Type.ABNORMAL,
-            precondition = "Sinh viên Lê Trung Đức (2251172345) đã hoàn thành đồ án ở học kỳ trước",
-            input = "file = file Excel .xlsx gồm 1 dòng nhập lại sinh viên 2251172345 vào học kỳ hiện tại",
-            returns = "Không thêm vào học kỳ mới; dòng báo lỗi sinh viên đã hoàn thành đồ án ở học kỳ trước",
+            precondition = "Student Lê Trung Đức (2251172345) completed the thesis in a previous semester",
+            input = "file = .xlsx file with 1 row re-importing student 2251172345 into the current semester",
+            returns = "The student is not added to the new semester; the row reports an error that the thesis was already completed in a previous semester",
             log = "Sinh viên đã hoàn thành đồ án ở học kỳ trước, không thể thêm vào học kỳ mới")
     void UTC035_importStudents_completedInPreviousSemester_reportRowError() throws IOException {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -1122,9 +1182,9 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC036", method = "importStudents", type = Type.ABNORMAL,
-            precondition = "Sinh viên Lê Trung Đức (2251172345) đang thực hiện đồ án ở một học kỳ khác",
-            input = "file = file Excel .xlsx gồm 1 dòng nhập lại sinh viên 2251172345 vào học kỳ hiện tại",
-            returns = "Không thêm vào học kỳ hiện tại; dòng báo lỗi sinh viên đang làm đồ án ở học kỳ khác",
+            precondition = "Student Lê Trung Đức (2251172345) is working on the thesis in another semester",
+            input = "file = .xlsx file with 1 row re-importing student 2251172345 into the current semester",
+            returns = "The student is not added to the current semester; the row reports an error that the student is working on a thesis in another semester",
             log = "Sinh viên đang làm đồ án ở học kỳ khác")
     void UTC036_importStudents_activeInOtherSemester_reportRowError() throws IOException {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -1153,9 +1213,9 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC037", method = "importStudents", type = Type.ABNORMAL,
-            precondition = "Sinh viên Lê Trung Đức (2251172345) đang làm đồ án trong học kỳ hiện tại; số điện thoại 0977777777 đang thuộc tài khoản khác",
-            input = "file = file Excel .xlsx gồm 1 dòng nhập lại sinh viên 2251172345 đổi số điện thoại sang \"0977777777\"",
-            returns = "Không cập nhật hồ sơ; dòng báo lỗi trùng số điện thoại",
+            precondition = "Student Lê Trung Đức (2251172345) is working on the thesis in the current semester; phone number 0977777777 belongs to another account",
+            input = "file = .xlsx file with 1 row re-importing student 2251172345 with the phone number changed to \"0977777777\"",
+            returns = "The profile is not updated; the row reports a duplicated phone number",
             log = "Số điện thoại trùng với tài khoản đã tồn tại trong hệ thống")
     void UTC037_importStudents_reimportPhoneTakenByOther_reportDuplicatedPhone() throws IOException {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -1185,8 +1245,8 @@ class StudentServiceImplTest {
     // importStudents(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC038", method = "importStudents", type = Type.ABNORMAL,
-            precondition = "Người thao tác phụ trách ngành Kỹ thuật phần mềm; Học kỳ 1 năm học 2025-2026 đang diễn ra; hệ thống chưa khởi tạo vai trò Sinh viên",
-            input = "file = file Excel .xlsx gồm 1 dòng sinh viên mới 2251172345 hợp lệ",
+            precondition = "The operator manages the major Kỹ thuật phần mềm; Học kỳ 1 năm học 2025-2026 is ongoing; the Sinh viên role has not been set up in the system",
+            input = "file = .xlsx file with 1 valid row for new student 2251172345",
             exception = "Role không tồn tại")
     void UTC038_importStudents_studentRoleMissing_throwAppException() throws IOException {
         MultipartFile file = buildStudentExcel(List.of(
@@ -1210,9 +1270,9 @@ class StudentServiceImplTest {
     // createStudent(StudentCreationRequest request)
     @Test
     @UnitTestCase(id = "UTC039", method = "createStudent", type = Type.NORMAL,
-            precondition = "Người thao tác phụ trách ngành Kỹ thuật phần mềm; Học kỳ 1 năm học 2025-2026 đang diễn ra; sinh viên 2251172345 chưa tồn tại",
+            precondition = "The operator manages the major Kỹ thuật phần mềm; Học kỳ 1 năm học 2025-2026 is ongoing; student 2251172345 does not exist yet",
             input = "request = {studentCode: \"2251172345\", firstName: \"Lê Trung\", lastName: \"Đức\", email: \"duc.lt@gmail.com\", phone: \"0912345678\", batch: \"K64\", className: \"64KTPM1\", major: \"Kỹ thuật phần mềm\"}",
-            returns = "Tạo tài khoản, hồ sơ sinh viên và đề tài ở học kỳ hiện tại thành công (mã kết quả 1000)",
+            returns = "The account, student profile and thesis topic in the current semester are created successfully (result code 1000)",
             log = "Thêm sinh viên thành công")
     void UTC039_createStudent_validNewRequest_saveAndReturnSuccess() {
         StudentCreationRequest request = validCreationRequest("Kỹ thuật phần mềm");
@@ -1259,9 +1319,9 @@ class StudentServiceImplTest {
     // createStudent(StudentCreationRequest request)
     @Test
     @UnitTestCase(id = "UTC040", method = "createStudent", type = Type.NORMAL,
-            precondition = "Sinh viên Lê Trung Đức (2251172345) đã có trong Học kỳ 1 năm học 2025-2026 với thông tin trùng khớp hoàn toàn",
-            input = "request = {studentCode: \"2251172345\", email: \"duc.lt@gmail.com\", major: \"Kỹ thuật phần mềm\", các trường khác giữ nguyên}",
-            returns = "Không lưu thay đổi; trả về cảnh báo (mã kết quả 1101)",
+            precondition = "Student Lê Trung Đức (2251172345) is already in Học kỳ 1 năm học 2025-2026 with exactly matching information",
+            input = "request = {studentCode: \"2251172345\", email: \"duc.lt@gmail.com\", major: \"Kỹ thuật phần mềm\", other fields unchanged}",
+            returns = "No changes are saved; a warning is returned (result code 1101)",
             log = "Sinh viên đã có trong học kỳ, thông tin không thay đổi")
     void UTC040_createStudent_existingNoChange_returnWarningResult() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -1290,8 +1350,8 @@ class StudentServiceImplTest {
     // createStudent(StudentCreationRequest request)
     @Test
     @UnitTestCase(id = "UTC041", method = "createStudent", type = Type.ABNORMAL,
-            precondition = "Người thao tác phụ trách ngành Kỹ thuật phần mềm; Học kỳ 1 năm học 2025-2026 đang diễn ra",
-            input = "request = {email: \"duc.lt@tlu.edu.vn\", các trường khác hợp lệ}",
+            precondition = "The operator manages the major Kỹ thuật phần mềm; Học kỳ 1 năm học 2025-2026 is ongoing",
+            input = "request = {email: \"duc.lt@tlu.edu.vn\", other fields valid}",
             exception = "Email sinh viên phải có đuôi @gmail.com")
     void UTC041_createStudent_invalidEmailDomain_throwAppException() {
         StudentCreationRequest request = validCreationRequest("Kỹ thuật phần mềm");
@@ -1309,8 +1369,8 @@ class StudentServiceImplTest {
     // createStudent(StudentCreationRequest request)
     @Test
     @UnitTestCase(id = "UTC042", method = "createStudent", type = Type.ABNORMAL,
-            precondition = "Người thao tác chỉ phụ trách ngành Kỹ thuật phần mềm; Học kỳ 1 năm học 2025-2026 đang diễn ra",
-            input = "request = {major: \"Công nghệ thông tin\", các trường khác hợp lệ}",
+            precondition = "The operator only manages the major Kỹ thuật phần mềm; Học kỳ 1 năm học 2025-2026 is ongoing",
+            input = "request = {major: \"Công nghệ thông tin\", other fields valid}",
             exception = "Bạn không có quyền thao tác trên ngành này")
     void UTC042_createStudent_majorOutOfScope_throwAppException() {
         StudentCreationRequest request = validCreationRequest("Công nghệ thông tin");
@@ -1327,8 +1387,8 @@ class StudentServiceImplTest {
     // createStudent(StudentCreationRequest request)
     @Test
     @UnitTestCase(id = "UTC043", method = "createStudent", type = Type.ABNORMAL,
-            precondition = "Số điện thoại 0912345678 đã thuộc một tài khoản khác; Học kỳ 1 năm học 2025-2026 đang diễn ra",
-            input = "request = {phone: \"0912345678\", các trường khác hợp lệ}",
+            precondition = "Phone number 0912345678 already belongs to another account; Học kỳ 1 năm học 2025-2026 is ongoing",
+            input = "request = {phone: \"0912345678\", other fields valid}",
             exception = "Số điện thoại trùng với tài khoản đã tồn tại trong hệ thống")
     void UTC043_createStudent_phoneDuplicatedWithOtherAccount_throwAppException() {
         Account otherAccount = buildAccount(199L, "other@gmail.com", "Trần Văn", "Khác", "0912345678", true);
@@ -1353,9 +1413,10 @@ class StudentServiceImplTest {
     // getBatches(UUID semesterId, UUID majorId)
     @Test
     @UnitTestCase(id = "UTC044", method = "getBatches", type = Type.NORMAL,
-            precondition = "Học kỳ 1 năm học 2025-2026, ngành Kỹ thuật phần mềm có sinh viên khóa K63 và K64",
-            input = "semesterId = Học kỳ 1 năm học 2025-2026\nmajorId = Kỹ thuật phần mềm",
-            returns = "Danh sách khóa trả về gồm K63 và K64")
+            precondition = "In Học kỳ 1 năm học 2025-2026, the major Kỹ thuật phần mềm has students of batches K63 and K64",
+            input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
+                    "majorId = Kỹ thuật phần mềm",
+            returns = "The returned batch list contains K63 and K64")
     void UTC044_getBatches_withSemesterAndMajor_returnBatches() {
         given(studentRepository.findBatchesInSemester(eq(ongoingSemester.getPublicId()), eq(majorKtpm.getPublicId())))
                 .willReturn(List.of("K63", "K64"));
@@ -1369,9 +1430,10 @@ class StudentServiceImplTest {
     // getBatches(UUID semesterId, UUID majorId)
     @Test
     @UnitTestCase(id = "UTC045", method = "getBatches", type = Type.NORMAL,
-            precondition = "Học kỳ hiện tại là Học kỳ 1 năm học 2025-2026 và có sinh viên khóa K64",
-            input = "semesterId = null\nmajorId = null",
-            returns = "Tự lấy học kỳ hiện tại và trả về danh sách khóa gồm K64")
+            precondition = "The current semester is Học kỳ 1 năm học 2025-2026 and it has students of batch K64",
+            input = "semesterId = null\n" +
+                    "majorId = null",
+            returns = "The current semester is used automatically and the returned batch list contains K64")
     void UTC045_getBatches_nullSemester_useCurrentSemester() {
         given(semesterService.findCurrentSemesterEntity()).willReturn(Optional.of(ongoingSemester));
         given(studentRepository.findBatchesInSemester(eq(ongoingSemester.getPublicId()), isNull()))
@@ -1386,9 +1448,10 @@ class StudentServiceImplTest {
     // getBatches(UUID semesterId, UUID majorId)
     @Test
     @UnitTestCase(id = "UTC046", method = "getBatches", type = Type.BOUNDARY,
-            precondition = "Hệ thống chưa có học kỳ hiện tại",
-            input = "semesterId = null\nmajorId = Kỹ thuật phần mềm",
-            returns = "Trả về danh sách rỗng")
+            precondition = "The system has no current semester",
+            input = "semesterId = null\n" +
+                    "majorId = Kỹ thuật phần mềm",
+            returns = "An empty list is returned")
     void UTC046_getBatches_noCurrentSemester_returnEmptyList() {
         given(semesterService.findCurrentSemesterEntity()).willReturn(Optional.empty());
 
@@ -1403,9 +1466,13 @@ class StudentServiceImplTest {
     // getAllStudentAccounts(String keyword, String batch, UUID majorId, Boolean status, Pageable pageable)
     @Test
     @UnitTestCase(id = "UTC047", method = "getAllStudentAccounts", type = Type.NORMAL,
-            precondition = "Tài khoản sinh viên Lê Trung Đức (duc.lt@gmail.com), khóa K64, ngành Kỹ thuật phần mềm đang hoạt động",
-            input = "keyword = \"  duc.lt@gmail.com \"\nbatch = \" k64 \"\nmajorId = Kỹ thuật phần mềm\nstatus = true\npageable = page 0, size 20, sắp xếp theo email tăng dần",
-            returns = "Danh sách trả về có 1 tài khoản sinh viên email \"duc.lt@gmail.com\", mỗi trang 20 dòng, sắp xếp theo email tăng dần")
+            precondition = "The student account Lê Trung Đức (duc.lt@gmail.com), batch K64, major Kỹ thuật phần mềm, is active",
+            input = "keyword = \"  duc.lt@gmail.com \"\n" +
+                    "batch = \" k64 \"\n" +
+                    "majorId = Kỹ thuật phần mềm\n" +
+                    "status = true\n" +
+                    "pageable = page 0, size 20, sorted by email in ascending order",
+            returns = "The returned list contains 1 student account with email \"duc.lt@gmail.com\", 20 records per page, sorted by email in ascending order")
     void UTC047_getAllStudentAccounts_validFiltersAndSort_returnAccounts() {
         StudentAccountResponse accountResp = StudentAccountResponse.builder()
                 .publicId(UUID.randomUUID())
@@ -1438,9 +1505,13 @@ class StudentServiceImplTest {
     // getAllStudentAccounts(String keyword, String batch, UUID majorId, Boolean status, Pageable pageable)
     @Test
     @UnitTestCase(id = "UTC048", method = "getAllStudentAccounts", type = Type.BOUNDARY,
-            precondition = "Hệ thống chưa có tài khoản sinh viên nào",
-            input = "keyword = \"   \"\nbatch = \"\"\nmajorId = null\nstatus = null\npageable = page 0, size 15",
-            returns = "Không lọc theo từ khóa và khóa; danh sách rỗng, hiển thị trang đầu 15 dòng, tài khoản tạo mới nhất hiện trước")
+            precondition = "The system has no student accounts yet",
+            input = "keyword = \"   \"\n" +
+                    "batch = \"\"\n" +
+                    "majorId = null\n" +
+                    "status = null\n" +
+                    "pageable = page 0, size 15",
+            returns = "No filtering by keyword or batch; the list is empty, the first page is displayed with 15 records per page, most recently created accounts first")
     void UTC048_getAllStudentAccounts_blankFiltersUnsorted_useDefaultSort() {
         given(studentRepository.findAllStudentAccounts(isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .willReturn(Page.empty());
@@ -1459,7 +1530,11 @@ class StudentServiceImplTest {
     // getAllStudentAccounts(String keyword, String batch, UUID majorId, Boolean status, Pageable pageable)
     @Test
     @UnitTestCase(id = "UTC049", method = "getAllStudentAccounts", type = Type.ABNORMAL,
-            input = "keyword = null\nbatch = null\nmajorId = null\nstatus = null\npageable = page 0, size 15, sắp xếp theo topicName tăng dần",
+            input = "keyword = null\n" +
+                    "batch = null\n" +
+                    "majorId = null\n" +
+                    "status = null\n" +
+                    "pageable = page 0, size 15, sorted by topicName in ascending order",
             exception = "Trường sắp xếp không hợp lệ")
     void UTC049_getAllStudentAccounts_invalidSortField_throwAppException() {
         Pageable invalidPageable = PageRequest.of(0, 15, Sort.by(Sort.Direction.ASC, "topicName"));
@@ -1477,9 +1552,13 @@ class StudentServiceImplTest {
     // exportStudentAccounts(String keyword, String batch, UUID majorId, Boolean status, Sort sort)
     @Test
     @UnitTestCase(id = "UTC050", method = "exportStudentAccounts", type = Type.NORMAL,
-            precondition = "Hệ thống có 2 tài khoản sinh viên: 1 đang hoạt động và 1 bị khóa",
-            input = "keyword = \"  Lê \"\nbatch = \"k64\"\nmajorId = Kỹ thuật phần mềm\nstatus = null\nsort = sắp xếp theo accountStatus giảm dần",
-            returns = "Xuất file Excel sheet \"Tài khoản sinh viên\" gồm dòng tiêu đề và 2 dòng tài khoản có nhãn \"Hoạt động\" và \"Không hoạt động\", sắp xếp theo trạng thái tài khoản giảm dần")
+            precondition = "The system has 2 student accounts: 1 active and 1 locked",
+            input = "keyword = \"  Lê \"\n" +
+                    "batch = \"k64\"\n" +
+                    "majorId = Kỹ thuật phần mềm\n" +
+                    "status = null\n" +
+                    "sort = sorted by accountStatus in descending order",
+            returns = "An Excel file with sheet \"Tài khoản sinh viên\" is exported, containing the header row and 2 account rows labelled \"Hoạt động\" and \"Không hoạt động\", sorted by account status in descending order")
     void UTC050_exportStudentAccounts_validData_returnExcelWithRows() throws IOException {
         StudentAccountResponse active = StudentAccountResponse.builder()
                 .studentCode("2251172345").name("Lê Trung Đức").email("duc.lt@gmail.com")
@@ -1516,9 +1595,13 @@ class StudentServiceImplTest {
     // exportStudentAccounts(String keyword, String batch, UUID majorId, Boolean status, Sort sort)
     @Test
     @UnitTestCase(id = "UTC051", method = "exportStudentAccounts", type = Type.BOUNDARY,
-            precondition = "Không có tài khoản sinh viên nào bị khóa trong hệ thống",
-            input = "keyword = null\nbatch = null\nmajorId = null\nstatus = false\nsort = không sắp xếp",
-            returns = "Xuất file Excel sheet \"Tài khoản sinh viên\" chỉ có dòng tiêu đề, không có dòng dữ liệu")
+            precondition = "There are no locked student accounts in the system",
+            input = "keyword = null\n" +
+                    "batch = null\n" +
+                    "majorId = null\n" +
+                    "status = false\n" +
+                    "sort = unsorted",
+            returns = "An Excel file with sheet \"Tài khoản sinh viên\" is exported containing only the header row, with no data rows")
     void UTC051_exportStudentAccounts_emptyResult_returnHeaderOnlyExcel() throws IOException {
         given(studentRepository.findAllStudentAccounts(isNull(), isNull(), isNull(), eq(false), any(Pageable.class)))
                 .willReturn(Page.empty());
@@ -1538,7 +1621,11 @@ class StudentServiceImplTest {
     // exportStudentAccounts(String keyword, String batch, UUID majorId, Boolean status, Sort sort)
     @Test
     @UnitTestCase(id = "UTC052", method = "exportStudentAccounts", type = Type.ABNORMAL,
-            input = "keyword = null\nbatch = null\nmajorId = null\nstatus = null\nsort = sắp xếp theo invalidField tăng dần",
+            input = "keyword = null\n" +
+                    "batch = null\n" +
+                    "majorId = null\n" +
+                    "status = null\n" +
+                    "sort = sorted by invalidField in ascending order",
             exception = "Trường sắp xếp không hợp lệ")
     void UTC052_exportStudentAccounts_invalidSortField_throwAppException() {
         assertThatThrownBy(() -> studentService.exportStudentAccounts(
@@ -1555,9 +1642,9 @@ class StudentServiceImplTest {
     // createStudentAccount(StudentCreationRequest request)
     @Test
     @UnitTestCase(id = "UTC053", method = "createStudentAccount", type = Type.NORMAL,
-            precondition = "Danh mục có ngành Kỹ thuật phần mềm; hệ thống có vai trò Sinh viên; mã SV, email và SĐT chưa được sử dụng",
+            precondition = "The catalog contains the major Kỹ thuật phần mềm; the system has the Sinh viên role; the student code, email and phone number are not used yet",
             input = "request = {studentCode: \"2251172345\", firstName: \"Lê Trung\", lastName: \"Đức\", email: \"duc.lt@gmail.com\", phone: \"0912345678\", batch: \"K64\", className: \"64KTPM1\", major: \"Kỹ thuật phần mềm\"}",
-            returns = "Tạo tài khoản (đang hoạt động, vai trò Sinh viên) và hồ sơ sinh viên thành công, không tạo đề tài học kỳ",
+            returns = "An account (active, Sinh viên role) and a student profile are created successfully; no semester thesis topic is created",
             log = "Tạo tài khoản sinh viên thành công")
     void UTC053_createStudentAccount_validRequest_saveAccountAndStudentOnly() {
         StudentCreationRequest request = validCreationRequest("Kỹ thuật phần mềm");
@@ -1596,8 +1683,8 @@ class StudentServiceImplTest {
     // createStudentAccount(StudentCreationRequest request)
     @Test
     @UnitTestCase(id = "UTC054", method = "createStudentAccount", type = Type.ABNORMAL,
-            precondition = "Danh mục có ngành Kỹ thuật phần mềm",
-            input = "request = {studentCode: \"\", các trường khác hợp lệ}",
+            precondition = "The catalog contains the major Kỹ thuật phần mềm",
+            input = "request = {studentCode: \"\", other fields valid}",
             exception = "Mã sinh viên không được để trống")
     void UTC054_createStudentAccount_emptyStudentCode_throwAppException() {
         StudentCreationRequest request = validCreationRequest("Kỹ thuật phần mềm");
@@ -1615,8 +1702,8 @@ class StudentServiceImplTest {
     // createStudentAccount(StudentCreationRequest request)
     @Test
     @UnitTestCase(id = "UTC055", method = "createStudentAccount", type = Type.ABNORMAL,
-            precondition = "Mã sinh viên 2251172345, email duc.lt@gmail.com và SĐT 0912345678 đều đã tồn tại trong hệ thống",
-            input = "request = {studentCode: \"2251172345\", email: \"duc.lt@gmail.com\", phone: \"0912345678\", các trường khác hợp lệ}",
+            precondition = "Student code 2251172345, email duc.lt@gmail.com and phone number 0912345678 already exist in the system",
+            input = "request = {studentCode: \"2251172345\", email: \"duc.lt@gmail.com\", phone: \"0912345678\", other fields valid}",
             exception = "Mã sinh viên, Email, Số điện thoại trùng với tài khoản đã tồn tại trong hệ thống")
     void UTC055_createStudentAccount_allUniqueFieldsDuplicated_throwAppException() {
         Account existingAccount = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -1640,8 +1727,8 @@ class StudentServiceImplTest {
     // createStudentAccount(StudentCreationRequest request)
     @Test
     @UnitTestCase(id = "UTC056", method = "createStudentAccount", type = Type.ABNORMAL,
-            precondition = "Danh mục có ngành Kỹ thuật phần mềm; sinh viên 2251172345 chưa tồn tại; hệ thống chưa có vai trò Sinh viên",
-            input = "request = {studentCode: \"2251172345\", email: \"duc.lt@gmail.com\", phone: \"0912345678\", các trường khác hợp lệ}",
+            precondition = "The catalog contains the major Kỹ thuật phần mềm; student 2251172345 does not exist yet; the system has no Sinh viên role",
+            input = "request = {studentCode: \"2251172345\", email: \"duc.lt@gmail.com\", phone: \"0912345678\", other fields valid}",
             exception = "Role không tồn tại")
     void UTC056_createStudentAccount_roleNotFound_throwAppException() {
         StudentCreationRequest request = validCreationRequest("Kỹ thuật phần mềm");
@@ -1663,9 +1750,9 @@ class StudentServiceImplTest {
     // importStudentAccounts(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC057", method = "importStudentAccounts", type = Type.NORMAL,
-            precondition = "Danh mục có ngành Kỹ thuật phần mềm và Công nghệ thông tin; hệ thống có vai trò Sinh viên; 2 sinh viên trong file chưa tồn tại",
-            input = "file = file Excel .xlsx gồm 2 dòng tài khoản sinh viên mới hợp lệ (2251172345 và 2251172346)",
-            returns = "Import thành công 2/2 dòng (0 cảnh báo, 0 lỗi); lưu cả 2 tài khoản và hồ sơ sinh viên",
+            precondition = "The catalog contains the majors Kỹ thuật phần mềm and Công nghệ thông tin; the system has the Sinh viên role; the 2 students in the file do not exist yet",
+            input = "file = .xlsx file with 2 valid new student account rows (2251172345 and 2251172346)",
+            returns = "2/2 rows imported successfully (0 warnings, 0 errors); both accounts and student profiles are saved",
             log = "Tạo tài khoản sinh viên thành công")
     void UTC057_importStudentAccounts_allValidRows_saveAllAccounts() throws IOException {
         MultipartFile file = buildStudentExcel(List.of(
@@ -1701,10 +1788,10 @@ class StudentServiceImplTest {
     // importStudentAccounts(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC058", method = "importStudentAccounts", type = Type.NORMAL,
-            precondition = "Hệ thống đã có sinh viên mã 2251172346; chưa có sinh viên 2251172345",
-            input = "file = file Excel .xlsx gồm 4 dòng: dòng 2 sinh viên mới hợp lệ; dòng 3 trùng mã SV 2251172346 trong hệ thống; dòng 4 và dòng 5 trùng email \"dup@gmail.com\" trong file",
-            returns = "Xử lý 4 dòng: 1 thành công, 0 cảnh báo, 3 lỗi; chỉ lưu 1 tài khoản hợp lệ",
-            log = "Dòng 2: \"Tạo tài khoản sinh viên thành công\"; Dòng 3: \"Mã sinh viên trùng với tài khoản đã tồn tại trong hệ thống\"; Dòng 4 và 5: \"Email bị trùng với dòng khác trong file\"")
+            precondition = "The system already has student code 2251172346; student 2251172345 does not exist yet",
+            input = "file = .xlsx file with 4 rows: row 2 new valid student; row 3 student code 2251172346 already in the system; rows 4 and 5 share the email \"dup@gmail.com\" within the file",
+            returns = "4 rows are processed: 1 success, 0 warnings, 3 errors; only 1 valid account is saved",
+            log = "Row 2: \"Tạo tài khoản sinh viên thành công\"; Row 3: \"Mã sinh viên trùng với tài khoản đã tồn tại trong hệ thống\"; Rows 4 and 5: \"Email bị trùng với dòng khác trong file\"")
     void UTC058_importStudentAccounts_mixedValidAndDuplicates_saveOnlyValidRow() throws IOException {
         Account existingAccount = buildAccount(101L, "old@gmail.com", "Trần Văn", "Cũ", "0900000001", true);
         Student existingStudent = buildStudent(201L, "2251172346", "K64", "64KTPM1", majorKtpm, existingAccount);
@@ -1747,7 +1834,7 @@ class StudentServiceImplTest {
     // importStudentAccounts(MultipartFile file)
     @Test
     @UnitTestCase(id = "UTC059", method = "importStudentAccounts", type = Type.ABNORMAL,
-            input = "file = file Excel .xlsx sai dòng tiêu đề",
+            input = "file = .xlsx file with an incorrect header row",
             exception = "Dòng tiêu đề không đúng với file mẫu")
     void UTC059_importStudentAccounts_invalidHeader_throwAppException() throws IOException {
         MultipartFile badFile = buildExcelWithHeaders(
@@ -1766,9 +1853,10 @@ class StudentServiceImplTest {
     // updateStudentAccount(String publicId, StudentAccountUpdateRequest request)
     @Test
     @UnitTestCase(id = "UTC060", method = "updateStudentAccount", type = Type.NORMAL,
-            precondition = "Sinh viên Lê Trung Đức thuộc ngành Kỹ thuật phần mềm, tài khoản đang hoạt động, đồ án cũ đã hoàn thành (không có đồ án đang thực hiện)",
-            input = "publicId = sinh viên Lê Trung Đức\nrequest = {phone: \"0988888888\", major: \"Công nghệ thông tin\", accountStatus: false, các trường khác giữ nguyên}",
-            returns = "Cập nhật SĐT, chuyển ngành sang Công nghệ thông tin và khóa tài khoản thành công (mã kết quả 1000)",
+            precondition = "Student Lê Trung Đức belongs to the major Kỹ thuật phần mềm, the account is active, and the previous thesis is completed (no thesis in progress)",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "request = {phone: \"0988888888\", major: \"Công nghệ thông tin\", accountStatus: false, other fields unchanged}",
+            returns = "The phone number is updated, the major is changed to Công nghệ thông tin and the account is locked successfully (result code 1000)",
             log = "Đã cập nhật: Số điện thoại, Ngành, Trạng thái tài khoản")
     void UTC060_updateStudentAccount_changePhoneMajorAndStatus_saveChanges() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -1799,10 +1887,11 @@ class StudentServiceImplTest {
 
     // updateStudentAccount(String publicId, StudentAccountUpdateRequest request)
     @Test
-    @UnitTestCase(id = "UTC061", method = "updateStudentAccount", type = Type.NORMAL,
-            precondition = "Sinh viên Lê Trung Đức có lớp hiện tại là \"64ktpm1\", tài khoản đang hoạt động",
-            input = "publicId = sinh viên Lê Trung Đức\nrequest = {className: \"64KTPM1\", accountStatus: null, các trường khác giữ nguyên}",
-            returns = "Ghi nhận thay đổi chữ hoa/thường tên lớp, giữ nguyên trạng thái tài khoản và lưu thành công (mã kết quả 1000)",
+    @UnitTestCase(id = "UTC061", method = "updateStudentAccount", type = Type.BOUNDARY,
+            precondition = "Student Lê Trung Đức currently has class \"64ktpm1\" and an active account",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "request = {className: \"64KTPM1\", accountStatus: null, other fields unchanged}",
+            returns = "The upper/lower case change of the class name is recorded, the account status is kept and the changes are saved successfully (result code 1000)",
             log = "Đã cập nhật: Lớp")
     void UTC061_updateStudentAccount_changeClassCaseOnly_saveChanges() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -1828,10 +1917,11 @@ class StudentServiceImplTest {
 
     // updateStudentAccount(String publicId, StudentAccountUpdateRequest request)
     @Test
-    @UnitTestCase(id = "UTC062", method = "updateStudentAccount", type = Type.BOUNDARY,
-            precondition = "Sinh viên Lê Trung Đức đã tồn tại với thông tin trùng khớp hoàn toàn dữ liệu gửi lên",
-            input = "publicId = sinh viên Lê Trung Đức\nrequest = {accountStatus: null, các trường khác giống hệt dữ liệu hiện tại}",
-            returns = "Không lưu thay đổi; trả về cảnh báo (mã kết quả 1103)",
+    @UnitTestCase(id = "UTC062", method = "updateStudentAccount", type = Type.NORMAL,
+            precondition = "Student Lê Trung Đức exists with information exactly matching the submitted data",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "request = {accountStatus: null, other fields identical to the current data}",
+            returns = "No changes are saved; a warning is returned (result code 1103)",
             log = "Thông tin sinh viên không thay đổi")
     void UTC062_updateStudentAccount_noChanges_returnWarning() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -1855,7 +1945,8 @@ class StudentServiceImplTest {
     // updateStudentAccount(String publicId, StudentAccountUpdateRequest request)
     @Test
     @UnitTestCase(id = "UTC063", method = "updateStudentAccount", type = Type.ABNORMAL,
-            input = "publicId = \"abc\"\nrequest = {studentCode: \"2251172345\", các trường khác hợp lệ}",
+            input = "publicId = \"abc\"\n" +
+                    "request = {studentCode: \"2251172345\", other fields valid}",
             exception = "Sinh viên không tồn tại")
     void UTC063_updateStudentAccount_invalidPublicId_throwAppException() {
         StudentAccountUpdateRequest request = validAccountUpdateRequest("Kỹ thuật phần mềm", true);
@@ -1871,8 +1962,9 @@ class StudentServiceImplTest {
     // updateStudentAccount(String publicId, StudentAccountUpdateRequest request)
     @Test
     @UnitTestCase(id = "UTC064", method = "updateStudentAccount", type = Type.ABNORMAL,
-            precondition = "Không tìm thấy sinh viên ứng với mã định danh",
-            input = "publicId = mã định danh sinh viên không tồn tại\nrequest = {studentCode: \"2251172345\", các trường khác hợp lệ}",
+            precondition = "No student matches the identifier",
+            input = "publicId = non-existent student identifier\n" +
+                    "request = {studentCode: \"2251172345\", other fields valid}",
             exception = "Sinh viên không tồn tại")
     void UTC064_updateStudentAccount_studentNotFound_throwAppException() {
         UUID missingId = UUID.randomUUID();
@@ -1889,8 +1981,9 @@ class StudentServiceImplTest {
     // updateStudentAccount(String publicId, StudentAccountUpdateRequest request)
     @Test
     @UnitTestCase(id = "UTC065", method = "updateStudentAccount", type = Type.ABNORMAL,
-            precondition = "Sinh viên Lê Trung Đức tồn tại; danh mục không có ngành \"Ngành không tồn tại\"",
-            input = "publicId = sinh viên Lê Trung Đức\nrequest = {major: \"Ngành không tồn tại\", các trường khác hợp lệ}",
+            precondition = "Student Lê Trung Đức exists; the catalog has no major named \"Ngành không tồn tại\"",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "request = {major: \"Ngành không tồn tại\", other fields valid}",
             exception = "Ngành học không tồn tại trong hệ thống")
     void UTC065_updateStudentAccount_majorInvalid_throwAppException() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -1911,8 +2004,9 @@ class StudentServiceImplTest {
     // updateStudentAccount(String publicId, StudentAccountUpdateRequest request)
     @Test
     @UnitTestCase(id = "UTC066", method = "updateStudentAccount", type = Type.ABNORMAL,
-            precondition = "Sinh viên Lê Trung Đức tồn tại; email \"other@gmail.com\" đã thuộc tài khoản khác",
-            input = "publicId = sinh viên Lê Trung Đức\nrequest = {email: \"other@gmail.com\", các trường khác hợp lệ}",
+            precondition = "Student Lê Trung Đức exists; email \"other@gmail.com\" already belongs to another account",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "request = {email: \"other@gmail.com\", other fields valid}",
             exception = "Email trùng với tài khoản đã tồn tại trong hệ thống")
     void UTC066_updateStudentAccount_emailTakenByOther_throwAppException() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -1938,8 +2032,9 @@ class StudentServiceImplTest {
     // updateStudentAccount(String publicId, StudentAccountUpdateRequest request)
     @Test
     @UnitTestCase(id = "UTC067", method = "updateStudentAccount", type = Type.ABNORMAL,
-            precondition = "Sinh viên Lê Trung Đức thuộc ngành Kỹ thuật phần mềm và đang thực hiện đồ án",
-            input = "publicId = sinh viên Lê Trung Đức\nrequest = {major: \"Công nghệ thông tin\", các trường khác giữ nguyên}",
+            precondition = "Student Lê Trung Đức belongs to the major Kỹ thuật phần mềm and is working on the thesis",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "request = {major: \"Công nghệ thông tin\", other fields unchanged}",
             exception = "Sinh viên đang làm đồ án, không thể đổi ngành")
     void UTC067_updateStudentAccount_changeMajorWhileThesisActive_throwAppException() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -1969,9 +2064,9 @@ class StudentServiceImplTest {
     // getStudentAccountDetail(String publicId)
     @Test
     @UnitTestCase(id = "UTC068", method = "getStudentAccountDetail", type = Type.NORMAL,
-            precondition = "Tài khoản sinh viên Lê Trung Đức đã tồn tại trong hệ thống",
-            input = "publicId = sinh viên Lê Trung Đức",
-            returns = "Trả về thông tin chi tiết tài khoản sinh viên Lê Trung Đức")
+            precondition = "Student account Lê Trung Đức already exists in the system",
+            input = "publicId = student Lê Trung Đức",
+            returns = "The detailed account information of student Lê Trung Đức is returned")
     void UTC068_getStudentAccountDetail_existingStudent_returnDetail() {
         UUID studentPublicId = UUID.randomUUID();
         StudentDetailResponse detail = StudentDetailResponse.builder()
@@ -2005,8 +2100,8 @@ class StudentServiceImplTest {
     // getStudentAccountDetail(String publicId)
     @Test
     @UnitTestCase(id = "UTC070", method = "getStudentAccountDetail", type = Type.ABNORMAL,
-            precondition = "Không tìm thấy sinh viên ứng với mã định danh",
-            input = "publicId = mã định danh sinh viên không tồn tại",
+            precondition = "No student matches the identifier",
+            input = "publicId = non-existent student identifier",
             exception = "Sinh viên không tồn tại")
     void UTC070_getStudentAccountDetail_notFound_throwAppException() {
         UUID missingId = UUID.randomUUID();
@@ -2024,9 +2119,9 @@ class StudentServiceImplTest {
     // deleteStudentAccount(String publicId)
     @Test
     @UnitTestCase(id = "UTC071", method = "deleteStudentAccount", type = Type.NORMAL,
-            precondition = "Sinh viên Lê Trung Đức tồn tại và chưa từng có dữ liệu đồ án ở bất kỳ học kỳ nào",
-            input = "publicId = sinh viên Lê Trung Đức",
-            returns = "Xóa toàn bộ thông báo của tài khoản, xóa hẳn hồ sơ sinh viên và tài khoản",
+            precondition = "Student Lê Trung Đức exists and has never had thesis data in any semester",
+            input = "publicId = student Lê Trung Đức",
+            returns = "All notifications of the account are deleted, and the student profile and account are permanently deleted",
             log = "Xóa tài khoản sinh viên thành công")
     void UTC071_deleteStudentAccount_noThesisTopic_hardDeleteAll() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -2045,9 +2140,9 @@ class StudentServiceImplTest {
     // deleteStudentAccount(String publicId)
     @Test
     @UnitTestCase(id = "UTC072", method = "deleteStudentAccount", type = Type.NORMAL,
-            precondition = "Sinh viên Lê Trung Đức đã có dữ liệu đồ án và tài khoản đang hoạt động",
-            input = "publicId = sinh viên Lê Trung Đức",
-            returns = "Giữ nguyên hồ sơ sinh viên, chuyển tài khoản sang trạng thái khóa đăng nhập",
+            precondition = "Student Lê Trung Đức already has thesis data and the account is active",
+            input = "publicId = student Lê Trung Đức",
+            returns = "The student profile is kept and the account is locked from logging in",
             log = "Sinh viên đã có dữ liệu đồ án nên không thể xóa, tài khoản đã bị khóa đăng nhập")
     void UTC072_deleteStudentAccount_hasThesisAndActive_lockAccount() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -2067,10 +2162,10 @@ class StudentServiceImplTest {
 
     // deleteStudentAccount(String publicId)
     @Test
-    @UnitTestCase(id = "UTC073", method = "deleteStudentAccount", type = Type.BOUNDARY,
-            precondition = "Sinh viên Lê Trung Đức đã có dữ liệu đồ án và tài khoản đã bị khóa từ trước",
-            input = "publicId = sinh viên Lê Trung Đức",
-            returns = "Không xóa hồ sơ và không cập nhật lại tài khoản",
+    @UnitTestCase(id = "UTC073", method = "deleteStudentAccount", type = Type.NORMAL,
+            precondition = "Student Lê Trung Đức already has thesis data and the account was locked before",
+            input = "publicId = student Lê Trung Đức",
+            returns = "The profile is not deleted and the account is not updated again",
             log = "Sinh viên đã có dữ liệu đồ án, tài khoản đã bị khóa từ trước")
     void UTC073_deleteStudentAccount_hasThesisAndAlreadyLocked_returnAlreadyLockedMessage() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", false);
@@ -2089,8 +2184,8 @@ class StudentServiceImplTest {
     // deleteStudentAccount(String publicId)
     @Test
     @UnitTestCase(id = "UTC074", method = "deleteStudentAccount", type = Type.ABNORMAL,
-            precondition = "Không tìm thấy sinh viên ứng với mã định danh",
-            input = "publicId = mã định danh sinh viên không tồn tại",
+            precondition = "No student matches the identifier",
+            input = "publicId = non-existent student identifier",
             exception = "Sinh viên không tồn tại")
     void UTC074_deleteStudentAccount_notFound_throwAppException() {
         UUID missingId = UUID.randomUUID();
@@ -2108,9 +2203,9 @@ class StudentServiceImplTest {
     // getAllBatches()
     @Test
     @UnitTestCase(id = "UTC075", method = "getAllBatches", type = Type.NORMAL,
-            precondition = "Hệ thống có sinh viên thuộc khóa K63 và K64",
+            precondition = "The system has students of batches K63 and K64",
             input = "N/A",
-            returns = "Danh sách khóa trả về gồm K63 và K64")
+            returns = "The returned batch list contains K63 and K64")
     void UTC075_getAllBatches_hasData_returnAllBatches() {
         given(studentRepository.findAllBatches()).willReturn(List.of("K63", "K64"));
 
@@ -2123,9 +2218,9 @@ class StudentServiceImplTest {
     // getAllBatches()
     @Test
     @UnitTestCase(id = "UTC076", method = "getAllBatches", type = Type.BOUNDARY,
-            precondition = "Hệ thống chưa có sinh viên nào",
+            precondition = "The system has no students yet",
             input = "N/A",
-            returns = "Trả về danh sách rỗng")
+            returns = "An empty list is returned")
     void UTC076_getAllBatches_noData_returnEmptyList() {
         given(studentRepository.findAllBatches()).willReturn(List.of());
 
@@ -2140,9 +2235,10 @@ class StudentServiceImplTest {
     // updateStudent(String publicId, StudentUpdateRequest request)
     @Test
     @UnitTestCase(id = "UTC077", method = "updateStudent", type = Type.NORMAL,
-            precondition = "Người thao tác phụ trách ngành Kỹ thuật phần mềm; sinh viên Lê Trung Đức thuộc ngành Kỹ thuật phần mềm",
-            input = "publicId = sinh viên Lê Trung Đức\nrequest = {firstName: \"Lê Minh\", className: \"64KTPM2\", các trường khác giữ nguyên}",
-            returns = "Lưu cập nhật họ \"Lê Minh\" và lớp \"64KTPM2\" thành công (mã kết quả 1000)",
+            precondition = "The operator manages the major Kỹ thuật phần mềm; student Lê Trung Đức belongs to the major Kỹ thuật phần mềm",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "request = {firstName: \"Lê Minh\", className: \"64KTPM2\", other fields unchanged}",
+            returns = "The first name \"Lê Minh\" and class \"64KTPM2\" are updated successfully (result code 1000)",
             log = "Đã cập nhật: Họ, Lớp")
     void UTC077_updateStudent_validChangesInScope_saveAndReturnSuccess() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -2170,10 +2266,11 @@ class StudentServiceImplTest {
 
     // updateStudent(String publicId, StudentUpdateRequest request)
     @Test
-    @UnitTestCase(id = "UTC078", method = "updateStudent", type = Type.BOUNDARY,
-            precondition = "Người thao tác phụ trách ngành Kỹ thuật phần mềm; sinh viên Lê Trung Đức có dữ liệu trùng khớp yêu cầu",
-            input = "publicId = sinh viên Lê Trung Đức\nrequest = {các trường giống hệt thông tin hiện tại}",
-            returns = "Không lưu thay đổi; trả về cảnh báo (mã kết quả 1103)",
+    @UnitTestCase(id = "UTC078", method = "updateStudent", type = Type.NORMAL,
+            precondition = "The operator manages the major Kỹ thuật phần mềm; student Lê Trung Đức has data matching the request",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "request = {all fields identical to the current information}",
+            returns = "No changes are saved; a warning is returned (result code 1103)",
             log = "Thông tin sinh viên không thay đổi")
     void UTC078_updateStudent_noChanges_returnWarning() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -2198,8 +2295,9 @@ class StudentServiceImplTest {
     // updateStudent(String publicId, StudentUpdateRequest request)
     @Test
     @UnitTestCase(id = "UTC079", method = "updateStudent", type = Type.ABNORMAL,
-            precondition = "Người thao tác đã bị gỡ khỏi tất cả ngành phụ trách",
-            input = "publicId = sinh viên Lê Trung Đức\nrequest = {studentCode: \"2251172345\", các trường khác hợp lệ}",
+            precondition = "The operator has been removed from all managed majors",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "request = {studentCode: \"2251172345\", other fields valid}",
             exception = "Bạn không có quyền thao tác trên ngành này")
     void UTC079_updateStudent_emptyScope_throwAppException() {
         given(majorScopeResolver.current()).willReturn(MajorScope.of(Set.of()));
@@ -2214,8 +2312,9 @@ class StudentServiceImplTest {
     // updateStudent(String publicId, StudentUpdateRequest request)
     @Test
     @UnitTestCase(id = "UTC080", method = "updateStudent", type = Type.ABNORMAL,
-            precondition = "Người thao tác phụ trách ngành Kỹ thuật phần mềm; không tìm thấy sinh viên theo mã định danh",
-            input = "publicId = mã định danh sinh viên không tồn tại\nrequest = {studentCode: \"2251172345\", các trường khác hợp lệ}",
+            precondition = "The operator manages the major Kỹ thuật phần mềm; no student matches the identifier",
+            input = "publicId = non-existent student identifier\n" +
+                    "request = {studentCode: \"2251172345\", other fields valid}",
             exception = "Sinh viên không tồn tại")
     void UTC080_updateStudent_studentNotFound_throwAppException() {
         UUID missingId = UUID.randomUUID();
@@ -2232,8 +2331,9 @@ class StudentServiceImplTest {
     // updateStudent(String publicId, StudentUpdateRequest request)
     @Test
     @UnitTestCase(id = "UTC081", method = "updateStudent", type = Type.ABNORMAL,
-            precondition = "Người thao tác chỉ phụ trách ngành Kỹ thuật phần mềm; sinh viên thuộc ngành Công nghệ thông tin",
-            input = "publicId = sinh viên ngành Công nghệ thông tin\nrequest = {studentCode: \"2251172345\", các trường khác hợp lệ}",
+            precondition = "The operator only manages the major Kỹ thuật phần mềm; the student belongs to the major Công nghệ thông tin",
+            input = "publicId = student of the major Công nghệ thông tin\n" +
+                    "request = {studentCode: \"2251172345\", other fields valid}",
             exception = "Bạn không có quyền thao tác với sinh viên không thuộc ngành phụ trách")
     void UTC081_updateStudent_studentOutOfScope_throwAppException() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -2253,8 +2353,9 @@ class StudentServiceImplTest {
     // updateStudent(String publicId, StudentUpdateRequest request)
     @Test
     @UnitTestCase(id = "UTC082", method = "updateStudent", type = Type.ABNORMAL,
-            precondition = "Người thao tác phụ trách ngành Kỹ thuật phần mềm; sinh viên Lê Trung Đức thuộc ngành này",
-            input = "publicId = sinh viên Lê Trung Đức\nrequest = {batch: \"64\", các trường khác hợp lệ}",
+            precondition = "The operator manages the major Kỹ thuật phần mềm; student Lê Trung Đức belongs to this major",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "request = {batch: \"64\", other fields valid}",
             exception = "Khóa học không đúng định dạng (VD: K64)")
     void UTC082_updateStudent_invalidBatch_throwAppException() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -2277,8 +2378,9 @@ class StudentServiceImplTest {
     // updateStudent(String publicId, StudentUpdateRequest request)
     @Test
     @UnitTestCase(id = "UTC083", method = "updateStudent", type = Type.ABNORMAL,
-            precondition = "Sinh viên Lê Trung Đức thuộc phạm vi quản lý; mã sinh viên \"2251179999\" đã thuộc sinh viên khác",
-            input = "publicId = sinh viên Lê Trung Đức\nrequest = {studentCode: \"2251179999\", các trường khác hợp lệ}",
+            precondition = "Student Lê Trung Đức is within the operator's scope; student code \"2251179999\" already belongs to another student",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "request = {studentCode: \"2251179999\", other fields valid}",
             exception = "Mã sinh viên trùng với tài khoản đã tồn tại trong hệ thống")
     void UTC083_updateStudent_studentCodeTakenByOther_throwAppException() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -2308,9 +2410,10 @@ class StudentServiceImplTest {
     // deleteStudent(String publicId, UUID semesterId)
     @Test
     @UnitTestCase(id = "UTC084", method = "deleteStudent", type = Type.NORMAL,
-            precondition = "Sinh viên Lê Trung Đức thuộc phạm vi quản lý; chỉ có 1 đề tài ở Học kỳ 1 năm học 2025-2026 đang diễn ra, chưa có GVHD, tên đề tài hay đơn đăng ký GVHD",
-            input = "publicId = sinh viên Lê Trung Đức\nsemesterId = Học kỳ 1 năm học 2025-2026",
-            returns = "Xóa đề tài kỳ này, xóa thông báo, xóa hẳn hồ sơ sinh viên và tài khoản",
+            precondition = "Student Lê Trung Đức is within the operator's scope and has only 1 thesis topic in the ongoing Học kỳ 1 năm học 2025-2026, with no supervisor, topic name or supervisor registration",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "semesterId = Học kỳ 1 năm học 2025-2026",
+            returns = "The thesis topic of this semester and the account notifications are deleted, and the student profile and account are permanently deleted",
             log = "Xóa sinh viên thành công")
     void UTC084_deleteStudent_onlyTopicInCurrentSemesterUntouched_hardDeleteStudent() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -2340,9 +2443,10 @@ class StudentServiceImplTest {
     // deleteStudent(String publicId, UUID semesterId)
     @Test
     @UnitTestCase(id = "UTC085", method = "deleteStudent", type = Type.NORMAL,
-            precondition = "Sinh viên Lê Trung Đức thuộc phạm vi quản lý; có 1 đề tài lịch sử ở kỳ trước và 1 đề tài chưa có GVHD/tên đề tài/đơn đăng ký ở Học kỳ 1 năm học 2025-2026 đang diễn ra",
-            input = "publicId = sinh viên Lê Trung Đức\nsemesterId = Học kỳ 1 năm học 2025-2026",
-            returns = "Xóa đề tài ở học kỳ này, giữ hồ sơ lịch sử và khóa đăng nhập tài khoản",
+            precondition = "Student Lê Trung Đức is within the operator's scope; has 1 historical thesis topic in a previous semester and 1 topic without supervisor, topic name or supervisor registration in the ongoing Học kỳ 1 năm học 2025-2026",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "semesterId = Học kỳ 1 năm học 2025-2026",
+            returns = "The thesis topic in this semester is deleted, the historical profile is kept and the account is locked from logging in",
             log = "Đã xóa sinh viên khỏi học kỳ, tài khoản bị khóa đăng nhập")
     void UTC085_deleteStudent_hasHistoricalTopicInOtherSemester_removeFromSemesterAndLockAccount() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -2375,8 +2479,9 @@ class StudentServiceImplTest {
     // deleteStudent(String publicId, UUID semesterId)
     @Test
     @UnitTestCase(id = "UTC086", method = "deleteStudent", type = Type.ABNORMAL,
-            precondition = "Người thao tác đã bị gỡ khỏi tất cả ngành phụ trách",
-            input = "publicId = sinh viên Lê Trung Đức\nsemesterId = Học kỳ 1 năm học 2025-2026",
+            precondition = "The operator has been removed from all managed majors",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "semesterId = Học kỳ 1 năm học 2025-2026",
             exception = "Bạn không có quyền thao tác trên ngành này")
     void UTC086_deleteStudent_emptyScope_throwAppException() {
         given(majorScopeResolver.current()).willReturn(MajorScope.of(Set.of()));
@@ -2392,8 +2497,9 @@ class StudentServiceImplTest {
     // deleteStudent(String publicId, UUID semesterId)
     @Test
     @UnitTestCase(id = "UTC087", method = "deleteStudent", type = Type.ABNORMAL,
-            precondition = "Người thao tác phụ trách ngành Kỹ thuật phần mềm; không tìm thấy sinh viên theo mã định danh",
-            input = "publicId = mã định danh sinh viên không tồn tại\nsemesterId = Học kỳ 1 năm học 2025-2026",
+            precondition = "The operator manages the major Kỹ thuật phần mềm; no student matches the identifier",
+            input = "publicId = non-existent student identifier\n" +
+                    "semesterId = Học kỳ 1 năm học 2025-2026",
             exception = "Sinh viên không tồn tại")
     void UTC087_deleteStudent_studentNotFound_throwAppException() {
         UUID missingId = UUID.randomUUID();
@@ -2410,8 +2516,9 @@ class StudentServiceImplTest {
     // deleteStudent(String publicId, UUID semesterId)
     @Test
     @UnitTestCase(id = "UTC088", method = "deleteStudent", type = Type.ABNORMAL,
-            precondition = "Người thao tác chỉ phụ trách ngành Kỹ thuật phần mềm; sinh viên thuộc ngành Công nghệ thông tin",
-            input = "publicId = sinh viên ngành Công nghệ thông tin\nsemesterId = Học kỳ 1 năm học 2025-2026",
+            precondition = "The operator only manages the major Kỹ thuật phần mềm; the student belongs to the major Công nghệ thông tin",
+            input = "publicId = student of the major Công nghệ thông tin\n" +
+                    "semesterId = Học kỳ 1 năm học 2025-2026",
             exception = "Bạn không có quyền thao tác với sinh viên không thuộc ngành phụ trách")
     void UTC088_deleteStudent_studentOutOfScope_throwAppException() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -2431,8 +2538,9 @@ class StudentServiceImplTest {
     // deleteStudent(String publicId, UUID semesterId)
     @Test
     @UnitTestCase(id = "UTC089", method = "deleteStudent", type = Type.ABNORMAL,
-            precondition = "Sinh viên Lê Trung Đức thuộc phạm vi quản lý của người thao tác",
-            input = "publicId = sinh viên Lê Trung Đức\nsemesterId = null",
+            precondition = "Student Lê Trung Đức is within the operator's scope",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "semesterId = null",
             exception = "Vui lòng chọn học kỳ")
     void UTC089_deleteStudent_nullSemesterId_throwAppException() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -2450,8 +2558,9 @@ class StudentServiceImplTest {
     // deleteStudent(String publicId, UUID semesterId)
     @Test
     @UnitTestCase(id = "UTC090", method = "deleteStudent", type = Type.ABNORMAL,
-            precondition = "Sinh viên Lê Trung Đức thuộc phạm vi quản lý; Học kỳ 2 năm học 2024-2025 đã kết thúc",
-            input = "publicId = sinh viên Lê Trung Đức\nsemesterId = Học kỳ 2 năm học 2024-2025",
+            precondition = "Student Lê Trung Đức is within the operator's scope; Học kỳ 2 năm học 2024-2025 has ended",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "semesterId = Học kỳ 2 năm học 2024-2025",
             exception = "Học kỳ đã kết thúc, không thể xóa sinh viên")
     void UTC090_deleteStudent_completedSemester_throwAppException() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -2471,8 +2580,9 @@ class StudentServiceImplTest {
     // deleteStudent(String publicId, UUID semesterId)
     @Test
     @UnitTestCase(id = "UTC091", method = "deleteStudent", type = Type.ABNORMAL,
-            precondition = "Sinh viên Lê Trung Đức thuộc phạm vi quản lý nhưng không có đề tài trong Học kỳ 1 năm học 2025-2026",
-            input = "publicId = sinh viên Lê Trung Đức\nsemesterId = Học kỳ 1 năm học 2025-2026",
+            precondition = "Student Lê Trung Đức is within the operator's scope but has no thesis topic in Học kỳ 1 năm học 2025-2026",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "semesterId = Học kỳ 1 năm học 2025-2026",
             exception = "Sinh viên không có trong học kỳ này")
     void UTC091_deleteStudent_notInSemester_throwAppException() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -2493,8 +2603,9 @@ class StudentServiceImplTest {
     // deleteStudent(String publicId, UUID semesterId)
     @Test
     @UnitTestCase(id = "UTC092", method = "deleteStudent", type = Type.ABNORMAL,
-            precondition = "Sinh viên Lê Trung Đức trong Học kỳ 1 năm học 2025-2026 đã có tên đề tài",
-            input = "publicId = sinh viên Lê Trung Đức\nsemesterId = Học kỳ 1 năm học 2025-2026",
+            precondition = "Student Lê Trung Đức already has a topic name in Học kỳ 1 năm học 2025-2026",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "semesterId = Học kỳ 1 năm học 2025-2026",
             exception = "Sinh viên đã đăng ký giáo viên hướng dẫn hoặc đề tài, không thể xóa")
     void UTC092_deleteStudent_topicAlreadyTouched_throwAppException() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
@@ -2524,8 +2635,9 @@ class StudentServiceImplTest {
     // deleteStudent(String publicId, UUID semesterId)
     @Test
     @UnitTestCase(id = "UTC093", method = "deleteStudent", type = Type.ABNORMAL,
-            precondition = "Sinh viên Lê Trung Đức trong Học kỳ 1 năm học 2025-2026 chưa có GVHD/tên đề tài nhưng đã từng gửi đơn đăng ký GVHD",
-            input = "publicId = sinh viên Lê Trung Đức\nsemesterId = Học kỳ 1 năm học 2025-2026",
+            precondition = "Student Lê Trung Đức has no supervisor or topic name in Học kỳ 1 năm học 2025-2026 but has submitted a supervisor registration before",
+            input = "publicId = student Lê Trung Đức\n" +
+                    "semesterId = Học kỳ 1 năm học 2025-2026",
             exception = "Sinh viên đã đăng ký giáo viên hướng dẫn hoặc đề tài, không thể xóa")
     void UTC093_deleteStudent_hasAdvisorRegistration_throwAppException() {
         Account account = buildAccount(100L, "duc.lt@gmail.com", "Lê Trung", "Đức", "0912345678", true);
