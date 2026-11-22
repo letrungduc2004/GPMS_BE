@@ -2,10 +2,10 @@
 name: write-tests
 description: >-
   Sử dụng skill này khi user yêu cầu viết test cho một feature hoặc service trong GPMS.
-  Ví dụ: "viết unit test cho TopicService", "test API endpoint", "tạo integration test",
-  "write unit test", "test phân quyền API".
-  Skill điều phối: unit test theo chuẩn UTC (skill unit-test-report-5-1),
-  integration test tự động bằng MockMvc (hướng dẫn ngay trong skill này).
+  Ví dụ: "viết unit test cho TopicService", "test chức năng trên giao diện", "tạo integration test",
+  "write unit test", "test phân quyền".
+  Skill điều phối: chọn đúng skill theo loại test (5.1 unit test, 5.2 integration test FE + BE qua giao diện,
+  5.3 system test FRs, 5.4 system test NFRs).
 ---
 
 # Hướng dẫn viết Test cho TLU GPMS
@@ -13,13 +13,13 @@ description: >-
 | Loại test | Theo skill |
 |---|---|
 | Unit test service/helper/util (Mockito, không Spring context) | **`unit-test-report-5-1`** — BẮT BUỘC chuẩn UTC (`@UnitTestCase`, không `@Nested`) |
+| Integration test FE + BE: thao tác 1 chức năng trên giao diện thật (MCP Playwright + Playwright Test) + báo cáo 5.2 (sheet Feature + SecurityTest) | **`integration-test-report-5-2`** — BẮT BUỘC thao tác qua giao diện, kiểm tra đủ request → response → hiển thị → dữ liệu; mã `ITC###` / `TC-SEC-###` |
 | System test (FRs) theo luồng nghiệp vụ trên giao diện (MCP Playwright + Playwright Test) + báo cáo 5.3 | **`system-test-report-5-3`** — BẮT BUỘC đối chiếu tài liệu với code và để user chốt điểm lệch trước khi viết Expected |
 | System test (NFRs): Security, Performance (Playwright, Chrome DevTools MCP, k6) + báo cáo 5.4 | **`system-test-report-5-4`** — BẮT BUỘC user chốt danh sách case và Target trước khi viết script; mã `TC-SEC` đánh nối tiếp chung với 5.2 |
-| Integration test tự động Controller (MockMvc, cần MySQL) + báo cáo 5.2 / SecurityTest | **`integration-test-report-5-2`** — BẮT BUỘC chuẩn ITC (`@IntegrationTestCase` / `@SecurityTestCase`). Mục **Integration Test** bên dưới là phần kỹ thuật chung |
 
 > Mẫu tham khảo trong dự án:
 > - Unit test: `src/test/java/.../features/account/service/impl/StudentServiceImplTest.java`
-> - Integration test: `src/test/java/.../AuthenticationFlowTest.java`
+> - Integration test, system test: project Playwright chung `FE/Frontend/e2e/` (tính từ thư mục chứa `BE/` và `FE/`)
 
 ## Tổng quan 5 loại test trong báo cáo (5.1 → 5.5)
 Đi từ trong ra ngoài: phạm vi mỗi lần test rộng dần, góc nhìn gần người dùng dần. Làm theo thứ tự từ dưới lên (5.1 → 5.5).
@@ -31,12 +31,13 @@ description: >-
   2. Mã SV trùng với dòng khác trong file → trả lỗi trùng (Abnormal).
   3. Dòng đủ thông tin hợp lệ → không có lỗi (Normal).
 
-### 5.2 Integration test: test các phần ghép lại với nhau
-- **Đối tượng test**: một API chạy thật qua đủ các tầng Controller, Service, Repository và MySQL, kèm Security (JWT, phân quyền).
-- **Ví dụ**: API `POST /student/import`:
-  1. Đăng nhập `HEAD_OF_MAJOR`, gửi file `.xlsx` hợp lệ → HTTP 200, `code = 1000`, DB có thêm sinh viên.
-  2. Gửi file `.docx` → trả `FILE_INVALID_FORMAT`.
-  3. Đăng nhập `STUDENT` gọi API → HTTP 403, `code = 2001` (case này ghi vào sheet SecurityTest).
+### 5.2 Integration test: test chỗ nối giữa frontend và backend
+- **Đối tượng test**: một chức năng trên một màn hình, thao tác qua giao diện thật. Frontend gọi backend thật (Controller, Service, Repository, MySQL, JWT, phân quyền). Mỗi case kiểm tra: thao tác gọi đúng API → backend trả đúng status, `code` → giao diện hiển thị đúng → dữ liệu được ghi đúng.
+- **Ví dụ**: chức năng Import trên màn hình Sinh viên:
+  1. Đăng nhập `HEAD_OF_MAJOR`, chọn file `.xlsx` hợp lệ, bấm Tải lên → gọi `POST /student/import`, HTTP 200, `code = 1000` → hiện "Xử lý file import hoàn tất", bảng kết quả từng dòng → danh sách có thêm sinh viên.
+  2. Chọn file `.docx` → hiện đúng thông báo "File import phải có định dạng .xlsx".
+  3. Đăng nhập `STUDENT` mở thẳng màn hình quản lý sinh viên → không hiện dữ liệu, API trả 403, `code = 2001` (case này ghi vào sheet SecurityTest).
+- **Cách làm**: theo skill `integration-test-report-5-2` (MCP Playwright khám phá giao diện, Playwright Test chạy và xuất báo cáo).
 
 ### 5.3 System test (FRs): test cả luồng nghiệp vụ
 - **Đối tượng test**: một quy trình hoàn chỉnh, kéo dài qua nhiều API và nhiều role, xem từ phía người dùng. FRs là các yêu cầu chức năng.
@@ -60,23 +61,33 @@ description: >-
 - **Ví dụ** (viết bằng ngôn ngữ nghiệp vụ, không nhắc API/HTTP): TBM tải file danh sách sinh viên lên → hệ thống thêm các sinh viên hợp lệ và chỉ rõ dòng nào lỗi, lỗi gì để TBM sửa rồi tải lại. Người dùng đánh giá: Đạt / Không đạt + góp ý.
 
 ## Cấu trúc thư mục Test
+Unit test (5.1) trong BE:
 ```
 src/test/java/com/example/tlu_gpms_system/
-├── features/
-│   └── <feature>/
-│       ├── service/
-│       │   ├── impl/
-│       │   │   └── <Entity>ServiceImplTest.java       # Unit Test
-│       │   └── helper/
-│       │       └── <Helper>Test.java                  # Test helper (không cần mock)
-│       └── controller/
-│           └── <Entity>ControllerIntegrationTest.java  # Integration Test
+└── features/
+    └── <feature>/
+        └── service/
+            ├── impl/
+            │   └── <Entity>ServiceImplTest.java       # Unit Test
+            └── helper/
+                └── <Helper>Test.java                  # Test helper (không cần mock)
 ```
 
-Hạ tầng báo cáo nằm ở `src/test/java/com/example/tlu_gpms_system/testreport/`:
+Integration test (5.2) và system test (5.3, 5.4) trong project Playwright chung `FE/Frontend/e2e/`:
+```
+FE/Frontend/e2e/
+├── support/        # global-setup (đăng nhập qua /login-postman), defineItc / defineCase / defineSecCase, api.ts
+├── reporters/      # reporter xuất file mapping 5.2, 5.3, 5.4
+└── tests/
+    ├── integration/<feature>/<module>.spec.ts     # 5.2
+    ├── <workflow>/                                # 5.3
+    └── nfr/                                       # 5.4
+```
+
+Hạ tầng báo cáo trong BE nằm ở `src/test/java/com/example/tlu_gpms_system/testreport/`:
 - 5.1 Unit test: `UnitTestCase`, `UtcReportExtension`
-- 5.2 Integration test: `IntegrationTestFeature`, `IntegrationTestCase`, `SecurityTestCase`, `ItcReportExtension`
-- Dùng chung: `ReportXlsx`
+- Dùng chung: `ReportXlsx` (các reporter Playwright gọi để đổi TSV → xlsx)
+- `IntegrationTestFeature`, `IntegrationTestCase`, `SecurityTestCase`, `ItcReportExtension`: hạ tầng MockMvc cũ, chỉ còn cho các test cũ, KHÔNG dùng cho báo cáo 5.2
 
 ## Unit Test
 
@@ -90,101 +101,31 @@ Ba lỗi AI hay mắc khi viết unit test, phải tránh (chi tiết ở Bướ
   - Return: `Danh sách trả về có 1 sinh viên tên "Lê Trung Đức"`, không ghi `Page có 1 sinh viên...`.
   - Exception / Log Message: chỉ ghi câu thông báo người dùng thấy, ví dụ `Trường sắp xếp không hợp lệ`, không ghi `AppException: INVALID_SORT_FIELD (...)`.
 
-## Integration Test - Controller Layer
+## Integration Test (5.2) - FE + BE qua giao diện
 
-Quy ước báo cáo (annotation, mã ITC / TC-SEC, cách viết Procedure theo API, bước đối chiếu, chạy theo round, cách dán) nằm trong skill **`integration-test-report-5-2`**. Mọi case 401/403 dùng `@SecurityTestCase` và vào sheet SecurityTest. Phần dưới đây là kỹ thuật MockMvc chung; ví dụ rút gọn chưa gắn annotation báo cáo.
+Báo cáo 5.2 bắt buộc thao tác qua giao diện. Toàn bộ quy ước (phân biệt với 5.3/5.4, thiết kế case, mã ITC / TC-SEC, đăng nhập qua `/login-postman`, khung script Playwright, bước tự đối chiếu, reporter, cách chạy theo round, cách dán) nằm trong skill **`integration-test-report-5-2`**.
 
-### Lưu ý trước khi viết
-- `@SpringBootTest` khởi động toàn bộ context → **cần MySQL đang chạy** với cấu hình trong `application.properties`. Báo user nếu không chạy được.
-- Dự án **chưa có** `spring-security-test` trong `pom.xml` → **không dùng được** `@WithMockUser` / `jwt()`. Mặc định dùng Cách 1.
-- Test cần rollback dữ liệu → thêm `@Transactional` trên **từng method test** (TUYỆT ĐỐI KHÔNG đặt `@Transactional` ở cấp class).
-- KHÔNG hard-code email/mật khẩu thật trong test mới; lấy tài khoản test qua repository theo role hoặc tạo dữ liệu test trong `@BeforeEach`.
-
-### Cách 1 (mặc định): Token thật + cookie `access_token`
-```java
-@SpringBootTest
-@AutoConfigureMockMvc
-class <Entity>ControllerIntegrationTest {
-
-    @Autowired
-    private MockMvc mockMvc;
-
-    @Autowired
-    private ObjectMapper objectMapper;
-
-    @Autowired
-    private AccountRepository accountRepository;
-
-    @Autowired
-    private AuthenticationService authenticationService;
-
-    // Tạo cookie đăng nhập cho một account test
-    private Cookie loginAs(Account account) {
-        String token = authenticationService.createToken(account);
-        return new Cookie("access_token", token);
-    }
-
-    @Test
-    @Transactional
-    @DisplayName("Trả về 200 khi có quyền lấy danh sách")
-    void getAll_success() throws Exception {
-        Account headOfMajor = /* account test có role HEAD_OF_MAJOR */;
-
-        mockMvc.perform(get("/<endpoint>").cookie(loginAs(headOfMajor)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(1000))
-                .andExpect(jsonPath("$.data").exists());
-    }
-
-    @Test
-    @Transactional
-    @DisplayName("Trả về 403 khi không có quyền")
-    void getAll_forbidden_return403() throws Exception {
-        Account student = /* account test có role STUDENT */;
-
-        mockMvc.perform(get("/<endpoint>").cookie(loginAs(student)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(2001));
-    }
-
-    @Test
-    @Transactional
-    @DisplayName("Trả về 401 khi chưa đăng nhập")
-    void getAll_noToken_return401() throws Exception {
-        mockMvc.perform(get("/<endpoint>"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(2000));
-    }
-}
-```
-
-### Cách 2 (chỉ khi user đồng ý thêm dependency): `@WithMockUser`
-- Hỏi user trước khi thêm `org.springframework.security:spring-security-test` (scope `test`) vào `pom.xml`.
-- Sau đó có thể dùng `@WithMockUser(roles = "HEAD_OF_MAJOR")`. Lưu ý: service gọi `getAccountInfo()` sẽ parse `authentication.getName()` thành `Long`, nên cần `@WithMockUser(username = "<accountId>", roles = "...")` với account id có thật trong DB.
-
-### Quy tắc Integration Test
-1. Dùng `@SpringBootTest` + `@AutoConfigureMockMvc`
-2. Kiểm tra cả HTTP status và `$.code` trong body:
-   - 200 / `1000` thành công
-   - 401 / `2000` chưa đăng nhập hoặc token đã bị vô hiệu hóa
-   - 403 / `2001` sai role/permission
-   - 404 / `<ENTITY>_NOT_FOUND`
-   - 400 hoặc 422 / lỗi validate (`4000`, hoặc `1003` nếu key validate chưa có trong `ErrorCode`)
-3. Role dùng đúng tên trong `common/enums/Role.java`
-4. Test cả happy path và error path
+Những điểm hay sai, phải tránh:
+- **Chỉ nhìn giao diện.** Mỗi case phải kiểm tra đủ chỗ nối FE ↔ BE: thao tác gọi đúng API → status và `code` đúng → giao diện hiển thị đúng message/dữ liệu → dữ liệu được ghi đúng.
+- **Gọi thẳng API thay cho thao tác.** API chỉ dùng để chuẩn bị, dọn và kiểm tra dữ liệu; bước chính của case phải là thao tác trên giao diện.
+- **Quên dọn dữ liệu.** Test chạy qua trình duyệt nên không rollback được bằng `@Transactional`; dữ liệu test phải có mã riêng và được dọn bằng API sau mỗi test.
+- **Tự chọn bên đúng khi FE và BE lệch nhau** (FE gọi sai URL, hiện khác message BE trả). Phải liệt kê và hỏi user.
+- KHÔNG viết integration test MockMvc mới cho báo cáo 5.2.
 
 ## Chạy test
 ```powershell
 # Unit test kèm file mapping báo cáo 5.1 (xem skill unit-test-report-5-1)
 .\mvnw.cmd test "-Dtest=<Entity>ServiceImplTest" "-Dutc.round=1" "-Dutc.tester=<Tên>" "-Dutc.outDir=doc/test_report/Unit_Test_Report"
 
-# Integration test kèm file mapping báo cáo 5.2 (xem skill integration-test-report-5-2, cần MySQL)
-.\mvnw.cmd test "-Dtest=<Entity>ControllerIntegrationTest" "-Dutc.round=1" "-Dutc.tester=<Tên>"
-
 # Một method
 .\mvnw.cmd test "-Dtest=<Entity>ServiceImplTest#UTC001_create_validRequest_saveEntity"
 
 # Toàn bộ
 .\mvnw.cmd test
+```
+
+Integration test 5.2 (cần BE, FE, DB test đang chạy; chạy trong `FE/Frontend/e2e/`, xem skill `integration-test-report-5-2`):
+```powershell
+$env:ITC_ROUND = "1"; $env:ITC_TESTER = "<Tên>"; npx playwright test tests/integration/<feature>
 ```
 Báo lại user kết quả thật (số test pass/fail, lỗi cụ thể); không ghi "đã pass" nếu chưa chạy.

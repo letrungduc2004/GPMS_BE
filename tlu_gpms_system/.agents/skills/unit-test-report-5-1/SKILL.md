@@ -12,7 +12,7 @@ description: >-
 Mọi unit test trong dự án viết theo chuẩn này: mỗi `@Test` gắn `@UnitTestCase` (thông tin cột A–E), extension `UtcReportExtension` lấy kết quả Passed/Failed **thật** từ JUnit và ghi file mapping `.xlsx` sau khi test class chạy xong. Người dùng tự dán vào báo cáo. **Không bao giờ sửa trực tiếp file báo cáo Excel của người dùng.**
 
 > Mẫu tham khảo: `src/test/java/com/example/tlu_gpms_system/features/account/service/impl/StudentServiceImplTest.java`
-> Integration test (MockMvc) KHÔNG thuộc skill này → xem skill `write-tests`.
+> Integration test (FE + BE qua giao diện, báo cáo 5.2) KHÔNG thuộc skill này → xem skill `integration-test-report-5-2`.
 
 ## Nguyên tắc bắt buộc
 
@@ -25,7 +25,7 @@ Mọi unit test trong dự án viết theo chuẩn này: mỗi `@Test` gắn `@U
    - Mọi giá trị ghi trong `input` đều phải được kiểm tra kết quả (xem quy tắc matcher ở Bước 2).
    - Sửa bên này thì sửa luôn bên kia. Trước khi chạy test, BẮT BUỘC làm bước tự đối chiếu (Bước 2b).
 6. **Annotation viết bằng ngôn ngữ nghiệp vụ, không chép lại code.** Báo cáo dành cho người đọc không cần mở code (giảng viên, người chấm). Vì vậy annotation mô tả **tình huống và kết quả người dùng thấy**, không mô tả method/repository nào được gọi, với tham số gì. Chi tiết kỹ thuật chỉ nằm trong code test. Cách viết từng trường xem ở Bước 2.
-5. **Đúng phạm vi unit test:** `<X>ServiceImpl`, helper (`service/helper`), util (`common/utils`), validator. Mọi dependency đều mock. Không dùng `@SpringBootTest`, `@WebMvcTest`, `@DataJpaTest`, không chạm DB/mạng. Controller, phân quyền `@PreAuthorize` và query Repository thuộc báo cáo 5.2 (skill `integration-test-report-5-2`).
+5. **Đúng phạm vi unit test:** `<X>ServiceImpl`, helper (`service/helper`), util (`common/utils`), validator. Mọi dependency đều mock. Không dùng `@SpringBootTest`, `@WebMvcTest`, `@DataJpaTest`, không chạm DB/mạng. Controller, phân quyền `@PreAuthorize` và query Repository được kiểm tra qua giao diện ở báo cáo 5.2 (skill `integration-test-report-5-2`).
 
 ## Bước 0 — Hạ tầng (đã cài sẵn)
 
@@ -43,8 +43,12 @@ KHÔNG sửa 3 file này trừ khi user yêu cầu. Không thêm thư viện tes
    - **Normal**: đầu vào hợp lệ, luồng chính. Mỗi nhánh xử lý chính có ít nhất 1 case.
    - **Abnormal**: đầu vào không hợp lệ hoặc vi phạm nghiệp vụ → `AppException` (không tìm thấy, trùng, sai trạng thái, sai định dạng, quá hạn…).
    - **Boundary**: giá trị đúng tại biên (min, max, độ dài tối đa, danh sách rỗng, đúng hạn chót). Vượt biên (max + 1) xếp vào Abnormal.
-3. Đánh mã UTC tiếp nối số lớn nhất đã có trong toàn project, dạng `UTC` + 3 chữ số, không trùng. Tìm bằng Grep pattern `id = "UTC[0-9]+"` trong `src/test/java`, hoặc bash:
-   `grep -rhoE 'id *= *"UTC[0-9]+"' src/test/java | grep -oE '[0-9]+' | sort -n | tail -1`
+3. Đánh mã UTC **riêng cho từng test class**, dạng `UTC` + 3 chữ số:
+   - Mỗi class bắt đầu từ `UTC001` và đánh liên tục đến `UTCN` theo thứ tự method. Không nối tiếp số của class khác.
+   - Các case của cùng một method mang số liền nhau, method sau đánh tiếp số của method trước. Ví dụ `getAllStudents` có 4 case là `UTC001`–`UTC004` thì method tiếp theo bắt đầu từ `UTC005`.
+   - Sang class tiếp theo thì mã lại bắt đầu từ `UTC001`. Ví dụ `StudentServiceImplTest` có `UTC001`–`UTC082` thì `TeacherServiceImplTest` vẫn đánh từ `UTC001`, không đánh tiếp `UTC083`.
+   - Trong một class không được trùng mã. Các class khác nhau được phép trùng, vì mỗi module là một sheet riêng trong báo cáo.
+   - Thêm case vào class đã có: đánh tiếp số lớn nhất của chính class đó (nếu muốn chèn giữa thì đánh lại cả class và báo user, vì thứ tự dòng trong báo cáo thay đổi).
 4. Trình bày bảng case ngắn gọn (ID | method | Type | Input | Expected) cho user TRƯỚC khi viết code, nêu rõ giả định nghiệp vụ.
 
 ## Bước 2 — Viết test
@@ -60,10 +64,25 @@ Quy ước:
     - ĐÚNG: `"Sinh viên Lê Trung Đức, khóa K63 đã tồn tại trong hệ thống"`, `"Email gv01@tlu.edu.vn đã được dùng cho một tài khoản khác"`, `"Đề tài đã đủ 3/3 sinh viên"`.
     - SAI: `"studentRepository.findAllStudents(\"Lê Trung Đức\", \"K63\") trả về 1 sinh viên"`, `"accountRepository.existsByEmail trả về true"`.
     - Không có thì bỏ qua (mặc định N/A).
-  - `input`: dạng `tên = giá trị`, cách nhau `; `.
+  - `input`: liệt kê **đúng các tham số trong chữ ký của method được test**, đúng tên, đúng thứ tự, mỗi tham số một dòng dạng `tên = giá trị` (trong chuỗi annotation dùng `\n` để xuống dòng).
+    - Mở file service để chép tên tham số, không viết theo trí nhớ. Không thêm dòng cho thứ không phải tham số (file Excel, học kỳ hiện tại... thuộc `precondition` hoặc giá trị của tham số).
+    - Ví dụ `public List<String> getBatches(UUID semesterId, UUID majorId)` có 2 tham số thì viết:
+      ```
+      semesterId = Học kỳ 1 năm 2026-2027
+      majorId = null
+      ```
+      → `input = "semesterId = Học kỳ 1 năm 2026-2027\nmajorId = null"`
+    - Mọi tham số đều phải có dòng, kể cả tham số `null` (ghi `= null`). Method không có tham số thì ghi `input = "N/A"`.
     - Giữ **đúng giá trị thật** truyền vào, kể cả khoảng trắng thừa hay chữ thường, vì đó thường là điều case đang test (ví dụ `keyword = "  Lê   Trung Đức "`).
-    - ID/UUID ghi bằng tên nghiệp vụ, không ghi `<uuid ngành>`: ví dụ `ngành = Kỹ thuật phần mềm`, `đề tài = "Hệ thống quản lý thư viện"`. Tham số để `null` mà không ảnh hưởng case thì bỏ qua.
-    - Object thì liệt kê trường quan trọng: `request = {email: "gv01@tlu.edu.vn", họ tên: ""}`.
+    - ID/UUID ghi bằng tên nghiệp vụ, không ghi `<uuid ngành>`: ví dụ `majorId = Kỹ thuật phần mềm`, `publicId = sinh viên Lê Trung Đức`, `publicId = "abc"` (khi chính chuỗi sai định dạng là điều case test).
+    - `Pageable` / `Sort`: `pageable = page 0, size 15, sắp xếp theo name tăng dần`.
+    - Tham số là object (Request DTO): ghi `{tên field: giá trị}` với tên field đúng như trong class DTO, chỉ liệt kê field quan trọng với case, còn lại ghi `các trường khác hợp lệ`. Ví dụ với `public StudentCreationResult updateStudentAccount(String publicId, StudentAccountUpdateRequest request)`:
+      ```
+      publicId = sinh viên Lê Trung Đức
+      request = {studentCode: "2251172489", phone: "0987654321", các trường khác hợp lệ}
+      ```
+      → `input = "publicId = sinh viên Lê Trung Đức\nrequest = {studentCode: \"2251172489\", phone: \"0987654321\", các trường khác hợp lệ}"`
+    - Tham số là file upload (`MultipartFile`): mô tả nội dung file, ví dụ `file = 2 dòng: dòng 2 mã SV 2251172345 hợp lệ; dòng 3 email = "abc@"`.
   - `returns` / `exception` / `log` → 3 dòng `Return / Exception / Log Message` trong cột Expected:
     - `returns`: kết quả người dùng nhận được, không nhắc tên method/repository/kiểu dữ liệu Java.
       - ĐÚNG: `"Danh sách trả về có 1 sinh viên tên \"Lê Trung Đức\""`, `"Tài khoản giảng viên được tạo với vai trò Giáo viên hướng dẫn"`, `"Danh sách được sắp xếp theo sinh viên mới thêm gần nhất, mỗi trang 15 dòng"`.
@@ -77,9 +96,10 @@ Quy ước:
     - `log`: câu thông báo hệ thống trả về/hiển thị cho người dùng mà test có kiểm tra, chép đúng từng chữ (ví dụ message từng dòng trong kết quả import: `"Email không đúng định dạng"`). Không kiểm tra thì bỏ qua (N/A).
   - Ví dụ đầy đủ một case:
     ```java
+    // getAllStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status, Pageable pageable)
     @UnitTestCase(id = "UTC001", method = "getAllStudents", type = Type.NORMAL,
-            precondition = "Sinh viên Lê Trung Đức, khóa K63, ngành Kỹ thuật phần mềm đã tồn tại trong hệ thống",
-            input = "keyword = \"  Lê   Trung Đức \"; batch = \" k63 \"; ngành = Kỹ thuật phần mềm; pageable = page 0, size 15",
+            precondition = "Sinh viên Lê Trung Đức, khóa K63, ngành Kỹ thuật phần mềm đã có trong Học kỳ 1 năm 2026-2027",
+            input = "semesterId = Học kỳ 1 năm 2026-2027\nkeyword = \"  Lê   Trung Đức \"\nbatch = \" k63 \"\nmajorId = Kỹ thuật phần mềm\nstatus = null\npageable = page 0, size 15",
             returns = "Danh sách trả về có 1 sinh viên tên \"Lê Trung Đức\"")
     ```
 - Kỹ thuật dùng chung (giữ từ style cũ):
@@ -90,7 +110,8 @@ Quy ước:
   - **Quy tắc matcher trong `verify`** (để `verify` kiểm tra đúng cái annotation đã ghi):
     - Tham số có giá trị ghi trong `input` / `returns` → dùng `eq(...)`, `isNull()` hoặc `ArgumentCaptor` rồi assert. KHÔNG dùng `any()`.
     - Service biến đổi giá trị trước khi truyền xuống (ví dụ thêm sort mặc định vào `Pageable`, trim chuỗi rỗng thành `null`) → dùng `ArgumentCaptor` và assert **giá trị sau biến đổi**. Dùng `eq(<giá trị đầu vào>)` lúc này là sai. `returns` mô tả kết quả đó bằng lời nghiệp vụ (ví dụ "mỗi trang 15 dòng, sinh viên mới thêm hiện trước").
-    - `any()` chỉ dùng cho tham số mà case này không quan tâm. Annotation không được nhắc giá trị cụ thể của tham số đó.
+    - Vì `input` liệt kê mọi tham số của method, tham số nào được service chuyển xuống dependency (kể cả giá trị `null`) thì `verify` phải dùng `eq(...)` / `isNull()` / `ArgumentCaptor` tương ứng.
+    - `any()` chỉ dùng cho đối số do service tự tạo ra mà case này không quan tâm (ví dụ tập mã SV gom từ file khi case không test bước tra cứu), hoặc trong stub `given(...)` khi `verify` bên dưới đã kiểm tra lại bằng matcher cụ thể.
     - Mọi tham số trong `verify`/stub phải khớp đúng **số lượng và thứ tự** của chữ ký method thật. Mở file Repository/Service để đếm, không viết theo trí nhớ. (Annotation không ghi chữ ký method, nhưng code test phải đúng.)
   - Helper dùng chung trong class test (ví dụ helper stub + capture) có `verify(...any()...)` bên trong: không coi `verify` trong helper là đã kiểm tra tham số. Test nào ghi giá trị trong annotation thì phải tự assert giá trị đó.
   - Service gọi `authenticationService.getAccountInfo()` → mock `AuthenticationService`, stub trả `Account` test.
@@ -108,10 +129,11 @@ class TopicServiceImplTest {
 
     // ===== registerTopic =====
 
+    // registerTopic(UUID topicId)
     @Test
     @UnitTestCase(id = "UTC010", method = "registerTopic", type = UnitTestCase.Type.ABNORMAL,
             precondition = "Đề tài \"Hệ thống quản lý thư viện\" đã đủ 3/3 sinh viên",
-            input = "đề tài = \"Hệ thống quản lý thư viện\"",
+            input = "topicId = đề tài \"Hệ thống quản lý thư viện\"",
             exception = "Đề tài đã đủ số lượng sinh viên")
     void UTC010_registerTopic_topicFull_throwAppException() {
         given(topicRepository.findByPublicId(topicId)).willReturn(Optional.of(fullTopic));
@@ -137,7 +159,9 @@ AI viết cả annotation lẫn code test nên rất dễ lệch nhau mà không
 | 4 | `verify`/stub có đúng số lượng, thứ tự tham số như chữ ký method thật không? | Sửa code test theo chữ ký thật |
 | 5 | `exception` có đúng từng chữ message của `ErrorCode` mà `assertThatThrownBy` đang kiểm tra không? | Chép lại message từ `ErrorCode.java` |
 | 6 | `precondition` có cùng ý với các `given`/`when` đang stub không? | Sửa cho khớp |
-| 7 | Annotation còn sót tên method, repository, `ErrorCode`, kiểu Java (`Page`, `void`, `Optional`), `<uuid ...>` không? | Viết lại bằng lời nghiệp vụ (nguyên tắc 6) |
+| 7 | Annotation còn sót tên method, repository, `ErrorCode`, kiểu Java (`Page`, `void`, `Optional`), `<uuid ...>` không? | Viết lại bằng lời nghiệp vụ (nguyên tắc 6). Riêng tên tham số trong `input` và tên field DTO là ngoại lệ, phải giữ đúng như code |
+| 8 | `input` có đủ và đúng tên, đúng thứ tự các tham số trong chữ ký method, mỗi tham số một dòng (kể cả tham số `null`) không? | Chép lại tên tham số từ file service |
+| 9 | Mã UTC trong class có bắt đầu từ `UTC001`, liên tục, không trùng, các case cùng method đứng liền nhau không? | Đánh lại mã cả class |
 
 Ví dụ lệch thường gặp:
 ```java
@@ -155,7 +179,7 @@ void UTC002_...() {
 //       pageable được capture và assert giá trị SAU khi service xử lý
 //       (service có thể thêm sort mặc định nên không dùng eq(PageRequest.of(0, 15)))
 @UnitTestCase(id = "UTC002", method = "getAllStudents", type = Type.BOUNDARY,
-        input = "keyword = \"   \"; batch = \"\"; pageable = page 0, size 15",
+        input = "semesterId = Học kỳ 1 năm 2026-2027\nkeyword = \"   \"\nbatch = \"\"\nmajorId = null\nstatus = null\npageable = page 0, size 15",
         returns = "Không lọc theo từ khóa và khóa (ô tìm kiếm chỉ có khoảng trắng coi như để trống); hiển thị trang đầu, mỗi trang 15 dòng")
 void UTC002_...() {
     ...

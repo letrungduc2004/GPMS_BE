@@ -13,6 +13,8 @@ description: >-
 
 Quy trình giống 5.1 và 5.2: AI viết test, **user chạy**, reporter lấy kết quả **thật** và ghi file mapping `.xlsx`, user tự dán vào báo cáo. **Không bao giờ sửa trực tiếp file báo cáo Excel của user hay file template** (`doc/test_template/G14_Report-5.3_System Test_FRs.xlsx`).
 
+5.3 test **cả một luồng nghiệp vụ** qua nhiều màn hình, nhiều role. Test **một chức năng trên một màn hình** (kiểm tra chỗ nối FE ↔ BE) thuộc báo cáo 5.2, skill `integration-test-report-5-2`.
+
 Phân vai giữa hai công cụ:
 
 | Công cụ | Dùng để | KHÔNG dùng để |
@@ -28,7 +30,7 @@ Phân vai giữa hai công cụ:
 4. **Test case là đặc tả, khớp 1-1 với script.** Mỗi ý trong `expected` có `expect(...)` tương ứng; mỗi bước trong `procedure` có thao tác tương ứng; dữ liệu ghi trong `procedure` đúng dữ liệu script nhập.
 5. **Viết bằng lời người dùng.** Procedure là thao tác trên giao diện ("Bấm nút \"Thêm mới\"", "Chọn học kỳ \"Học kỳ 1 2026-2027\""), không ghi URL API, selector, tên hàm. Expected ghi đúng từng chữ thông báo hiển thị trên màn hình.
 6. **An toàn:**
-   - Chỉ chạy trên môi trường local hoặc môi trường test do user chỉ định. Không chạy trên dữ liệu thật.
+   - Chỉ chạy trên môi trường local (xem mục **Thông tin môi trường**). DB local đang dùng chung với dev nên chỉ thao tác trên dữ liệu do test tạo và dọn sau mỗi test; không sửa/xóa dữ liệu có sẵn.
    - Không nhập mật khẩu, không đăng nhập qua trang Google/OAuth thật. Đăng nhập theo mục **Đăng nhập trong test**.
    - Không hard-code email tài khoản trong script; đọc từ biến môi trường. Không ghi email, token ra log hay báo cáo.
    - Không đọc `application.properties`, `oauth2GpmsConfig.json`, file `.env` của frontend.
@@ -38,18 +40,19 @@ Phân vai giữa hai công cụ:
 
 | Mục | Giá trị |
 |---|---|
-| Repo / thư mục frontend | *Chưa xác định — hỏi user* |
-| URL frontend khi chạy local | *Chưa xác định — hỏi user* |
-| URL backend khi chạy local | *Chưa xác định — hỏi user* |
-| Thư mục đặt project Playwright | *Chưa xác định — hỏi user* (đề xuất: `e2e/` trong repo frontend) |
-| DB dùng để chạy system test | *Chưa xác định — hỏi user* (phải là DB local/test riêng) |
+| Repo / thư mục frontend | `FE/Frontend/Lecturer` (TBM, Admin, giảng viên) và `FE/Frontend/Student` (sinh viên), React + Vite (tính từ thư mục chứa `BE/` và `FE/`) |
+| URL frontend khi chạy local | `http://localhost:5173` (app Lecturer: giảng viên, Trưởng bộ môn, Admin); `http://localhost:5174` (app Student: sinh viên). Playwright chia 2 project `lecturer` / `student` theo 2 URL này |
+| URL backend khi chạy local | User điền vào `E2E_API_URL` trong `FE/Frontend/e2e/.env.e2e` (FE lấy từ `VITE_API_BASE_URL` trong `.env.local`, AI không đọc file đó). Token là cookie HttpOnly `access_token` của domain backend |
+| Thư mục đặt project Playwright | `FE/Frontend/e2e/`, dùng chung cho 5.2 (`tests/integration/`), 5.3 (`tests/<workflow>/`) và 5.4 (`tests/nfr/`) |
+| DB dùng để chạy test | `tlu_gpms_system` trên MySQL local, **user chốt dùng chung với DB dev** (không có DB test riêng). Vì vậy BẮT BUỘC: chỉ thao tác trên dữ liệu do test tạo (mã/tên riêng, ví dụ mã SV `999xxxxxxx`, email `itc.<...>@gmail.com`), dọn bằng API ngay sau mỗi test, không sửa/xóa dữ liệu có sẵn; test nào không dọn được thì báo user trước khi viết |
+| Email tài khoản test theo role | User tự điền vào `FE/Frontend/e2e/.env.e2e` (copy từ `.env.e2e.example`, file thật đã `.gitignore`). AI không hỏi, không đọc, không ghi email ra chat hay file commit |
 
 Khi mục nào còn "Chưa xác định" thì hỏi user trước khi làm bước cần đến nó. KHÔNG đoán URL hay vị trí repo.
 
 ## Đăng nhập trong test
 
 GPMS chỉ đăng nhập bằng Google OAuth2, Playwright không đi qua được trang Google. Backend có endpoint public `POST /login-postman` (body là email, trả token trong `data`, xem `AuthenticationController`). Cách dùng trong Playwright:
-- `global-setup` gọi `POST /login-postman` cho từng role cần dùng, email đọc từ biến môi trường `E2E_EMAIL_<ROLE>` (ví dụ `E2E_EMAIL_HEAD_OF_MAJOR`), rồi `context.addCookies` cookie `access_token` cho domain backend và lưu `storageState` theo role (`.auth/<role>.json`, thêm vào `.gitignore`).
+- `global-setup` nạp `FE/Frontend/e2e/.env.e2e`, gọi `POST /login-postman` (tại `E2E_API_URL`) cho từng role cần dùng, email đọc từ biến `E2E_EMAIL_<ROLE>` (ví dụ `E2E_EMAIL_HEAD_OF_MAJOR`), rồi `context.addCookies` cookie `access_token` cho domain backend và lưu `storageState` theo role (`.auth/<role>.json`, đã `.gitignore`). Role nào để trống email thì bỏ qua role đó và báo rõ test nào không chạy được.
 - Mỗi test dùng `test.use({ storageState: '.auth/head_of_major.json' })` theo role của case.
 - Email là tài khoản test trên DB local, do user tự điền biến môi trường. AI không hỏi, không ghi email ra chat hay file commit.
 - Nếu frontend không đọc cookie mà lưu token kiểu khác (localStorage...), dùng MCP xem cách frontend lưu token sau khi user tự đăng nhập, rồi báo user trước khi đổi cách làm.
@@ -142,8 +145,9 @@ test.describe(STC001.scenario, () => {
 Quy tắc script:
 - Mỗi file spec là 1 workflow, đặt ở `tests/<workflow>/`. Mỗi `test(...)` đúng 1 case STC.
 - Dùng `expect` tự chờ (web-first assertion). KHÔNG dùng `page.waitForTimeout`.
-- Dữ liệu test có tên riêng, dễ nhận ra (thêm hậu tố thời gian nếu cần) và được dọn sau khi chạy (`afterAll` gọi API xóa, hoặc DB test được reset). System test KHÔNG rollback được như `@Transactional`, nên báo user cách dọn dữ liệu.
+- Dữ liệu test có tên riêng, dễ nhận ra (thêm hậu tố thời gian nếu cần) và được dọn sau khi chạy (`afterAll` gọi API xóa). System test KHÔNG rollback được như `@Transactional` và DB dùng chung với dev không reset được, nên dữ liệu không dọn được bằng API thì báo user trước khi viết case.
 - Case phụ thuộc case trước thì dùng `test.describe.configure({ mode: 'serial' })` và ghi rõ trong `precondition`.
+- Cần đối chiếu dữ liệu không hiện trên giao diện (ví dụ đồ án được tạo trong học kỳ, tài khoản bị khóa) → dùng chung `support/db.ts` (`dbSelect`, chỉ đọc, tài khoản MySQL chỉ có quyền SELECT, biến `E2E_DB_*` trong `.env.e2e`) theo đúng quy tắc ở mục **Kiểm tra dữ liệu trong DB** của skill `integration-test-report-5-2`. Ưu tiên kiểm tra qua giao diện trước.
 
 ### Tự đối chiếu case với script (BẮT BUỘC trước khi giao cho user chạy)
 
@@ -198,7 +202,7 @@ Nội dung file, 16 cột A–P theo sheet Workflow của template (dán từ ô
 
 ## Bước 6 — Chạy test (user chạy)
 
-Cần backend, frontend và DB test đang chạy, biến môi trường `E2E_EMAIL_<ROLE>` đã điền:
+Cần backend, frontend và MySQL local đang chạy, file `.env.e2e` đã điền `E2E_API_URL` và `E2E_EMAIL_<ROLE>`:
 ```powershell
 $env:STC_ROUND = "1"; $env:STC_TESTER = "<Tên>"; npx playwright test tests/<workflow>
 ```
