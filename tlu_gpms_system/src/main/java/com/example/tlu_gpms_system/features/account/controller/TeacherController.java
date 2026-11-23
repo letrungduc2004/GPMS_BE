@@ -3,9 +3,11 @@ package com.example.tlu_gpms_system.features.account.controller;
 import com.example.tlu_gpms_system.common.dto.APIResponse;
 import com.example.tlu_gpms_system.common.utils.excel.ExcelTemplateHelper;
 import com.example.tlu_gpms_system.features.account.dto.request.TeacherCreationRequest;
+import com.example.tlu_gpms_system.features.account.dto.request.TeacherMyInfoUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.TeacherUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherCreationResult;
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherImportResponse;
+import com.example.tlu_gpms_system.features.account.dto.response.TeacherMyInfoResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherResponse;
 import com.example.tlu_gpms_system.features.account.entity.AcademicTitle;
 import com.example.tlu_gpms_system.features.account.service.TeacherService;
@@ -221,6 +223,25 @@ public class TeacherController {
                 .code(1000)
                 .message("Lấy ngành phụ trách thành công")
                 .data(teacherService.getManagedMajor())
+                .build();
+    }
+
+    // Giáo viên tự xem thông tin của mình: mã GV, học hàm học vị, họ tên, email, SĐT, đơn vị công tác, Bộ môn, Khoa
+    @GetMapping("/teacher/my-info")
+    public APIResponse<TeacherMyInfoResponse> getMyInfo() {
+        return APIResponse.<TeacherMyInfoResponse>builder()
+                .code(1000)
+                .data(teacherService.getMyInfo())
+                .build();
+    }
+
+    // Giáo viên / TBM tự sửa Họ, Tên, Số điện thoại. Không đổi gì -> 1104, HTTP 200 để FE báo vàng
+    @PutMapping("/teacher/my-info")
+    public APIResponse<Void> updateMyInfo(@RequestBody TeacherMyInfoUpdateRequest request) {
+        TeacherCreationResult result = teacherService.updateMyInfo(request);
+        return APIResponse.<Void>builder()
+                .code(result.getCode())
+                .message(result.getMessage())
                 .build();
     }
 }

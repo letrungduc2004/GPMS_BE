@@ -5,9 +5,11 @@ import com.example.tlu_gpms_system.common.enums.RowImportStatus;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.dto.request.TeacherCreationRequest;
+import com.example.tlu_gpms_system.features.account.dto.request.TeacherMyInfoUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.TeacherUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherCreationResult;
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherImportResponse;
+import com.example.tlu_gpms_system.features.account.dto.response.TeacherMyInfoResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherResponse;
 import com.example.tlu_gpms_system.features.account.entity.AcademicTitle;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -17,6 +19,7 @@ import com.example.tlu_gpms_system.features.account.repository.AcademicTitleRepo
 import com.example.tlu_gpms_system.features.account.repository.AccountRepository;
 import com.example.tlu_gpms_system.features.account.repository.RoleRepository;
 import com.example.tlu_gpms_system.features.account.repository.TeacherRepository;
+import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
 import com.example.tlu_gpms_system.features.advisor.entity.SemesterAdvisor;
 import com.example.tlu_gpms_system.features.advisor.repository.SemesterAdvisorRepository;
 import com.example.tlu_gpms_system.features.faculty.dto.response.MajorResponse;
@@ -100,6 +103,8 @@ class TeacherServiceImplTest {
     private ThesisTopicService thesisTopicService;
     @Mock
     private AdvisorRegistrationService advisorRegistrationService;
+    @Mock
+    private AuthenticationService authenticationService;
 
     @InjectMocks
     private TeacherServiceImpl teacherService;
@@ -2174,6 +2179,217 @@ class TeacherServiceImplTest {
                 .extracting("errorCode").isEqualTo(ErrorCode.TEACHER_NOT_FOUND);
         verify(teacherRepository, never()).delete(any());
         verifyNoInteractions(majorScopeResolver, accountRepository);
+    }
+
+    // ===== getMyInfo =====
+
+    // getMyInfo()
+    @Test
+    @UnitTestCase(id = "UTC098", method = "getMyInfo", type = Type.NORMAL,
+            precondition = "Lecturer Nguyễn Văn An (code GV001, TS. - Tiến sĩ, " + TLU + ", major Kỹ thuật phần mềm, faculty Công nghệ thông tin) is logged in and has a lecturer profile",
+            input = "N/A",
+            returns = "The personal information of the logged-in lecturer is returned: code GV001, academic title TS. (Tiến sĩ), name \"Nguyễn Văn An\", email an.nv@tlu.edu.vn, phone 0912345678, organization " + TLU + ", major Kỹ thuật phần mềm, faculty Công nghệ thông tin")
+    void UTC098_getMyInfo_hasProfile_returnInfo() {
+        TeacherMyInfoResponse info = new TeacherMyInfoResponse("GV001", "TS.", "Tiến sĩ", "Nguyễn Văn An",
+                "an.nv@tlu.edu.vn", "0912345678", TLU, "Kỹ thuật phần mềm", "Công nghệ thông tin");
+        given(authenticationService.getAccountInfo()).willReturn(accAn);
+        given(teacherRepository.findMyInfo(eq(100L))).willReturn(Optional.of(info));
+
+        TeacherMyInfoResponse result = teacherService.getMyInfo();
+
+        assertThat(result.getTeacherCode()).isEqualTo("GV001");
+        assertThat(result.getAcademicTitle()).isEqualTo("TS.");
+        assertThat(result.getAcademicTitleName()).isEqualTo("Tiến sĩ");
+        assertThat(result.getName()).isEqualTo("Nguyễn Văn An");
+        assertThat(result.getEmail()).isEqualTo("an.nv@tlu.edu.vn");
+        assertThat(result.getPhone()).isEqualTo("0912345678");
+        assertThat(result.getOrganization()).isEqualTo(TLU);
+        assertThat(result.getMajorName()).isEqualTo("Kỹ thuật phần mềm");
+        assertThat(result.getFacultyName()).isEqualTo("Công nghệ thông tin");
+        verify(teacherRepository).findMyInfo(eq(100L));
+    }
+
+    // getMyInfo()
+    @Test
+    @UnitTestCase(id = "UTC099", method = "getMyInfo", type = Type.ABNORMAL,
+            precondition = "The logged-in account Nguyễn Văn An has a lecturer role but no lecturer profile in the system",
+            input = "N/A",
+            exception = "Không tìm thấy thông tin giảng viên")
+    void UTC099_getMyInfo_noProfile_throwAppException() {
+        given(authenticationService.getAccountInfo()).willReturn(accAn);
+        given(teacherRepository.findMyInfo(eq(100L))).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> teacherService.getMyInfo())
+                .isInstanceOf(AppException.class)
+                .hasMessage("Không tìm thấy thông tin giảng viên")
+                .extracting("errorCode").isEqualTo(ErrorCode.TEACHER_NOT_FOUND);
+    }
+
+    // ===== updateMyInfo =====
+
+    // updateMyInfo(TeacherMyInfoUpdateRequest request)
+    @Test
+    @UnitTestCase(id = "UTC100", method = "updateMyInfo", type = Type.NORMAL,
+            precondition = "Lecturer Nguyễn Văn An (phone 0912345678) is logged in and has a lecturer profile; phone 0912000111 is not used by any account",
+            input = "request = {firstName: \"Phạm Văn\", lastName: \"Bảo\", phone: \"0912000111\"}",
+            returns = "The account is saved with first name \"Phạm Văn\", last name \"Bảo\", phone 0912000111",
+            log = "\"Đã cập nhật: Họ, Tên, Số điện thoại\"")
+    void UTC100_updateMyInfo_changeAllFields_saveAndReturnChangedFields() {
+        given(authenticationService.getAccountInfo()).willReturn(accAn);
+        given(teacherRepository.existsByAccount_Id(eq(100L))).willReturn(true);
+        given(accountRepository.findAllByPhoneIn(eq(Set.of("0912000111")))).willReturn(List.of());
+
+        TeacherCreationResult result = teacherService.updateMyInfo(
+                new TeacherMyInfoUpdateRequest("Phạm Văn", "Bảo", "0912000111"));
+
+        assertThat(result.getCode()).isEqualTo(1000);
+        assertThat(result.getMessage()).isEqualTo("Đã cập nhật: Họ, Tên, Số điện thoại");
+        ArgumentCaptor<Account> captor = ArgumentCaptor.forClass(Account.class);
+        verify(accountRepository).save(captor.capture());
+        assertThat(captor.getValue().getId()).isEqualTo(100L);
+        assertThat(captor.getValue().getFirstName()).isEqualTo("Phạm Văn");
+        assertThat(captor.getValue().getLastName()).isEqualTo("Bảo");
+        assertThat(captor.getValue().getPhone()).isEqualTo("0912000111");
+    }
+
+    // updateMyInfo(TeacherMyInfoUpdateRequest request)
+    @Test
+    @UnitTestCase(id = "UTC101", method = "updateMyInfo", type = Type.NORMAL,
+            precondition = "Lecturer Nguyễn Văn An (phone 0912345678) is logged in and has a lecturer profile; phone 0912345679 is not used by any account",
+            input = "request = {firstName: \"  Nguyễn   Văn \", lastName: \" Anh \", phone: \" 0912345679 \"}",
+            returns = "Extra spaces are removed before saving: the account is saved with first name \"Nguyễn Văn\", last name \"Anh\", phone 0912345679; only the actually changed fields are reported",
+            log = "\"Đã cập nhật: Tên, Số điện thoại\"")
+    void UTC101_updateMyInfo_extraSpaces_saveNormalizedValues() {
+        given(authenticationService.getAccountInfo()).willReturn(accAn);
+        given(teacherRepository.existsByAccount_Id(eq(100L))).willReturn(true);
+        given(accountRepository.findAllByPhoneIn(eq(Set.of("0912345679")))).willReturn(List.of());
+
+        TeacherCreationResult result = teacherService.updateMyInfo(
+                new TeacherMyInfoUpdateRequest("  Nguyễn   Văn ", " Anh ", " 0912345679 "));
+
+        assertThat(result.getCode()).isEqualTo(1000);
+        assertThat(result.getMessage()).isEqualTo("Đã cập nhật: Tên, Số điện thoại");
+        ArgumentCaptor<Account> captor = ArgumentCaptor.forClass(Account.class);
+        verify(accountRepository).save(captor.capture());
+        assertThat(captor.getValue().getFirstName()).isEqualTo("Nguyễn Văn");
+        assertThat(captor.getValue().getLastName()).isEqualTo("Anh");
+        assertThat(captor.getValue().getPhone()).isEqualTo("0912345679");
+    }
+
+    // updateMyInfo(TeacherMyInfoUpdateRequest request)
+    @Test
+    @UnitTestCase(id = "UTC102", method = "updateMyInfo", type = Type.BOUNDARY,
+            precondition = "Lecturer Nguyễn Văn An (phone 0912345678) is logged in and has a lecturer profile; phone 0912345678 is used only by his own account",
+            input = "request = {firstName: \"Nguyễn Văn\", lastName: \"Anh\", phone: \"0912345678\"}",
+            returns = "The phone is not reported as duplicated; the account is saved with last name \"Anh\" and phone 0912345678 kept",
+            log = "\"Đã cập nhật: Tên\"")
+    void UTC102_updateMyInfo_ownPhoneKept_notDuplicated() {
+        given(authenticationService.getAccountInfo()).willReturn(accAn);
+        given(teacherRepository.existsByAccount_Id(eq(100L))).willReturn(true);
+        given(accountRepository.findAllByPhoneIn(eq(Set.of("0912345678")))).willReturn(List.of(accAn));
+
+        TeacherCreationResult result = teacherService.updateMyInfo(
+                new TeacherMyInfoUpdateRequest("Nguyễn Văn", "Anh", "0912345678"));
+
+        assertThat(result.getCode()).isEqualTo(1000);
+        assertThat(result.getMessage()).isEqualTo("Đã cập nhật: Tên");
+        ArgumentCaptor<Account> captor = ArgumentCaptor.forClass(Account.class);
+        verify(accountRepository).save(captor.capture());
+        assertThat(captor.getValue().getLastName()).isEqualTo("Anh");
+        assertThat(captor.getValue().getPhone()).isEqualTo("0912345678");
+    }
+
+    // updateMyInfo(TeacherMyInfoUpdateRequest request)
+    @Test
+    @UnitTestCase(id = "UTC103", method = "updateMyInfo", type = Type.BOUNDARY,
+            precondition = "Lecturer Nguyễn Văn An (phone 0912345678) is logged in and has a lecturer profile",
+            input = "request = {firstName: \"Nguyễn Văn\", lastName: \"An\", phone: \"0912345678\"}",
+            returns = "Warning code 1104 is returned and the account is not saved",
+            log = "\"Thông tin giảng viên không thay đổi\"")
+    void UTC103_updateMyInfo_sameInfo_returnNoChange() {
+        given(authenticationService.getAccountInfo()).willReturn(accAn);
+        given(teacherRepository.existsByAccount_Id(eq(100L))).willReturn(true);
+        given(accountRepository.findAllByPhoneIn(eq(Set.of("0912345678")))).willReturn(List.of(accAn));
+
+        TeacherCreationResult result = teacherService.updateMyInfo(
+                new TeacherMyInfoUpdateRequest("Nguyễn Văn", "An", "0912345678"));
+
+        assertThat(result.getCode()).isEqualTo(1104);
+        assertThat(result.getMessage()).isEqualTo("Thông tin giảng viên không thay đổi");
+        verify(accountRepository, never()).save(any());
+    }
+
+    // updateMyInfo(TeacherMyInfoUpdateRequest request)
+    @Test
+    @UnitTestCase(id = "UTC104", method = "updateMyInfo", type = Type.ABNORMAL,
+            precondition = "The logged-in account Nguyễn Văn An has a lecturer role but no lecturer profile in the system",
+            input = "request = {firstName: \"Nguyễn Văn\", lastName: \"Anh\", phone: \"0912345678\"}",
+            exception = "Không tìm thấy thông tin giảng viên")
+    void UTC104_updateMyInfo_noProfile_throwAppException() {
+        given(authenticationService.getAccountInfo()).willReturn(accAn);
+        given(teacherRepository.existsByAccount_Id(eq(100L))).willReturn(false);
+
+        assertThatThrownBy(() -> teacherService.updateMyInfo(
+                new TeacherMyInfoUpdateRequest("Nguyễn Văn", "Anh", "0912345678")))
+                .isInstanceOf(AppException.class)
+                .hasMessage("Không tìm thấy thông tin giảng viên")
+                .extracting("errorCode").isEqualTo(ErrorCode.TEACHER_NOT_FOUND);
+        verifyNoInteractions(accountRepository);
+    }
+
+    // updateMyInfo(TeacherMyInfoUpdateRequest request)
+    @Test
+    @UnitTestCase(id = "UTC105", method = "updateMyInfo", type = Type.ABNORMAL,
+            precondition = "Lecturer Nguyễn Văn An is logged in and has a lecturer profile",
+            input = "request = {firstName: \"Nguyễn Văn\", lastName: \"An\", phone: \"091234567\"}",
+            exception = "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0")
+    void UTC105_updateMyInfo_phoneNineDigits_throwAppException() {
+        given(authenticationService.getAccountInfo()).willReturn(accAn);
+        given(teacherRepository.existsByAccount_Id(eq(100L))).willReturn(true);
+
+        assertThatThrownBy(() -> teacherService.updateMyInfo(
+                new TeacherMyInfoUpdateRequest("Nguyễn Văn", "An", "091234567")))
+                .isInstanceOf(AppException.class)
+                .hasMessage("Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0")
+                .extracting("errorCode").isEqualTo(ErrorCode.PHONE_INVALID);
+        verifyNoInteractions(accountRepository);
+    }
+
+    // updateMyInfo(TeacherMyInfoUpdateRequest request)
+    @Test
+    @UnitTestCase(id = "UTC106", method = "updateMyInfo", type = Type.ABNORMAL,
+            precondition = "Lecturer Nguyễn Văn An is logged in and has a lecturer profile",
+            input = "request = {firstName: \"\", lastName: \"An1\", phone: \"0912345678\"}",
+            exception = "Họ và Tên không hợp lệ, vui lòng kiểm tra lại")
+    void UTC106_updateMyInfo_emptyFirstNameAndInvalidLastName_throwAppException() {
+        given(authenticationService.getAccountInfo()).willReturn(accAn);
+        given(teacherRepository.existsByAccount_Id(eq(100L))).willReturn(true);
+
+        assertThatThrownBy(() -> teacherService.updateMyInfo(
+                new TeacherMyInfoUpdateRequest("", "An1", "0912345678")))
+                .isInstanceOf(AppException.class)
+                .hasMessage("Họ và Tên không hợp lệ, vui lòng kiểm tra lại")
+                .extracting("errorCode").isEqualTo(ErrorCode.ROW_INFO_INVALID);
+        verifyNoInteractions(accountRepository);
+    }
+
+    // updateMyInfo(TeacherMyInfoUpdateRequest request)
+    @Test
+    @UnitTestCase(id = "UTC107", method = "updateMyInfo", type = Type.ABNORMAL,
+            precondition = "Lecturer Nguyễn Văn An is logged in and has a lecturer profile; phone 0987654321 is already used by lecturer Trần Thị Bình",
+            input = "request = {firstName: \"Nguyễn Văn\", lastName: \"An\", phone: \"0987654321\"}",
+            exception = "Số điện thoại trùng với tài khoản đã tồn tại trong hệ thống")
+    void UTC107_updateMyInfo_phoneUsedByOther_throwAppException() {
+        given(authenticationService.getAccountInfo()).willReturn(accAn);
+        given(teacherRepository.existsByAccount_Id(eq(100L))).willReturn(true);
+        given(accountRepository.findAllByPhoneIn(eq(Set.of("0987654321")))).willReturn(List.of(accBinh));
+
+        assertThatThrownBy(() -> teacherService.updateMyInfo(
+                new TeacherMyInfoUpdateRequest("Nguyễn Văn", "An", "0987654321")))
+                .isInstanceOf(AppException.class)
+                .hasMessage("Số điện thoại trùng với tài khoản đã tồn tại trong hệ thống")
+                .extracting("errorCode").isEqualTo(ErrorCode.ACCOUNT_DUPLICATED);
+        verify(accountRepository, never()).save(any());
     }
 
     // ===== Helper =====

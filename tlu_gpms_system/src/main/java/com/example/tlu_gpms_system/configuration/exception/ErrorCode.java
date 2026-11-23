@@ -119,6 +119,8 @@ public enum ErrorCode {
         // STUDENT UPDATE / DELETE
         // Cảnh báo vàng: sửa sinh viên nhưng gửi lên y hệt thông tin cũ
         STUDENT_UPDATE_NO_CHANGE(1103, "Thông tin sinh viên không thay đổi", HttpStatus.OK),
+        // Cảnh báo vàng: giáo viên tự sửa thông tin (PUT /teacher/my-info) nhưng gửi lên y hệt thông tin cũ
+        TEACHER_UPDATE_NO_CHANGE(1104, "Thông tin giảng viên không thay đổi", HttpStatus.OK),
         STUDENT_NOT_IN_SEMESTER(3027, "Sinh viên không có trong học kỳ này", HttpStatus.NOT_FOUND),
         // Chỉ xóa được sinh viên chưa gửi đơn đăng ký GVHD, chưa được phân công GVHD và
         // chưa có tên đề tài

@@ -4,11 +4,13 @@ import com.example.tlu_gpms_system.common.dto.APIResponse;
 import com.example.tlu_gpms_system.common.utils.excel.ExcelTemplateHelper;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentAccountUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentCreationRequest;
+import com.example.tlu_gpms_system.features.account.dto.request.StudentMyInfoUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentAccountResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentCreationResult;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentImportResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentDetailResponse;
+import com.example.tlu_gpms_system.features.account.dto.response.StudentMyInfoResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentResponse;
 import com.example.tlu_gpms_system.features.account.service.StudentService;
 import lombok.RequiredArgsConstructor;
@@ -65,7 +67,7 @@ public class StudentController {
 
     // Danh sách sinh viên tham gia đồ án trong 1 học kỳ.
     // Ví dụ: /student?semesterId=<publicId học kỳ>&keyword=đức&majorId=<publicId ngành>&status=STAGE_1_ADVISOR_ASSIGNED&sort=name,asc
-    // semesterId bỏ trống -> học kỳ hiện tại. status: tên ThesisStage hoặc DISQUALIFIED / CANCELLED
+    // semesterId bỏ trống -> học kỳ hiện tại. status: mã StudentListStatus (tên ThesisStage, STAGE_1_ADVISOR_REQUESTED, DISQUALIFIED / CANCELLED)
     // sort: studentCode | name | majorName | className | batch
     @GetMapping({"/student", "/api/students"})
     public APIResponse<Page<StudentResponse>> getAllStudent(
@@ -98,6 +100,25 @@ public class StudentController {
                         ContentDisposition.attachment().filename(EXPORT_FILE_NAME).build().toString())
                 .contentType(MediaType.parseMediaType(XLSX_CONTENT_TYPE))
                 .body(file);
+    }
+
+    // Sinh viên tự xem thông tin của mình: đề tài, GVHD, đồng hướng dẫn (học kỳ hiện tại) + hồ sơ, Bộ môn, Khoa
+    @GetMapping("/student/my-info")
+    public APIResponse<StudentMyInfoResponse> getMyInfo() {
+        return APIResponse.<StudentMyInfoResponse>builder()
+                .code(1000)
+                .data(studentService.getMyInfo())
+                .build();
+    }
+
+    // Sinh viên tự sửa Họ, Tên, Số điện thoại. Không đổi gì -> 1103, HTTP 200 để FE báo vàng
+    @PutMapping("/student/my-info")
+    public APIResponse<Void> updateMyInfo(@RequestBody StudentMyInfoUpdateRequest request) {
+        StudentCreationResult result = studentService.updateMyInfo(request);
+        return APIResponse.<Void>builder()
+                .code(result.getCode())
+                .message(result.getMessage())
+                .build();
     }
 
     // Popup chi tiết khi bấm vào 1 dòng trên danh sách sinh viên

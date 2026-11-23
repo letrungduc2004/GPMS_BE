@@ -3,6 +3,7 @@ package com.example.tlu_gpms_system.features.account.service.helper.student;
 import com.example.tlu_gpms_system.common.utils.excel.TextNormalizer;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
+import com.example.tlu_gpms_system.features.account.enums.StudentListStatus;
 import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
 import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
 import org.springframework.data.domain.PageRequest;
@@ -20,19 +21,23 @@ public final class StudentQueryHelper {
     private StudentQueryHelper() {
     }
 
-    // Bộ lọc "Trạng thái": tên ThesisStage -> lọc theo giai đoạn; DISQUALIFIED / CANCELLED -> lọc theo TopicStatus
+    // Bộ lọc "Trạng thái" (mã StudentListStatus): tên ThesisStage -> lọc theo giai đoạn;
+    // DISQUALIFIED / CANCELLED -> lọc theo TopicStatus; STAGE_1_ADVISOR_REQUESTED -> đã gửi đơn đăng ký GVHD
     public static StatusFilter parseStatusFilter(String status) {
         String key = status == null ? "" : TextNormalizer.toUpperKey(status);
         if (key.isEmpty()) {
-            return new StatusFilter(null, null);
+            return new StatusFilter(null, null, false);
         }
         for (ThesisStage stage : ThesisStage.values()) {
             if (stage.name().equals(key)) {
-                return new StatusFilter(stage, null);
+                return new StatusFilter(stage, null, false);
             }
         }
         if (TopicStatus.DISQUALIFIED.name().equals(key) || TopicStatus.CANCELLED.name().equals(key)) {
-            return new StatusFilter(null, TopicStatus.valueOf(key));
+            return new StatusFilter(null, TopicStatus.valueOf(key), false);
+        }
+        if (StudentListStatus.STAGE_1_ADVISOR_REQUESTED.name().equals(key)) {
+            return new StatusFilter(null, null, true);
         }
         throw new AppException(ErrorCode.STUDENT_STATUS_FILTER_INVALID);
     }
@@ -74,7 +79,7 @@ public final class StudentQueryHelper {
         return value.isEmpty() ? null : value;
     }
 
-    // Bộ lọc trạng thái đã parse: tối đa 1 trong 2 khác null
-    public record StatusFilter(ThesisStage stage, TopicStatus topicStatus) {
+    // Bộ lọc trạng thái đã parse: tối đa 1 trong 3 có giá trị (stage khác null, topicStatus khác null, advisorRequested = true)
+    public record StatusFilter(ThesisStage stage, TopicStatus topicStatus, boolean advisorRequested) {
     }
 }

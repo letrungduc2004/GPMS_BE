@@ -2,11 +2,13 @@ package com.example.tlu_gpms_system.features.account.service;
 
 import com.example.tlu_gpms_system.features.account.dto.request.StudentAccountUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentCreationRequest;
+import com.example.tlu_gpms_system.features.account.dto.request.StudentMyInfoUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentAccountResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentCreationResult;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentImportResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentDetailResponse;
+import com.example.tlu_gpms_system.features.account.dto.response.StudentMyInfoResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,7 +21,7 @@ import java.util.UUID;
 public interface StudentService {
     // Danh sách sinh viên có thesis_topic trong học kỳ semesterId (null -> học kỳ hiện tại; không có kỳ hiện tại -> trang rỗng).
     // keyword tìm theo mã SV / họ tên / email, majorId là publicId ngành lấy từ GET /major.
-    // status: tên ThesisStage (VD STAGE_1_REGISTERING_ADVISOR) hoặc DISQUALIFIED / CANCELLED, sai -> STUDENT_STATUS_FILTER_INVALID.
+    // status: mã StudentListStatus (tên ThesisStage, STAGE_1_ADVISOR_REQUESTED, DISQUALIFIED / CANCELLED), sai -> STUDENT_STATUS_FILTER_INVALID.
     // Chỉ sort được theo các trường trong whitelist, trường khác ném INVALID_SORT_FIELD
     Page<StudentResponse> getAllStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status,
                                          Pageable pageable);
@@ -28,6 +30,12 @@ public interface StudentService {
     byte[] exportStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status, Sort sort);
     // Popup chi tiết 1 sinh viên. publicId sai định dạng hoặc không có -> STUDENT_NOT_FOUND
     StudentDetailResponse getStudentDetail(String publicId);
+
+    // Sinh viên tự xem thông tin của mình, đề tài lấy theo học kỳ hiện tại
+    StudentMyInfoResponse getMyInfo();
+
+    // Sinh viên tự sửa Họ, Tên, Số điện thoại. Không đổi gì -> 1103 (HTTP 200); SĐT trùng tài khoản khác -> 3014
+    StudentCreationResult updateMyInfo(StudentMyInfoUpdateRequest request);
 
     // Cách 1: import danh sách sinh viên từ file Excel vào học kỳ hiện tại (lưu một phần: dòng hợp lệ vẫn được lưu)
     StudentImportResponse importStudents(MultipartFile file);

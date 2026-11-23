@@ -116,6 +116,19 @@ public final class TeacherRowValidator {
         return errors;
     }
 
+    // Giáo viên tự sửa thông tin (PUT /teacher/my-info): chỉ kiểm tra Họ, Tên, SĐT, cùng quy tắc với validate().
+    // Giá trị truyền vào đã được chuẩn hóa bằng TextNormalizer.normalize
+    public static Map<TeacherColumn, ErrorCode> validateProfile(String firstName, String lastName, String phone) {
+        Map<TeacherColumn, ErrorCode> errors = new EnumMap<>(TeacherColumn.class);
+        check(errors, TeacherColumn.FIRST_NAME, firstName, FIRST_NAME,
+                ErrorCode.FIRST_NAME_EMPTY, ErrorCode.FIRST_NAME_INVALID);
+        check(errors, TeacherColumn.LAST_NAME, lastName, LAST_NAME,
+                ErrorCode.LAST_NAME_EMPTY, ErrorCode.LAST_NAME_INVALID);
+        check(errors, TeacherColumn.PHONE, phone, PHONE,
+                ErrorCode.PHONE_EMPTY, ErrorCode.PHONE_INVALID);
+        return errors;
+    }
+
     private static void check(Map<TeacherColumn, ErrorCode> errors, TeacherColumn column, String value,
                               Pattern pattern, ErrorCode emptyError, ErrorCode invalidError) {
         if (value.isEmpty()) {

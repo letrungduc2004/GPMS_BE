@@ -1,7 +1,6 @@
 package com.example.tlu_gpms_system.features.account.dto.response;
 
-import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
-import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
+import com.example.tlu_gpms_system.features.account.enums.StudentListStatus;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
@@ -25,16 +24,16 @@ public class StudentResponse {
     String topicName; // null khi chưa chốt tên đề tài (trước Giai đoạn 2)
     String lecturerName; // GVHD chính (kèm học hàm học vị), null khi chưa phân công
     String coLecturerName; // GV đồng hướng dẫn, null nếu không có
-    // Cột "Trạng thái" ghép từ 2 trường: đề tài bị DISQUALIFIED/CANCELLED thì lấy TopicStatus, còn lại lấy ThesisStage.
-    // status là mã enum (dùng làm giá trị bộ lọc), statusLabel là mô tả tiếng Việt để hiển thị
+    // Cột "Trạng thái" (StudentListStatus, tính trong StudentRepository.STUDENT_LIST_STATUS).
+    // status là mã (dùng làm giá trị bộ lọc), statusLabel là mô tả tiếng Việt để hiển thị
     String status;
     String statusLabel;
     Boolean accountStatus; // Account.status - true: được đăng nhập; false: tài khoản bị khóa đăng nhập
 
-    // Dùng cho JPQL constructor expression trong StudentRepository
+    // Dùng cho JPQL constructor expression trong StudentRepository; statusCode là kết quả CASE STUDENT_LIST_STATUS
     public StudentResponse(UUID publicId, String studentCode, String name, String className, String batch,
                            String majorName, String topicName, String lecturerName, String coLecturerName,
-                           TopicStatus topicStatus, ThesisStage stage, Boolean accountStatus) {
+                           String statusCode, Boolean accountStatus) {
         this.publicId = publicId;
         this.studentCode = studentCode;
         this.name = name;
@@ -44,13 +43,9 @@ public class StudentResponse {
         this.topicName = topicName;
         this.lecturerName = blankToNull(lecturerName);
         this.coLecturerName = blankToNull(coLecturerName);
-        if (topicStatus == TopicStatus.DISQUALIFIED || topicStatus == TopicStatus.CANCELLED) {
-            this.status = topicStatus.name();
-            this.statusLabel = topicStatus.getDescription();
-        } else {
-            this.status = stage.name();
-            this.statusLabel = stage.getDescription();
-        }
+        this.status = statusCode;
+        StudentListStatus listStatus = StudentListStatus.fromCode(statusCode);
+        this.statusLabel = listStatus != null ? listStatus.getLabel() : statusCode;
         this.accountStatus = accountStatus;
     }
 

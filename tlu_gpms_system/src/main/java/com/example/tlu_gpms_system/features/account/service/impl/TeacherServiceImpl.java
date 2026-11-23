@@ -7,10 +7,12 @@ import com.example.tlu_gpms_system.common.utils.excel.TextNormalizer;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.dto.request.TeacherCreationRequest;
+import com.example.tlu_gpms_system.features.account.dto.request.TeacherMyInfoUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.TeacherUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherCreationResult;
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherImportResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherImportRowResult;
+import com.example.tlu_gpms_system.features.account.dto.response.TeacherMyInfoResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.TeacherResponse;
 import com.example.tlu_gpms_system.features.account.entity.AcademicTitle;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -20,7 +22,9 @@ import com.example.tlu_gpms_system.features.account.repository.AcademicTitleRepo
 import com.example.tlu_gpms_system.features.account.repository.AccountRepository;
 import com.example.tlu_gpms_system.features.account.repository.RoleRepository;
 import com.example.tlu_gpms_system.features.account.repository.TeacherRepository;
+import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
 import com.example.tlu_gpms_system.features.account.service.TeacherService;
+import com.example.tlu_gpms_system.features.account.service.helper.student.StudentRowOutcome;
 import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherColumn;
 import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherExcelReader;
 import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherOrganization;
@@ -62,6 +66,7 @@ public class TeacherServiceImpl implements TeacherService {
     private final AcademicTitleRepository academicTitleRepository;
     private final com.example.tlu_gpms_system.features.outline.service.ThesisTopicService thesisTopicService;
     private final com.example.tlu_gpms_system.features.registration.service.AdvisorRegistrationService advisorRegistrationService;
+    private final AuthenticationService authenticationService;
 
     @Override
     @Transactional(readOnly = true)
@@ -1076,5 +1081,65 @@ public class TeacherServiceImpl implements TeacherService {
                 default -> error.getMessage();
             };
         }
+    }
+
+    // Giáo viên tự xem thông tin của mình: mã GV, học hàm học vị, họ tên, email, SĐT, đơn vị công tác, Bộ môn, Khoa
+    @Override
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('HEAD_OF_MAJOR', 'SECRETARY', 'CHAIRPERSON', 'COUNCIL_MEMBER', 'SUPERVISOR', 'EXAMINER', 'COMMENTING_LECTURER')")
+    public TeacherMyInfoResponse getMyInfo() {
+        Account account = authenticationService.getAccountInfo();
+        return teacherRepository.findMyInfo(account.getId())
+                .orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
+    }
+
+    // Giáo viên / TBM tự sửa Họ, Tên, Số điện thoại (không cho tự đổi email)
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @PreAuthorize("hasAnyRole('HEAD_OF_MAJOR', 'SECRETARY', 'CHAIRPERSON', 'COUNCIL_MEMBER', 'SUPERVISOR', 'EXAMINER', 'COMMENTING_LECTURER')")
+    public TeacherCreationResult updateMyInfo(TeacherMyInfoUpdateRequest request) {
+        Account account = authenticationService.getAccountInfo();
+        // Tài khoản có role giáo viên nhưng chưa có hồ sơ giáo viên -> không cho sửa
+        if (!teacherRepository.existsByAccount_Id(account.getId())) {
+            throw new AppException(ErrorCode.TEACHER_NOT_FOUND);
+        }
+        String firstName = TextNormalizer.normalize(request.getFirstName());
+        String lastName = TextNormalizer.normalize(request.getLastName());
+        String phone = TextNormalizer.normalize(request.getPhone());
+
+        // Cùng quy tắc định dạng với import giáo viên; nhiều trường lỗi -> gộp tên trường vào 1 message
+        // (dùng chung cách gộp message với sinh viên: StudentRowOutcome)
+        Map<TeacherColumn, ErrorCode> errors = TeacherRowValidator.validateProfile(firstName, lastName, phone);
+        if (!errors.isEmpty()) {
+            StudentRowOutcome outcome = StudentRowOutcome.rowError(errors, TeacherColumn::getLabel);
+            throw new AppException(outcome.error(), outcome.errorMessage());
+        }
+        boolean phoneTakenByOther = accountRepository.findAllByPhoneIn(Set.of(phone)).stream()
+                .anyMatch(other -> !other.getId().equals(account.getId()));
+        if (phoneTakenByOther) {
+            StudentRowOutcome outcome = StudentRowOutcome.duplicated(List.of(TeacherColumn.PHONE.getLabel()));
+            throw new AppException(outcome.error(), outcome.errorMessage());
+        }
+
+        List<String> changedFields = new ArrayList<>();
+        if (!TextNormalizer.normalize(account.getFirstName()).equals(firstName)) {
+            changedFields.add(TeacherColumn.FIRST_NAME.getLabel());
+        }
+        if (!TextNormalizer.normalize(account.getLastName()).equals(lastName)) {
+            changedFields.add(TeacherColumn.LAST_NAME.getLabel());
+        }
+        if (!TextNormalizer.normalize(account.getPhone()).equals(phone)) {
+            changedFields.add(TeacherColumn.PHONE.getLabel());
+        }
+        if (changedFields.isEmpty()) {
+            return new TeacherCreationResult(ErrorCode.TEACHER_UPDATE_NO_CHANGE.getCode(),
+                    ErrorCode.TEACHER_UPDATE_NO_CHANGE.getMessage());
+        }
+
+        account.setFirstName(firstName);
+        account.setLastName(lastName);
+        account.setPhone(phone);
+        accountRepository.save(account);
+        return new TeacherCreationResult(1000, "Đã cập nhật: " + String.join(", ", changedFields));
     }
 }
