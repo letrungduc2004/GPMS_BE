@@ -67,6 +67,11 @@ public class DefenseAssignment {
     @Column(name = "room")
     String room;
 
+    // Ca bảo vệ (nhóm theo tên tùy chỉnh) chứa sinh viên; null khi chưa xếp ca hoặc ca xếp trước khi có tính năng này
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "defense_session_id")
+    DefenseSession defenseSession;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "assigned_by", nullable = false)
     Account assignedBy;

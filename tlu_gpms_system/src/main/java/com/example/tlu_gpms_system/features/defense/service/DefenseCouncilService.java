@@ -4,6 +4,7 @@ import com.example.tlu_gpms_system.features.defense.dto.request.AssignCouncilMem
 import com.example.tlu_gpms_system.features.defense.dto.request.AssignStudentsRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.BatchCreateCouncilRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.UpdateCouncilRequest;
+import com.example.tlu_gpms_system.features.defense.dto.request.UpdateDefenseDateRequest;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilOverviewResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.DefenseCouncilResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.EligibleStudentTopicResponse;
@@ -45,4 +46,8 @@ public interface DefenseCouncilService {
     );
 
     void removeStudentAssignment(UUID councilPublicId, UUID assignmentPublicId);
+
+    List<DefenseCouncilResponse> updateCommonDefenseDate(UpdateDefenseDateRequest request);
+
+    void deleteCouncil(UUID councilPublicId);
 }

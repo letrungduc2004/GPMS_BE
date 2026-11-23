@@ -43,6 +43,9 @@ public class CouncilDefenseScheduleResponse {
     // Lý do không xếp được ca (null khi canSchedule = true)
     ScheduleBlockedReason scheduleBlockedReason;
 
-    // Sắp theo ca đã xếp (slotOrder) trước, sinh viên chưa xếp ca ở cuối
+    // Ca bảo vệ do Chủ tịch / Thư ký tạo, theo ngày và giờ bắt đầu
+    List<DefenseSessionResponse> sessions;
+
+    // Sinh viên chưa xếp ca ở đầu, đã xếp ca ở cuối (theo slotOrder)
     List<DefenseSlotResponse> students;
 }

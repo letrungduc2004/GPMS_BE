@@ -38,6 +38,8 @@ public class DefenseSlotResponse {
     LocalDateTime defenseStartTime;
     LocalDateTime defenseEndTime;
     String room;
+    // Ca bảo vệ chứa sinh viên (null khi chưa thuộc ca nào)
+    UUID sessionPublicId;
     LocalDateTime scheduledAt;
     String scheduledByName;
 

@@ -7,6 +7,7 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 /**
  * BƯỚC 13: Chủ tịch / Thư ký xếp (hoặc sửa) ca bảo vệ cho 1 sinh viên trong Hội đồng.
@@ -33,4 +34,7 @@ public class ScheduleDefenseSlotRequest {
     // Bỏ trống -> lấy địa điểm mặc định của Hội đồng
     @Size(max = 255, message = "DEFENSE_ROOM_TOO_LONG")
     String room;
+
+    // Ca bảo vệ chứa sinh viên (tùy chọn); bỏ trống -> giữ nguyên ca hiện tại
+    UUID sessionPublicId;
 }

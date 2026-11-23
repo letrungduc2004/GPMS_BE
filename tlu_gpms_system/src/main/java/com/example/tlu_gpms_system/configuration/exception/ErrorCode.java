@@ -544,6 +544,9 @@ public enum ErrorCode {
         DEFENSE_ROOM_REQUIRED(3145, "Chưa nhập phòng bảo vệ và Hội đồng chưa có địa điểm mặc định", HttpStatus.BAD_REQUEST),
         COUNCIL_PERMISSION_DENIED(3146, "Vai trò của bạn trong Hội đồng không có quyền thực hiện thao tác này", HttpStatus.FORBIDDEN),
 
+        COUNCIL_EXTERNAL_MEMBER_LIMIT_EXCEEDED(3184, "Số giảng viên ngoài trường phải ít hơn 1/2 tổng số thành viên Hội đồng (tối đa 2/5)", HttpStatus.BAD_REQUEST),
+        COUNCIL_CANNOT_BE_DELETED(3185, "Không thể xóa Hội đồng đã kết thúc, đã có sinh viên, phân công phản biện hoặc phiếu chấm", HttpStatus.CONFLICT),
+
         // DEFENSE - BƯỚC 11: TẠO HỘI ĐỒNG THEO TỔNG SỐ LƯỢNG
         COUNCIL_QUANTITY_NOT_GREATER_THAN_EXISTING(3146, "Số lượng hội đồng phải lớn hơn số hội đồng hiện có của ngành trong học kỳ", HttpStatus.CONFLICT),
 
@@ -573,6 +576,9 @@ public enum ErrorCode {
         // DEFENSE - BƯỚC 12 - validate request
         EXAMINER_MEMBER_1_NULL(4000, "Chưa chọn Giảng viên phản biện 1", HttpStatus.BAD_REQUEST),
         EXAMINER_MEMBER_2_NULL(4000, "Chưa chọn Giảng viên phản biện 2", HttpStatus.BAD_REQUEST),
+        EXAMINER_BATCH_EMPTY(4000, "Chưa có sinh viên nào để lưu phân công phản biện", HttpStatus.BAD_REQUEST),
+        EXAMINER_BATCH_TOO_LARGE(4000, "Mỗi lần lưu phân công tối đa 500 sinh viên", HttpStatus.BAD_REQUEST),
+        DEFENSE_ASSIGNMENT_ID_NULL(4000, "Thiếu mã phân công sinh viên trong Hội đồng", HttpStatus.BAD_REQUEST),
         REVIEW_DATE_NULL(4000, "Ngày phản biện không được để trống", HttpStatus.BAD_REQUEST),
         REVIEW_START_TIME_NULL(4000, "Giờ bắt đầu phản biện không được để trống", HttpStatus.BAD_REQUEST),
         REVIEW_END_TIME_NULL(4000, "Giờ kết thúc phản biện không được để trống", HttpStatus.BAD_REQUEST),
@@ -589,6 +595,19 @@ public enum ErrorCode {
         DEFENSE_SLOT_START_NULL(4000, "Thời gian bắt đầu ca bảo vệ không được để trống", HttpStatus.BAD_REQUEST),
         DEFENSE_SLOT_END_NULL(4000, "Thời gian kết thúc ca bảo vệ không được để trống", HttpStatus.BAD_REQUEST),
         DEFENSE_ROOM_TOO_LONG(4000, "Phòng bảo vệ tối đa 255 ký tự", HttpStatus.BAD_REQUEST),
+        DEFENSE_SESSION_NAME_EMPTY(4000, "Tên ca bảo vệ không được để trống", HttpStatus.BAD_REQUEST),
+        DEFENSE_SESSION_NAME_TOO_LONG(4000, "Tên ca bảo vệ tối đa 100 ký tự", HttpStatus.BAD_REQUEST),
+        DEFENSE_SESSION_DATE_NULL(4000, "Ngày diễn ra ca bảo vệ không được để trống", HttpStatus.BAD_REQUEST),
+        DEFENSE_SESSION_START_NULL(4000, "Giờ bắt đầu ca bảo vệ không được để trống", HttpStatus.BAD_REQUEST),
+        DEFENSE_SESSION_END_NULL(4000, "Giờ kết thúc ca bảo vệ không được để trống", HttpStatus.BAD_REQUEST),
+
+        // DEFENSE - BƯỚC 13: CA BẢO VỆ (nhóm sinh viên theo ca do Chủ tịch / Thư ký tự đặt tên)
+        DEFENSE_SESSION_NOT_FOUND(3186, "Không tìm thấy ca bảo vệ", HttpStatus.NOT_FOUND),
+        DEFENSE_SESSION_TIME_INVALID(3187, "Giờ bắt đầu ca bảo vệ phải trước giờ kết thúc", HttpStatus.BAD_REQUEST),
+        DEFENSE_SESSION_NOT_IN_COUNCIL(3188, "Ca bảo vệ không thuộc Hội đồng của sinh viên", HttpStatus.BAD_REQUEST),
+        DEFENSE_SESSION_CANNOT_DELETE(3189, "Không thể xóa ca bảo vệ đã có sinh viên được Hội đồng chấm điểm hoặc đã hoàn tất bảo vệ", HttpStatus.CONFLICT),
+        DEFENSE_SESSION_NAME_DUPLICATE(3190, "Tên ca bảo vệ đã tồn tại trong Hội đồng", HttpStatus.CONFLICT),
+        EXAMINER_BATCH_DUPLICATE_STUDENT(3191, "Một sinh viên xuất hiện nhiều lần trong danh sách phân công phản biện", HttpStatus.BAD_REQUEST),
 
         // DEFENSE COUNCIL - validate request
         COUNCIL_QUANTITY_NULL(4000, "Số lượng hội đồng không được để trống", HttpStatus.BAD_REQUEST),

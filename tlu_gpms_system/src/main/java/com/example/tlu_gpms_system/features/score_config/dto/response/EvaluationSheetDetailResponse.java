@@ -39,6 +39,10 @@ public class EvaluationSheetDetailResponse {
     LocalDateTime submittedAt;
     LocalDateTime updatedAt;
 
+    // File phiếu chấm tóm tắt Rubric (.docx) đã lưu khi nộp phiếu; null khi chưa nộp
+    String sheetFileUrl;
+    String sheetFileName;
+
     List<CriteriaGroupDto> groups;
 
     @Getter
