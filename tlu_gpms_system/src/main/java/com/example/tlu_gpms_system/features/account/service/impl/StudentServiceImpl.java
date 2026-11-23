@@ -5,6 +5,7 @@ import com.example.tlu_gpms_system.common.enums.SemesterStatus;
 import com.example.tlu_gpms_system.common.utils.excel.TextNormalizer;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentAccountUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentCreationRequest;
+import com.example.tlu_gpms_system.features.account.dto.request.StudentMyInfoUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.StudentUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentAccountResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentCreationResult;
@@ -14,12 +15,15 @@ import com.example.tlu_gpms_system.features.account.entity.Role;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentDetailResponse;
+import com.example.tlu_gpms_system.features.account.dto.response.StudentMyInfoResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentResponse;
 import com.example.tlu_gpms_system.features.account.entity.Account;
 import com.example.tlu_gpms_system.features.account.entity.Student;
+import com.example.tlu_gpms_system.features.account.enums.StudentListStatus;
 import com.example.tlu_gpms_system.features.account.repository.AccountRepository;
 import com.example.tlu_gpms_system.features.account.repository.RoleRepository;
 import com.example.tlu_gpms_system.features.account.repository.StudentRepository;
+import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
 import com.example.tlu_gpms_system.features.account.service.StudentService;
 import com.example.tlu_gpms_system.features.account.service.helper.student.StudentAccountExcelWriter;
 import com.example.tlu_gpms_system.features.account.service.helper.student.StudentColumn;
@@ -100,6 +104,7 @@ public class StudentServiceImpl implements StudentService {
     private final SemesterService semesterService;
     private final ThesisTopicService thesisTopicService;
     private final NotificationService notificationService;
+    private final AuthenticationService authenticationService;
 
     @Override
     @Transactional(readOnly = true)
@@ -116,10 +121,20 @@ public class StudentServiceImpl implements StudentService {
             return Page.empty(whitelisted);
         }
         // Trưởng ngành được xem sinh viên mọi ngành nên không áp phạm vi ngành (chỉ import / sửa / xóa mới giới hạn ngành)
-        return studentRepository.findAllStudents(targetSemesterId,
-                StudentQueryHelper.blankToNull(TextNormalizer.normalize(keyword)),
-                StudentQueryHelper.blankToNull(TextNormalizer.toUpperKey(batch)), majorId,
-                statusFilter.stage(), statusFilter.topicStatus(), whitelisted);
+        return findStudentList(targetSemesterId, keyword, batch, majorId, statusFilter, whitelisted);
+    }
+
+    // "Đã gửi đơn đăng ký GVHD" chỉ có ở cột hiển thị (không phải ThesisStage) nên lọc thẳng theo mã StudentListStatus
+    private Page<StudentResponse> findStudentList(UUID semesterId, String keyword, String batch, UUID majorId,
+                                                  StatusFilter statusFilter, Pageable pageable) {
+        String normalizedKeyword = StudentQueryHelper.blankToNull(TextNormalizer.normalize(keyword));
+        String normalizedBatch = StudentQueryHelper.blankToNull(TextNormalizer.toUpperKey(batch));
+        if (statusFilter.advisorRequested()) {
+            return studentRepository.searchStudents(semesterId, normalizedKeyword, normalizedBatch, majorId,
+                    StudentListStatus.STAGE_1_ADVISOR_REQUESTED.name(), pageable);
+        }
+        return studentRepository.findAllStudents(semesterId, normalizedKeyword, normalizedBatch, majorId,
+                statusFilter.stage(), statusFilter.topicStatus(), pageable);
     }
 
     @Override
@@ -138,10 +153,8 @@ public class StudentServiceImpl implements StudentService {
         }
         // Trưởng ngành được xuất sinh viên mọi ngành nên không áp phạm vi ngành (giống getAllStudents).
         // Không phân trang -> Spring Data không chạy câu count
-        List<StudentResponse> students = studentRepository.findAllStudents(targetSemesterId,
-                StudentQueryHelper.blankToNull(TextNormalizer.normalize(keyword)),
-                StudentQueryHelper.blankToNull(TextNormalizer.toUpperKey(batch)), majorId,
-                statusFilter.stage(), statusFilter.topicStatus(), Pageable.unpaged(whitelisted)).getContent();
+        List<StudentResponse> students = findStudentList(targetSemesterId, keyword, batch, majorId, statusFilter,
+                Pageable.unpaged(whitelisted)).getContent();
         return StudentExcelWriter.write(students);
     }
 
@@ -153,6 +166,59 @@ public class StudentServiceImpl implements StudentService {
         // Trưởng ngành được xem chi tiết sinh viên mọi ngành (giống danh sách), chỉ sửa / xóa mới giới hạn ngành
         return studentRepository.findStudentDetail(id)
                 .orElseThrow(() -> new AppException(ErrorCode.STUDENT_NOT_FOUND));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('STUDENT')")
+    public StudentMyInfoResponse getMyInfo() {
+        Account account = authenticationService.getAccountInfo();
+        // Chưa có học kỳ hiện tại -> semesterId null, query vẫn trả hồ sơ, 3 trường đề tài null
+        UUID currentSemesterId = semesterService.findCurrentSemesterEntity().map(Semester::getPublicId).orElse(null);
+        return studentRepository.findMyInfo(account.getId(), currentSemesterId)
+                .orElseThrow(() -> new AppException(ErrorCode.STUDENT_NOT_FOUND));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @PreAuthorize("hasRole('STUDENT')")
+    public StudentCreationResult updateMyInfo(StudentMyInfoUpdateRequest request) {
+        Account account = authenticationService.getAccountInfo();
+        String firstName = TextNormalizer.normalize(request.getFirstName());
+        String lastName = TextNormalizer.normalize(request.getLastName());
+        String phone = TextNormalizer.normalize(request.getPhone());
+
+        // Cùng quy tắc định dạng với form của TBM; nhiều trường lỗi -> gộp tên trường vào 1 message
+        Map<StudentColumn, ErrorCode> errors = StudentRowValidator.validateProfile(firstName, lastName, phone);
+        if (!errors.isEmpty()) {
+            StudentRowOutcome outcome = StudentRowOutcome.rowError(errors, StudentColumn::getLabel);
+            throw new AppException(outcome.error(), outcome.errorMessage());
+        }
+        if (StudentRowChecks.isPhoneTakenByOther(phone, account, groupAccountsByPhone(Set.of(phone)))) {
+            StudentRowOutcome outcome = StudentRowOutcome.duplicated(List.of("Số điện thoại"));
+            throw new AppException(outcome.error(), outcome.errorMessage());
+        }
+
+        List<String> changedFields = new ArrayList<>();
+        if (!TextNormalizer.normalize(account.getFirstName()).equals(firstName)) {
+            changedFields.add("Họ");
+        }
+        if (!TextNormalizer.normalize(account.getLastName()).equals(lastName)) {
+            changedFields.add("Tên");
+        }
+        if (!TextNormalizer.normalize(account.getPhone()).equals(phone)) {
+            changedFields.add("Số điện thoại");
+        }
+        if (changedFields.isEmpty()) {
+            return new StudentCreationResult(ErrorCode.STUDENT_UPDATE_NO_CHANGE.getCode(),
+                    ErrorCode.STUDENT_UPDATE_NO_CHANGE.getMessage());
+        }
+
+        account.setFirstName(firstName);
+        account.setLastName(lastName);
+        account.setPhone(phone);
+        accountRepository.save(account);
+        return new StudentCreationResult(1000, "Đã cập nhật: " + String.join(", ", changedFields));
     }
 
     @Override

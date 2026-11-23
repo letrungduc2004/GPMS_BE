@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.account.repository;
 
+import com.example.tlu_gpms_system.features.account.dto.response.TeacherMyInfoResponse;
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
 import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherOrganization;
 import com.example.tlu_gpms_system.features.faculty.entity.Faculty;
@@ -133,4 +134,23 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
         ORDER BY a.firstName ASC, a.lastName ASC
     """)
     List<Teacher> findAvailableTeachersForSemester(@Param("semesterId") Long semesterId);
+
+    // Giáo viên tự xem thông tin (GET /teacher/my-info): hồ sơ + học hàm học vị + Bộ môn, Khoa
+    // (JOIN chỉ đọc sang Major / Faculty của feature faculty)
+    @Query("""
+            SELECT new com.example.tlu_gpms_system.features.account.dto.response.TeacherMyInfoResponse(
+                t.teacherCode, ti.abbreviation, ti.name,
+                TRIM(CONCAT(COALESCE(a.firstName, ''), ' ', COALESCE(a.lastName, ''))),
+                a.email, a.phone, t.organization, m.name, f.name)
+            FROM Teacher t
+            JOIN t.account a
+            LEFT JOIN t.academicTitle ti
+            LEFT JOIN t.major m
+            LEFT JOIN m.faculty f
+            WHERE a.id = :accountId
+            """)
+    Optional<TeacherMyInfoResponse> findMyInfo(@Param("accountId") Long accountId);
+
+    // Tài khoản đã có hồ sơ giáo viên chưa (PUT /teacher/my-info)
+    boolean existsByAccount_Id(Long accountId);
 }

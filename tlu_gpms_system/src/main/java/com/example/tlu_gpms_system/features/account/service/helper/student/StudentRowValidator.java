@@ -60,6 +60,19 @@ public final class StudentRowValidator {
         return errors;
     }
 
+    // Sinh viên tự sửa thông tin (PUT /student/my-info): chỉ kiểm tra Họ, Tên, SĐT, cùng quy tắc với validate().
+    // Giá trị truyền vào đã được chuẩn hóa bằng TextNormalizer.normalize
+    public static Map<StudentColumn, ErrorCode> validateProfile(String firstName, String lastName, String phone) {
+        Map<StudentColumn, ErrorCode> errors = new EnumMap<>(StudentColumn.class);
+        check(errors, StudentColumn.FIRST_NAME, firstName, FIRST_NAME,
+                ErrorCode.FIRST_NAME_EMPTY, ErrorCode.FIRST_NAME_INVALID);
+        check(errors, StudentColumn.LAST_NAME, lastName, LAST_NAME,
+                ErrorCode.LAST_NAME_EMPTY, ErrorCode.LAST_NAME_INVALID);
+        check(errors, StudentColumn.PHONE, phone, PHONE,
+                ErrorCode.PHONE_EMPTY, ErrorCode.PHONE_INVALID);
+        return errors;
+    }
+
     // Ô bị lỗi công thức (#N/A, #REF!, ...) chứa ký tự '#' nên luôn rơi vào lỗi định dạng
     private static void check(Map<StudentColumn, ErrorCode> errors, StudentColumn column, String value,
                               Pattern pattern, ErrorCode emptyError, ErrorCode invalidError) {

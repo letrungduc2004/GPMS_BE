@@ -81,4 +81,11 @@ public interface TeacherService {
 
     //Lấy thông tin gv theo email
     Optional<Teacher> findTeacherByEmail(String email);
+
+    // Giáo viên tự xem thông tin của mình (GET /teacher/my-info)
+    com.example.tlu_gpms_system.features.account.dto.response.TeacherMyInfoResponse getMyInfo();
+
+    // Giáo viên / TBM tự sửa Họ, Tên, Số điện thoại. Không đổi gì -> 1104 (HTTP 200); SĐT trùng tài khoản khác -> 3014
+    com.example.tlu_gpms_system.features.account.dto.response.TeacherCreationResult updateMyInfo(
+            com.example.tlu_gpms_system.features.account.dto.request.TeacherMyInfoUpdateRequest request);
 }
