@@ -2,20 +2,27 @@ package com.example.tlu_gpms_system.features.defense.controller;
 
 import com.example.tlu_gpms_system.common.dto.APIResponse;
 import com.example.tlu_gpms_system.features.defense.dto.request.AssignExaminersRequest;
+import com.example.tlu_gpms_system.features.defense.dto.request.BatchAssignExaminersRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.ExaminerDecisionRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.ExaminerEvaluationRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.ScheduleExaminerReviewRequest;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilExaminerBoardResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.ExaminerEvaluationResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.MyCouncilResponse;
+import com.example.tlu_gpms_system.features.defense.dto.response.ExaminerReviewViewResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.MyExaminerAssignmentResponse;
 import com.example.tlu_gpms_system.features.defense.service.ExaminerReviewService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import com.example.tlu_gpms_system.features.defense.service.helper.RubricSheetFile;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
@@ -51,6 +58,34 @@ public class ExaminerReviewController {
         return APIResponse.<CouncilExaminerBoardResponse>builder()
                 .code(1000)
                 .data(examinerReviewService.getCouncilExaminerBoard(councilPublicId))
+                .build();
+    }
+
+    /**
+     * Chủ tịch / Thư ký xem nhận xét phản biện của từng GVPB cho 1 sinh viên.
+     */
+    @GetMapping("/defense-assignment/{defenseAssignmentPublicId}/examiner-review")
+    public APIResponse<ExaminerReviewViewResponse> getExaminerReviews(
+            @PathVariable UUID defenseAssignmentPublicId) {
+        return APIResponse.<ExaminerReviewViewResponse>builder()
+                .code(1000)
+                .data(examinerReviewService.getExaminerReviews(defenseAssignmentPublicId))
+                .build();
+    }
+
+    /**
+     * Pha 1: Chủ tịch / Thư ký lưu phân công GVPB cho nhiều sinh viên của Hội đồng trong 1 lần.
+     */
+    @PutMapping("/defense-council/{councilPublicId}/examiner")
+    public APIResponse<Void> batchAssignExaminers(
+            @PathVariable UUID councilPublicId,
+            @Valid @RequestBody BatchAssignExaminersRequest request) {
+        int changed = examinerReviewService.batchAssignExaminers(councilPublicId, request);
+        return APIResponse.<Void>builder()
+                .code(1000)
+                .message(changed > 0
+                        ? String.format("Đã lưu phân công phản biện cho %d sinh viên", changed)
+                        : "Phân công phản biện không có thay đổi")
                 .build();
     }
 
@@ -106,6 +141,19 @@ public class ExaminerReviewController {
                 .code(1000)
                 .data(examinerReviewService.getMyEvaluation(examinerAssignmentPublicId))
                 .build();
+    }
+
+    /**
+     * Pha 3: GVPB tải phiếu chấm tóm tắt Rubric (.docx) của mình, sinh từ dữ liệu hiện tại.
+     */
+    @GetMapping("/examiner-assignment/{examinerAssignmentPublicId}/evaluation/export")
+    public ResponseEntity<byte[]> exportMyEvaluation(@PathVariable UUID examinerAssignmentPublicId) {
+        RubricSheetFile file = examinerReviewService.exportMyEvaluation(examinerAssignmentPublicId);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(file.fileName(), StandardCharsets.UTF_8).build().toString())
+                .contentType(MediaType.parseMediaType(RubricSheetFile.DOCX_CONTENT_TYPE))
+                .body(file.content());
     }
 
     /**

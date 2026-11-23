@@ -13,6 +13,7 @@ import com.example.tlu_gpms_system.features.account.service.AuthenticationServic
 import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
 import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
 import com.example.tlu_gpms_system.features.defense.dto.request.AssignExaminersRequest;
+import com.example.tlu_gpms_system.features.defense.dto.request.BatchAssignExaminersRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.ExaminerDecisionRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.ExaminerEvaluationRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.ScheduleExaminerReviewRequest;
@@ -32,6 +33,8 @@ import com.example.tlu_gpms_system.features.defense.repository.DefenseCouncilRep
 import com.example.tlu_gpms_system.features.defense.repository.ExaminerAssignmentRepository;
 import com.example.tlu_gpms_system.features.defense.service.DefenseScoreSnapshotService;
 import com.example.tlu_gpms_system.features.defense.service.ExaminerReviewService;
+import com.example.tlu_gpms_system.features.defense.service.RubricSheetFileService;
+import com.example.tlu_gpms_system.features.defense.service.helper.RubricSheetFile;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
@@ -114,6 +117,7 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
     private final CloudinaryFunction cloudinaryFunction;
     private final DefenseCouncilMapping defenseCouncilMapping;
     private final DefenseScoreSnapshotService scoreSnapshotService;
+    private final RubricSheetFileService rubricSheetFileService;
 
     // =========================================================================
     // THÀNH VIÊN HỘI ĐỒNG
@@ -150,6 +154,56 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
                             .build();
                 })
                 .toList();
+    }
+
+    /**
+     * Chủ tịch / Thư ký xem nhận xét phản biện (quyết định, câu hỏi, file, phiếu đã nộp) của từng GVPB cho 1 sinh viên.
+     */
+    @Override
+    @PreAuthorize(TEACHER_ROLES)
+    @Transactional(readOnly = true)
+    public ExaminerReviewViewResponse getExaminerReviews(UUID defenseAssignmentPublicId) {
+        DefenseAssignment assignment = assignmentRepository.findByPublicId(defenseAssignmentPublicId)
+                .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_ASSIGNMENT_NOT_FOUND));
+        DefenseCouncil council = assignment.getCouncil();
+        ThesisTopic topic = assignment.getThesisTopic();
+        requireChairOrSecretary(council, currentTeacher());
+
+        EvaluationTemplate template = council.getSemester().getExaminerTemplate();
+        List<ExaminerReviewViewResponse.ExaminerReviewItem> reviews = examinerAssignmentRepository
+                .findAllByDefenseAssignmentIdWithTeacher(assignment.getId()).stream()
+                .sorted(Comparator.comparing(ExaminerAssignment::getExaminerOrder))
+                .map(ea -> {
+                    Teacher teacher = ea.getCouncilMember().getTeacher();
+                    EvaluationSheet sheet = evaluationSheetService
+                            .findSheet(topic.getId(), teacher.getId(), EvaluationType.EXAMINER).orElse(null);
+                    boolean submitted = sheet != null && sheet.getStatus() == EvaluationSheetStatus.SUBMITTED;
+                    return ExaminerReviewViewResponse.ExaminerReviewItem.builder()
+                            .examinerOrder(ea.getExaminerOrder())
+                            .teacherCode(teacher.getTeacherCode())
+                            .fullName(fullName(teacher.getAccount()))
+                            .academicTitle(teacher.getAcademicTitle() != null
+                                    ? teacher.getAcademicTitle().getAbbreviation() : null)
+                            .decision(ea.currentDecision())
+                            .decidedAt(ea.getDecidedAt())
+                            .question1(ea.getQuestion1())
+                            .question2(ea.getQuestion2())
+                            .reviewFileUrl(ea.getReviewFileUrl())
+                            .reviewFileName(ea.getReviewFileName())
+                            .sheetStatus(sheet != null ? sheet.getStatus() : null)
+                            // Chỉ hiển thị phiếu đã nộp, không lộ bản nháp
+                            .sheet(submitted ? evaluationSheetService.getSheetDetail(template, sheet) : null)
+                            .build();
+                })
+                .toList();
+
+        return ExaminerReviewViewResponse.builder()
+                .defenseAssignmentPublicId(assignment.getPublicId())
+                .studentCode(topic.getStudent().getStudentCode())
+                .studentName(fullName(topic.getStudent().getAccount()))
+                .topicName(topic.getName())
+                .reviews(reviews)
+                .build();
     }
 
     @Override
@@ -249,10 +303,109 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
 
         // Quyền: Chủ tịch / Thư ký của đúng Hội đồng chứa sinh viên
         requireChairOrSecretary(council, me);
-
         if (council.getStatus() != CouncilStatus.PUBLISHED) {
             throw new AppException(ErrorCode.COUNCIL_NOT_PUBLISHED);
         }
+
+        AssignOutcome outcome = applyExaminers(assignment, req.getCouncilMemberPublicId1(), req.getCouncilMemberPublicId2(), me);
+        if (outcome.newlyAssigned().isEmpty()) {
+            return;
+        }
+
+        // Thông báo cho GVPB mới và sinh viên
+        String studentName = fullName(topic.getStudent().getAccount());
+        for (DefenseCouncilMember member : outcome.newlyAssigned()) {
+            notify(member.getTeacher().getAccount(), String.format(
+                    "Bạn được phân công phản biện đồ án của sinh viên %s (%s) - Hội đồng %s.",
+                    studentName, topic.getStudent().getStudentCode(), council.getCode()));
+        }
+        notifyStudentExaminers(assignment, outcome.requested());
+    }
+
+    /**
+     * PHA 1: Chủ tịch / Thư ký lưu phân công GVPB cho nhiều sinh viên trong 1 lần (cả bảng phân công).
+     * Tất cả hoặc không: 1 sinh viên lỗi thì không lưu gì, message ghi rõ sinh viên bị lỗi.
+     * Mỗi GVPB mới chỉ nhận 1 thông báo gộp danh sách sinh viên được phân công.
+     */
+    @Override
+    @PreAuthorize(TEACHER_ROLES)
+    @Transactional(rollbackFor = Exception.class)
+    public int batchAssignExaminers(UUID councilPublicId, BatchAssignExaminersRequest req) {
+        DefenseCouncil council = councilRepository.findByPublicId(councilPublicId)
+                .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_FOUND));
+        Teacher me = currentTeacher();
+        requireChairOrSecretary(council, me);
+        if (council.getStatus() != CouncilStatus.PUBLISHED) {
+            throw new AppException(ErrorCode.COUNCIL_NOT_PUBLISHED);
+        }
+
+        Set<UUID> seen = new HashSet<>();
+        for (BatchAssignExaminersRequest.Item item : req.getItems()) {
+            if (!seen.add(item.getDefenseAssignmentPublicId())) {
+                throw new AppException(ErrorCode.EXAMINER_BATCH_DUPLICATE_STUDENT);
+            }
+        }
+
+        // GVPB mới -> danh sách "Tên SV (MSV)" để gửi 1 thông báo gộp
+        Map<Long, List<String>> studentsByNewMember = new LinkedHashMap<>();
+        Map<Long, DefenseCouncilMember> memberById = new HashMap<>();
+        int changed = 0;
+        for (BatchAssignExaminersRequest.Item item : req.getItems()) {
+            DefenseAssignment assignment = assignmentRepository.findByPublicId(item.getDefenseAssignmentPublicId())
+                    .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_ASSIGNMENT_NOT_FOUND));
+            if (!assignment.getCouncil().getId().equals(council.getId())) {
+                throw new AppException(ErrorCode.DEFENSE_ASSIGNMENT_NOT_FOUND);
+            }
+            ThesisTopic topic = assignment.getThesisTopic();
+            String studentLabel = String.format("%s (%s)",
+                    fullName(topic.getStudent().getAccount()), topic.getStudent().getStudentCode());
+
+            AssignOutcome outcome;
+            try {
+                outcome = applyExaminers(assignment, item.getCouncilMemberPublicId1(), item.getCouncilMemberPublicId2(), me);
+            } catch (AppException ex) {
+                // Ghi rõ sinh viên bị lỗi để người dùng sửa đúng dòng
+                throw new AppException(ex.getErrorCode(), "Sinh viên " + studentLabel + ": " + ex.getMessage());
+            }
+            if (outcome.newlyAssigned().isEmpty()) {
+                continue;
+            }
+            changed++;
+            for (DefenseCouncilMember member : outcome.newlyAssigned()) {
+                memberById.put(member.getId(), member);
+                studentsByNewMember.computeIfAbsent(member.getId(), k -> new ArrayList<>()).add(studentLabel);
+            }
+            notifyStudentExaminers(assignment, outcome.requested());
+        }
+
+        studentsByNewMember.forEach((memberId, students) -> notify(
+                memberById.get(memberId).getTeacher().getAccount(),
+                String.format("Bạn được phân công phản biện %d đồ án - Hội đồng %s: %s.",
+                        students.size(), council.getCode(), String.join(", ", students))));
+        return changed;
+    }
+
+    // Kết quả phân công 2 GVPB cho 1 sinh viên: GVPB được yêu cầu và GVPB mới (chưa có suất trước đó)
+    private record AssignOutcome(List<DefenseCouncilMember> requested, List<DefenseCouncilMember> newlyAssigned) {
+    }
+
+    private void notifyStudentExaminers(DefenseAssignment assignment, List<DefenseCouncilMember> requested) {
+        ThesisTopic topic = assignment.getThesisTopic();
+        String examinerNames = requested.stream()
+                .map(m -> fullName(m.getTeacher().getAccount()))
+                .collect(Collectors.joining(", "));
+        notify(topic.getStudent().getAccount(), String.format(
+                "Đồ án của bạn đã được phân công Giảng viên phản biện: %s (Hội đồng %s).",
+                examinerNames, assignment.getCouncil().getCode()));
+    }
+
+    /**
+     * Kiểm tra và lưu 2 GVPB cho 1 sinh viên (đã kiểm tra quyền Chủ tịch / Thư ký và Hội đồng đã công bố).
+     * Không gửi thông báo; nơi gọi tự gửi (đơn lẻ hoặc gộp).
+     */
+    private AssignOutcome applyExaminers(DefenseAssignment assignment, UUID memberPublicId1, UUID memberPublicId2, Teacher me) {
+        DefenseCouncil council = assignment.getCouncil();
+        ThesisTopic topic = assignment.getThesisTopic();
         if (assignment.getDefenseStatus() != DefenseStatus.ASSIGNED_TO_COUNCIL) {
             throw new AppException(ErrorCode.EXAMINER_ASSIGNMENT_STATUS_INVALID);
         }
@@ -260,8 +413,8 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
             throw new AppException(ErrorCode.TOPIC_NOT_ELIGIBLE_FOR_DEFENSE);
         }
 
-        DefenseCouncilMember member1 = resolveCouncilMember(req.getCouncilMemberPublicId1(), council);
-        DefenseCouncilMember member2 = resolveCouncilMember(req.getCouncilMemberPublicId2(), council);
+        DefenseCouncilMember member1 = resolveCouncilMember(memberPublicId1, council);
+        DefenseCouncilMember member2 = resolveCouncilMember(memberPublicId2, council);
 
         // 2 GVPB phải khác nhau (so theo teacherId)
         if (member1.getTeacher().getId().equals(member2.getTeacher().getId())) {
@@ -346,22 +499,7 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
             }
         }
 
-        if (newlyAssigned.isEmpty()) {
-            return;
-        }
-
-        // Thông báo cho GVPB mới và sinh viên
-        String studentName = fullName(topic.getStudent().getAccount());
-        for (DefenseCouncilMember member : newlyAssigned) {
-            notify(member.getTeacher().getAccount(), String.format(
-                    "Bạn được phân công phản biện đồ án của sinh viên %s (%s) - Hội đồng %s.",
-                    studentName, topic.getStudent().getStudentCode(), council.getCode()));
-        }
-        String examinerNames = requested.stream()
-                .map(m -> fullName(m.getTeacher().getAccount()))
-                .collect(Collectors.joining(", "));
-        notify(topic.getStudent().getAccount(), String.format(
-                "Đồ án của bạn đã được phân công Giảng viên phản biện: %s (Hội đồng %s).", examinerNames, council.getCode()));
+        return new AssignOutcome(requested, newlyAssigned);
     }
 
     // =========================================================================
@@ -576,7 +714,7 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
             }
         }
 
-        evaluationSheetService.saveSheet(
+        EvaluationSheet sheet = evaluationSheetService.saveSheet(
                 topic,
                 ea.getCouncilMember().getTeacher(),
                 council.getSemester().getExaminerTemplate(),
@@ -592,7 +730,29 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
         }
         examinerAssignmentRepository.save(ea);
 
+        // Nộp phiếu: lưu kèm file phiếu chấm tóm tắt Rubric (.docx)
+        rubricSheetFileService.storeSubmittedSheetFile(
+                sheet, ea.getCouncilMember().getTeacher(), topic, ea.getQuestion1(), ea.getQuestion2());
+
         evaluateExaminerResult(assignment);
+    }
+
+    /**
+     * PHA 3: GVPB xuất phiếu chấm tóm tắt Rubric (.docx) của mình từ dữ liệu hiện tại (kể cả bản nháp / phiếu trắng).
+     */
+    @Override
+    @PreAuthorize(TEACHER_ROLES)
+    @Transactional(readOnly = true)
+    public RubricSheetFile exportMyEvaluation(UUID examinerAssignmentPublicId) {
+        ExaminerAssignment ea = requireMyExaminerAssignment(examinerAssignmentPublicId);
+        DefenseAssignment assignment = ea.getDefenseAssignment();
+        ThesisTopic topic = assignment.getThesisTopic();
+        Teacher examiner = ea.getCouncilMember().getTeacher();
+        EvaluationSheet sheet = evaluationSheetService
+                .findSheet(topic.getId(), examiner.getId(), EvaluationType.EXAMINER)
+                .orElse(null);
+        return rubricSheetFileService.render(assignment.getCouncil().getSemester().getExaminerTemplate(),
+                sheet, examiner, topic, ea.getQuestion1(), ea.getQuestion2());
     }
 
     /**
@@ -791,13 +951,15 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
         }
         DefenseAssignment assignment = ea.getDefenseAssignment();
         ThesisTopic topic = assignment.getThesisTopic();
-        evaluationSheetService.saveSheet(
+        EvaluationSheet sheet = evaluationSheetService.saveSheet(
                 topic,
                 ea.getCouncilMember().getTeacher(),
                 assignment.getCouncil().getSemester().getExaminerTemplate(),
                 req.getCriteriaScores(),
                 req.getGeneralComment(),
                 true);
+        rubricSheetFileService.storeSubmittedSheetFile(
+                sheet, ea.getCouncilMember().getTeacher(), topic, ea.getQuestion1(), ea.getQuestion2());
 
         List<ExaminerAssignment> slots = examinerAssignmentRepository.findAllByDefenseAssignmentIdWithTeacher(assignment.getId());
         BigDecimal examinerScore = computeExaminerScore(topic, slots);

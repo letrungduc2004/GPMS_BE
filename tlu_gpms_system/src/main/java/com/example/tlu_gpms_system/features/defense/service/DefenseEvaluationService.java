@@ -7,6 +7,7 @@ import com.example.tlu_gpms_system.features.defense.dto.response.CouncilEvaluati
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilGradingBoardResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.DefenseMinutesResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.DefenseScoreTrialResponse;
+import com.example.tlu_gpms_system.features.defense.service.helper.RubricSheetFile;
 
 import java.util.UUID;
 
@@ -20,6 +21,9 @@ public interface DefenseEvaluationService {
 
     // Pha 1: form chấm phiếu COUNCIL của thành viên Hội đồng đang đăng nhập
     CouncilEvaluationResponse getCouncilEvaluation(UUID defenseAssignmentPublicId);
+
+    // Pha 1: thành viên Hội đồng xuất phiếu chấm tóm tắt Rubric (.docx) của mình
+    RubricSheetFile exportCouncilEvaluation(UUID defenseAssignmentPublicId);
 
     // Pha 1 + 1b: lưu nháp / nộp phiếu COUNCIL, rồi xét lại cảnh báo lệch và điểm
     void saveCouncilEvaluation(UUID defenseAssignmentPublicId, CouncilEvaluationRequest request);

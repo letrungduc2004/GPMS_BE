@@ -32,6 +32,8 @@ import com.example.tlu_gpms_system.features.defense.service.CouncilPermissionSer
 import com.example.tlu_gpms_system.features.defense.service.DefenseEvaluationService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseRevisionService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseScoreSnapshotService;
+import com.example.tlu_gpms_system.features.defense.service.RubricSheetFileService;
+import com.example.tlu_gpms_system.features.defense.service.helper.RubricSheetFile;
 import com.example.tlu_gpms_system.features.defense.service.helper.DefenseScoreCalculator;
 import com.example.tlu_gpms_system.features.defense.service.helper.DefenseScoreSnapshot;
 import com.example.tlu_gpms_system.features.grade_capstone.service.helper.AdvisorGradingRules;
@@ -109,6 +111,7 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
     private final DefenseRevisionService defenseRevisionService;
     private final ThesisReportService thesisReportService;
     private final ApplicationEventPublisher eventPublisher;
+    private final RubricSheetFileService rubricSheetFileService;
 
     // =========================================================================
     // PHA 1: CHẤM PHIẾU HỘI ĐỒNG
@@ -249,7 +252,7 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
         deadlineCheckService.checkToChucHoiDongBaoVe(council.getSemester().getId());
         EvaluationTemplate template = requireCouncilTemplate(council);
 
-        evaluationSheetService.saveSheet(
+        EvaluationSheet sheet = evaluationSheetService.saveSheet(
                 assignment.getThesisTopic(),
                 me,
                 template,
@@ -257,8 +260,31 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                 req.getGeneralComment(),
                 req.isSubmit());
 
+        // Nộp phiếu: lưu kèm file phiếu chấm tóm tắt Rubric (.docx)
+        rubricSheetFileService.storeSubmittedSheetFile(sheet, me, assignment.getThesisTopic(), null, null);
+
         // Pha 1b: xét lại cảnh báo lệch và điểm trên bộ điểm mới nhất
         scoreSnapshotService.recalculate(assignment);
+    }
+
+    /**
+     * Thành viên Hội đồng xuất phiếu chấm tóm tắt Rubric (.docx) của mình từ dữ liệu hiện tại (kể cả bản nháp / phiếu trắng).
+     */
+    @Override
+    @PreAuthorize(TEACHER_ROLES)
+    @Transactional(readOnly = true)
+    public RubricSheetFile exportCouncilEvaluation(UUID defenseAssignmentPublicId) {
+        DefenseAssignment assignment = findAssignment(defenseAssignmentPublicId);
+        DefenseCouncil council = assignment.getCouncil();
+        ThesisTopic topic = assignment.getThesisTopic();
+        Teacher me = currentTeacher();
+
+        councilPermissionService.requirePermission(council, me, CouncilPermissionService.GRADE_COUNCIL);
+        EvaluationTemplate template = requireCouncilTemplate(council);
+        EvaluationSheet sheet = evaluationSheetService
+                .findSheet(topic.getId(), me.getId(), EvaluationType.COUNCIL)
+                .orElse(null);
+        return rubricSheetFileService.render(template, sheet, me, topic, null, null);
     }
 
     /**

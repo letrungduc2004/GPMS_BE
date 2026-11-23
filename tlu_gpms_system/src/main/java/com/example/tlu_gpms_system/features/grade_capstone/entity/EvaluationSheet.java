@@ -105,6 +105,16 @@ public class EvaluationSheet {
     @Column(name = "deviation", precision = 8, scale = 5)
     BigDecimal deviation;
 
+    // File phiếu chấm tóm tắt Rubric (.docx) sinh tự động khi nộp phiếu, lưu trên Cloudinary
+    @Column(name = "sheet_file_url", length = 500)
+    String sheetFileUrl;
+
+    @Column(name = "sheet_file_name", length = 255)
+    String sheetFileName;
+
+    @Column(name = "sheet_file_public_id", length = 255)
+    String sheetFilePublicId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     LocalDateTime createdAt;
 

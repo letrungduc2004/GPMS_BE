@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.defense.service;
 
+import com.example.tlu_gpms_system.features.defense.dto.request.DefenseSessionRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.ScheduleDefenseSlotRequest;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilDefenseScheduleResponse;
 
@@ -18,4 +19,10 @@ public interface DefenseScheduleService {
 
     // Chủ tịch / Thư ký gỡ ca bảo vệ (trả sinh viên về Đủ điều kiện bảo vệ)
     void unscheduleDefenseSlot(UUID defenseAssignmentPublicId);
+
+    // Chủ tịch / Thư ký tạo ca bảo vệ (tên tùy chỉnh) cho Hội đồng
+    void createDefenseSession(UUID councilPublicId, DefenseSessionRequest request);
+
+    // Chủ tịch / Thư ký xóa ca bảo vệ; sinh viên trong ca được gỡ về Chưa xếp ca
+    void deleteDefenseSession(UUID sessionPublicId);
 }

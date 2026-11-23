@@ -128,6 +128,8 @@ public class EvaluationSheetManageServiceImpl implements EvaluationSheetManageSe
                 .roundedTotalScore(sheet != null ? round1(sheet.getTotalScore()) : null)
                 .submittedAt(sheet != null ? sheet.getSubmittedAt() : null)
                 .updatedAt(sheet != null ? sheet.getUpdatedAt() : null)
+                .sheetFileUrl(sheet != null ? sheet.getSheetFileUrl() : null)
+                .sheetFileName(sheet != null ? sheet.getSheetFileName() : null)
                 .groups(groups)
                 .build();
     }
@@ -238,6 +240,19 @@ public class EvaluationSheetManageServiceImpl implements EvaluationSheetManageSe
         // Feature defense nghe sự kiện (AFTER_COMMIT) để đẩy bảng điểm bảo vệ realtime
         eventPublisher.publishEvent(new EvaluationSheetChangedEvent(topic.getId(), type));
         return sheet;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public String replaceSheetFile(Long sheetId, String fileUrl, String fileName, String filePublicId) {
+        EvaluationSheet sheet = sheetRepository.findById(sheetId)
+                .orElseThrow(() -> new AppException(ErrorCode.EVALUATION_SHEET_NOT_FOUND));
+        String oldPublicId = sheet.getSheetFilePublicId();
+        sheet.setSheetFileUrl(fileUrl);
+        sheet.setSheetFileName(fileName);
+        sheet.setSheetFilePublicId(filePublicId);
+        sheetRepository.save(sheet);
+        return oldPublicId;
     }
 
     @Override
