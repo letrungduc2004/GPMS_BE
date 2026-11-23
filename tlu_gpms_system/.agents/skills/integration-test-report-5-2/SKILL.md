@@ -51,6 +51,15 @@ Phân vai công cụ (giống 5.3):
    - Không hard-code email tài khoản, token trong script; đọc từ biến môi trường. Không ghi email, token ra log hay báo cáo.
    - Không đọc `application.properties`, `oauth2GpmsConfig.json`, file `.env` của frontend.
    - Qua MCP: chỉ thao tác trên dữ liệu do test tạo; không bấm xóa/gửi/công bố trên dữ liệu có sẵn; gặp trang đăng nhập Google thì dừng và báo user.
+8. **Annotation viết bằng tiếng Anh, chỉ giữ tiếng Việt cho dữ liệu đặc thù trong ngoặc kép `""`.** Áp dụng cho mọi case được sinh ra, cả spec Playwright trong `FE/Frontend/e2e/tests/` lẫn test Java trong `src/test/java/com/example/tlu_gpms_system`. Các cột báo cáo **Test Case Description, Test Case Procedure, Expected Results, Pre-conditions** (và Function, các cột của sheet SecurityTest) đều phải là tiếng Anh. Cụ thể, mọi chữ trong `fn`/`function`, `description`, `procedure`, `expected`, `precondition` (của `defineItc` / `@IntegrationTestCase`) và `scenario`, `roleSession`, `given`, `when`, `then` (của `defineItcSec` / `@SecurityTestCase`) đều viết bằng **tiếng Anh**. Chỉ giữ nguyên tiếng Việt có dấu trong dấu nháy kép `""` cho **dữ liệu nghiệp vụ đặc thù**:
+   - Tên màn hình, nút bấm, nhãn trên giao diện (ví dụ `"Quản lý đề cương"`, `"Gửi xác nhận tên đề tài"`).
+   - Tên riêng và giá trị dữ liệu truyền vào đúng như thật (ví dụ `"  Xây dựng hệ thống gợi ý đề tài  "`, họ tên, ngành, học kỳ).
+   - Câu thông báo hệ thống / `message` API trả về cho người dùng: chép **đúng từng chữ** tiếng Việt trong dấu nháy kép (ví dụ `"Gửi tên đề tài chính thức thành công"`), không tự dịch.
+   - Giá trị kỹ thuật giữ nguyên như code: method + URL API (`POST /topic/confirm-title`), HTTP status, `code`, tên trạng thái enum (`PENDING`), tên file (`students.xlsx`).
+   - Phần còn lại (động từ, mô tả thao tác, mô tả kết quả, điều kiện) viết tiếng Anh: `Log in as a Student.`, `click`, `The API ... returns HTTP 200 with code = 1000.`, `The response message is "..."`.
+   - Không tự dịch dữ liệu đặc thù sang tiếng Anh (SAI: `click "Submit thesis title confirmation"` khi nút trên giao diện là `"Gửi xác nhận tên đề tài"`).
+   - Comment trong code test vẫn viết tiếng Việt theo quy ước chung của dự án; quy tắc này chỉ áp dụng cho chữ trong annotation.
+   - Ví dụ đúng / sai đầy đủ: xem mục **Mẫu annotation tiếng Anh** ở Bước 3.
 
 ## Thông tin môi trường
 
@@ -89,9 +98,9 @@ Giống skill 5.3: `support/global-setup.ts` gọi `POST /login-postman` cho t�
    - Token đã đăng xuất / bị sửa → API trả 401, giao diện không hiện dữ liệu.
    - Thao tác dữ liệu ngoài phạm vi (TBM sửa sinh viên ngành khác) → API trả 403 với message của BE, FE hiện đúng message, dữ liệu không đổi.
    - Mỗi role bị chặn nên là 1 case riêng nếu API giới hạn ít role; nhiều role bị chặn thì chọn đại diện và nói rõ trong `scenario`.
-6. **Mã case:** tiếp nối số lớn nhất đã dùng, không trùng giữa các file:
-   - `ITC###`: Grep `ITC[0-9]{3}` trong `FE/Frontend/e2e/tests/` và trong `src/test/java` của BE (bộ MockMvc cũ còn giữ mã).
-   - `TC-SEC-###`: dùng **chung một dãy số với 5.4**, Grep `TC-SEC-[0-9]{3}` trong cả `FE/Frontend/e2e/tests/` lẫn `src/test/java`.
+6. **Mã case:**
+   - **`ITC###` (Case chức năng):** Mỗi một feature bắt đầu từ `ITC001` và đánh liên tục đến `ITCN` theo thứ tự module/function trong feature đó (không nối tiếp số của feature khác). Các case cùng module mang số liền nhau; module sau đánh tiếp số của module trước. Sang feature tiếp theo lại bắt đầu từ `ITC001`. Trong cùng một feature không được trùng mã; thêm case vào feature đã có thì đánh tiếp số lớn nhất của chính feature đó.
+   - **`TC-SEC-###` (SecurityTest):** Dùng **chung một dãy số nối tiếp** với 5.4, Grep `TC-SEC-[0-9]{3}` trong cả `FE/Frontend/e2e/tests/` lẫn `src/test/java` để đánh tiếp, không trùng.
 7. Gửi user bảng case (ID | Function | Tình huống | Expected) kèm bảng mapping và các điểm lệch FE/BE trước khi viết script.
 
 ## Bước 2 — Khám phá giao diện bằng MCP
@@ -126,15 +135,18 @@ const ITC001 = defineItc({
   feature: 'account',                 // package BE, dùng làm thư mục báo cáo
   module: 'QuanLySinhVien',           // tên file báo cáo
   sheet: 'QuanLySinhVien',            // tên sheet Feature
-  fn: 'Import sinh viên',             // dòng nhóm Function
-  description: 'Kiểm tra import file Excel có 2 dòng sinh viên hợp lệ',
-  procedure: '1. Đăng nhập vai trò Trưởng bộ môn.\n'
-           + '2. Vào menu "Sinh viên", bấm "Import".\n'
-           + '3. Chọn file students.xlsx có 2 dòng hợp lệ (mã SV 9990000001, 9990000002), bấm "Tải lên".',
-  expected: 'Gọi POST /student/import, HTTP 200, code = 1000.\n'
-          + 'Hiện thông báo "Xử lý file import hoàn tất"; bảng kết quả có 2 dòng "Thêm sinh viên thành công".\n'
-          + 'Danh sách sinh viên có 2 sinh viên mới.',
-  precondition: 'Trưởng bộ môn phụ trách ngành của 2 sinh viên; có học kỳ đang diễn ra; 2 sinh viên chưa có trong hệ thống',
+  fn: 'Import Students',               // dòng nhóm Function (tiếng Anh)
+  description: 'Verify that the Head of Major can import an Excel file containing 2 valid student rows',
+  procedure: '1. Log in as the Head of Major.\n'
+           + '2. Open the "Sinh viên" menu and click "Import".\n'
+           + '3. Select the file students.xlsx with 2 valid rows (student codes "9990000001", "9990000002") and click "Tải lên".',
+  expected: '1. The API POST /student/import returns HTTP 200 with code = 1000.\n'
+          + '2. The response message is "Xử lý file import hoàn tất".\n'
+          + '3. The database stores 2 new students ("9990000001", "9990000002") and creates 2 theses in the current semester.\n'
+          + '4. The result table shows 2 rows with "Thêm sinh viên thành công"; the student list contains the 2 new students.',
+  precondition: '1. The Head of Major manages the major of the 2 students.\n'
+              + '2. There is an ongoing semester.\n'
+              + '3. The 2 students do not exist in the system yet.',
 });
 
 test.describe(ITC001.fn, () => {
@@ -160,17 +172,66 @@ test.describe(ITC001.fn, () => {
 });
 ```
 
+### Quy ước điền từng trường (`defineItc`)
+- **`fn` (`Function`)**: Mỗi feature gồm nhiều Function (một chức năng/thao tác cụ thể trên màn hình). Tên Function viết **tiếng Anh**, dạng **cụm động từ** ngắn gọn, viết hoa chữ cái đầu mỗi từ (ví dụ: `"Import Students"`, `"View Supervisor Registration Overview"`, `"Submit Supervisor Registration"`, `"Confirm Initial Thesis Title"`).
+- **`description` (`Test Case Description`)**: Một câu tiếng Anh bắt đầu bằng `Verify that ...`, nêu ai làm gì và trong tình huống nào.
+- **`precondition` (`Pre-conditions`)**: Viết tiếng Anh, dạng danh sách đánh số `1.`, `2.`, ... mỗi điều kiện 1 dòng (`\n`). Không có thì ghi `N/A`.
+- **`procedure` (`Test Case Procedure`)**: Viết tiếng Anh, tuần tự các bước đánh số `1.`, `2.`, ... theo thao tác người dùng trên UI bắt đầu từ bước đăng nhập (`1. Log in as a Student.`, `1. Log in as the Head of Major.`); tên màn hình, nút, dữ liệu nhập giữ tiếng Việt trong `""`; không ghi URL API vào `procedure`.
+- **`expected` (`Expected Results`)**: Viết tiếng Anh, dạng danh sách đánh số `1.`, `2.`, ... tách rõ từng ý và phủ đủ các lớp kiểm chứng:
+  1. API (`METHOD /url`) + HTTP Status + `code`
+  2. `message` trả về từ API (chép đúng từng chữ)
+  3. Dữ liệu / trạng thái thay đổi trong Database (tạo mới / cập nhật / không ghi vào DB — có assert kiểm tra DB tương ứng trong code test)
+  4. Dữ liệu đọc lại qua API `GET` / kết quả UI nhận lại
+  5. Thông báo hệ thống / side-effect (SSE/Mail, nếu có)
+
+Mẫu annotation tiếng Anh (giữ dữ liệu nghiệp vụ tiếng Việt trong `""`). Test case **ĐÚNG**:
+```java
+@Test
+@Transactional
+@IntegrationTestCase(
+        id = "ITC003",
+        function = "Confirm Initial Thesis Title",
+        description = "Verify that a student can successfully submit an official thesis title for the first time with valid input",
+        procedure = "1. Log in as a Student.\n"
+                + "2. On the \"Quản lý đề cương\" screen, enter the thesis title \"  Xây dựng hệ thống gợi ý đề tài  \" and click \"Gửi xác nhận tên đề tài\".",
+        expected = "1. The API POST /topic/confirm-title returns HTTP 200 with code = 1000.\n"
+                + "2. The response message is \"Gửi tên đề tài chính thức thành công\".\n"
+                + "3. The database stores the thesis title change request in PENDING status with the new title \"Xây dựng hệ thống gợi ý đề tài\" trimmed of leading and trailing whitespace.\n"
+                + "4. The thesis overview screen displays the newly submitted request with PENDING status.",
+        precondition = "1. The thesis is in the stage where a supervisor has been assigned, and no official thesis title has been confirmed\n"
+                + "2. The submission deadline for the thesis proposal and thesis title update period is currently open")
+```
+
+Test case **SAI** (viết tiếng Việt cho cả phần mô tả):
+```java
+@Test
+@Transactional
+@IntegrationTestCase(
+        id = "ITC003",
+        function = "Chốt tên đề tài lần đầu",
+        description = "Kiểm tra sinh viên gửi tên đề tài chính thức lần đầu hợp lệ",
+        procedure = "1. Đăng nhập vai trò Sinh viên.\n"
+                + "2. Tại màn hình \"Quản lý đề cương\", nhập tên đề tài \"  Xây dựng hệ thống gợi ý đề tài  \" và bấm \"Gửi xác nhận tên đề tài\".",
+        expected = "1. API POST /topic/confirm-title trả về HTTP 200, code = 1000.\n"
+                + "2. message \"Gửi tên đề tài chính thức thành công\".\n"
+                + "3. Database lưu lịch sử yêu cầu tên đề tài ở trạng thái PENDING với tên mới đã cắt khoảng trắng hai đầu.\n"
+                + "4. Màn hình tổng quan đề tài hiển thị yêu cầu đang chờ duyệt mới.",
+        precondition = "1. Đề tài đang ở giai đoạn đã phân công GVHD và chưa có tên chính thức\n"
+                + "2. Mốc thời hạn nộp đề cương và cập nhật tên đề tài đang mở")
+```
+Cùng quy tắc áp cho `defineItc` trong spec Playwright (`fn` ↔ `function`).
+
 ### Khung case bảo mật
 ```ts
 const SEC = defineItcSec({
   id: 'TC-SEC-001',
   feature: 'account', module: 'QuanLySinhVien', sheet: 'QuanLySinhVien',
-  scenario: 'Sinh viên mở thẳng màn hình quản lý sinh viên',
-  roleSession: 'Sinh viên (STUDENT), đã đăng nhập',
+  scenario: 'A student opens the student management screen directly',
+  roleSession: 'Student (STUDENT), logged in',
   technique: 'EP',
-  given: 'Đăng nhập bằng tài khoản Sinh viên',
-  when: 'Mở thẳng đường dẫn màn hình "Quản lý sinh viên" của Trưởng bộ môn',
-  then: 'Không hiện danh sách sinh viên; GET /student trả HTTP 403, code = 2001',
+  given: 'Logged in with a Student account',
+  when: 'Open the URL of the Head of Major\'s "Quản lý sinh viên" screen directly',
+  then: 'The student list is not displayed; GET /student returns HTTP 403 with code = 2001',
 });
 ```
 
@@ -194,7 +255,7 @@ Quy tắc bắt buộc:
 2. **Tài khoản MySQL chỉ có quyền SELECT**, do user tạo và điền vào `.env.e2e` (gợi ý ở Bước 5). Không dùng tài khoản root hay tài khoản BE đang dùng.
 3. **Luôn dùng tham số `?`**, không nối chuỗi vào câu SQL. Luôn lọc theo dữ liệu do test tạo (mã SV `999xxxxxxx`, email `itc.<...>@gmail.com`, `public_id` vừa tạo). Không `SELECT *` cả bảng.
 4. **Tên bảng / cột lấy từ `@Table` / `@Column` của Entity** (ví dụ `student.student_code`, `thesis_topic.semester_id`, `account.status`). Mở file Entity để chép, không đoán. Cột `public_id` (UUID) có thể được Hibernate lưu dạng `BINARY(16)` nên không so sánh trực tiếp với chuỗi UUID; lọc theo cột khác (mã SV, email) hoặc theo `id` lấy được trước đó.
-5. **Annotation viết bằng lời nghiệp vụ**: `expected` ghi "Sinh viên 9990000001 có đồ án trong học kỳ hiện tại", không chép câu SQL hay tên bảng.
+5. **Annotation viết bằng lời nghiệp vụ, tiếng Anh**: `expected` ghi `The student "9990000001" has a thesis in the current semester.`, không chép câu SQL hay tên bảng.
 6. Không in kết quả truy vấn có dữ liệu cá nhân ra log/Note; chỉ assert.
 
 Khung `support/db.ts`:
@@ -228,7 +289,7 @@ Dùng trong test:
 ```ts
 import { dbSelect } from '../../../support/db';
 
-// expected: "Sinh viên 9990000001 có đồ án trong học kỳ hiện tại"
+// expected: The student "9990000001" has a thesis in the current semester.
 const rows = await dbSelect<{ total: number }>(
   `SELECT COUNT(*) AS total
      FROM thesis_topic t JOIN student s ON s.id = t.student_id
@@ -252,6 +313,7 @@ expect(rows[0].total).toBe(1);
 | 8 | Còn sót selector, tên hàm, `jsonPath`, `ErrorCode.X`, kiểu Java, `<uuid>` trong annotation? | Viết lại bằng lời người dùng |
 | 9 | Dữ liệu test do test tự tạo và có bước dọn? | Bổ sung, hoặc báo user |
 | 10 | Câu đọc DB (nếu có) chỉ là `SELECT`, có tham số `?`, lọc đúng dữ liệu do test tạo, và chỉ dùng khi API không trả ra được? Ý tương ứng trong `expected` viết bằng lời nghiệp vụ, không chép SQL? | Sửa câu đọc / chuyển sang kiểm tra qua API |
+| 11 | Function, Description, Procedure, Expected, Pre-conditions (và các cột SecurityTest) đã viết tiếng Anh? Tiếng Việt chỉ còn trong `""` cho tên màn hình, nút, dữ liệu nhập và message hệ thống chép đúng từng chữ? | Viết lại phần mô tả bằng tiếng Anh, giữ nguyên dữ liệu trong `""` (nguyên tắc 8) |
 
 ## Bước 4 — Reporter và file xuất
 
