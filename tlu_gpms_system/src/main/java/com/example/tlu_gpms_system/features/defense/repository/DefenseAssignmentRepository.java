@@ -75,4 +75,14 @@ public interface DefenseAssignmentRepository extends JpaRepository<DefenseAssign
 
     @Query("SELECT a FROM DefenseAssignment a JOIN FETCH a.council c WHERE c.semester.id = :semesterId")
     List<DefenseAssignment> findAllBySemesterId(@Param("semesterId") Long semesterId);
+
+    // Lịch chung của sinh viên: phân công Hội đồng của sinh viên đang đăng nhập (kèm Hội đồng, học kỳ, ca bảo vệ)
+    @Query("SELECT a FROM DefenseAssignment a " +
+           "JOIN FETCH a.council c " +
+           "JOIN FETCH c.semester s " +
+           "JOIN FETCH a.thesisTopic tp " +
+           "JOIN FETCH tp.student st " +
+           "LEFT JOIN FETCH a.defenseSession ds " +
+           "WHERE st.account.id = :accountId")
+    List<DefenseAssignment> findAllByStudentAccountIdWithCouncil(@Param("accountId") Long accountId);
 }
