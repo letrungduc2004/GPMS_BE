@@ -5,6 +5,7 @@ import com.example.tlu_gpms_system.features.defense.dto.request.AssignCouncilMem
 import com.example.tlu_gpms_system.features.defense.dto.request.AssignStudentsRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.BatchCreateCouncilRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.UpdateCouncilRequest;
+import com.example.tlu_gpms_system.features.defense.dto.request.UpdateDefenseDateRequest;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilOverviewResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.DefenseCouncilResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.EligibleStudentTopicResponse;
@@ -138,6 +139,31 @@ public class DefenseCouncilController {
         return APIResponse.<Void>builder()
                 .code(1000)
                 .message("Gỡ sinh viên khỏi hội đồng thành công")
+                .build();
+    }
+
+    /**
+     * 9. Tab 1: Sửa ngày bảo vệ chung cho tất cả hội đồng của ngành trong học kỳ
+     */
+    @PatchMapping("/defense-council/defense-date")
+    public APIResponse<List<DefenseCouncilResponse>> updateCommonDefenseDate(
+            @Valid @RequestBody UpdateDefenseDateRequest request) {
+        return APIResponse.<List<DefenseCouncilResponse>>builder()
+                .code(1000)
+                .message("Cập nhật ngày bảo vệ chung của các hội đồng thành công")
+                .data(councilService.updateCommonDefenseDate(request))
+                .build();
+    }
+
+    /**
+     * 10. Tab 1: Xóa hội đồng
+     */
+    @DeleteMapping("/defense-council/{councilPublicId}")
+    public APIResponse<Void> deleteCouncil(@PathVariable UUID councilPublicId) {
+        councilService.deleteCouncil(councilPublicId);
+        return APIResponse.<Void>builder()
+                .code(1000)
+                .message("Xóa hội đồng bảo vệ thành công")
                 .build();
     }
 }

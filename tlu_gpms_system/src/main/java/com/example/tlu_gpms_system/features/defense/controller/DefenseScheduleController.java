@@ -1,6 +1,7 @@
 package com.example.tlu_gpms_system.features.defense.controller;
 
 import com.example.tlu_gpms_system.common.dto.APIResponse;
+import com.example.tlu_gpms_system.features.defense.dto.request.DefenseSessionRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.ScheduleDefenseSlotRequest;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilDefenseScheduleResponse;
 import com.example.tlu_gpms_system.features.defense.service.DefenseScheduleService;
@@ -54,6 +55,32 @@ public class DefenseScheduleController {
         return APIResponse.<Void>builder()
                 .code(1000)
                 .message("Gỡ ca bảo vệ thành công")
+                .build();
+    }
+
+    /**
+     * Tạo ca bảo vệ (tên tùy chỉnh, ngày, khung giờ) cho Hội đồng.
+     */
+    @PostMapping("/defense-council/{councilPublicId}/defense-session")
+    public APIResponse<Void> createDefenseSession(
+            @PathVariable UUID councilPublicId,
+            @Valid @RequestBody DefenseSessionRequest request) {
+        defenseScheduleService.createDefenseSession(councilPublicId, request);
+        return APIResponse.<Void>builder()
+                .code(1000)
+                .message("Tạo ca bảo vệ thành công")
+                .build();
+    }
+
+    /**
+     * Xóa ca bảo vệ; sinh viên trong ca trở về Chưa xếp ca.
+     */
+    @DeleteMapping("/defense-session/{sessionPublicId}")
+    public APIResponse<Void> deleteDefenseSession(@PathVariable UUID sessionPublicId) {
+        defenseScheduleService.deleteDefenseSession(sessionPublicId);
+        return APIResponse.<Void>builder()
+                .code(1000)
+                .message("Xóa ca bảo vệ thành công")
                 .build();
     }
 }

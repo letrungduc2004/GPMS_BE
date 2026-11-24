@@ -12,6 +12,8 @@ import com.example.tlu_gpms_system.features.defense.dto.request.AssignCouncilMem
 import com.example.tlu_gpms_system.features.defense.dto.request.AssignStudentsRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.BatchCreateCouncilRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.UpdateCouncilRequest;
+import com.example.tlu_gpms_system.features.defense.dto.request.UpdateDefenseDateRequest;
+import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilOverviewResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.DefenseCouncilResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.EligibleStudentTopicResponse;
@@ -45,6 +47,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -56,6 +59,7 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
     private final DefenseCouncilRepository councilRepository;
     private final DefenseCouncilMemberRepository memberRepository;
     private final DefenseAssignmentRepository assignmentRepository;
+    private final com.example.tlu_gpms_system.features.defense.repository.DefenseSessionRepository sessionRepository;
     private final ExaminerAssignmentRepository examinerAssignmentRepository;
     private final AccountQueryService accountQueryService;
     private final AccountRoleService accountRoleService;
@@ -65,6 +69,10 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
     private final MajorScopeResolver majorScopeResolver;
     private final AuthenticationService authenticationService;
     private final DefenseCouncilMapping defenseCouncilMapping;
+    private final DeadlineCheckService deadlineCheckService;
+
+    // Số thành viên chuẩn của một Hội đồng (1 Chủ tịch + 1 Thư ký + 3 Ủy viên)
+    private static final int COUNCIL_SIZE = 5;
 
     /**
      * 1. Lấy toàn bộ dữ liệu tổng quan cho Quản lý Hội đồng bảo vệ
@@ -132,6 +140,9 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
 
         majorScopeResolver.requireAllows(major);
 
+        // Mốc THANH_LAP_HOI_DONG phải đã thiết lập và đang mở (chưa thiết lập / chưa tới ngày / đã đóng đều bị chặn)
+        deadlineCheckService.checkThanhLapHoiDong(semester);
+
         // quantity là TỔNG số hội đồng mong muốn của ngành trong học kỳ: chỉ tạo thêm phần còn thiếu
         int existingCount = councilRepository.countBySemesterIdAndMajorId(semester.getId(), major.getId());
         if (req.quantity() <= existingCount) {
@@ -196,6 +207,8 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
         if (council.getStatus() == CouncilStatus.COMPLETED || council.getStatus() == CouncilStatus.CANCELLED) {
             throw new AppException(ErrorCode.COUNCIL_CANNOT_BE_MODIFIED);
         }
+        // Mốc THANH_LAP_HOI_DONG đã đóng (hoặc chưa mở) thì không được chỉnh sửa
+        deadlineCheckService.checkThanhLapHoiDong(council.getSemester());
 
         LocalDateTime newStart = req.defenseStartTime() != null ? req.defenseStartTime() : council.getDefenseStartTime();
         LocalDateTime newEnd = req.defenseEndTime() != null ? req.defenseEndTime() : council.getDefenseEndTime();
@@ -331,6 +344,7 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
         if (council.getStatus() == CouncilStatus.COMPLETED || council.getStatus() == CouncilStatus.CANCELLED) {
             throw new AppException(ErrorCode.COUNCIL_CANNOT_BE_MODIFIED);
         }
+        deadlineCheckService.checkThanhLapHoiDong(council.getSemester());
 
         long chairCount = req.members().stream().filter(m -> m.role() == CouncilMemberRole.CHAIRPERSON).count();
         long secCount = req.members().stream().filter(m -> m.role() == CouncilMemberRole.SECRETARY).count();
@@ -345,6 +359,16 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
                 .collect(Collectors.toSet());
         if (uniqueTeacherIds.size() != req.members().size()) {
             throw new AppException(ErrorCode.COUNCIL_DUPLICATE_TEACHER);
+        }
+
+        // Giảng viên ngoài trường phải ít hơn 1/2 tổng số thành viên chuẩn của Hội đồng (5 người -> tối đa 2)
+        long externalCount = req.members().stream()
+                .map(slot -> accountQueryService.findTeacherById(slot.teacherId())
+                        .orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND)))
+                .filter(t -> !isInternalTeacher(t))
+                .count();
+        if (externalCount * 2 >= COUNCIL_SIZE) {
+            throw new AppException(ErrorCode.COUNCIL_EXTERNAL_MEMBER_LIMIT_EXCEEDED);
         }
 
         // Hội đồng đã công bố: chỉ được thay thế thành viên, phải giữ đủ 1 CT + 1 TK + 3 UV
@@ -541,6 +565,89 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
         }
 
         assignmentRepository.delete(assignment);
+    }
+
+    /**
+     * 9. Sửa ngày bảo vệ chung cho toàn bộ hội đồng của ngành trong học kỳ (bỏ qua hội đồng đã kết thúc/hủy)
+     */
+    @Override
+    @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OF_MAJOR')")
+    @Transactional(rollbackFor = Exception.class)
+    public List<DefenseCouncilResponse> updateCommonDefenseDate(UpdateDefenseDateRequest req) {
+        if (!req.defenseEndTime().isAfter(req.defenseStartTime())) {
+            throw new AppException(ErrorCode.COUNCIL_DATES_INVALID);
+        }
+
+        Semester semester = semesterService.resolveSemesterEntity(req.getSemesterIdStr());
+        Major major = resolveMajor(req.getMajorIdStr());
+        majorScopeResolver.requireAllows(major);
+        deadlineCheckService.checkThanhLapHoiDong(semester);
+
+        List<DefenseCouncil> councils = councilRepository
+                .findAllBySemesterIdAndMajorIdOrderByCodeAsc(semester.getId(), major.getId()).stream()
+                .filter(c -> c.getStatus() != CouncilStatus.COMPLETED && c.getStatus() != CouncilStatus.CANCELLED)
+                .toList();
+
+        List<DefenseCouncilResponse> result = new ArrayList<>();
+        for (DefenseCouncil council : councils) {
+            // Chỉ đổi NGÀY, giữ nguyên giờ (ca sáng/chiều) riêng của từng hội đồng
+            LocalDate newDate = req.defenseStartTime().toLocalDate();
+            if (council.getDefenseStartTime() != null && council.getDefenseEndTime() != null) {
+                council.setDefenseStartTime(council.getDefenseStartTime().toLocalTime().atDate(newDate));
+                council.setDefenseEndTime(council.getDefenseEndTime().toLocalTime().atDate(newDate));
+            } else {
+                // Hội đồng chưa có giờ: dùng khoảng giờ trong request
+                council.setDefenseStartTime(req.defenseStartTime());
+                council.setDefenseEndTime(req.defenseEndTime());
+            }
+            council = councilRepository.save(council);
+            List<DefenseCouncilMember> members = memberRepository.findAllByCouncilIdWithTeacherDetails(council.getId());
+            int studentCount = assignmentRepository.countByCouncilId(council.getId());
+            result.add(defenseCouncilMapping.toResponse(council, members, studentCount));
+        }
+        return result;
+    }
+
+    /**
+     * 10. Xóa hội đồng: chỉ khi mốc còn mở và hội đồng chưa có sinh viên / phản biện / phiếu chấm
+     */
+    @Override
+    @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OF_MAJOR')")
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteCouncil(UUID councilPublicId) {
+        DefenseCouncil council = councilRepository.findByPublicId(councilPublicId)
+                .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_FOUND));
+
+        majorScopeResolver.requireAllows(council.getMajor());
+        deadlineCheckService.checkThanhLapHoiDong(council.getSemester());
+
+        if (council.getStatus() == CouncilStatus.COMPLETED || council.getStatus() == CouncilStatus.CANCELLED
+                || assignmentRepository.countByCouncilId(council.getId()) > 0) {
+            throw new AppException(ErrorCode.COUNCIL_CANNOT_BE_DELETED);
+        }
+
+        List<DefenseCouncilMember> members = memberRepository.findAllByCouncilIdWithTeacherDetails(council.getId());
+        for (DefenseCouncilMember m : members) {
+            if (examinerAssignmentRepository.existsByCouncilMemberId(m.getId())
+                    || memberRepository.existsCouncilSheetByTeacherInCouncil(council.getId(), m.getTeacher().getId())) {
+                throw new AppException(ErrorCode.COUNCIL_CANNOT_BE_DELETED);
+            }
+        }
+
+        memberRepository.deleteAll(members);
+        memberRepository.flush();
+        // Ca bảo vệ trống của Hội đồng (Hội đồng xóa được thì không còn sinh viên nào)
+        sessionRepository.deleteAll(sessionRepository.findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(council.getId()));
+        sessionRepository.flush();
+        councilRepository.delete(council);
+    }
+
+    // Giảng viên trong trường: tổ chức là TLU hoặc email @tlu.edu.vn
+    private boolean isInternalTeacher(Teacher teacher) {
+        Account acc = teacher.getAccount();
+        return teacher.getOrganization() != null
+                && (teacher.getOrganization().equals(TeacherOrganization.TLU_NAME)
+                || (acc != null && acc.getEmail() != null && acc.getEmail().endsWith("@tlu.edu.vn")));
     }
 
     // Nhận id, publicId hoặc mã ngành

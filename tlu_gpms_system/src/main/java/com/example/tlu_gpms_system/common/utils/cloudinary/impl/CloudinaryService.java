@@ -81,9 +81,26 @@ public class CloudinaryService implements CloudinaryFunction {
         if (file.getOriginalFilename() == null) {
             throw new IllegalArgumentException("File name không được để trống");
         }
-        String publicValue = generateRawPublicValue(file.getOriginalFilename());
         try {
-            Map uploadResult = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.asMap(
+            return uploadRaw(file.getBytes(), file.getOriginalFilename(), folder);
+        } catch (IOException e) {
+            log.error("Đọc file upload thất bại: {}", e.getMessage());
+            throw new AppException(ErrorCode.CLOUDINARY_SERVICE_FAIL);
+        }
+    }
+
+    @Override
+    public CloudinaryUploadResult uploadFile(byte[] content, String fileName, String folder) {
+        if (content == null || content.length == 0) {
+            throw new AppException(ErrorCode.FILE_EMPTY);
+        }
+        return uploadRaw(content, StringUtils.isBlank(fileName) ? "file" : fileName, folder);
+    }
+
+    private CloudinaryUploadResult uploadRaw(byte[] content, String fileName, String folder) {
+        String publicValue = generateRawPublicValue(fileName);
+        try {
+            Map uploadResult = cloudinary.uploader().upload(content, ObjectUtils.asMap(
                     "public_id", publicValue,
                     "folder", folder,
                     "resource_type", "raw"));
@@ -91,7 +108,7 @@ public class CloudinaryService implements CloudinaryFunction {
             return new CloudinaryUploadResult(
                     uploadResult.get("secure_url").toString(),
                     uploadResult.get("public_id").toString(),
-                    bytes instanceof Number number ? number.longValue() : file.getSize());
+                    bytes instanceof Number number ? number.longValue() : (long) content.length);
         } catch (Exception e) {
             // Cloudinary ném RuntimeException khi API trả lỗi (quá dung lượng, sai cấu hình...), IOException khi đọc file
             log.error("Upload tài liệu lên Cloudinary thất bại: {}", e.getMessage());

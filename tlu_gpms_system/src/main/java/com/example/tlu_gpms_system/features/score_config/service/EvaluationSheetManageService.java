@@ -50,6 +50,12 @@ public interface EvaluationSheetManageService {
                               String generalComment,
                               boolean submit);
 
+    /**
+     * Gắn file phiếu chấm tóm tắt Rubric (.docx) vào phiếu, thay file cũ nếu có.
+     * Trả về public_id Cloudinary của file cũ (null nếu chưa có) để feature gọi tới tự xóa sau khi commit.
+     */
+    String replaceSheetFile(Long sheetId, String fileUrl, String fileName, String filePublicId);
+
     // Xóa phiếu nháp (nếu có) của giảng viên. Phiếu đã nộp thì giữ nguyên.
     void deleteDraftSheet(Long topicId, Long evaluatorId, EvaluationType type);
 

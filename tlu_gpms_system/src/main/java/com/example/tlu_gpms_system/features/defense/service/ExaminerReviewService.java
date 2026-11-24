@@ -1,13 +1,16 @@
 package com.example.tlu_gpms_system.features.defense.service;
 
 import com.example.tlu_gpms_system.features.defense.dto.request.AssignExaminersRequest;
+import com.example.tlu_gpms_system.features.defense.dto.request.BatchAssignExaminersRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.ExaminerDecisionRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.ExaminerEvaluationRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.ScheduleExaminerReviewRequest;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilExaminerBoardResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.ExaminerEvaluationResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.MyCouncilResponse;
+import com.example.tlu_gpms_system.features.defense.dto.response.ExaminerReviewViewResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.MyExaminerAssignmentResponse;
+import com.example.tlu_gpms_system.features.defense.service.helper.RubricSheetFile;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -24,8 +27,14 @@ public interface ExaminerReviewService {
 
     CouncilExaminerBoardResponse getCouncilExaminerBoard(UUID councilPublicId);
 
+    // Chủ tịch / Thư ký xem nhận xét phản biện của từng sinh viên trong Hội đồng
+    ExaminerReviewViewResponse getExaminerReviews(UUID defenseAssignmentPublicId);
+
     // Pha 1: Chủ tịch / Thư ký phân công 2 GVPB
     void assignExaminers(UUID defenseAssignmentPublicId, AssignExaminersRequest request);
+
+    // Pha 1: Chủ tịch / Thư ký lưu phân công GVPB cho nhiều sinh viên 1 lần; trả về số sinh viên có thay đổi
+    int batchAssignExaminers(UUID councilPublicId, BatchAssignExaminersRequest request);
 
     // ----- Giảng viên phản biện -----
 
@@ -36,6 +45,9 @@ public interface ExaminerReviewService {
 
     // Pha 3: Form chấm phản biện
     ExaminerEvaluationResponse getMyEvaluation(UUID examinerAssignmentPublicId);
+
+    // Pha 3: GVPB xuất phiếu chấm tóm tắt Rubric (.docx) của mình
+    RubricSheetFile exportMyEvaluation(UUID examinerAssignmentPublicId);
 
     // Pha 3: Lưu nháp / nộp phiếu EXAMINER (kèm quyết định nếu có)
     void saveEvaluation(UUID examinerAssignmentPublicId, ExaminerEvaluationRequest request);

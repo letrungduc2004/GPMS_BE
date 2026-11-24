@@ -14,8 +14,14 @@ import com.example.tlu_gpms_system.features.defense.service.DefenseEvaluationSer
 import com.example.tlu_gpms_system.features.defense.service.DefenseScoreBoardService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import com.example.tlu_gpms_system.features.defense.service.helper.RubricSheetFile;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
@@ -62,6 +68,19 @@ public class DefenseEvaluationController {
                 .code(1000)
                 .data(defenseEvaluationService.getCouncilEvaluation(defenseAssignmentPublicId))
                 .build();
+    }
+
+    /**
+     * Thành viên Hội đồng tải phiếu chấm tóm tắt Rubric (.docx) của mình, sinh từ dữ liệu hiện tại.
+     */
+    @GetMapping("/defense-assignment/{defenseAssignmentPublicId}/council-evaluation/export")
+    public ResponseEntity<byte[]> exportCouncilEvaluation(@PathVariable UUID defenseAssignmentPublicId) {
+        RubricSheetFile file = defenseEvaluationService.exportCouncilEvaluation(defenseAssignmentPublicId);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(file.fileName(), StandardCharsets.UTF_8).build().toString())
+                .contentType(MediaType.parseMediaType(RubricSheetFile.DOCX_CONTENT_TYPE))
+                .body(file.content());
     }
 
     /**
