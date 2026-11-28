@@ -46,33 +46,27 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 @ExtendWith(ItcReportExtension.class)
 @IntegrationTestFeature(
-        name = "Phân công Giảng viên phản biện",
+        name = "Examiner Assignment",
         sheet = "PhanCongGVPB",
-        requirement = "Chủ tịch / Thư ký hội đồng xem bảng phân công và phân công 2 GVPB cho từng sinh viên của hội đồng",
-        description = "Màn hình Hội đồng của tôi → tab Phân công (/lecturer/defense/councils)",
-        precondition = "\"HD KTPM 01\" đã công bố, có 5 thành viên và 7 sinh viên")
+        requirement = "Verify that the council Chairperson / Secretary views the assignment table and assigns 2 examiners to each student of the council",
+        description = "\"Hội đồng của tôi\" screen → \"Phân công\" tab (/lecturer/defense/councils)",
+        precondition = "\"HD KTPM 01\" is published with 5 members and 7 students")
 class PhanCongGVPBIntegrationTest {
 
-    private static final String FN_VIEW = "Xem hội đồng và bảng phân công GVPB";
-    private static final String FN_ASSIGN = "Lưu phân công GVPB";
+    private static final String FN_VIEW = "View Council And Examiner Assignment Table";
+    private static final String FN_ASSIGN = "Save Examiner Assignment";
 
     private static final String SECRETARY = "Nguyễn Kỹ thuật phần mềm";
     private static final String CHAIR = "Lê Hoàng Nam";
     private static final String THAO = "Lý Thị Thanh Thảo";
     private static final String YEN = "Hoàng Thị Yến";
 
-    private static final String PRE_BASE = "Giảng viên \"Nguyễn Kỹ thuật phần mềm\" (Thư ký) đã đăng nhập. \"HD KTPM 01\" đã công bố, gồm Chủ tịch "
-            + "\"Lê Hoàng Nam\", Thư ký \"Nguyễn Kỹ thuật phần mềm\", Ủy viên \"Lê Văn Khoa\", \"Hoàng Thị Yến\", \"Lý Thị Thanh Thảo\"; có 7 sinh viên: "
-            + "4 sinh viên đang chờ phản biện (2251190001–2251190004) và 3 sinh viên đã qua phản biện (99B14001–99B14003)";
-    private static final String PRE_AN = PRE_BASE + "; sinh viên \"Nguyễn Hoàng An\" (2251190001) có GVPB 1 \"Nguyễn Kỹ thuật phần mềm\" "
-            + "đã duyệt và nộp phiếu chấm, GVPB 2 \"Lê Hoàng Nam\"";
-    private static final String PRE_BAO = PRE_BASE + "; sinh viên \"Trần Minh Bảo\" (2251190002) có GVPB 1 \"Nguyễn Kỹ thuật phần mềm\", "
-            + "GVPB 2 \"Lê Hoàng Nam\", cả hai chưa chấm";
-    private static final String BAO_STATE = "\"HD KTPM 01\" đã công bố (Chủ tịch \"Lê Hoàng Nam\", Thư ký \"Nguyễn Kỹ thuật phần mềm\", "
-            + "Ủy viên \"Lê Văn Khoa\", \"Hoàng Thị Yến\", \"Lý Thị Thanh Thảo\"); sinh viên \"Trần Minh Bảo\" (2251190002) có GVPB 1 "
-            + "\"Nguyễn Kỹ thuật phần mềm\", GVPB 2 \"Lê Hoàng Nam\", cả hai chưa chấm";
-    private static final String PRE_BAO_CHAIR = "Giảng viên \"Lê Hoàng Nam\" (Chủ tịch) đã đăng nhập. " + BAO_STATE;
-    private static final String PRE_BAO_MEMBER = "Giảng viên \"Hoàng Thị Yến\" (Ủy viên) đã đăng nhập. " + BAO_STATE;
+    private static final String PRE_BASE = "The lecturer \"Nguyễn Kỹ thuật phần mềm\" (Secretary) is logged in. \"HD KTPM 01\" is published with Chairperson \"Lê Hoàng Nam\", Secretary \"Nguyễn Kỹ thuật phần mềm\" and Members \"Lê Văn Khoa\", \"Hoàng Thị Yến\", \"Lý Thị Thanh Thảo\"; it has 7 students: 4 waiting for review (2251190001–2251190004) and 3 who passed the review (99B14001–99B14003)";
+    private static final String PRE_AN = PRE_BASE + "; for student \"Nguyễn Hoàng An\" (2251190001), examiner 1 \"Nguyễn Kỹ thuật phần mềm\" has approved and submitted the grading sheet, and examiner 2 is \"Lê Hoàng Nam\"";
+    private static final String PRE_BAO = PRE_BASE + "; student \"Trần Minh Bảo\" (2251190002) has examiner 1 \"Nguyễn Kỹ thuật phần mềm\" and examiner 2 \"Lê Hoàng Nam\", neither of whom has graded";
+    private static final String BAO_STATE = "\"HD KTPM 01\" is published (Chairperson \"Lê Hoàng Nam\", Secretary \"Nguyễn Kỹ thuật phần mềm\", Members \"Lê Văn Khoa\", \"Hoàng Thị Yến\", \"Lý Thị Thanh Thảo\"); student \"Trần Minh Bảo\" (2251190002) has examiner 1 \"Nguyễn Kỹ thuật phần mềm\" and examiner 2 \"Lê Hoàng Nam\", neither of whom has graded";
+    private static final String PRE_BAO_CHAIR = "The lecturer \"Lê Hoàng Nam\" (Chairperson) is logged in. " + BAO_STATE;
+    private static final String PRE_BAO_MEMBER = "The lecturer \"Hoàng Thị Yến\" (Member) is logged in. " + BAO_STATE;
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -104,9 +98,11 @@ class PhanCongGVPBIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC194", function = FN_VIEW,
-            description = "Kiểm tra xem danh sách hội đồng mà giảng viên tham gia kèm vai trò",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n2. Gọi GET /defense-council/my.",
-            expected = "1. HTTP 200, code = 1000.\n2. Có hội đồng \"HD KTPM 01\" với vai trò Thư ký, 7 sinh viên, trạng thái đã công bố.",
+            description = "Verify that a lecturer can view the councils they take part in with their role",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call GET /defense-council/my.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. Council \"HD KTPM 01\" is returned with role Secretary, 7 students and published status.",
             precondition = PRE_BASE)
     void ITC194_myCouncils() throws Exception {
         JsonNode c01 = null;
@@ -121,11 +117,12 @@ class PhanCongGVPBIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC195", function = FN_VIEW,
-            description = "Kiểm tra lấy bảng phân công GVPB của hội đồng",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n2. Gọi GET /defense-council/{mã HD KTPM 01}/examiner.",
-            expected = "1. HTTP 200, code = 1000; vai trò của tôi là Thư ký, được phép phân công; 5 thành viên, 7 sinh viên.\n"
-                    + "2. \"Nguyễn Hoàng An\" (2251190001) có GVPB 1 \"Nguyễn Kỹ thuật phần mềm\", GVPB 2 \"Lê Hoàng Nam\".\n"
-                    + "3. \"SV1 Test Đạt\" (99B14001, đã bảo vệ xong) không được phân công lại; \"Trần Minh Bảo\" (2251190002) được phân công.",
+            description = "Verify that the examiner assignment table of a council can be loaded",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call GET /defense-council/{id of \"HD KTPM 01\"}/examiner.",
+            expected = "1. The API returns HTTP 200 with code = 1000; my role is Secretary and assigning is allowed; 5 members and 7 students.\n"
+                    + "2. \"Nguyễn Hoàng An\" (2251190001) has examiner 1 \"Nguyễn Kỹ thuật phần mềm\" and examiner 2 \"Lê Hoàng Nam\".\n"
+                    + "3. \"SV1 Test Đạt\" (99B14001, defense completed) cannot be reassigned; \"Trần Minh Bảo\" (2251190002) can be assigned.",
             precondition = PRE_AN)
     void ITC195_board() throws Exception {
         JsonNode d = expect(mockMvc.perform(get("/defense-council/" + councilId + "/examiner").cookie(secretary)).andReturn(), 200, 1000).path("data");
@@ -146,10 +143,11 @@ class PhanCongGVPBIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC196", function = FN_ASSIGN,
-            description = "Kiểm tra lưu phân công khi không có thay đổi",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n"
-                    + "2. Gọi PUT /defense-council/{mã HD KTPM 01}/examiner với \"Trần Minh Bảo\" giữ nguyên GVPB 1 \"Nguyễn Kỹ thuật phần mềm\", GVPB 2 \"Lê Hoàng Nam\".",
-            expected = "1. HTTP 200, code = 1000, message \"Phân công phản biện không có thay đổi\".\n2. Phân công của \"Trần Minh Bảo\" không đổi.",
+            description = "Verify saving an assignment without any change",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call PUT /defense-council/{id of \"HD KTPM 01\"}/examiner keeping examiner 1 \"Nguyễn Kỹ thuật phần mềm\" and examiner 2 \"Lê Hoàng Nam\" for \"Trần Minh Bảo\".",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Phân công phản biện không có thay đổi\".\n"
+                    + "2. The assignment of \"Trần Minh Bảo\" is unchanged.",
             precondition = PRE_BAO)
     void ITC196_noChange() throws Exception {
         JsonNode res = expect(save(secretary, "2251190002", SECRETARY, CHAIR), 200, 1000);
@@ -159,11 +157,11 @@ class PhanCongGVPBIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC197", function = FN_ASSIGN,
-            description = "Kiểm tra lưu phân công khi 2 GVPB của một sinh viên trùng nhau",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n"
-                    + "2. Gọi PUT /defense-council/{mã HD KTPM 01}/examiner với \"Trần Minh Bảo\": GVPB 1 và GVPB 2 cùng là \"Nguyễn Kỹ thuật phần mềm\".",
-            expected = "1. HTTP 400, code = 3124, message \"Sinh viên Trần Minh Bảo (2251190002): Hai Giảng viên phản biện phải là hai người khác nhau\".\n"
-                    + "2. Phân công của \"Trần Minh Bảo\" không đổi.",
+            description = "Verify that an assignment with the same lecturer as both examiners of a student is rejected",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call PUT /defense-council/{id of \"HD KTPM 01\"}/examiner for \"Trần Minh Bảo\" with \"Nguyễn Kỹ thuật phần mềm\" as both examiner 1 and examiner 2.",
+            expected = "1. The API returns HTTP 400 with code = 3124 and message \"Sinh viên Trần Minh Bảo (2251190002): Hai Giảng viên phản biện phải là hai người khác nhau\".\n"
+                    + "2. The assignment of \"Trần Minh Bảo\" is unchanged.",
             precondition = PRE_BAO)
     void ITC197_duplicateExaminer() throws Exception {
         JsonNode res = expect(save(secretary, "2251190002", SECRETARY, SECRETARY), 400, 3124);
@@ -174,11 +172,11 @@ class PhanCongGVPBIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC198", function = FN_ASSIGN,
-            description = "Kiểm tra thay GVPB đã nộp phiếu chấm và đã duyệt",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n"
-                    + "2. Gọi PUT /defense-council/{mã HD KTPM 01}/examiner với \"Nguyễn Hoàng An\": GVPB 1 \"Lý Thị Thanh Thảo\", GVPB 2 \"Lê Hoàng Nam\".",
-            expected = "1. HTTP 409, code = 3126, message \"Sinh viên Nguyễn Hoàng An (2251190001): Không thể thay Giảng viên phản biện đã nộp phiếu chấm hoặc đã đưa ra quyết định\".\n"
-                    + "2. \"Nguyễn Hoàng An\" vẫn có GVPB 1 \"Nguyễn Kỹ thuật phần mềm\", GVPB 2 \"Lê Hoàng Nam\".",
+            description = "Verify that an examiner who has submitted a grading sheet and approved cannot be replaced",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call PUT /defense-council/{id of \"HD KTPM 01\"}/examiner for \"Nguyễn Hoàng An\" with examiner 1 \"Lý Thị Thanh Thảo\" and examiner 2 \"Lê Hoàng Nam\".",
+            expected = "1. The API returns HTTP 409 with code = 3126 and message \"Sinh viên Nguyễn Hoàng An (2251190001): Không thể thay Giảng viên phản biện đã nộp phiếu chấm hoặc đã đưa ra quyết định\".\n"
+                    + "2. \"Nguyễn Hoàng An\" still has examiner 1 \"Nguyễn Kỹ thuật phần mềm\" and examiner 2 \"Lê Hoàng Nam\".",
             precondition = PRE_AN)
     void ITC198_replaceLockedExaminer() throws Exception {
         JsonNode res = expect(save(secretary, "2251190001", THAO, CHAIR), 409, 3126);
@@ -189,9 +187,11 @@ class PhanCongGVPBIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC199", function = FN_ASSIGN,
-            description = "Kiểm tra không lưu thì phân công giữ nguyên",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n2. Không gọi API lưu; gọi lại GET /defense-council/{mã HD KTPM 01}/examiner.",
-            expected = "1. HTTP 200, code = 1000.\n2. \"Trần Minh Bảo\" vẫn có GVPB 1 \"Nguyễn Kỹ thuật phần mềm\", GVPB 2 \"Lê Hoàng Nam\".",
+            description = "Verify that the assignment is unchanged when nothing is saved",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Do not call the save API; call GET /defense-council/{id of \"HD KTPM 01\"}/examiner again.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. \"Trần Minh Bảo\" still has examiner 1 \"Nguyễn Kỹ thuật phần mềm\" and examiner 2 \"Lê Hoàng Nam\".",
             precondition = PRE_BAO)
     void ITC199_noSaveKeepsAssignment() throws Exception {
         JsonNode d = expect(mockMvc.perform(get("/defense-council/" + councilId + "/examiner").cookie(secretary)).andReturn(), 200, 1000).path("data");
@@ -205,11 +205,11 @@ class PhanCongGVPBIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC200", function = FN_ASSIGN,
-            description = "Kiểm tra Thư ký đổi GVPB chưa chấm cho sinh viên (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n"
-                    + "2. Gọi PUT /defense-council/{mã HD KTPM 01}/examiner với \"Trần Minh Bảo\": GVPB 1 \"Lý Thị Thanh Thảo\", GVPB 2 \"Lê Hoàng Nam\".",
-            expected = "1. HTTP 200, code = 1000, message \"Đã lưu phân công phản biện cho 1 sinh viên\".\n"
-                    + "2. \"Trần Minh Bảo\" có GVPB \"Lý Thị Thanh Thảo\" và \"Lê Hoàng Nam\"; \"Lý Thị Thanh Thảo\" và sinh viên nhận thông báo phân công.",
+            description = "Verify that the Secretary can replace an examiner who has not graded a student (MockMvc only)",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call PUT /defense-council/{id of \"HD KTPM 01\"}/examiner for \"Trần Minh Bảo\" with examiner 1 \"Lý Thị Thanh Thảo\" and examiner 2 \"Lê Hoàng Nam\".",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Đã lưu phân công phản biện cho 1 sinh viên\".\n"
+                    + "2. The examiners of \"Trần Minh Bảo\" are \"Lý Thị Thanh Thảo\" and \"Lê Hoàng Nam\"; \"Lý Thị Thanh Thảo\" and the student receive an assignment notification.",
             precondition = PRE_BAO)
     void ITC200_secretaryAssigns() throws Exception {
         int before = notificationCount();
@@ -221,11 +221,11 @@ class PhanCongGVPBIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC201", function = FN_ASSIGN,
-            description = "Kiểm tra Chủ tịch đổi GVPB chưa chấm cho sinh viên (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Chủ tịch hội đồng (\"Lê Hoàng Nam\").\n"
-                    + "2. Gọi PUT /defense-council/{mã HD KTPM 01}/examiner với \"Trần Minh Bảo\": GVPB 1 \"Nguyễn Kỹ thuật phần mềm\", GVPB 2 \"Lý Thị Thanh Thảo\".",
-            expected = "1. HTTP 200, code = 1000, message \"Đã lưu phân công phản biện cho 1 sinh viên\".\n"
-                    + "2. \"Trần Minh Bảo\" có GVPB \"Nguyễn Kỹ thuật phần mềm\" và \"Lý Thị Thanh Thảo\".",
+            description = "Verify that the Chairperson can replace an examiner who has not graded a student (MockMvc only)",
+            procedure = "1. Log in as the Council Chairperson (\"Lê Hoàng Nam\").\n"
+                    + "2. Call PUT /defense-council/{id of \"HD KTPM 01\"}/examiner for \"Trần Minh Bảo\" with examiner 1 \"Nguyễn Kỹ thuật phần mềm\" and examiner 2 \"Lý Thị Thanh Thảo\".",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Đã lưu phân công phản biện cho 1 sinh viên\".\n"
+                    + "2. The examiners of \"Trần Minh Bảo\" are \"Nguyễn Kỹ thuật phần mềm\" and \"Lý Thị Thanh Thảo\".",
             precondition = PRE_BAO_CHAIR)
     void ITC201_chairAssigns() throws Exception {
         JsonNode res = expect(save(cookieOfTeacher(CHAIR), "2251190002", SECRETARY, THAO), 200, 1000);
@@ -235,11 +235,11 @@ class PhanCongGVPBIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC202", function = FN_ASSIGN,
-            description = "Kiểm tra Ủy viên hội đồng không được phân công GVPB (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Ủy viên hội đồng (\"Hoàng Thị Yến\").\n"
-                    + "2. Gọi PUT /defense-council/{mã HD KTPM 01}/examiner với \"Trần Minh Bảo\": GVPB 1 \"Lý Thị Thanh Thảo\", GVPB 2 \"Lê Hoàng Nam\".",
-            expected = "1. HTTP 403, code = 3119, message \"Chỉ Chủ tịch hoặc Thư ký của Hội đồng mới được thực hiện thao tác này\".\n"
-                    + "2. Phân công của \"Trần Minh Bảo\" không đổi.",
+            description = "Verify that a council Member cannot assign examiners (MockMvc only)",
+            procedure = "1. Log in as a Council Member (\"Hoàng Thị Yến\").\n"
+                    + "2. Call PUT /defense-council/{id of \"HD KTPM 01\"}/examiner for \"Trần Minh Bảo\" with examiner 1 \"Lý Thị Thanh Thảo\" and examiner 2 \"Lê Hoàng Nam\".",
+            expected = "1. The API returns HTTP 403 with code = 3119 and message \"Chỉ Chủ tịch hoặc Thư ký của Hội đồng mới được thực hiện thao tác này\".\n"
+                    + "2. The assignment of \"Trần Minh Bảo\" is unchanged.",
             precondition = PRE_BAO_MEMBER)
     void ITC202_memberForbidden() throws Exception {
         JsonNode res = expect(save(cookieOfTeacher(YEN), "2251190002", THAO, CHAIR), 403, 3119);
@@ -250,11 +250,11 @@ class PhanCongGVPBIntegrationTest {
     // ================================================================ SecurityTest
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-075", scenario = "Sinh viên gọi API lưu phân công GVPB",
-            roleSession = "Sinh viên (STUDENT), đã đăng nhập", technique = Technique.EP,
-            given = "Đăng nhập bằng tài khoản Sinh viên",
-            when = "PUT /defense-council/{mã HD KTPM 01}/examiner (Trần Minh Bảo: giữ nguyên 2 GVPB) bằng phiên Sinh viên",
-            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; phân công không đổi")
+    @SecurityTestCase(id = "TC-SEC-075", scenario = "A student calls the save examiner assignment API",
+            roleSession = "Student (STUDENT), logged in", technique = Technique.EP,
+            given = "Logged in with a Student account",
+            when = "PUT /defense-council/{id of \"HD KTPM 01\"}/examiner (keep both examiners of \"Trần Minh Bảo\") with the Student session",
+            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; the assignment is unchanged")
     void TC_SEC_075_student_saveExaminers() throws Exception {
         List<Long> ids = jdbcTemplate.queryForList("SELECT a.id FROM account a JOIN user_role ur ON ur.user_id = a.id "
                 + "WHERE ur.role_name = 'STUDENT' AND a.status = 1 ORDER BY a.id LIMIT 1", Long.class);
@@ -265,11 +265,11 @@ class PhanCongGVPBIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-076", scenario = "Chưa đăng nhập gọi API lưu phân công GVPB",
-            roleSession = "Chưa đăng nhập (không có cookie phiên)", technique = Technique.EP,
-            given = "Không gửi cookie đăng nhập",
-            when = "PUT /defense-council/{mã HD KTPM 01}/examiner",
-            then = "HTTP 401, code = 2000; phân công không đổi")
+    @SecurityTestCase(id = "TC-SEC-076", scenario = "An unauthenticated user calls the save examiner assignment API",
+            roleSession = "Not logged in (no session cookie)", technique = Technique.EP,
+            given = "No login cookie is sent",
+            when = "PUT /defense-council/{id of \"HD KTPM 01\"}/examiner",
+            then = "HTTP 401, code = 2000; the assignment is unchanged")
     void TC_SEC_076_anonymous_saveExaminers() throws Exception {
         expect(save(null, "2251190002", SECRETARY, CHAIR), 401, 2000);
         assertThat(examinersOf("2251190002")).containsExactly(SECRETARY, CHAIR);

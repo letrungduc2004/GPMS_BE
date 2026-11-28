@@ -139,17 +139,16 @@ class ScoreConfigManagementIntegrationTest {
         LocalDate today = LocalDate.now();
         List<Semester> allSemesters = semesterRepository.findAll();
 
-        ongoingSemester = allSemesters.stream()
-                .filter(s -> !s.getStartDate().isAfter(today) && !s.getEndDate().isBefore(today))
-                .findFirst()
-                .orElseGet(() -> semesterRepository.saveAndFlush(Semester.builder()
-                        .name("Học kỳ 1 năm học 2026-2027 ITC")
-                        .academicYear("2026-2027")
-                        .term("Học kỳ 1")
-                        .startDate(today.minusDays(20))
-                        .endDate(today.plusDays(40))
-                        .status(SemesterStatus.ONGOING)
-                        .build()));
+        // Luôn tạo học kỳ đang diễn ra riêng cho test (rollback sau mỗi test): học kỳ thật trong DB dùng chung
+        // có thể đã có phiếu chấm / gán sẵn rubric, khi đó hệ thống giữ nguyên rubric cũ và không gán rubric mới
+        ongoingSemester = semesterRepository.saveAndFlush(Semester.builder()
+                .name("Học kỳ kiểm thử rubric ITC")
+                .academicYear("2026-2027")
+                .term("Học kỳ ITC")
+                .startDate(today.minusDays(20))
+                .endDate(today.plusDays(40))
+                .status(SemesterStatus.ONGOING)
+                .build());
 
         upcomingSemester = allSemesters.stream()
                 .filter(s -> s.getStartDate().isAfter(today))

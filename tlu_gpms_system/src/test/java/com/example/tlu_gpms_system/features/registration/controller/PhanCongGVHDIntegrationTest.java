@@ -48,25 +48,25 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 @ExtendWith(ItcReportExtension.class)
 @IntegrationTestFeature(
-        name = "Phân công GVHD (Trưởng bộ môn)",
+        name = "Supervisor Assignment (Head of Major)",
         sheet = "PhanCongGVHD",
-        requirement = "Trưởng bộ môn xem danh sách GVHD của kỳ, sửa hạn mức, loại bỏ GVHD, đổi GVHD 1, gán GVHD 2 và chốt danh sách phân công",
-        description = "Màn hình Phân công GVHD (/department/supervisors)",
-        precondition = "Có tài khoản Trưởng bộ môn ngành Kỹ thuật phần mềm và Sinh viên đang hoạt động; học kỳ hiện tại đã có danh sách GVHD và sinh viên đã được phân công GVHD")
+        requirement = "Verify that a Head of Major views the semester supervisor list, updates quotas, removes supervisors, changes the main supervisor, assigns a co-supervisor and finalizes the assignment list",
+        description = "\"Phân công GVHD\" screen (/department/supervisors)",
+        precondition = "Active Head of Major of \"Kỹ thuật phần mềm\" and Student accounts exist; the current semester has a supervisor list and students already assigned to supervisors")
 class PhanCongGVHDIntegrationTest {
 
-    private static final String FN_OVERVIEW = "Xem danh sách GVHD của học kỳ";
-    private static final String FN_QUOTA = "Sửa hạn mức GVHD";
-    private static final String FN_REMOVE = "Loại bỏ GVHD khỏi học kỳ";
-    private static final String FN_WORKSPACE = "Xem màn phân công GVHD";
-    private static final String FN_CHANGE = "Đổi GVHD 1";
-    private static final String FN_CO = "Gán GVHD 2";
-    private static final String FN_LOCK = "Chốt danh sách GVHD";
+    private static final String FN_OVERVIEW = "View Semester Supervisor List";
+    private static final String FN_QUOTA = "Update Supervisor Quota";
+    private static final String FN_REMOVE = "Remove Supervisor From Semester";
+    private static final String FN_WORKSPACE = "View Supervisor Assignment Workspace";
+    private static final String FN_CHANGE = "Change Main Supervisor";
+    private static final String FN_CO = "Assign Co-Supervisor";
+    private static final String FN_LOCK = "Finalize Supervisor Assignment List";
 
     private static final String KTPM = "Kỹ thuật phần mềm";
     private static final String DEADLINE_MSG = "Thời hạn 'Hạn TBM chốt & gửi danh sách GVHD dự kiến' chưa được thiết lập cho học kỳ này";
-    private static final String PRE_TBM = "Trưởng bộ môn ngành Kỹ thuật phần mềm đã đăng nhập; học kỳ hiện tại đã có danh sách GVHD và sinh viên đã được phân công GVHD";
-    private static final String PRE_DEADLINE = PRE_TBM + "; thời hạn đăng ký GVHD của sinh viên đã kết thúc; mốc \"Hạn TBM chốt & gửi danh sách GVHD dự kiến\" chưa được thiết lập; danh sách phân công chưa khóa";
+    private static final String PRE_TBM = "The Head of Major of \"Kỹ thuật phần mềm\" is logged in; the current semester has a supervisor list and students already assigned to supervisors";
+    private static final String PRE_DEADLINE = PRE_TBM + "; the student supervisor registration period has ended; the \"Hạn TBM chốt & gửi danh sách GVHD dự kiến\" deadline is not configured; the assignment list is not locked";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -92,10 +92,11 @@ class PhanCongGVHDIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC139", function = FN_OVERVIEW,
-            description = "Kiểm tra lấy danh sách GVHD của học kỳ hiện tại",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /semesters/{mã học kỳ hiện tại}/advisors.",
-            expected = "1. HTTP 200, code = 1000, message \"Lấy danh sách giáo viên hướng dẫn trong kỳ thành công\".\n"
-                    + "2. Danh sách có đủ GVHD ngành Kỹ thuật phần mềm của học kỳ; hạn mức (số SV tối đa) của mỗi giảng viên đúng với dữ liệu đang lưu.",
+            description = "Verify that a Head of Major can load the supervisor list of the current semester",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /semesters/{current semester id}/advisors.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Lấy danh sách giáo viên hướng dẫn trong kỳ thành công\".\n"
+                    + "2. The list contains all supervisors of the major \"Kỹ thuật phần mềm\" in the semester; the quota (maximum number of students) of each lecturer matches the stored data.",
             precondition = PRE_TBM)
     void ITC139_listSemesterAdvisors() throws Exception {
         JsonNode res = expect(mockMvc.perform(get("/semesters/" + semesterPublicId + "/advisors").cookie(hom)).andReturn(), 200, 1000);
@@ -114,9 +115,11 @@ class PhanCongGVHDIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC140", function = FN_OVERVIEW,
-            description = "Kiểm tra tìm kiếm GVHD với từ khóa không khớp giảng viên nào",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /semesters/{mã học kỳ}/advisors với keyword = \"KHONGTONTAI9999\".",
-            expected = "1. HTTP 200, code = 1000.\n2. Danh sách GVHD trả về rỗng.",
+            description = "Verify that searching supervisors with a keyword that matches no lecturer returns nothing",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /semesters/{semester id}/advisors with keyword = \"KHONGTONTAI9999\".",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. The returned supervisor list is empty.",
             precondition = PRE_TBM)
     void ITC140_searchNoMatch() throws Exception {
         JsonNode data = expect(mockMvc.perform(get("/semesters/" + semesterPublicId + "/advisors")
@@ -126,11 +129,12 @@ class PhanCongGVHDIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC141", function = FN_OVERVIEW,
-            description = "Kiểm tra số sinh viên đang nhận của GVHD \"Chưa phân công\" bằng 0",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /semesters/{mã học kỳ}/advisors, lấy các GVHD ngành Kỹ thuật phần mềm có số sinh viên đang nhận = 0.",
-            expected = "1. HTTP 200, code = 1000; có ít nhất 1 GVHD ngành Kỹ thuật phần mềm đang nhận 0 sinh viên.\n"
-                    + "2. Dữ liệu: các giảng viên này không là GVHD 1 hay GVHD 2 của đề tài nào trong học kỳ.",
-            precondition = PRE_TBM + "; có ít nhất 1 GVHD ngành Kỹ thuật phần mềm chưa nhận sinh viên nào")
+            description = "Verify that supervisors shown as \"Chưa phân công\" have 0 current students",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /semesters/{semester id}/advisors and take the supervisors of the major \"Kỹ thuật phần mềm\" whose current student count is 0.",
+            expected = "1. The API returns HTTP 200 with code = 1000; at least 1 supervisor of the major \"Kỹ thuật phần mềm\" has 0 students.\n"
+                    + "2. Data: these lecturers are neither main supervisor nor co-supervisor of any thesis in the semester.",
+            precondition = PRE_TBM + "; at least 1 supervisor of the major \"Kỹ thuật phần mềm\" has no students")
     void ITC141_unassignedAdvisorsHaveNoTopic() throws Exception {
         JsonNode data = expect(mockMvc.perform(get("/semesters/" + semesterPublicId + "/advisors").cookie(hom)).andReturn(), 200, 1000).path("data");
         int idle = 0;
@@ -147,16 +151,18 @@ class PhanCongGVHDIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC142", function = FN_QUOTA,
-            description = "Kiểm tra không cho giảm hạn mức xuống dưới số sinh viên giảng viên đang hướng dẫn",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi PUT /semesters/{mã học kỳ}/advisors/{mã giảng viên}/quota với hạn mức 1 cho một GVHD đang hướng dẫn từ 2 sinh viên trở lên.",
-            expected = "1. HTTP 400, code = 4000, message \"Không thể giảm hạn mức xuống 1 vì giảng viên <tên giảng viên> hiện đang hướng dẫn <số SV> sinh viên\".\n"
-                    + "2. Dữ liệu: hạn mức của giảng viên trong học kỳ không đổi.",
-            precondition = PRE_TBM + "; có GVHD ngành Kỹ thuật phần mềm đang hướng dẫn từ 2 sinh viên trở lên")
+            description = "Verify that the quota cannot be reduced below the number of students the lecturer is supervising",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call PUT /semesters/{semester id}/advisors/{lecturer id}/quota with quota 1 for a supervisor who has approved the registrations of 2 or more students.",
+            expected = "1. The API returns HTTP 400 with code = 4000 and message \"Không thể giảm hạn mức xuống 1 vì giảng viên <tên giảng viên> hiện đang hướng dẫn <số SV> sinh viên\".\n"
+                    + "2. Data: the quota of the lecturer in the semester is unchanged.",
+            precondition = PRE_TBM + "; a supervisor of the major \"Kỹ thuật phần mềm\" has approved the registrations of 2 or more students")
     void ITC142_reduceQuotaBelowAssigned() throws Exception {
-        Long teacherId = firstLong("SELECT t.lecturer_id FROM thesis_topic t JOIN teacher te ON te.id = t.lecturer_id "
-                + "JOIN major m ON m.id = te.major_id WHERE t.semester_id = " + semesterId + " AND m.name = '" + KTPM + "' "
-                + "GROUP BY t.lecturer_id HAVING COUNT(*) >= 2 ORDER BY t.lecturer_id LIMIT 1");
+        // Số SV đang hướng dẫn tính theo đơn đăng ký GVHD đã được duyệt (TEACHER_APPROVED / HOD_APPROVED / ASSIGNED_BY_HOD)
+        Long teacherId = firstLong("SELECT r.lecturer_id FROM advisor_registration r JOIN teacher te ON te.id = r.lecturer_id "
+                + "JOIN major m ON m.id = te.major_id WHERE r.semester_id = " + semesterId + " AND m.name = '" + KTPM + "' "
+                + "AND r.status IN ('TEACHER_APPROVED', 'HOD_APPROVED', 'ASSIGNED_BY_HOD') "
+                + "GROUP BY r.lecturer_id HAVING COUNT(*) >= 2 ORDER BY r.lecturer_id LIMIT 1");
         Integer before = maxStudents(teacherId);
         JsonNode res = expect(mockMvc.perform(put("/semesters/" + semesterPublicId + "/advisors/" + teacherId + "/quota").cookie(hom)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"maxStudents\":1}")).andReturn(), 400, 4000);
@@ -169,11 +175,12 @@ class PhanCongGVHDIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC143", function = FN_REMOVE,
-            description = "Kiểm tra không cho loại bỏ GVHD đang có sinh viên hướng dẫn",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi DELETE /semesters/{mã học kỳ}/advisors/{mã giảng viên} với một GVHD đang hướng dẫn sinh viên.",
-            expected = "1. HTTP 400, code = 4007, message \"Không thể loại bỏ giảng viên <tên giảng viên> khỏi học kỳ vì đã có sinh viên được phân công hướng dẫn\".\n"
-                    + "2. Dữ liệu: giảng viên vẫn thuộc danh sách GVHD của học kỳ.",
-            precondition = PRE_TBM + "; có GVHD ngành Kỹ thuật phần mềm đang hướng dẫn sinh viên")
+            description = "Verify that a supervisor who is supervising students cannot be removed",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call DELETE /semesters/{semester id}/advisors/{lecturer id} for a supervisor who is supervising students.",
+            expected = "1. The API returns HTTP 400 with code = 4007 and message \"Không thể loại bỏ giảng viên <tên giảng viên> khỏi học kỳ vì đã có sinh viên được phân công hướng dẫn\".\n"
+                    + "2. Data: the lecturer is still in the semester supervisor list.",
+            precondition = PRE_TBM + "; a supervisor of the major \"Kỹ thuật phần mềm\" is supervising students")
     void ITC143_removeAdvisorWithStudents() throws Exception {
         Long teacherId = firstLong("SELECT t.lecturer_id FROM thesis_topic t WHERE t.semester_id = " + semesterId
                 + " AND t.lecturer_id IS NOT NULL ORDER BY t.lecturer_id LIMIT 1");
@@ -185,11 +192,12 @@ class PhanCongGVHDIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC144", function = FN_REMOVE,
-            description = "Kiểm tra GVHD chưa nhận sinh viên vẫn còn trong danh sách khi không thực hiện loại bỏ",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /semesters/{mã học kỳ}/advisors (không gọi API loại bỏ).",
-            expected = "1. HTTP 200, code = 1000; GVHD chưa nhận sinh viên có số sinh viên đang nhận = 0 và không còn đơn chờ duyệt (đủ điều kiện loại bỏ).\n"
-                    + "2. Dữ liệu: giảng viên vẫn thuộc danh sách GVHD của học kỳ.",
-            precondition = PRE_TBM + "; có ít nhất 1 GVHD ngành Kỹ thuật phần mềm chưa nhận sinh viên nào")
+            description = "Verify that a supervisor without students stays in the list when no removal is performed",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /semesters/{semester id}/advisors (without calling the remove API).",
+            expected = "1. The API returns HTTP 200 with code = 1000; the supervisor without students has 0 current students and no pending registration (eligible for removal).\n"
+                    + "2. Data: the lecturer is still in the semester supervisor list.",
+            precondition = PRE_TBM + "; at least 1 supervisor of the major \"Kỹ thuật phần mềm\" has no students")
     void ITC144_idleAdvisorStaysWhenNotRemoved() throws Exception {
         JsonNode data = expect(mockMvc.perform(get("/semesters/" + semesterPublicId + "/advisors").cookie(hom)).andReturn(), 200, 1000).path("data");
         JsonNode idle = null;
@@ -209,11 +217,12 @@ class PhanCongGVHDIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC145", function = FN_WORKSPACE,
-            description = "Kiểm tra lấy dữ liệu màn phân công GVHD với số lượng theo từng nhóm sinh viên",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /semesters/{mã học kỳ}/advisor-assignments.",
-            expected = "1. HTTP 200, code = 1000, message \"Lấy dữ liệu phân công GVHD thành công\".\n"
-                    + "2. Số lượng \"Đã nhận giảng viên\", \"Chưa nhận giảng viên\", \"Đã phân công\" khớp với số sinh viên theo từng trạng thái trong danh sách trả về.\n"
-                    + "3. Mỗi sinh viên đã phân công có GVHD 1.",
+            description = "Verify that the supervisor assignment workspace returns the number of students in each group",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /semesters/{semester id}/advisor-assignments.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Lấy dữ liệu phân công GVHD thành công\".\n"
+                    + "2. The counts of \"Đã nhận giảng viên\", \"Chưa nhận giảng viên\" and \"Đã phân công\" match the number of students of each status in the returned list.\n"
+                    + "3. Every assigned student has a main supervisor.",
             precondition = PRE_TBM)
     void ITC145_workspaceCounts() throws Exception {
         JsonNode res = expect(mockMvc.perform(get("/semesters/" + semesterPublicId + "/advisor-assignments").cookie(hom)).andReturn(), 200, 1000);
@@ -238,9 +247,11 @@ class PhanCongGVHDIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC146", function = FN_WORKSPACE,
-            description = "Kiểm tra thông tin một sinh viên đã phân công trong dữ liệu màn phân công",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /semesters/{mã học kỳ}/advisor-assignments, tìm sinh viên theo MSSV.",
-            expected = "1. HTTP 200, code = 1000; có đúng 1 sinh viên với MSSV đã tìm.\n2. GVHD 1 của sinh viên trùng với giảng viên hướng dẫn đang lưu trong đề tài.",
+            description = "Verify the information of an assigned student in the assignment workspace data",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /semesters/{semester id}/advisor-assignments and find the student by student code.",
+            expected = "1. The API returns HTTP 200 with code = 1000; exactly 1 student has the searched student code.\n"
+                    + "2. The main supervisor of the student matches the supervisor stored on the thesis.",
             precondition = PRE_TBM)
     void ITC146_findStudentByCode() throws Exception {
         Map<String, Object> topic = jdbcTemplate.queryForMap("SELECT s.student_code, te.public_id AS tp FROM thesis_topic t "
@@ -264,11 +275,11 @@ class PhanCongGVHDIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC301", function = FN_CHANGE,
-            description = "Kiểm tra đổi GVHD 1 khi mốc \"Hạn TBM chốt & gửi danh sách GVHD dự kiến\" chưa được thiết lập",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi PUT /semesters/{mã học kỳ}/advisor-assignments/students/{mã sinh viên}/supervisor với một giảng viên khác GVHD 1 hiện tại.",
-            expected = "1. HTTP 400, code = 3064, message \"" + DEADLINE_MSG + "\".\n"
-                    + "2. Dữ liệu: GVHD 1 và số đơn đăng ký GVHD của sinh viên không đổi.",
+            description = "Verify that changing the main supervisor is rejected when the \"Hạn TBM chốt & gửi danh sách GVHD dự kiến\" deadline is not configured",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call PUT /semesters/{semester id}/advisor-assignments/students/{student id}/supervisor with a lecturer other than the current main supervisor.",
+            expected = "1. The API returns HTTP 400 with code = 3064 and message \"" + DEADLINE_MSG + "\".\n"
+                    + "2. Data: the main supervisor and the number of supervisor registrations of the student are unchanged.",
             precondition = PRE_DEADLINE)
     void ITC301_changeSupervisor_deadlineNotConfigured() throws Exception {
         Pick p = pickStudentAndOtherLecturer();
@@ -283,11 +294,11 @@ class PhanCongGVHDIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC302", function = FN_CHANGE,
-            description = "Kiểm tra đổi GVHD 1 sang chính giảng viên đang hướng dẫn sinh viên",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi PUT /semesters/{mã học kỳ}/advisor-assignments/students/{mã sinh viên}/supervisor với đúng giảng viên đang là GVHD 1.",
-            expected = "1. HTTP 400, code = 3064, message \"" + DEADLINE_MSG + "\" (kiểm tra thời hạn trước khi so sánh giảng viên).\n"
-                    + "2. Dữ liệu: GVHD 1 và số đơn đăng ký GVHD của sinh viên không đổi.",
+            description = "Verify changing the main supervisor to the lecturer who is already supervising the student",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call PUT /semesters/{semester id}/advisor-assignments/students/{student id}/supervisor with the lecturer who is currently the main supervisor.",
+            expected = "1. The API returns HTTP 400 with code = 3064 and message \"" + DEADLINE_MSG + "\" (the deadline is checked before the lecturers are compared).\n"
+                    + "2. Data: the main supervisor and the number of supervisor registrations of the student are unchanged.",
             precondition = PRE_DEADLINE)
     void ITC302_changeSupervisor_sameLecturer() throws Exception {
         Pick p = pickStudentAndOtherLecturer();
@@ -304,10 +315,11 @@ class PhanCongGVHDIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC303", function = FN_CO,
-            description = "Kiểm tra gán GVHD 2 khi mốc \"Hạn TBM chốt & gửi danh sách GVHD dự kiến\" chưa được thiết lập",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi PUT /semesters/{mã học kỳ}/advisor-assignments/students/{mã sinh viên}/co-supervisor với một giảng viên khác GVHD 1.",
-            expected = "1. HTTP 400, code = 3064, message \"" + DEADLINE_MSG + "\".\n2. Dữ liệu: sinh viên vẫn chưa có GVHD 2.",
+            description = "Verify that assigning a co-supervisor is rejected when the \"Hạn TBM chốt & gửi danh sách GVHD dự kiến\" deadline is not configured",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call PUT /semesters/{semester id}/advisor-assignments/students/{student id}/co-supervisor with a lecturer other than the main supervisor.",
+            expected = "1. The API returns HTTP 400 with code = 3064 and message \"" + DEADLINE_MSG + "\".\n"
+                    + "2. Data: the student still has no co-supervisor.",
             precondition = PRE_DEADLINE)
     void ITC303_assignCoSupervisor_deadlineNotConfigured() throws Exception {
         Pick p = pickStudentAndOtherLecturer();
@@ -320,11 +332,11 @@ class PhanCongGVHDIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC304", function = FN_CO,
-            description = "Kiểm tra gán GVHD 2 trùng với GVHD 1 của sinh viên",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi PUT /semesters/{mã học kỳ}/advisor-assignments/students/{mã sinh viên}/co-supervisor với đúng giảng viên đang là GVHD 1.",
-            expected = "1. HTTP 400, code = 3064, message \"" + DEADLINE_MSG + "\" (kiểm tra thời hạn trước khi so sánh giảng viên).\n"
-                    + "2. Dữ liệu: sinh viên vẫn chưa có GVHD 2.",
+            description = "Verify assigning a co-supervisor who is the same as the main supervisor of the student",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call PUT /semesters/{semester id}/advisor-assignments/students/{student id}/co-supervisor with the lecturer who is currently the main supervisor.",
+            expected = "1. The API returns HTTP 400 with code = 3064 and message \"" + DEADLINE_MSG + "\" (the deadline is checked before the lecturers are compared).\n"
+                    + "2. Data: the student still has no co-supervisor.",
             precondition = PRE_DEADLINE)
     void ITC304_assignCoSupervisor_sameAsMain() throws Exception {
         Pick p = pickStudentAndOtherLecturer();
@@ -339,10 +351,12 @@ class PhanCongGVHDIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC305", function = FN_LOCK,
-            description = "Kiểm tra chốt danh sách GVHD khi mốc \"Hạn TBM chốt & gửi danh sách GVHD dự kiến\" chưa được thiết lập",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi POST /api/advisors/finalize với học kỳ hiện tại.",
-            expected = "1. HTTP 400, code = 3064, message \"" + DEADLINE_MSG + "\".\n2. Dữ liệu: danh sách phân công GVHD của học kỳ vẫn chưa khóa.",
-            precondition = PRE_DEADLINE + "; 100% sinh viên đã có GVHD, không còn đơn chờ duyệt")
+            description = "Verify that finalizing the supervisor list is rejected when the \"Hạn TBM chốt & gửi danh sách GVHD dự kiến\" deadline is not configured",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call POST /api/advisors/finalize with the current semester.",
+            expected = "1. The API returns HTTP 400 with code = 3064 and message \"" + DEADLINE_MSG + "\".\n"
+                    + "2. Data: the supervisor assignment list of the semester is still unlocked.",
+            precondition = PRE_DEADLINE + "; 100% of the students have a supervisor and no registration is pending")
     void ITC305_finalize_deadlineNotConfigured() throws Exception {
         JsonNode res = expect(mockMvc.perform(post("/api/advisors/finalize").cookie(hom).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"semesterId\":\"" + semesterPublicId + "\"}")).andReturn(), 400, 3064);
@@ -353,11 +367,11 @@ class PhanCongGVHDIntegrationTest {
     // ================================================================ SecurityTest
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-064", scenario = "Sinh viên gọi API phân công GVHD",
-            roleSession = "Sinh viên (STUDENT), đã đăng nhập", technique = Technique.EP,
-            given = "Đăng nhập bằng tài khoản Sinh viên",
-            when = "POST /semesters/{mã học kỳ}/advisor-assignments/assign (gán 1 sinh viên cho 1 giảng viên)",
-            then = "HTTP 403, code = 2001; số đơn đăng ký GVHD của sinh viên không đổi")
+    @SecurityTestCase(id = "TC-SEC-064", scenario = "A student calls the supervisor assignment API",
+            roleSession = "Student (STUDENT), logged in", technique = Technique.EP,
+            given = "Logged in with a Student account",
+            when = "POST /semesters/{semester id}/advisor-assignments/assign (assign 1 student to 1 lecturer)",
+            then = "HTTP 403, code = 2001; the number of supervisor registrations of the student is unchanged")
     void TC_SEC_064_student_assignAdvisor() throws Exception {
         Cookie student = cookieOf(firstLong("SELECT a.id FROM account a JOIN user_role ur ON ur.user_id = a.id "
                 + "WHERE ur.role_name = 'STUDENT' AND a.status = 1 ORDER BY a.id LIMIT 1"));
@@ -371,11 +385,11 @@ class PhanCongGVHDIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-101", scenario = "Chưa đăng nhập gọi API khóa danh sách phân công GVHD",
-            roleSession = "Chưa đăng nhập (không có cookie phiên)", technique = Technique.EP,
-            given = "Không gửi cookie đăng nhập; danh sách phân công GVHD của học kỳ chưa khóa",
-            when = "PUT /semesters/{mã học kỳ}/advisor-assignments/lock-status (khóa)",
-            then = "HTTP 401, code = 2000; danh sách phân công vẫn chưa khóa")
+    @SecurityTestCase(id = "TC-SEC-101", scenario = "An unauthenticated user calls the API that locks the supervisor assignment list",
+            roleSession = "Not logged in (no session cookie)", technique = Technique.EP,
+            given = "No login cookie is sent; the supervisor assignment list of the semester is unlocked",
+            when = "PUT /semesters/{semester id}/advisor-assignments/lock-status (lock)",
+            then = "HTTP 401, code = 2000; the assignment list is still unlocked")
     void TC_SEC_101_anonymous_lockAssignment() throws Exception {
         expect(mockMvc.perform(put("/semesters/" + semesterPublicId + "/advisor-assignments/lock-status")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"isLocked\":true}")).andReturn(), 401, 2000);

@@ -44,19 +44,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 @ExtendWith(ItcReportExtension.class)
 @IntegrationTestFeature(
-        name = "Phân công GV nhận xét (Trưởng bộ môn)",
+        name = "Commenting Lecturer Assignment (Head of Major)",
         sheet = "PhanCongGVNX",
-        requirement = "Trưởng bộ môn xem danh sách sinh viên, giảng viên nhận xét và phân công GV nhận xét cho đề tài (GV nhận xét khác GVHD)",
-        description = "Màn hình Phân công GV nhận xét (/department/reviewers)",
-        precondition = "Có tài khoản Trưởng bộ môn ngành Kỹ thuật phần mềm và Sinh viên đang hoạt động; học kỳ hiện tại có sinh viên đã được phân công GVHD và GV nhận xét")
+        requirement = "Verify that a Head of Major views the student list and commenting lecturers, and assigns a commenting lecturer to a thesis (the commenting lecturer differs from the supervisor)",
+        description = "\"Phân công GV nhận xét\" screen (/department/reviewers)",
+        precondition = "Active Head of Major of \"Kỹ thuật phần mềm\" and Student accounts exist; the current semester has students already assigned to a supervisor and a commenting lecturer")
 class PhanCongGVNXIntegrationTest {
 
-    private static final String FN_VIEW = "Xem danh sách phân công GVNX";
-    private static final String FN_MANUAL = "Phân công GVNX thủ công";
+    private static final String FN_VIEW = "View Commenting Lecturer Assignment List";
+    private static final String FN_MANUAL = "Assign Commenting Lecturer Manually";
     private static final String BASE = "/api/v1/assignments/commenting-lecturers";
     private static final Set<String> ELIGIBLE_STAGES = Set.of("STAGE_2_TOPIC_CONFIRMED", "STAGE_3_OUTLINE_APPROVED",
             "STAGE_4_REPORT_APPROVED", "STAGE_5_REVIEW_PASSED", "STAGE_6_DEFENSE_COMPLETED");
-    private static final String PRE_TBM = "Trưởng bộ môn ngành Kỹ thuật phần mềm đã đăng nhập; học kỳ hiện tại có sinh viên đã được phân công GVHD và GV nhận xét";
+    private static final String PRE_TBM = "The Head of Major of \"Kỹ thuật phần mềm\" is logged in; the current semester has students already assigned to a supervisor and a commenting lecturer";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -82,12 +82,12 @@ class PhanCongGVNXIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC306", function = FN_VIEW,
-            description = "Kiểm tra lấy danh sách sinh viên và giảng viên nhận xét của học kỳ",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi GET /api/v1/assignments/commenting-lecturers/students với học kỳ hiện tại, trạng thái ALL.\n"
-                    + "3. Gọi GET /api/v1/assignments/commenting-lecturers với học kỳ hiện tại.",
-            expected = "1. Danh sách sinh viên: HTTP 200, code = 1000, message \"Lấy danh sách sinh viên phân công thành công\"; số sinh viên đã có GV nhận xét bằng số đề cương có GV nhận xét trong học kỳ.\n"
-                    + "2. Danh sách giảng viên: HTTP 200, code = 1000, message \"Lấy danh sách giảng viên nhận xét thành công\"; chỉ gồm GVHD đang hướng dẫn sinh viên trong học kỳ.",
+            description = "Verify that the student list and the commenting lecturer list of the semester can be loaded",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /api/v1/assignments/commenting-lecturers/students with the current semester and status ALL.\n"
+                    + "3. Call GET /api/v1/assignments/commenting-lecturers with the current semester.",
+            expected = "1. Student list: HTTP 200, code = 1000, message \"Lấy danh sách sinh viên phân công thành công\"; the number of students with a commenting lecturer equals the number of outlines with a commenting lecturer in the semester.\n"
+                    + "2. Lecturer list: HTTP 200, code = 1000, message \"Lấy danh sách giảng viên nhận xét thành công\"; it contains only supervisors who are supervising students in the semester.",
             precondition = PRE_TBM)
     void ITC306_listStudentsAndLecturers() throws Exception {
         JsonNode st = expect(mockMvc.perform(get(BASE + "/students").param("semesterId", semesterPublicId).param("status", "ALL")
@@ -109,9 +109,11 @@ class PhanCongGVNXIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC307", function = FN_VIEW,
-            description = "Kiểm tra thông tin GVHD và GV nhận xét của một sinh viên trong danh sách",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /api/v1/assignments/commenting-lecturers/students với học kỳ hiện tại, tìm sinh viên theo MSSV.",
-            expected = "1. HTTP 200, code = 1000; có đúng 1 sinh viên với MSSV đã tìm.\n2. GVHD và GV nhận xét của sinh viên trùng với dữ liệu đang lưu trong đề tài và đề cương.",
+            description = "Verify the supervisor and commenting lecturer information of a student in the list",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /api/v1/assignments/commenting-lecturers/students with the current semester and find the student by student code.",
+            expected = "1. The API returns HTTP 200 with code = 1000; exactly 1 student has the searched student code.\n"
+                    + "2. The supervisor and commenting lecturer of the student match the data stored on the thesis and the outline.",
             precondition = PRE_TBM)
     void ITC307_studentLecturerInfo() throws Exception {
         JsonNode data = expect(mockMvc.perform(get(BASE + "/students").param("semesterId", semesterPublicId).param("status", "ALL")
@@ -130,9 +132,11 @@ class PhanCongGVNXIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC308", function = FN_VIEW,
-            description = "Kiểm tra không có sinh viên nào khớp từ khóa không tồn tại",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /api/v1/assignments/commenting-lecturers/students với học kỳ hiện tại, đối chiếu từ khóa \"KHONGTONTAI9999\".",
-            expected = "1. HTTP 200, code = 1000.\n2. Không có sinh viên nào có MSSV, tên hoặc đề tài chứa \"KHONGTONTAI9999\".",
+            description = "Verify that no student matches a keyword that does not exist",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /api/v1/assignments/commenting-lecturers/students with the current semester and compare with the keyword \"KHONGTONTAI9999\".",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. No student has a student code, name or thesis containing \"KHONGTONTAI9999\".",
             precondition = PRE_TBM)
     void ITC308_noStudentMatchesKeyword() throws Exception {
         JsonNode data = expect(mockMvc.perform(get(BASE + "/students").param("semesterId", semesterPublicId).param("status", "ALL")
@@ -147,12 +151,12 @@ class PhanCongGVNXIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC309", function = FN_MANUAL,
-            description = "Kiểm tra phân công GV nhận xét trùng với GVHD của sinh viên",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi POST /api/v1/assignments/commenting-lecturers/manual với giảng viên là GVHD của một sinh viên có đề tài đang thực hiện, đã chốt tên.",
-            expected = "1. HTTP 400, code = 3067, message \"Giảng viên nhận xét không được trùng với giảng viên hướng dẫn của sinh viên\".\n"
-                    + "2. Dữ liệu: GV nhận xét của sinh viên không đổi.",
-            precondition = PRE_TBM + "; có sinh viên có đề tài đang thực hiện, đã chốt tên đề tài")
+            description = "Verify that the supervisor of a student cannot be assigned as the commenting lecturer",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call POST /api/v1/assignments/commenting-lecturers/manual with the supervisor of a student whose thesis is in progress and has a confirmed title.",
+            expected = "1. The API returns HTTP 400 with code = 3067 and message \"Giảng viên nhận xét không được trùng với giảng viên hướng dẫn của sinh viên\".\n"
+                    + "2. Data: the commenting lecturer of the student is unchanged.",
+            precondition = PRE_TBM + "; a student has a thesis in progress with a confirmed title")
     void ITC309_assignSupervisorAsReviewer() throws Exception {
         JsonNode s = pickStudent(true, false);
         Long before = reviewerOf(s.path("topicId").asLong());
@@ -163,11 +167,12 @@ class PhanCongGVNXIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC310", function = FN_MANUAL,
-            description = "Kiểm tra phân công lại đúng GV nhận xét hiện tại cho sinh viên",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi POST /api/v1/assignments/commenting-lecturers/manual với đúng GV nhận xét hiện tại và mã đề tài của một sinh viên có đề tài đang thực hiện.",
-            expected = "1. HTTP 200, code = 1000, message \"Phân công giảng viên nhận xét thành công\".\n2. Dữ liệu: GV nhận xét của sinh viên không đổi.",
-            precondition = PRE_TBM + "; có sinh viên có đề tài đang thực hiện, đã chốt tên đề tài và đã có GV nhận xét")
+            description = "Verify reassigning the current commenting lecturer to a student",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call POST /api/v1/assignments/commenting-lecturers/manual with the current commenting lecturer and the thesis id of a student whose thesis is in progress.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Phân công giảng viên nhận xét thành công\".\n"
+                    + "2. Data: the commenting lecturer of the student is unchanged.",
+            precondition = PRE_TBM + "; a student has a thesis in progress with a confirmed title and a commenting lecturer")
     void ITC310_reassignSameReviewer() throws Exception {
         JsonNode s = pickStudent(true, true);
         Long reviewer = s.path("commentingLecturerId").asLong();
@@ -178,11 +183,12 @@ class PhanCongGVNXIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC311", function = FN_MANUAL,
-            description = "Kiểm tra phân công GV nhận xét cho sinh viên có đề tài đã bị loại",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi POST /api/v1/assignments/commenting-lecturers/manual với một giảng viên khác GVHD, GV nhận xét hiện tại và mã đề tài đã bị loại.",
-            expected = "1. HTTP 409, code = 3057, message \"Đề tài không ở trạng thái đang thực hiện\".\n2. Dữ liệu: GV nhận xét của sinh viên không đổi.",
-            precondition = PRE_TBM + "; có sinh viên có đề tài đã bị loại nhưng đã có GV nhận xét")
+            description = "Verify that a commenting lecturer cannot be assigned to a disqualified thesis",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call POST /api/v1/assignments/commenting-lecturers/manual with a lecturer other than the supervisor and the current commenting lecturer, and the id of a disqualified thesis.",
+            expected = "1. The API returns HTTP 409 with code = 3057 and message \"Đề tài không ở trạng thái đang thực hiện\".\n"
+                    + "2. Data: the commenting lecturer of the student is unchanged.",
+            precondition = PRE_TBM + "; a student has a disqualified thesis that already has a commenting lecturer")
     void ITC311_assignDisqualifiedTopic() throws Exception {
         JsonNode s = pickStudent(false, true);
         long topicId = s.path("topicId").asLong();
@@ -196,10 +202,11 @@ class PhanCongGVNXIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC312", function = FN_MANUAL,
-            description = "Kiểm tra phân công GV nhận xét khi không chọn sinh viên nào",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi POST /api/v1/assignments/commenting-lecturers/manual với một giảng viên và danh sách sinh viên rỗng.",
-            expected = "1. HTTP 400, code = 4000, message \"Danh sách sinh viên hoặc đề tài không được để trống\".\n"
-                    + "2. Dữ liệu: số đề cương có GV nhận xét trong học kỳ không đổi.",
+            description = "Verify that assigning a commenting lecturer without selecting any student is rejected",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call POST /api/v1/assignments/commenting-lecturers/manual with a lecturer and an empty student list.",
+            expected = "1. The API returns HTTP 400 with code = 4000 and message \"Danh sách sinh viên hoặc đề tài không được để trống\".\n"
+                    + "2. Data: the number of outlines with a commenting lecturer in the semester is unchanged.",
             precondition = PRE_TBM)
     void ITC312_assignWithoutStudents() throws Exception {
         long before = reviewedCount();
@@ -213,11 +220,11 @@ class PhanCongGVNXIntegrationTest {
     // ================================================================ SecurityTest
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-065", scenario = "Sinh viên gọi API phân công GV nhận xét",
-            roleSession = "Sinh viên (STUDENT), đã đăng nhập", technique = Technique.EP,
-            given = "Đăng nhập bằng tài khoản Sinh viên",
-            when = "POST /api/v1/assignments/commenting-lecturers/manual (đổi GV nhận xét của 1 sinh viên)",
-            then = "HTTP 403, code = 2001; GV nhận xét của sinh viên không đổi")
+    @SecurityTestCase(id = "TC-SEC-065", scenario = "A student calls the commenting lecturer assignment API",
+            roleSession = "Student (STUDENT), logged in", technique = Technique.EP,
+            given = "Logged in with a Student account",
+            when = "POST /api/v1/assignments/commenting-lecturers/manual (change the commenting lecturer of 1 student)",
+            then = "HTTP 403, code = 2001; the commenting lecturer of the student is unchanged")
     void TC_SEC_065_student_assignReviewer() throws Exception {
         Cookie student = cookieOf(firstLong("SELECT a.id FROM account a JOIN user_role ur ON ur.user_id = a.id "
                 + "WHERE ur.role_name = 'STUDENT' AND a.status = 1 ORDER BY a.id LIMIT 1"));
@@ -231,11 +238,11 @@ class PhanCongGVNXIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-102", scenario = "Chưa đăng nhập gọi API phân công nhanh (chia đều) GV nhận xét",
-            roleSession = "Chưa đăng nhập (không có cookie phiên)", technique = Technique.EP,
-            given = "Không gửi cookie đăng nhập",
-            when = "POST /api/v1/assignments/commenting-lecturers/auto-distribute (không xem trước)",
-            then = "HTTP 401, code = 2000; số đề cương đã có GV nhận xét trong học kỳ không đổi")
+    @SecurityTestCase(id = "TC-SEC-102", scenario = "An unauthenticated user calls the commenting lecturer auto-distribution API",
+            roleSession = "Not logged in (no session cookie)", technique = Technique.EP,
+            given = "No login cookie is sent",
+            when = "POST /api/v1/assignments/commenting-lecturers/auto-distribute (without preview)",
+            then = "HTTP 401, code = 2000; the number of outlines with a commenting lecturer in the semester is unchanged")
     void TC_SEC_102_anonymous_autoDistribute() throws Exception {
         long before = reviewedCount();
         expect(mockMvc.perform(post(BASE + "/auto-distribute").contentType(MediaType.APPLICATION_JSON)

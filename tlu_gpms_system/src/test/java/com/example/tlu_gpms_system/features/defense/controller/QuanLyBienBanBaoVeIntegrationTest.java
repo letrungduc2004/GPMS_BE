@@ -49,17 +49,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 @ExtendWith(ItcReportExtension.class)
 @IntegrationTestFeature(
-        name = "Quản lý biên bản bảo vệ",
+        name = "Defense Minutes Management",
         sheet = "QuanLyBienBanBaoVe",
-        requirement = "Thư ký hội đồng lập, lưu nháp và nộp (chốt) biên bản bảo vệ cho từng sinh viên; các thành viên Hội đồng xem biên bản",
-        description = "Màn hình Hội đồng của tôi → tab Chấm điểm / Tổng hợp → hộp thoại Biên bản bảo vệ (/lecturer/defense/councils)",
-        precondition = "\"HD KTPM 01\" đã công bố; \"SV3 Test Mới\" (99B14003) đã xếp ca bảo vệ, chưa có biên bản; "
-                + "\"SV1 Test Đạt\" (99B14001) đã hoàn tất bảo vệ, biên bản đã chốt")
+        requirement = "Verify that the council Secretary creates, saves as draft and finalizes the defense minutes of each student, and that council members view the minutes",
+        description = "\"Hội đồng của tôi\" screen → \"Chấm điểm\" / \"Tổng hợp\" tab → \"Biên bản bảo vệ\" dialog (/lecturer/defense/councils)",
+        precondition = "\"HD KTPM 01\" is published; \"SV3 Test Mới\" (99B14003) has a defense slot and no minutes; \"SV1 Test Đạt\" (99B14001) completed the defense and the minutes are finalized")
 class QuanLyBienBanBaoVeIntegrationTest {
 
-    private static final String FN_VIEW = "Xem biên bản bảo vệ";
-    private static final String FN_SAVE = "Lưu nháp biên bản bảo vệ";
-    private static final String FN_FINALIZE = "Nộp (chốt) biên bản bảo vệ";
+    private static final String FN_VIEW = "View Defense Minutes";
+    private static final String FN_SAVE = "Save Draft Defense Minutes";
+    private static final String FN_FINALIZE = "Finalize Defense Minutes";
 
     private static final String SECRETARY = "Nguyễn Kỹ thuật phần mềm";
     private static final String CHAIR = "Lê Hoàng Nam";
@@ -71,13 +70,12 @@ class QuanLyBienBanBaoVeIntegrationTest {
     private static final String CONCLUSION = "ITC Hội đồng đánh giá đồ án đạt yêu cầu";
     private static final String REQUIREMENT = "ITC Bổ sung chương kiểm thử";
 
-    private static final String COUNCIL_STATE = "\"HD KTPM 01\" đã công bố, gồm Chủ tịch \"Lê Hoàng Nam\", Thư ký \"Nguyễn Kỹ thuật phần mềm\", "
-            + "Ủy viên \"Lê Văn Khoa\", \"Hoàng Thị Yến\", \"Lý Thị Thanh Thảo\"";
-    private static final String PRE_BASE = "Giảng viên \"Nguyễn Kỹ thuật phần mềm\" (Thư ký) đã đăng nhập. " + COUNCIL_STATE;
-    private static final String NEW_STATE = "sinh viên \"SV3 Test Mới\" (99B14003) đã đạt phản biện, đã xếp ca bảo vệ, chưa có biên bản";
+    private static final String COUNCIL_STATE = "\"HD KTPM 01\" is published with Chairperson \"Lê Hoàng Nam\", Secretary \"Nguyễn Kỹ thuật phần mềm\" and Members \"Lê Văn Khoa\", \"Hoàng Thị Yến\", \"Lý Thị Thanh Thảo\"";
+    private static final String PRE_BASE = "The lecturer \"Nguyễn Kỹ thuật phần mềm\" (Secretary) is logged in. " + COUNCIL_STATE;
+    private static final String NEW_STATE = "student \"SV3 Test Mới\" (99B14003) passed the review, has a defense slot and has no minutes yet";
     private static final String PRE_NEW = PRE_BASE + "; " + NEW_STATE;
-    private static final String PRE_DONE = PRE_BASE + "; sinh viên \"SV1 Test Đạt\" (99B14001) đã hoàn tất bảo vệ, biên bản đã được Thư ký chốt";
-    private static final String PRE_CHAIR = "Giảng viên \"Lê Hoàng Nam\" (Chủ tịch) đã đăng nhập. " + COUNCIL_STATE + "; " + NEW_STATE;
+    private static final String PRE_DONE = PRE_BASE + "; student \"SV1 Test Đạt\" (99B14001) completed the defense and the Secretary finalized the minutes";
+    private static final String PRE_CHAIR = "The lecturer \"Lê Hoàng Nam\" (Chairperson) is logged in. " + COUNCIL_STATE + "; " + NEW_STATE;
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -108,10 +106,12 @@ class QuanLyBienBanBaoVeIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC328", function = FN_VIEW,
-            description = "Kiểm tra Thư ký mở biên bản của sinh viên chưa lập biên bản",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n2. Gọi GET /defense-assignment/{mã phân công của 99B14003}/defense-minutes.",
-            expected = "1. HTTP 200, code = 1000.\n2. Biên bản của \"SV3 Test Mới\" (99B14003) chưa được lập, Thư ký được phép chỉnh sửa.\n"
-                    + "3. Dữ liệu: sinh viên 99B14003 vẫn chưa có biên bản.",
+            description = "Verify that the Secretary can open the minutes of a student whose minutes have not been created",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call GET /defense-assignment/{assignment id of 99B14003}/defense-minutes.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. The minutes of \"SV3 Test Mới\" (99B14003) are not created and the Secretary is allowed to edit them.\n"
+                    + "3. Data: student 99B14003 still has no minutes.",
             precondition = PRE_NEW)
     void ITC328_viewNewMinutes() throws Exception {
         JsonNode d = expect(getMinutes(secretary, NEW_CODE), 200, 1000).path("data");
@@ -124,10 +124,12 @@ class QuanLyBienBanBaoVeIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC329", function = FN_VIEW,
-            description = "Kiểm tra Thư ký xem biên bản đã chốt của sinh viên đã hoàn tất bảo vệ",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n2. Gọi GET /defense-assignment/{mã phân công của 99B14001}/defense-minutes.",
-            expected = "1. HTTP 200, code = 1000.\n2. Biên bản của \"SV1 Test Đạt\" (99B14001) ở trạng thái đã chốt, do \"Nguyễn Kỹ thuật phần mềm\" lập, "
-                    + "không được chỉnh sửa; nội dung trình bày đúng như đã lưu.\n3. Dữ liệu: biên bản của 99B14001 vẫn ở trạng thái đã chốt.",
+            description = "Verify that the Secretary can view the finalized minutes of a student who completed the defense",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call GET /defense-assignment/{assignment id of 99B14001}/defense-minutes.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. The minutes of \"SV1 Test Đạt\" (99B14001) are finalized, created by \"Nguyễn Kỹ thuật phần mềm\" and not editable; the presentation content matches the stored data.\n"
+                    + "3. Data: the minutes of 99B14001 are still finalized.",
             precondition = PRE_DONE)
     void ITC329_viewFinalizedMinutes() throws Exception {
         JsonNode d = expect(getMinutes(secretary, DONE_CODE), 200, 1000).path("data");
@@ -141,9 +143,11 @@ class QuanLyBienBanBaoVeIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC340", function = FN_VIEW,
-            description = "Kiểm tra Chủ tịch xem biên bản ở chế độ chỉ xem (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Chủ tịch hội đồng (\"Lê Hoàng Nam\").\n2. Gọi GET /defense-assignment/{mã phân công của 99B14003}/defense-minutes.",
-            expected = "1. HTTP 200, code = 1000.\n2. Biên bản của \"SV3 Test Mới\" (99B14003) chưa được lập, Chủ tịch không được chỉnh sửa.",
+            description = "Verify that the Chairperson can only view the minutes in read-only mode (MockMvc only)",
+            procedure = "1. Log in as the Council Chairperson (\"Lê Hoàng Nam\").\n"
+                    + "2. Call GET /defense-assignment/{assignment id of 99B14003}/defense-minutes.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. The minutes of \"SV3 Test Mới\" (99B14003) are not created and the Chairperson is not allowed to edit them.",
             precondition = PRE_CHAIR)
     void ITC340_chairViewOnly() throws Exception {
         JsonNode d = expect(getMinutes(cookieOfTeacher(CHAIR), NEW_CODE), 200, 1000).path("data");
@@ -155,12 +159,11 @@ class QuanLyBienBanBaoVeIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC333", function = FN_SAVE,
-            description = "Kiểm tra Thư ký lưu nháp biên bản lần đầu (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n"
-                    + "2. Gọi PUT /defense-assignment/{mã phân công của 99B14003}/defense-minutes với Nội dung bảo vệ \"" + SUMMARY
-                    + "\", Phần trả lời câu hỏi \"" + QA + "\", Kết luận \"" + CONCLUSION + "\", có yêu cầu chỉnh sửa \"" + REQUIREMENT + "\".",
-            expected = "1. HTTP 200, code = 1000, message \"Lưu nháp biên bản bảo vệ thành công\".\n"
-                    + "2. Sinh viên 99B14003 có biên bản ở trạng thái nháp, do \"Nguyễn Kỹ thuật phần mềm\" lập, lưu đúng 3 nội dung và yêu cầu chỉnh sửa đã nhập.",
+            description = "Verify that the Secretary can save the draft minutes for the first time (MockMvc only)",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call PUT /defense-assignment/{assignment id of 99B14003}/defense-minutes with defense content \"" + SUMMARY + "\", questions and answers \"" + QA + "\", conclusion \"" + CONCLUSION + "\" and a required revision \"" + REQUIREMENT + "\".",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Lưu nháp biên bản bảo vệ thành công\".\n"
+                    + "2. Student 99B14003 has draft minutes created by \"Nguyễn Kỹ thuật phần mềm\", storing the 3 entered contents and the required revision.",
             precondition = PRE_NEW)
     void ITC333_saveDraft() throws Exception {
         JsonNode res = expect(save(secretary, NEW_CODE, SUMMARY, QA, CONCLUSION, true, REQUIREMENT), 200, 1000);
@@ -177,12 +180,11 @@ class QuanLyBienBanBaoVeIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC334", function = FN_SAVE,
-            description = "Kiểm tra lưu nháp khi chọn không yêu cầu chỉnh sửa nhưng vẫn gửi nội dung yêu cầu (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n"
-                    + "2. Gọi PUT /defense-assignment/{mã phân công của 99B14003}/defense-minutes với đủ 3 nội dung, chọn không yêu cầu chỉnh sửa, "
-                    + "nội dung yêu cầu \"" + REQUIREMENT + "\".",
-            expected = "1. HTTP 200, code = 1000, message \"Lưu nháp biên bản bảo vệ thành công\".\n"
-                    + "2. Biên bản của 99B14003 ghi không yêu cầu chỉnh sửa và không lưu nội dung yêu cầu.",
+            description = "Verify saving a draft when no revision is required but a revision content is still sent (MockMvc only)",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call PUT /defense-assignment/{assignment id of 99B14003}/defense-minutes with all 3 contents, no revision required, and revision content \"" + REQUIREMENT + "\".",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Lưu nháp biên bản bảo vệ thành công\".\n"
+                    + "2. The minutes of 99B14003 record that no revision is required and store no revision content.",
             precondition = PRE_NEW)
     void ITC334_saveDraft_noRevisionDropsRequirement() throws Exception {
         JsonNode res = expect(save(secretary, NEW_CODE, SUMMARY, QA, CONCLUSION, false, REQUIREMENT), 200, 1000);
@@ -194,13 +196,13 @@ class QuanLyBienBanBaoVeIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC338", function = FN_SAVE,
-            description = "Kiểm tra sửa biên bản đã chốt (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n"
-                    + "2. Gọi PUT /defense-assignment/{mã phân công của 99B14003}/defense-minutes với đủ nội dung, chọn không yêu cầu chỉnh sửa, rồi gọi PATCH .../defense-minutes/finalize.\n"
-                    + "3. Gọi lại PUT /defense-assignment/{mã phân công của 99B14003}/defense-minutes với Kết luận \"ITC Kết luận sửa sau khi chốt\".",
-            expected = "1. Bước 2 thành công, biên bản đã chốt.\n"
-                    + "2. Bước 3: HTTP 409, code = 3151, message \"Biên bản bảo vệ đã được chốt, không thể chỉnh sửa\".\n"
-                    + "3. Kết luận trong biên bản vẫn là \"" + CONCLUSION + "\".",
+            description = "Verify that finalized minutes cannot be edited (MockMvc only)",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call PUT /defense-assignment/{assignment id of 99B14003}/defense-minutes with all contents and no revision required, then call PATCH .../defense-minutes/finalize.\n"
+                    + "3. Call PUT /defense-assignment/{assignment id of 99B14003}/defense-minutes again with conclusion \"ITC Kết luận sửa sau khi chốt\".",
+            expected = "1. Step 2 succeeds and the minutes are finalized.\n"
+                    + "2. Step 3 returns HTTP 409 with code = 3151 and message \"Biên bản bảo vệ đã được chốt, không thể chỉnh sửa\".\n"
+                    + "3. The conclusion in the minutes is still \"" + CONCLUSION + "\".",
             precondition = PRE_NEW)
     void ITC338_editFinalized() throws Exception {
         expect(save(secretary, NEW_CODE, SUMMARY, QA, CONCLUSION, false, null), 200, 1000);
@@ -212,11 +214,11 @@ class QuanLyBienBanBaoVeIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC339", function = FN_SAVE,
-            description = "Kiểm tra lưu biên bản của sinh viên đã hoàn tất bảo vệ (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n"
-                    + "2. Gọi PUT /defense-assignment/{mã phân công của 99B14001}/defense-minutes với Kết luận \"ITC Kết luận mới\".",
-            expected = "1. HTTP 409, code = 3149, message \"Sinh viên chưa đạt phản biện, đã hoàn tất bảo vệ hoặc không còn thực hiện đồ án, "
-                    + "không thể thao tác chấm điểm / biên bản bảo vệ\".\n2. Biên bản của 99B14001 không đổi.",
+            description = "Verify that the minutes of a student who completed the defense cannot be saved (MockMvc only)",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call PUT /defense-assignment/{assignment id of 99B14001}/defense-minutes with conclusion \"ITC Kết luận mới\".",
+            expected = "1. The API returns HTTP 409 with code = 3149 and message \"Sinh viên chưa đạt phản biện, đã hoàn tất bảo vệ hoặc không còn thực hiện đồ án, không thể thao tác chấm điểm / biên bản bảo vệ\".\n"
+                    + "2. The minutes of 99B14001 are unchanged.",
             precondition = PRE_DONE)
     void ITC339_saveCompletedStudent() throws Exception {
         Map<String, Object> before = minutesOf(DONE_CODE);
@@ -230,13 +232,13 @@ class QuanLyBienBanBaoVeIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC330", function = FN_FINALIZE,
-            description = "Kiểm tra nộp biên bản khi chưa nhập nội dung nào",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n"
-                    + "2. Gọi PUT /defense-assignment/{mã phân công của 99B14003}/defense-minutes với mọi nội dung để trống, chưa chọn có/không yêu cầu chỉnh sửa.\n"
-                    + "3. Gọi PATCH /defense-assignment/{mã phân công của 99B14003}/defense-minutes/finalize.",
-            expected = "1. Bước 2: HTTP 200, code = 1000.\n"
-                    + "2. Bước 3: HTTP 400, code = 3152, message \"Biên bản phải có đủ tóm tắt trình bày, nội dung hỏi đáp và kết luận của Hội đồng trước khi chốt\".\n"
-                    + "3. Biên bản của 99B14003 vẫn ở trạng thái nháp.",
+            description = "Verify that minutes with no content cannot be finalized",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call PUT /defense-assignment/{assignment id of 99B14003}/defense-minutes with every content empty and without choosing whether a revision is required.\n"
+                    + "3. Call PATCH /defense-assignment/{assignment id of 99B14003}/defense-minutes/finalize.",
+            expected = "1. Step 2 returns HTTP 200 with code = 1000.\n"
+                    + "2. Step 3 returns HTTP 400 with code = 3152 and message \"Biên bản phải có đủ tóm tắt trình bày, nội dung hỏi đáp và kết luận của Hội đồng trước khi chốt\".\n"
+                    + "3. The minutes of 99B14003 are still a draft.",
             precondition = PRE_NEW)
     void ITC330_finalize_empty() throws Exception {
         expect(save(secretary, NEW_CODE, null, null, null, null, null), 200, 1000);
@@ -248,14 +250,13 @@ class QuanLyBienBanBaoVeIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC331", function = FN_FINALIZE,
-            description = "Kiểm tra nộp biên bản khi chọn có yêu cầu chỉnh sửa nhưng không nhập nội dung yêu cầu",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n"
-                    + "2. Gọi PUT /defense-assignment/{mã phân công của 99B14003}/defense-minutes với Nội dung bảo vệ \"" + SUMMARY
-                    + "\", Phần trả lời câu hỏi \"" + QA + "\", Kết luận \"" + CONCLUSION + "\", chọn có yêu cầu chỉnh sửa, nội dung yêu cầu để trống.\n"
-                    + "3. Gọi PATCH /defense-assignment/{mã phân công của 99B14003}/defense-minutes/finalize.",
-            expected = "1. Bước 2: HTTP 200, code = 1000.\n"
-                    + "2. Bước 3: HTTP 400, code = 3154, message \"Phải nhập nội dung Hội đồng yêu cầu chỉnh sửa khi chọn sinh viên phải nộp lại báo cáo\".\n"
-                    + "3. Biên bản của 99B14003 vẫn ở trạng thái nháp.",
+            description = "Verify that minutes requiring a revision without revision content cannot be finalized",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call PUT /defense-assignment/{assignment id of 99B14003}/defense-minutes with defense content \"" + SUMMARY + "\", questions and answers \"" + QA + "\", conclusion \"" + CONCLUSION + "\", revision required and an empty revision content.\n"
+                    + "3. Call PATCH /defense-assignment/{assignment id of 99B14003}/defense-minutes/finalize.",
+            expected = "1. Step 2 returns HTTP 200 with code = 1000.\n"
+                    + "2. Step 3 returns HTTP 400 with code = 3154 and message \"Phải nhập nội dung Hội đồng yêu cầu chỉnh sửa khi chọn sinh viên phải nộp lại báo cáo\".\n"
+                    + "3. The minutes of 99B14003 are still a draft.",
             precondition = PRE_NEW)
     void ITC331_finalize_revisionRequirementMissing() throws Exception {
         expect(save(secretary, NEW_CODE, SUMMARY, QA, CONCLUSION, true, null), 200, 1000);
@@ -267,11 +268,12 @@ class QuanLyBienBanBaoVeIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC332", function = FN_FINALIZE,
-            description = "Kiểm tra không xác nhận nộp thì biên bản không được lưu",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n"
-                    + "2. Không gọi API lưu / chốt; gọi lại GET /defense-assignment/{mã phân công của 99B14003}/defense-minutes.",
-            expected = "1. HTTP 200, code = 1000.\n2. Biên bản của 99B14003 vẫn chưa được lập, Thư ký vẫn được phép chỉnh sửa.\n"
-                    + "3. Dữ liệu: sinh viên 99B14003 vẫn chưa có biên bản.",
+            description = "Verify that the minutes are not saved when the submission is not confirmed",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Do not call the save / finalize API; call GET /defense-assignment/{assignment id of 99B14003}/defense-minutes again.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. The minutes of 99B14003 are still not created and the Secretary is still allowed to edit them.\n"
+                    + "3. Data: student 99B14003 still has no minutes.",
             precondition = PRE_NEW)
     void ITC332_noConfirmKeepsNothing() throws Exception {
         JsonNode d = expect(getMinutes(secretary, NEW_CODE), 200, 1000).path("data");
@@ -282,9 +284,11 @@ class QuanLyBienBanBaoVeIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC335", function = FN_FINALIZE,
-            description = "Kiểm tra chốt biên bản khi Thư ký chưa lập biên bản (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n2. Gọi PATCH /defense-assignment/{mã phân công của 99B14003}/defense-minutes/finalize.",
-            expected = "1. HTTP 404, code = 3150, message \"Thư ký chưa lập biên bản bảo vệ cho sinh viên này\".\n2. Sinh viên 99B14003 vẫn chưa có biên bản.",
+            description = "Verify that finalizing is rejected when the Secretary has not created the minutes (MockMvc only)",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call PATCH /defense-assignment/{assignment id of 99B14003}/defense-minutes/finalize.",
+            expected = "1. The API returns HTTP 404 with code = 3150 and message \"Thư ký chưa lập biên bản bảo vệ cho sinh viên này\".\n"
+                    + "2. Student 99B14003 still has no minutes.",
             precondition = PRE_NEW)
     void ITC335_finalize_notCreated() throws Exception {
         JsonNode res = expect(finalize(secretary, NEW_CODE), 404, 3150);
@@ -294,13 +298,13 @@ class QuanLyBienBanBaoVeIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC336", function = FN_FINALIZE,
-            description = "Kiểm tra chốt biên bản khi chưa chọn có/không yêu cầu chỉnh sửa (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n"
-                    + "2. Gọi PUT /defense-assignment/{mã phân công của 99B14003}/defense-minutes với đủ 3 nội dung, chưa chọn có/không yêu cầu chỉnh sửa.\n"
-                    + "3. Gọi PATCH /defense-assignment/{mã phân công của 99B14003}/defense-minutes/finalize.",
-            expected = "1. Bước 2: HTTP 200, code = 1000.\n"
-                    + "2. Bước 3: HTTP 400, code = 3153, message \"Phải chọn sinh viên có phải chỉnh sửa và nộp lại báo cáo sau bảo vệ hay không trước khi chốt biên bản\".\n"
-                    + "3. Biên bản của 99B14003 vẫn ở trạng thái nháp.",
+            description = "Verify that finalizing is rejected when it has not been chosen whether a revision is required (MockMvc only)",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call PUT /defense-assignment/{assignment id of 99B14003}/defense-minutes with all 3 contents and without choosing whether a revision is required.\n"
+                    + "3. Call PATCH /defense-assignment/{assignment id of 99B14003}/defense-minutes/finalize.",
+            expected = "1. Step 2 returns HTTP 200 with code = 1000.\n"
+                    + "2. Step 3 returns HTTP 400 with code = 3153 and message \"Phải chọn sinh viên có phải chỉnh sửa và nộp lại báo cáo sau bảo vệ hay không trước khi chốt biên bản\".\n"
+                    + "3. The minutes of 99B14003 are still a draft.",
             precondition = PRE_NEW)
     void ITC336_finalize_revisionFlagMissing() throws Exception {
         expect(save(secretary, NEW_CODE, SUMMARY, QA, CONCLUSION, null, null), 200, 1000);
@@ -312,16 +316,15 @@ class QuanLyBienBanBaoVeIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC337", function = FN_FINALIZE,
-            description = "Kiểm tra Thư ký nộp (chốt) biên bản đủ nội dung (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n"
-                    + "2. Gọi PUT /defense-assignment/{mã phân công của 99B14003}/defense-minutes với Nội dung bảo vệ \"" + SUMMARY
-                    + "\", Phần trả lời câu hỏi \"" + QA + "\", Kết luận \"" + CONCLUSION + "\", có yêu cầu chỉnh sửa \"" + REQUIREMENT + "\".\n"
-                    + "3. Gọi PATCH /defense-assignment/{mã phân công của 99B14003}/defense-minutes/finalize.\n"
-                    + "4. Gọi GET /defense-assignment/{mã phân công của 99B14003}/defense-minutes.",
-            expected = "1. Bước 2: HTTP 200, code = 1000.\n"
-                    + "2. Bước 3: HTTP 200, code = 1000, message \"Chốt biên bản bảo vệ thành công\".\n"
-                    + "3. Bước 4: biên bản ở trạng thái đã chốt, có thời điểm chốt, không được chỉnh sửa nữa.\n"
-                    + "4. Dữ liệu: biên bản của 99B14003 đã chốt, có thời điểm chốt.",
+            description = "Verify that the Secretary can finalize complete minutes (MockMvc only)",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call PUT /defense-assignment/{assignment id of 99B14003}/defense-minutes with defense content \"" + SUMMARY + "\", questions and answers \"" + QA + "\", conclusion \"" + CONCLUSION + "\" and a required revision \"" + REQUIREMENT + "\".\n"
+                    + "3. Call PATCH /defense-assignment/{assignment id of 99B14003}/defense-minutes/finalize.\n"
+                    + "4. Call GET /defense-assignment/{assignment id of 99B14003}/defense-minutes.",
+            expected = "1. Step 2 returns HTTP 200 with code = 1000.\n"
+                    + "2. Step 3 returns HTTP 200 with code = 1000 and message \"Chốt biên bản bảo vệ thành công\".\n"
+                    + "3. Step 4: the minutes are finalized, have a finalization time and are no longer editable.\n"
+                    + "4. Data: the minutes of 99B14003 are finalized and have a finalization time.",
             precondition = PRE_NEW)
     void ITC337_finalize_success() throws Exception {
         expect(save(secretary, NEW_CODE, SUMMARY, QA, CONCLUSION, true, REQUIREMENT), 200, 1000);
@@ -339,11 +342,11 @@ class QuanLyBienBanBaoVeIntegrationTest {
     // ================================================================ SecurityTest
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-109", scenario = "Sinh viên gọi API lưu biên bản bảo vệ",
-            roleSession = "Sinh viên (STUDENT), đã đăng nhập", technique = Technique.EP,
-            given = "Đăng nhập bằng tài khoản Sinh viên",
-            when = "PUT /defense-assignment/{mã phân công của 99B14003}/defense-minutes bằng phiên Sinh viên",
-            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; sinh viên 99B14003 vẫn chưa có biên bản")
+    @SecurityTestCase(id = "TC-SEC-109", scenario = "A student calls the save defense minutes API",
+            roleSession = "Student (STUDENT), logged in", technique = Technique.EP,
+            given = "Logged in with a Student account",
+            when = "PUT /defense-assignment/{assignment id of 99B14003}/defense-minutes with the Student session",
+            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; student 99B14003 still has no minutes")
     void TC_SEC_109_student_saveMinutes() throws Exception {
         List<Long> ids = jdbcTemplate.queryForList("SELECT a.id FROM account a JOIN user_role ur ON ur.user_id = a.id "
                 + "WHERE ur.role_name = 'STUDENT' AND a.status = 1 ORDER BY a.id LIMIT 1", Long.class);
@@ -353,22 +356,22 @@ class QuanLyBienBanBaoVeIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-110", scenario = "Chưa đăng nhập gọi API chốt biên bản bảo vệ",
-            roleSession = "Chưa đăng nhập (không có cookie phiên)", technique = Technique.EP,
-            given = "Không gửi cookie đăng nhập",
-            when = "PATCH /defense-assignment/{mã phân công của 99B14003}/defense-minutes/finalize",
-            then = "HTTP 401, code = 2000; sinh viên 99B14003 vẫn chưa có biên bản")
+    @SecurityTestCase(id = "TC-SEC-110", scenario = "An unauthenticated user calls the finalize defense minutes API",
+            roleSession = "Not logged in (no session cookie)", technique = Technique.EP,
+            given = "No login cookie is sent",
+            when = "PATCH /defense-assignment/{assignment id of 99B14003}/defense-minutes/finalize",
+            then = "HTTP 401, code = 2000; student 99B14003 still has no minutes")
     void TC_SEC_110_anonymous_finalize() throws Exception {
         expect(finalize(null, NEW_CODE), 401, 2000);
         assertThat(minutesOf(NEW_CODE)).isNull();
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-111", scenario = "Giảng viên không thuộc Hội đồng gọi API lưu biên bản bảo vệ",
-            roleSession = "Giảng viên hướng dẫn (SUPERVISOR) không là thành viên \"HD KTPM 01\", đã đăng nhập", technique = Technique.EP,
-            given = "Đăng nhập bằng tài khoản giảng viên không thuộc \"HD KTPM 01\"",
-            when = "PUT /defense-assignment/{mã phân công của 99B14003}/defense-minutes bằng phiên giảng viên đó",
-            then = "HTTP 403, code = 3120, message \"Bạn không phải là thành viên của Hội đồng này\"; sinh viên 99B14003 vẫn chưa có biên bản")
+    @SecurityTestCase(id = "TC-SEC-111", scenario = "A lecturer outside the council calls the save defense minutes API",
+            roleSession = "Supervisor (SUPERVISOR) who is not a member of \"HD KTPM 01\", logged in", technique = Technique.EP,
+            given = "Logged in with a lecturer account that does not belong to \"HD KTPM 01\"",
+            when = "PUT /defense-assignment/{assignment id of 99B14003}/defense-minutes with that lecturer session",
+            then = "HTTP 403, code = 3120, message \"Bạn không phải là thành viên của Hội đồng này\"; student 99B14003 still has no minutes")
     void TC_SEC_111_outsider_saveMinutes() throws Exception {
         List<Long> ids = jdbcTemplate.queryForList("SELECT a.id FROM account a JOIN teacher t ON t.account_id = a.id "
                 + "JOIN user_role ur ON ur.user_id = a.id WHERE ur.role_name = 'SUPERVISOR' AND a.status = 1 "
@@ -381,11 +384,11 @@ class QuanLyBienBanBaoVeIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-112", scenario = "Chủ tịch hội đồng gọi API lưu biên bản bảo vệ (chỉ chạy MockMvc)",
-            roleSession = "Chủ tịch hội đồng \"HD KTPM 01\" (\"Lê Hoàng Nam\"), đã đăng nhập", technique = Technique.DECISION_TABLE,
-            given = "Đăng nhập bằng tài khoản Chủ tịch của \"HD KTPM 01\"",
-            when = "PUT /defense-assignment/{mã phân công của 99B14003}/defense-minutes bằng phiên Chủ tịch",
-            then = "HTTP 403, code = 3146, message \"Vai trò của bạn trong Hội đồng không có quyền thực hiện thao tác này\"; sinh viên 99B14003 vẫn chưa có biên bản")
+    @SecurityTestCase(id = "TC-SEC-112", scenario = "The council Chairperson calls the save defense minutes API (MockMvc only)",
+            roleSession = "Chairperson of council \"HD KTPM 01\" (\"Lê Hoàng Nam\"), logged in", technique = Technique.DECISION_TABLE,
+            given = "Logged in with the Chairperson account of \"HD KTPM 01\"",
+            when = "PUT /defense-assignment/{assignment id of 99B14003}/defense-minutes with the Chairperson session",
+            then = "HTTP 403, code = 3146, message \"Vai trò của bạn trong Hội đồng không có quyền thực hiện thao tác này\"; student 99B14003 still has no minutes")
     void TC_SEC_112_chair_saveMinutes() throws Exception {
         JsonNode res = expect(save(cookieOfTeacher(CHAIR), NEW_CODE, SUMMARY, QA, CONCLUSION, false, null), 403, 3146);
         assertThat(res.path("message").asText()).isEqualTo("Vai trò của bạn trong Hội đồng không có quyền thực hiện thao tác này");

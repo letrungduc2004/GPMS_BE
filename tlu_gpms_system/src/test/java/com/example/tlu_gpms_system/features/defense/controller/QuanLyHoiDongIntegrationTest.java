@@ -50,24 +50,22 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 @ExtendWith(ItcReportExtension.class)
 @IntegrationTestFeature(
-        name = "Quản lý hội đồng bảo vệ",
+        name = "Defense Council Management",
         sheet = "QuanLyHoiDong",
-        requirement = "Trưởng bộ môn tạo, sửa, xóa hội đồng bảo vệ, phân công giảng viên và gán sinh viên vào hội đồng",
-        description = "Màn hình Hội đồng bảo vệ (/department/councils)",
-        precondition = "Học kỳ 1 năm học 2026-2027 có 8 hội đồng ngành Kỹ thuật phần mềm; mốc \"Thành lập hội đồng\" chưa thiết lập")
+        requirement = "Verify that a Head of Major creates, updates and deletes defense councils, assigns lecturers and assigns students to councils",
+        description = "\"Hội đồng bảo vệ\" screen (/department/councils)",
+        precondition = "\"Học kỳ 1 năm học 2026-2027\" has 8 councils of the major \"Kỹ thuật phần mềm\"; the \"Thành lập hội đồng\" deadline is not configured")
 class QuanLyHoiDongIntegrationTest {
 
-    private static final String FN_LIST = "Xem danh sách hội đồng";
-    private static final String FN_MEMBERS = "Gán giảng viên vào hội đồng";
-    private static final String FN_STUDENTS = "Gán sinh viên vào hội đồng";
-    private static final String FN_WRITE = "Tạo / sửa / xóa hội đồng";
+    private static final String FN_LIST = "View Defense Council List";
+    private static final String FN_MEMBERS = "Assign Lecturers To Council";
+    private static final String FN_STUDENTS = "Assign Students To Council";
+    private static final String FN_WRITE = "Create / Update / Delete Council";
 
     private static final String BE_BLOCK_MESSAGE = "Thời hạn 'Thành lập hội đồng' chưa được thiết lập cho học kỳ này";
 
-    private static final String PRE_BASE = "Trưởng bộ môn ngành Kỹ thuật phần mềm đã đăng nhập; \"Học kỳ 1 năm học 2026-2027\" có 8 hội đồng của ngành: "
-            + "\"HD KTPM 01\" (đã công bố, 5 thành viên, 7 sinh viên) và \"HD KTPM 02\" – \"HD KTPM 08\" (nháp, chưa có thành viên); "
-            + "mốc \"Thành lập hội đồng\" của học kỳ CHƯA được thiết lập; không còn sinh viên nào chờ gán hội đồng";
-    private static final String PRE_OPEN = PRE_BASE + ". Trong test, mốc \"Thành lập hội đồng\" được mở từ 01/11/2026 00:00 đến 31/01/2027 23:00";
+    private static final String PRE_BASE = "The Head of Major of \"Kỹ thuật phần mềm\" is logged in; \"Học kỳ 1 năm học 2026-2027\" has 8 councils of the major: \"HD KTPM 01\" (published, 5 members, 7 students) and \"HD KTPM 02\" – \"HD KTPM 08\" (draft, no members yet); the \"Thành lập hội đồng\" deadline of the semester is NOT configured; no student is waiting to be assigned to a council";
+    private static final String PRE_OPEN = PRE_BASE + ". In the test, the \"Thành lập hội đồng\" deadline is opened from 01/11/2026 00:00 to 31/01/2027 23:00";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -96,10 +94,11 @@ class QuanLyHoiDongIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC183", function = FN_LIST,
-            description = "Kiểm tra lấy tổng quan hội đồng của ngành trong học kỳ",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /defense-council với học kỳ hiện tại và ngành Kỹ thuật phần mềm.",
-            expected = "1. HTTP 200, code = 1000, message \"Lấy tổng quan hội đồng bảo vệ thành công\".\n"
-                    + "2. 8 hội đồng từ \"HD KTPM 01\" đến \"HD KTPM 08\"; 7 hội đồng chưa đủ thành viên; 0 sinh viên chờ.",
+            description = "Verify that a Head of Major can load the council overview of the major in the semester",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /defense-council with the current semester and the major \"Kỹ thuật phần mềm\".",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Lấy tổng quan hội đồng bảo vệ thành công\".\n"
+                    + "2. There are 8 councils from \"HD KTPM 01\" to \"HD KTPM 08\"; 7 councils do not have enough members; 0 students are waiting.",
             precondition = PRE_BASE)
     void ITC183_overview() throws Exception {
         JsonNode res = expect(mockMvc.perform(get("/defense-council").param("semesterId", semesterId).param("majorId", majorId)
@@ -116,10 +115,11 @@ class QuanLyHoiDongIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC184", function = FN_LIST,
-            description = "Kiểm tra tạo hội đồng khi mốc \"Thành lập hội đồng\" chưa thiết lập",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi POST /defense-council/batch với số lượng 9, thời gian bảo vệ 25/11/2026 08:00 – 25/11/2026 17:00.",
-            expected = "1. HTTP 400, code = 3064, message \"Thời hạn 'Thành lập hội đồng' chưa được thiết lập cho học kỳ này\".\n2. Ngành vẫn có 8 hội đồng.",
+            description = "Verify that creating councils is rejected when the \"Thành lập hội đồng\" deadline is not configured",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call POST /defense-council/batch with quantity 9 and defense time 25/11/2026 08:00 – 25/11/2026 17:00.",
+            expected = "1. The API returns HTTP 400 with code = 3064 and message \"Thời hạn 'Thành lập hội đồng' chưa được thiết lập cho học kỳ này\".\n"
+                    + "2. The major still has 8 councils.",
             precondition = PRE_BASE)
     void ITC184_createBlockedWithoutMilestone() throws Exception {
         JsonNode res = expect(send(post("/defense-council/batch"), batchBody(9)), 400, 3064);
@@ -129,10 +129,11 @@ class QuanLyHoiDongIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC185", function = FN_LIST,
-            description = "Kiểm tra thành viên của hội đồng đã công bố",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /defense-council, xét hội đồng \"HD KTPM 01\".",
-            expected = "1. HTTP 200, code = 1000.\n"
-                    + "2. \"HD KTPM 01\" đã công bố, 7 sinh viên, 5 thành viên: Chủ tịch \"Lê Hoàng Nam\", Thư ký \"Nguyễn Kỹ thuật phần mềm\", Ủy viên \"Lê Văn Khoa\", \"Hoàng Thị Yến\", \"Lý Thị Thanh Thảo\".",
+            description = "Verify the members of a published council",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /defense-council and inspect council \"HD KTPM 01\".",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. \"HD KTPM 01\" is published with 7 students and 5 members: Chairperson \"Lê Hoàng Nam\", Secretary \"Nguyễn Kỹ thuật phần mềm\", Members \"Lê Văn Khoa\", \"Hoàng Thị Yến\", \"Lý Thị Thanh Thảo\".",
             precondition = PRE_BASE)
     void ITC185_publishedCouncilMembers() throws Exception {
         JsonNode c01 = null;
@@ -154,16 +155,20 @@ class QuanLyHoiDongIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC186", function = FN_MEMBERS,
-            description = "Kiểm tra lấy danh sách giảng viên ứng viên cho hội đồng",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /defense-council/teacher với học kỳ và ngành.",
-            expected = "1. HTTP 200, code = 1000, message \"Lấy danh sách giảng viên thành công\", trả về 25 giảng viên.\n"
-                    + "2. \"Lê Hoàng Nam\" được đánh dấu đã thuộc hội đồng KTPM202601.",
+            description = "Verify that a Head of Major can load the candidate lecturer list for a council",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /defense-council/teacher with the semester and the major.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Lấy danh sách giảng viên thành công\", returning as many lecturers as are stored in the database.\n"
+                    + "2. \"Lê Hoàng Nam\" is marked as already belonging to council \"KTPM202601\".",
             precondition = PRE_BASE)
     void ITC186_candidateTeachers() throws Exception {
         JsonNode res = expect(mockMvc.perform(get("/defense-council/teacher").param("semesterId", semesterId).param("majorId", majorId)
                 .cookie(tbm)).andReturn(), 200, 1000);
         assertThat(res.path("message").asText()).isEqualTo("Lấy danh sách giảng viên thành công");
-        assertThat(res.path("data")).hasSize(25);
+        // API trả về mọi giảng viên trong hệ thống; số lượng lấy từ DB vì DB local dùng chung, dữ liệu thay đổi
+        assertThat(res.path("data").size())
+                .isEqualTo(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM teacher", Integer.class))
+                .isPositive();
         JsonNode nam = null;
         for (JsonNode t : res.path("data")) if ("Lê Hoàng Nam".equals(t.path("fullName").asText())) nam = t;
         assertThat(nam).isNotNull();
@@ -173,11 +178,11 @@ class QuanLyHoiDongIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC187", function = FN_MEMBERS,
-            description = "Kiểm tra lưu thành viên cho hội đồng nháp khi mốc \"Thành lập hội đồng\" chưa thiết lập",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi PUT /defense-council/{mã hội đồng HD KTPM 02}/member với 1 thành viên: giảng viên \"Đỗ Đức Long\", vai trò Chủ tịch.",
-            expected = "1. HTTP 400, code = 3064, message \"Thời hạn 'Thành lập hội đồng' chưa được thiết lập cho học kỳ này\".\n"
-                    + "2. \"HD KTPM 02\" vẫn chưa có thành viên nào.",
+            description = "Verify that saving members of a draft council is rejected when the \"Thành lập hội đồng\" deadline is not configured",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call PUT /defense-council/{id of \"HD KTPM 02\"}/member with 1 member: lecturer \"Đỗ Đức Long\" as Chairperson.",
+            expected = "1. The API returns HTTP 400 with code = 3064 and message \"Thời hạn 'Thành lập hội đồng' chưa được thiết lập cho học kỳ này\".\n"
+                    + "2. \"HD KTPM 02\" still has no members.",
             precondition = PRE_BASE)
     void ITC187_assignMembersBlocked() throws Exception {
         long teacherId = teacherIdByName("Đỗ Đức Long");
@@ -191,12 +196,13 @@ class QuanLyHoiDongIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC188", function = FN_STUDENTS,
-            description = "Kiểm tra lấy sinh viên đủ điều kiện chưa gán và đã gán hội đồng",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi GET /defense-council/student với assigned = false.\n3. Gọi GET /defense-council/student với assigned = true.",
-            expected = "1. assigned = false: HTTP 200, code = 1000, danh sách rỗng.\n"
-                    + "2. assigned = true: HTTP 200, code = 1000; có sinh viên \"SV1 Test Đạt\" (99B14001) thuộc hội đồng \"HD KTPM 01\".",
-            precondition = PRE_BASE + "; sinh viên \"SV1 Test Đạt\" (99B14001) đã được gán vào \"HD KTPM 01\"")
+            description = "Verify that a Head of Major can load eligible students that are unassigned and assigned to councils",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /defense-council/student with assigned = false.\n"
+                    + "3. Call GET /defense-council/student with assigned = true.",
+            expected = "1. With assigned = false: HTTP 200 with code = 1000 and an empty list.\n"
+                    + "2. With assigned = true: HTTP 200 with code = 1000; the list contains student \"SV1 Test Đạt\" (99B14001) in council \"HD KTPM 01\".",
+            precondition = PRE_BASE + "; student \"SV1 Test Đạt\" (99B14001) is assigned to \"HD KTPM 01\"")
     void ITC188_eligibleStudents() throws Exception {
         JsonNode unassigned = expect(students(false), 200, 1000).path("data").path("content");
         assertThat(unassigned).isEmpty();
@@ -212,11 +218,11 @@ class QuanLyHoiDongIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC189", function = FN_WRITE,
-            description = "Kiểm tra tạo thêm hội đồng khi mốc \"Thành lập hội đồng\" đang mở (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi POST /defense-council/batch với số lượng 9, thời gian bảo vệ 25/11/2026 08:00 – 25/11/2026 17:00.",
-            expected = "1. HTTP 200, code = 1000, message \"Tạo danh sách hội đồng bảo vệ thành công\".\n"
-                    + "2. Tạo thêm 1 hội đồng \"HD KTPM 09\" (mã KTPM202609, trạng thái nháp); ngành có 9 hội đồng.",
+            description = "Verify that a Head of Major can create one more council while the \"Thành lập hội đồng\" deadline is open (MockMvc only)",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call POST /defense-council/batch with quantity 9 and defense time 25/11/2026 08:00 – 25/11/2026 17:00.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Tạo danh sách hội đồng bảo vệ thành công\".\n"
+                    + "2. One more council \"HD KTPM 09\" is created (code \"KTPM202609\", draft status); the major has 9 councils.",
             precondition = PRE_OPEN)
     void ITC189_batchCreate() throws Exception {
         openFormationMilestone();
@@ -231,10 +237,11 @@ class QuanLyHoiDongIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC190", function = FN_WRITE,
-            description = "Kiểm tra cập nhật phòng bảo vệ của hội đồng (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi PATCH /defense-council/{mã hội đồng HD KTPM 02} với phòng \"P.301 – Nhà A1\".",
-            expected = "1. HTTP 200, code = 1000, message \"Cập nhật hội đồng bảo vệ thành công\", dữ liệu trả về phòng \"P.301 – Nhà A1\".\n"
-                    + "2. \"HD KTPM 02\" có phòng bảo vệ \"P.301 – Nhà A1\".",
+            description = "Verify that a Head of Major can update the defense room of a council (MockMvc only)",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call PATCH /defense-council/{id of \"HD KTPM 02\"} with room \"P.301 – Nhà A1\".",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Cập nhật hội đồng bảo vệ thành công\", and the returned room is \"P.301 – Nhà A1\".\n"
+                    + "2. The defense room of \"HD KTPM 02\" is \"P.301 – Nhà A1\".",
             precondition = PRE_OPEN)
     void ITC190_updateLocation() throws Exception {
         openFormationMilestone();
@@ -248,11 +255,11 @@ class QuanLyHoiDongIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC191", function = FN_WRITE,
-            description = "Kiểm tra phân công đủ 5 thành viên cho hội đồng nháp (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi PUT /defense-council/{mã hội đồng HD KTPM 02}/member với 5 giảng viên trong trường chưa thuộc hội đồng nào: 1 Chủ tịch, 1 Thư ký, 3 Ủy viên.",
-            expected = "1. HTTP 200, code = 1000, message \"Phân công thành viên hội đồng thành công\".\n"
-                    + "2. \"HD KTPM 02\" có 5 thành viên và chuyển sang trạng thái đã công bố.",
+            description = "Verify that a Head of Major can assign all 5 members to a draft council (MockMvc only)",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call PUT /defense-council/{id of \"HD KTPM 02\"}/member with 5 internal lecturers who do not belong to any council: 1 Chairperson, 1 Secretary and 3 Members.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Phân công thành viên hội đồng thành công\".\n"
+                    + "2. \"HD KTPM 02\" has 5 members and changes to published status.",
             precondition = PRE_OPEN)
     void ITC191_assignFullMembers() throws Exception {
         openFormationMilestone();
@@ -268,9 +275,11 @@ class QuanLyHoiDongIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC192", function = FN_WRITE,
-            description = "Kiểm tra xóa hội đồng nháp chưa có sinh viên (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi DELETE /defense-council/{mã hội đồng HD KTPM 08}.",
-            expected = "1. HTTP 200, code = 1000, message \"Xóa hội đồng bảo vệ thành công\".\n2. Ngành còn 7 hội đồng, không còn \"HD KTPM 08\".",
+            description = "Verify that a Head of Major can delete a draft council without students (MockMvc only)",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call DELETE /defense-council/{id of \"HD KTPM 08\"}.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Xóa hội đồng bảo vệ thành công\".\n"
+                    + "2. The major has 7 councils left and \"HD KTPM 08\" no longer exists.",
             precondition = PRE_OPEN)
     void ITC192_deleteDraftCouncil() throws Exception {
         openFormationMilestone();
@@ -282,11 +291,11 @@ class QuanLyHoiDongIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC193", function = FN_WRITE,
-            description = "Kiểm tra sửa ngày bảo vệ chung cho các hội đồng của ngành (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi PATCH /defense-council/defense-date với ngày bảo vệ 15/12/2026 08:00 – 15/12/2026 17:00.",
-            expected = "1. HTTP 200, code = 1000, message \"Cập nhật ngày bảo vệ chung của các hội đồng thành công\", trả về 8 hội đồng.\n"
-                    + "2. Mọi hội đồng của ngành có ngày bắt đầu bảo vệ là 15/12/2026, giữ nguyên giờ riêng của từng hội đồng (\"HD KTPM 02\" bắt đầu 08:00).",
+            description = "Verify that a Head of Major can change the common defense date of the councils of the major (MockMvc only)",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call PATCH /defense-council/defense-date with defense date 15/12/2026 08:00 – 15/12/2026 17:00.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Cập nhật ngày bảo vệ chung của các hội đồng thành công\", returning 8 councils.\n"
+                    + "2. Every council of the major starts its defense on 15/12/2026 and keeps its own time (\"HD KTPM 02\" starts at 08:00).",
             precondition = PRE_OPEN)
     void ITC193_updateCommonDefenseDate() throws Exception {
         openFormationMilestone();
@@ -307,11 +316,11 @@ class QuanLyHoiDongIntegrationTest {
     // ================================================================ SecurityTest
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-073", scenario = "Sinh viên gọi API xem tổng quan hội đồng",
-            roleSession = "Sinh viên (STUDENT), đã đăng nhập", technique = Technique.EP,
-            given = "Đăng nhập bằng tài khoản Sinh viên",
-            when = "GET /defense-council (học kỳ hiện tại, ngành Kỹ thuật phần mềm) bằng phiên Sinh viên",
-            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; không trả danh sách hội đồng")
+    @SecurityTestCase(id = "TC-SEC-073", scenario = "A student calls the council overview API",
+            roleSession = "Student (STUDENT), logged in", technique = Technique.EP,
+            given = "Logged in with a Student account",
+            when = "GET /defense-council (current semester, major \"Kỹ thuật phần mềm\") with the Student session",
+            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; the council list is not returned")
     void TC_SEC_073_student_overview() throws Exception {
         JsonNode res = expect(mockMvc.perform(get("/defense-council").param("semesterId", semesterId).param("majorId", majorId)
                 .cookie(cookieOf("STUDENT"))).andReturn(), 403, 2001);
@@ -320,11 +329,11 @@ class QuanLyHoiDongIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-074", scenario = "Chưa đăng nhập gọi API xóa hội đồng",
-            roleSession = "Chưa đăng nhập (không có cookie phiên)", technique = Technique.EP,
-            given = "Không gửi cookie đăng nhập; hội đồng \"HD KTPM 02\" đang tồn tại",
-            when = "DELETE /defense-council/{mã hội đồng HD KTPM 02}",
-            then = "HTTP 401, code = 2000; \"HD KTPM 02\" vẫn tồn tại")
+    @SecurityTestCase(id = "TC-SEC-074", scenario = "An unauthenticated user calls the delete council API",
+            roleSession = "Not logged in (no session cookie)", technique = Technique.EP,
+            given = "No login cookie is sent; council \"HD KTPM 02\" exists",
+            when = "DELETE /defense-council/{id of \"HD KTPM 02\"}",
+            then = "HTTP 401, code = 2000; \"HD KTPM 02\" still exists")
     void TC_SEC_074_anonymous_deleteCouncil() throws Exception {
         expect(mockMvc.perform(delete("/defense-council/" + councilIds.get("HD KTPM 02"))).andReturn(), 401, 2000);
         assertThat(councilCount()).isEqualTo(8);

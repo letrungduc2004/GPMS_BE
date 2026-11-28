@@ -44,22 +44,20 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 @ExtendWith(ItcReportExtension.class)
 @IntegrationTestFeature(
-        name = "Quản lý kế hoạch & mốc thời hạn (deadline)",
+        name = "Deadline Plan Management",
         sheet = "QuanLyDeadline",
-        requirement = "Trưởng bộ môn xem và thiết lập thời gian bắt đầu / kết thúc các mốc tiến độ đồ án của học kỳ",
-        description = "Màn hình Kế hoạch & Tiến độ (/department/schedule)",
-        precondition = "Học kỳ 1 năm học 2026-2027 đang diễn ra đã thiết lập 2 mốc; Học kỳ 2 năm học 2026-2027 chưa thiết lập mốc nào")
+        requirement = "Verify that a Head of Major views and configures the start / end time of the thesis progress deadlines of a semester",
+        description = "\"Kế hoạch & Tiến độ\" screen (/department/schedule)",
+        precondition = "The ongoing \"Học kỳ 1 năm học 2026-2027\" has 2 configured deadlines; \"Học kỳ 2 năm học 2026-2027\" has none")
 class QuanLyDeadlineIntegrationTest {
 
-    private static final String FN_VIEW = "Xem kế hoạch mốc thời hạn";
-    private static final String FN_UPDATE = "Thiết lập thời gian mốc";
+    private static final String FN_VIEW = "View Deadline Plan";
+    private static final String FN_UPDATE = "Configure Deadline Time";
 
     private static final String HK1 = "Học kỳ 1 năm học 2026-2027";
     private static final String HK2 = "Học kỳ 2 năm học 2026-2027";
 
-    private static final String PRE_BASE = "Trưởng bộ môn đã đăng nhập. \"Học kỳ 1 năm học 2026-2027\" (01/08/2026 – 31/01/2027, đang diễn ra) "
-            + "đã thiết lập 2 mốc: \"Đăng kí giáo viên hướng dẫn\" (17h48 08/10/2026 – 17h48 02/11/2026, đã kết thúc) và "
-            + "\"Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN\" (17h49 23/11/2026 – 17h49 25/11/2026); các mốc khác chưa thiết lập";
+    private static final String PRE_BASE = "The Head of Major is logged in. \"Học kỳ 1 năm học 2026-2027\" (01/08/2026 – 31/01/2027, ongoing) has 2 configured deadlines: \"Đăng kí giáo viên hướng dẫn\" (17h48 08/10/2026 – 17h48 02/11/2026, ended) and \"Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN\" (17h49 23/11/2026 – 17h49 25/11/2026); the other deadlines are not configured";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -93,11 +91,12 @@ class QuanLyDeadlineIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC174", function = FN_VIEW,
-            description = "Kiểm tra lấy kế hoạch mốc thời hạn của học kỳ hiện tại",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /api/v1/deadlines với học kỳ \"Học kỳ 1 năm học 2026-2027\".",
-            expected = "1. HTTP 200, code = 1000; dữ liệu có 3 mốc Giao nhận, 1 mốc Thực hiện, 5 mốc Đánh giá.\n"
-                    + "2. \"Đăng kí giáo viên hướng dẫn\" có thời gian 08/10/2026 17:48 – 02/11/2026 17:48; \"Hạn TBM chốt & gửi danh sách GVHD dự kiến\" chưa có thời gian.\n"
-                    + "3. Học kỳ có đúng 2 mốc đã lưu.",
+            description = "Verify that the deadline plan of the current semester can be loaded",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /api/v1/deadlines with semester \"Học kỳ 1 năm học 2026-2027\".",
+            expected = "1. The API returns HTTP 200 with code = 1000; the data has 3 \"Giao nhận\" deadlines, 1 \"Thực hiện\" deadline and 5 \"Đánh giá\" deadlines.\n"
+                    + "2. \"Đăng kí giáo viên hướng dẫn\" runs 08/10/2026 17:48 – 02/11/2026 17:48; \"Hạn TBM chốt & gửi danh sách GVHD dự kiến\" has no time.\n"
+                    + "3. The semester has exactly 2 stored deadlines.",
             precondition = PRE_BASE)
     void ITC174_getDeadlinesCurrentSemester() throws Exception {
         JsonNode data = expect(mockMvc.perform(get("/api/v1/deadlines").param("semesterId", hk1Id).cookie(tbm)).andReturn(), 200, 1000).path("data");
@@ -116,10 +115,11 @@ class QuanLyDeadlineIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC175", function = FN_VIEW,
-            description = "Kiểm tra các mốc giai đoạn Đánh giá đồ án của học kỳ hiện tại",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /api/v1/deadlines với học kỳ \"Học kỳ 1 năm học 2026-2027\", xét các mốc giai đoạn Đánh giá.",
-            expected = "1. HTTP 200, code = 1000.\n"
-                    + "2. Có 5 mốc giai đoạn Đánh giá; \"Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN\" có thời gian 23/11/2026 17:49 – 25/11/2026 17:49.",
+            description = "Verify the deadlines of the \"Đánh giá đồ án\" phase of the current semester",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /api/v1/deadlines with semester \"Học kỳ 1 năm học 2026-2027\" and inspect the deadlines of the evaluation phase.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. The evaluation phase has 5 deadlines; \"Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN\" runs 23/11/2026 17:49 – 25/11/2026 17:49.",
             precondition = PRE_BASE)
     void ITC175_evaluationStage() throws Exception {
         JsonNode list = expect(mockMvc.perform(get("/api/v1/deadlines").param("semesterId", hk1Id).cookie(tbm)).andReturn(), 200, 1000)
@@ -133,10 +133,12 @@ class QuanLyDeadlineIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC176", function = FN_VIEW,
-            description = "Kiểm tra xem kế hoạch của học kỳ chưa thiết lập mốc nào",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /api/v1/deadlines với học kỳ \"Học kỳ 2 năm học 2026-2027\".",
-            expected = "1. HTTP 200, code = 1000; trả đủ 9 mốc theo mẫu, mọi mốc đều chưa có thời gian.\n2. Học kỳ 2 chưa có mốc nào được lưu.",
-            precondition = PRE_BASE + "; \"Học kỳ 2 năm học 2026-2027\" (01/02/2027 – 31/07/2027) chưa thiết lập mốc nào")
+            description = "Verify the plan of a semester that has no configured deadline",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /api/v1/deadlines with semester \"Học kỳ 2 năm học 2026-2027\".",
+            expected = "1. The API returns HTTP 200 with code = 1000 and all 9 template deadlines, none of them with a time.\n"
+                    + "2. No deadline of \"Học kỳ 2\" is stored.",
+            precondition = PRE_BASE + "; \"Học kỳ 2 năm học 2026-2027\" (01/02/2027 – 31/07/2027) has no configured deadline")
     void ITC176_semesterWithoutDeadlines() throws Exception {
         JsonNode data = expect(mockMvc.perform(get("/api/v1/deadlines").param("semesterId", hk2Id).cookie(tbm)).andReturn(), 200, 1000).path("data");
         int total = 0;
@@ -155,11 +157,11 @@ class QuanLyDeadlineIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC177", function = FN_UPDATE,
-            description = "Kiểm tra sửa thời gian kết thúc của mốc đã thiết lập",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi PUT /api/v1/deadlines/batch-update với học kỳ \"Học kỳ 1 năm học 2026-2027\", 1 mốc \"Đăng kí giáo viên hướng dẫn\": bắt đầu giữ nguyên, kết thúc 2026-11-01T17:48:00.",
-            expected = "1. HTTP 200, code = 1000, message \"Cập nhật kế hoạch mốc thời hạn thành công\".\n"
-                    + "2. Mốc có thời gian kết thúc 2026-11-01 17:48, trạng thái Đã kết thúc; học kỳ vẫn có đúng 2 mốc đã lưu.",
+            description = "Verify that the end time of a configured deadline can be changed",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call PUT /api/v1/deadlines/batch-update with semester \"Học kỳ 1 năm học 2026-2027\" and 1 deadline \"Đăng kí giáo viên hướng dẫn\": unchanged start, end 2026-11-01T17:48:00.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Cập nhật kế hoạch mốc thời hạn thành công\".\n"
+                    + "2. The deadline ends at 2026-11-01 17:48 with ended status; the semester still has exactly 2 stored deadlines.",
             precondition = PRE_BASE)
     void ITC177_updateExistingDeadline() throws Exception {
         JsonNode res = expect(batchUpdate(tbm, hk1Id, item(dangKy, dangKy.path("startDate").asText(), "2026-11-01T17:48:00")), 200, 1000);
@@ -172,9 +174,11 @@ class QuanLyDeadlineIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC178", function = FN_UPDATE,
-            description = "Kiểm tra không lưu thì mốc giữ nguyên thời gian",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Không gọi API cập nhật; gọi lại GET /api/v1/deadlines với học kỳ \"Học kỳ 1 năm học 2026-2027\".",
-            expected = "1. HTTP 200, code = 1000.\n2. \"Đăng kí giáo viên hướng dẫn\" vẫn kết thúc 02/11/2026 17:48.",
+            description = "Verify that the deadline time is unchanged when nothing is saved",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Do not call the update API; call GET /api/v1/deadlines again with semester \"Học kỳ 1 năm học 2026-2027\".",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. \"Đăng kí giáo viên hướng dẫn\" still ends at 02/11/2026 17:48.",
             precondition = PRE_BASE)
     void ITC178_noSaveKeepsDeadline() throws Exception {
         JsonNode dk = find(expect(mockMvc.perform(get("/api/v1/deadlines").param("semesterId", hk1Id).cookie(tbm)).andReturn(), 200, 1000)
@@ -184,10 +188,11 @@ class QuanLyDeadlineIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC179", function = FN_UPDATE,
-            description = "Kiểm tra lưu mốc có thời gian kết thúc trước thời gian bắt đầu",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi PUT /api/v1/deadlines/batch-update với mốc \"Đăng kí giáo viên hướng dẫn\": bắt đầu giữ nguyên (08/10/2026 17:48), kết thúc 2026-10-01T08:00:00.",
-            expected = "1. HTTP 400, code = 3062, message \"Thời gian bắt đầu phải trước hoặc bằng thời gian kết thúc\".\n2. Mốc không đổi.",
+            description = "Verify that a deadline whose end time is before its start time is rejected",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call PUT /api/v1/deadlines/batch-update with deadline \"Đăng kí giáo viên hướng dẫn\": unchanged start (08/10/2026 17:48), end 2026-10-01T08:00:00.",
+            expected = "1. The API returns HTTP 400 with code = 3062 and message \"Thời gian bắt đầu phải trước hoặc bằng thời gian kết thúc\".\n"
+                    + "2. The deadline is unchanged.",
             precondition = PRE_BASE)
     void ITC179_endBeforeStart() throws Exception {
         JsonNode res = expect(batchUpdate(tbm, hk1Id, item(dangKy, dangKy.path("startDate").asText(), "2026-10-01T08:00:00")), 400, 3062);
@@ -197,10 +202,11 @@ class QuanLyDeadlineIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC180", function = FN_UPDATE,
-            description = "Kiểm tra lưu mốc nằm ngoài thời gian học kỳ",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi PUT /api/v1/deadlines/batch-update với mốc \"Đăng kí giáo viên hướng dẫn\": bắt đầu giữ nguyên, kết thúc 2027-02-05T08:00:00 (sau ngày kết thúc học kỳ 31/01/2027).",
-            expected = "1. HTTP 400, code = 3183, message \"Thời gian của mốc phải nằm trong khoảng thời gian của học kỳ\".\n2. Mốc không đổi.",
+            description = "Verify that a deadline outside the semester period is rejected",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call PUT /api/v1/deadlines/batch-update with deadline \"Đăng kí giáo viên hướng dẫn\": unchanged start, end 2027-02-05T08:00:00 (after the semester end date 31/01/2027).",
+            expected = "1. The API returns HTTP 400 with code = 3183 and message \"Thời gian của mốc phải nằm trong khoảng thời gian của học kỳ\".\n"
+                    + "2. The deadline is unchanged.",
             precondition = PRE_BASE)
     void ITC180_outOfSemester() throws Exception {
         JsonNode res = expect(batchUpdate(tbm, hk1Id, item(dangKy, dangKy.path("startDate").asText(), "2027-02-05T08:00:00")), 400, 3183);
@@ -210,10 +216,11 @@ class QuanLyDeadlineIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC181", function = FN_UPDATE,
-            description = "Kiểm tra lưu mốc khi để trống thời gian bắt đầu",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi PUT /api/v1/deadlines/batch-update với mốc \"Đăng kí giáo viên hướng dẫn\": không có thời gian bắt đầu, kết thúc giữ nguyên.",
-            expected = "1. HTTP 400, code = 4000, message \"Thời gian bắt đầu không được để trống\".\n2. Mốc không đổi.",
+            description = "Verify that a deadline with an empty start time is rejected",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call PUT /api/v1/deadlines/batch-update with deadline \"Đăng kí giáo viên hướng dẫn\": no start time, unchanged end.",
+            expected = "1. The API returns HTTP 400 with code = 4000 and message \"Thời gian bắt đầu không được để trống\".\n"
+                    + "2. The deadline is unchanged.",
             precondition = PRE_BASE)
     void ITC181_missingStartDate() throws Exception {
         JsonNode res = expect(batchUpdate(tbm, hk1Id, item(dangKy, null, dangKy.path("endDate").asText())), 400, 4000);
@@ -223,12 +230,12 @@ class QuanLyDeadlineIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC182", function = FN_UPDATE,
-            description = "Kiểm tra thiết lập thời gian cho mốc chưa có của học kỳ (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi PUT /api/v1/deadlines/batch-update với học kỳ \"Học kỳ 2 năm học 2026-2027\", mốc \"Hạn TBM chốt & gửi danh sách GVHD dự kiến\": 2027-02-10T08:00:00 – 2027-02-20T17:00:00.",
-            expected = "1. HTTP 200, code = 1000, message \"Cập nhật kế hoạch mốc thời hạn thành công\".\n"
-                    + "2. Học kỳ 2 có 1 mốc đã lưu: \"Hạn TBM chốt & gửi danh sách GVHD dự kiến\" 10/02/2027 08:00 – 20/02/2027 17:00, trạng thái Chưa bắt đầu.",
-            precondition = PRE_BASE + "; \"Học kỳ 2 năm học 2026-2027\" (01/02/2027 – 31/07/2027) chưa thiết lập mốc nào")
+            description = "Verify that a time can be configured for a deadline the semester does not have yet (MockMvc only)",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call PUT /api/v1/deadlines/batch-update with semester \"Học kỳ 2 năm học 2026-2027\", deadline \"Hạn TBM chốt & gửi danh sách GVHD dự kiến\": 2027-02-10T08:00:00 – 2027-02-20T17:00:00.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Cập nhật kế hoạch mốc thời hạn thành công\".\n"
+                    + "2. \"Học kỳ 2\" has 1 stored deadline: \"Hạn TBM chốt & gửi danh sách GVHD dự kiến\" 10/02/2027 08:00 – 20/02/2027 17:00, with not-started status.",
+            precondition = PRE_BASE + "; \"Học kỳ 2 năm học 2026-2027\" (01/02/2027 – 31/07/2027) has no configured deadline")
     void ITC182_createNewDeadline() throws Exception {
         JsonNode res = expect(batchUpdate(tbm, hk2Id, item(tbmChot, "2027-02-10T08:00:00", "2027-02-20T17:00:00")), 200, 1000);
         assertThat(res.path("message").asText()).isEqualTo("Cập nhật kế hoạch mốc thời hạn thành công");
@@ -242,11 +249,11 @@ class QuanLyDeadlineIntegrationTest {
     // ================================================================ SecurityTest
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-071", scenario = "Sinh viên gọi API sửa mốc thời hạn",
-            roleSession = "Sinh viên (STUDENT), đã đăng nhập", technique = Technique.EP,
-            given = "Đăng nhập bằng tài khoản Sinh viên",
-            when = "PUT /api/v1/deadlines/batch-update (mốc \"Đăng kí giáo viên hướng dẫn\", giữ nguyên thời gian) bằng phiên Sinh viên",
-            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; mốc không đổi")
+    @SecurityTestCase(id = "TC-SEC-071", scenario = "A student calls the deadline update API",
+            roleSession = "Student (STUDENT), logged in", technique = Technique.EP,
+            given = "Logged in with a Student account",
+            when = "PUT /api/v1/deadlines/batch-update (deadline \"Đăng kí giáo viên hướng dẫn\", unchanged time) with the Student session",
+            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; the deadline is unchanged")
     void TC_SEC_071_student_updateDeadline() throws Exception {
         JsonNode res = expect(batchUpdate(cookieOf("STUDENT"), hk1Id,
                 item(dangKy, dangKy.path("startDate").asText(), "2026-11-01T17:48:00")), 403, 2001);
@@ -255,11 +262,11 @@ class QuanLyDeadlineIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-072", scenario = "Chưa đăng nhập gọi API sửa mốc thời hạn",
-            roleSession = "Chưa đăng nhập (không có cookie phiên)", technique = Technique.EP,
-            given = "Không gửi cookie đăng nhập",
+    @SecurityTestCase(id = "TC-SEC-072", scenario = "An unauthenticated user calls the deadline update API",
+            roleSession = "Not logged in (no session cookie)", technique = Technique.EP,
+            given = "No login cookie is sent",
             when = "PUT /api/v1/deadlines/batch-update",
-            then = "HTTP 401, code = 2000; mốc không đổi")
+            then = "HTTP 401, code = 2000; the deadline is unchanged")
     void TC_SEC_072_anonymous_updateDeadline() throws Exception {
         expect(batchUpdate(null, hk1Id, item(dangKy, dangKy.path("startDate").asText(), "2026-11-01T17:48:00")), 401, 2000);
         assertUnchanged();

@@ -53,23 +53,23 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 @ExtendWith(ItcReportExtension.class)
 @IntegrationTestFeature(
-        name = "Quản lý giảng viên (Quản trị viên)",
+        name = "Lecturer Management (Admin)",
         sheet = "QuanLyGiaoVienAdmin",
-        requirement = "Quản trị viên xem, tìm kiếm, thêm, sửa, xóa và import giảng viên của mọi ngành",
-        description = "Màn hình Tài khoản giảng viên (/admin/accounts-lecturer)",
-        precondition = "Có tài khoản Quản trị viên, Trưởng bộ môn và Sinh viên đang hoạt động; có ngành Kỹ thuật phần mềm và Công nghệ thông tin")
+        requirement = "Verify that an Admin views, searches, creates, updates, deletes and imports lecturers of every major",
+        description = "\"Tài khoản giảng viên\" screen (/admin/accounts-lecturer)",
+        precondition = "Active Admin, Head of Major and Student accounts exist; the majors \"Kỹ thuật phần mềm\" and \"Công nghệ thông tin\" exist")
 class QuanLyGiaoVienAdminIntegrationTest {
 
-    private static final String FN_LIST = "Xem danh sách giảng viên";
-    private static final String FN_DETAIL = "Xem chi tiết giảng viên";
-    private static final String FN_CREATE = "Thêm giảng viên";
-    private static final String FN_UPDATE = "Cập nhật giảng viên";
-    private static final String FN_DELETE = "Xóa giảng viên";
-    private static final String FN_IMPORT = "Import giảng viên";
+    private static final String FN_LIST = "View Lecturer List";
+    private static final String FN_DETAIL = "View Lecturer Detail";
+    private static final String FN_CREATE = "Create Lecturer";
+    private static final String FN_UPDATE = "Update Lecturer";
+    private static final String FN_DELETE = "Delete Lecturer";
+    private static final String FN_IMPORT = "Import Lecturers";
 
-    private static final String PRE_ADMIN = "Quản trị viên (ADMIN) đã đăng nhập, có quyền thao tác trên mọi ngành";
-    private static final String PRE_T1 = PRE_ADMIN + "; giảng viên trong trường \"Nguyễn Văn Kiểm\" (ITCGV9001, itc.gv9001@tlu.edu.vn, 0999000001, TS., ngành Kỹ thuật phần mềm) đã có trong hệ thống";
-    private static final String PRE_T4 = PRE_ADMIN + "; giảng viên \"Phạm Quốc Bảo\" (ITCGV9004, itc.gv9004@tlu.edu.vn, 0999000004, TS., ngành Công nghệ thông tin) đã có trong hệ thống";
+    private static final String PRE_ADMIN = "The Admin (ADMIN) is logged in and may act on every major";
+    private static final String PRE_T1 = PRE_ADMIN + "; the internal lecturer \"Nguyễn Văn Kiểm\" (ITCGV9001, itc.gv9001@tlu.edu.vn, 0999000001, \"TS.\", major \"Kỹ thuật phần mềm\") exists in the system";
+    private static final String PRE_T4 = PRE_ADMIN + "; lecturer \"Phạm Quốc Bảo\" (ITCGV9004, itc.gv9004@tlu.edu.vn, 0999000004, \"TS.\", major \"Công nghệ thông tin\") exists in the system";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -106,11 +106,12 @@ class QuanLyGiaoVienAdminIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC103", function = FN_LIST,
-            description = "Kiểm tra lấy danh sách giảng viên mọi ngành có phân trang, giảng viên mới thêm ở đầu danh sách",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi GET /teacher với page = 0, size = 10, không gửi bộ lọc ngành.",
-            expected = "1. HTTP 200, code = 1000, message \"Lấy danh sách giảng viên thành công\".\n"
-                    + "2. Trang trả về tối đa 10 giảng viên, giảng viên đầu tiên là \"Nguyễn Văn Kiểm\" (ITCGV9001).",
-            precondition = PRE_T1 + " và là giảng viên được thêm gần nhất")
+            description = "Verify that the paged lecturer list of every major is loaded with the newest lecturer first",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call GET /teacher with page = 0 and size = 10, without a major filter.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Lấy danh sách giảng viên thành công\".\n"
+                    + "2. The page returns at most 10 lecturers and the first one is \"Nguyễn Văn Kiểm\" (ITCGV9001).",
+            precondition = PRE_T1 + " and is the most recently added lecturer")
     void ITC103_listTeachers_firstPage() throws Exception {
         seedT1();
         JsonNode res = expect(mockMvc.perform(get("/teacher").param("page", "0").param("size", "10").cookie(admin)).andReturn(), 200, 1000);
@@ -123,10 +124,11 @@ class QuanLyGiaoVienAdminIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC104", function = FN_LIST,
-            description = "Kiểm tra tìm kiếm giảng viên theo mã giảng viên và dữ liệu hiển thị trên dòng",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi GET /teacher với keyword = \"ITCGV9001\", page = 0, size = 10.",
-            expected = "1. HTTP 200, code = 1000, trả về đúng 1 giảng viên.\n"
-                    + "2. Dữ liệu: học vị \"TS.\", \"Nguyễn Văn Kiểm\", mã ITCGV9001, itc.gv9001@tlu.edu.vn, 0999000001, ngành Kỹ thuật phần mềm, trong trường, đang hoạt động.",
+            description = "Verify searching a lecturer by lecturer code and the data shown on the row",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call GET /teacher with keyword = \"ITCGV9001\", page = 0, size = 10.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and exactly 1 lecturer.\n"
+                    + "2. Data: academic title \"TS.\", \"Nguyễn Văn Kiểm\", code ITCGV9001, itc.gv9001@tlu.edu.vn, 0999000001, major \"Kỹ thuật phần mềm\", internal, active.",
             precondition = PRE_T1)
     void ITC104_searchByCode() throws Exception {
         seedT1();
@@ -146,10 +148,12 @@ class QuanLyGiaoVienAdminIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC105", function = FN_LIST,
-            description = "Kiểm tra lọc giảng viên theo bộ môn \"Công nghệ thông tin\"",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi GET /teacher với majorId = ngành Công nghệ thông tin, keyword = \"ITCGV900\".",
-            expected = "1. HTTP 200, code = 1000.\n2. Chỉ trả về giảng viên \"Phạm Quốc Bảo\" (ITCGV9004); không có ITCGV9001.",
-            precondition = PRE_T1 + "; giảng viên \"Phạm Quốc Bảo\" (ITCGV9004, ngành Công nghệ thông tin) đã có trong hệ thống")
+            description = "Verify filtering lecturers by the major \"Công nghệ thông tin\"",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call GET /teacher with majorId = major \"Công nghệ thông tin\" and keyword = \"ITCGV900\".",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. Only lecturer \"Phạm Quốc Bảo\" (ITCGV9004) is returned; ITCGV9001 is not.",
+            precondition = PRE_T1 + "; lecturer \"Phạm Quốc Bảo\" (ITCGV9004, major \"Công nghệ thông tin\") exists in the system")
     void ITC105_filterByMajor() throws Exception {
         seedT1();
         seedT4();
@@ -161,11 +165,12 @@ class QuanLyGiaoVienAdminIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC106", function = FN_LIST,
-            description = "Kiểm tra lọc giảng viên ngoài trường",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi GET /teacher với unitType = EXTERNAL, keyword = \"ITCGV900\".",
-            expected = "1. HTTP 200, code = 1000.\n"
-                    + "2. Chỉ trả về giảng viên \"Trần Thị Hoa\" (ITCGV9002), ngoài trường, đơn vị \"Trường Đại học Bách khoa Hà Nội\"; không có ITCGV9001.",
-            precondition = PRE_T1 + "; giảng viên ngoài trường \"Trần Thị Hoa\" (ITCGV9002, itc.gv9002@gmail.com, Trường Đại học Bách khoa Hà Nội) đã có trong hệ thống")
+            description = "Verify filtering external lecturers",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call GET /teacher with unitType = EXTERNAL and keyword = \"ITCGV900\".",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. Only the external lecturer \"Trần Thị Hoa\" (ITCGV9002) of \"Trường Đại học Bách khoa Hà Nội\" is returned; ITCGV9001 is not.",
+            precondition = PRE_T1 + "; the external lecturer \"Trần Thị Hoa\" (ITCGV9002, itc.gv9002@gmail.com, \"Trường Đại học Bách khoa Hà Nội\") exists in the system")
     void ITC106_filterExternal() throws Exception {
         seedT1();
         seed("ITCGV9002", "Trần Thị", "Hoa", "itc.gv9002@gmail.com", "0999000002", "Trường Đại học Bách khoa Hà Nội", null, "ThS.");
@@ -178,10 +183,12 @@ class QuanLyGiaoVienAdminIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC107", function = FN_LIST,
-            description = "Kiểm tra tìm kiếm với từ khóa không khớp giảng viên nào",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi GET /teacher với keyword = \"KHONGTONTAI9999\".",
-            expected = "1. HTTP 200, code = 1000.\n2. Tổng số giảng viên = 0, danh sách rỗng.",
-            precondition = "Không có giảng viên nào khớp từ khóa \"KHONGTONTAI9999\"")
+            description = "Verify searching with a keyword that matches no lecturer",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call GET /teacher with keyword = \"KHONGTONTAI9999\".",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. The total number of lecturers is 0 and the list is empty.",
+            precondition = "No lecturer matches the keyword \"KHONGTONTAI9999\"")
     void ITC107_searchNoMatch() throws Exception {
         JsonNode data = expect(mockMvc.perform(get("/teacher").param("keyword", "KHONGTONTAI9999").cookie(admin)).andReturn(), 200, 1000).path("data");
         JsonNode total = data.has("totalElements") ? data.path("totalElements") : data.path("page").path("totalElements");
@@ -193,10 +200,11 @@ class QuanLyGiaoVienAdminIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC108", function = FN_DETAIL,
-            description = "Kiểm tra Quản trị viên xem chi tiết giảng viên của một ngành bất kỳ",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi GET /teacher/{mã định danh của giảng viên ITCGV9004}.",
-            expected = "1. HTTP 200, code = 1000.\n"
-                    + "2. Dữ liệu: \"Phạm Quốc Bảo\", \"Trường Đại học Thủy lợi\", ngành Công nghệ thông tin, \"TS.\", \"0999000004\", \"itc.gv9004@tlu.edu.vn\".",
+            description = "Verify that an Admin can view the detail of a lecturer of any major",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call GET /teacher/{public id of lecturer ITCGV9004}.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. Data: \"Phạm Quốc Bảo\", \"Trường Đại học Thủy lợi\", major \"Công nghệ thông tin\", \"TS.\", \"0999000004\", \"itc.gv9004@tlu.edu.vn\".",
             precondition = PRE_T4)
     void ITC108_detailOtherMajor() throws Exception {
         seedT4();
@@ -213,12 +221,12 @@ class QuanLyGiaoVienAdminIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC109", function = FN_CREATE,
-            description = "Kiểm tra Quản trị viên thêm giảng viên trong trường và tự chọn ngành",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi POST /teacher với mã ITCGV9011, họ \"Đỗ Thanh\", tên \"Bình\", email itc.gv9011@tlu.edu.vn, SĐT 0999000011, đơn vị \"Trường Đại học Thủy lợi\", ngành Công nghệ thông tin, học vị ThS.",
-            expected = "1. HTTP 200, code = 1000, message \"Thêm giáo viên thành công\".\n"
-                    + "2. Giảng viên ITCGV9011 thuộc ngành Công nghệ thông tin, học vị ThS., tài khoản đang hoạt động.",
-            precondition = PRE_ADMIN + "; mã ITCGV9011, email itc.gv9011@tlu.edu.vn, SĐT 0999000011 chưa có trong hệ thống")
+            description = "Verify that an Admin can create an internal lecturer and choose the major",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call POST /teacher with code ITCGV9011, last name \"Đỗ Thanh\", first name \"Bình\", email itc.gv9011@tlu.edu.vn, phone 0999000011, organization \"Trường Đại học Thủy lợi\", major \"Công nghệ thông tin\", academic title \"ThS.\".",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Thêm giáo viên thành công\".\n"
+                    + "2. Lecturer ITCGV9011 belongs to the major \"Công nghệ thông tin\" with academic title \"ThS.\" and an active account.",
+            precondition = PRE_ADMIN + "; code ITCGV9011, email itc.gv9011@tlu.edu.vn and phone 0999000011 do not exist in the system")
     void ITC109_createInternal_anyMajor() throws Exception {
         JsonNode res = expect(postTeacher(payload("ITCGV9011", "Đỗ Thanh", "Bình", "itc.gv9011@tlu.edu.vn", "0999000011",
                 "Trường Đại học Thủy lợi", cnttId, "ThS.")), 200, 1000);
@@ -231,10 +239,11 @@ class QuanLyGiaoVienAdminIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC110", function = FN_CREATE,
-            description = "Kiểm tra thêm giảng viên trong trường mà không chọn ngành",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi POST /teacher với mã ITCGV9012, họ \"Vũ Thị\", tên \"Lan\", email itc.gv9012@tlu.edu.vn, SĐT 0999000012, đơn vị \"Trường Đại học Thủy lợi\", học vị ThS., không có ngành.",
-            expected = "1. HTTP 400, code = 4000, message \"Ngành học không được để trống\".\n2. Không có giảng viên ITCGV9012.",
+            description = "Verify that creating an internal lecturer without a major is rejected",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call POST /teacher with code ITCGV9012, last name \"Vũ Thị\", first name \"Lan\", email itc.gv9012@tlu.edu.vn, phone 0999000012, organization \"Trường Đại học Thủy lợi\", academic title \"ThS.\", no major.",
+            expected = "1. The API returns HTTP 400 with code = 4000 and message \"Ngành học không được để trống\".\n"
+                    + "2. There is no lecturer ITCGV9012.",
             precondition = PRE_ADMIN)
     void ITC110_createInternal_noMajor() throws Exception {
         JsonNode res = expect(postTeacher(payload("ITCGV9012", "Vũ Thị", "Lan", "itc.gv9012@tlu.edu.vn", "0999000012",
@@ -245,12 +254,12 @@ class QuanLyGiaoVienAdminIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC111", function = FN_CREATE,
-            description = "Kiểm tra Quản trị viên thêm giảng viên ngoài trường không có ngành",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi POST /teacher với mã ITCGV9013, họ \"Hoàng Văn\", tên \"Nam\", email itc.gv9013@gmail.com, SĐT 0999000013, đơn vị \"Trường Đại học Bách khoa Hà Nội\", không có ngành, học vị TS.",
-            expected = "1. HTTP 200, code = 1000, message \"Thêm giáo viên thành công\".\n"
-                    + "2. Giảng viên ITCGV9013 không thuộc ngành nào, đơn vị \"Trường Đại học Bách khoa Hà Nội\".",
-            precondition = PRE_ADMIN + "; mã ITCGV9013, email itc.gv9013@gmail.com chưa có trong hệ thống")
+            description = "Verify that an Admin can create an external lecturer without a major",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call POST /teacher with code ITCGV9013, last name \"Hoàng Văn\", first name \"Nam\", email itc.gv9013@gmail.com, phone 0999000013, organization \"Trường Đại học Bách khoa Hà Nội\", no major, academic title \"TS.\".",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Thêm giáo viên thành công\".\n"
+                    + "2. Lecturer ITCGV9013 belongs to no major and works at \"Trường Đại học Bách khoa Hà Nội\".",
+            precondition = PRE_ADMIN + "; code ITCGV9013 and email itc.gv9013@gmail.com do not exist in the system")
     void ITC111_createExternal() throws Exception {
         JsonNode res = expect(postTeacher(payload("ITCGV9013", "Hoàng Văn", "Nam", "itc.gv9013@gmail.com", "0999000013",
                 "Trường Đại học Bách khoa Hà Nội", null, "TS.")), 200, 1000);
@@ -262,11 +271,11 @@ class QuanLyGiaoVienAdminIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC112", function = FN_CREATE,
-            description = "Kiểm tra thêm giảng viên có email trùng với tài khoản của người khác",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi POST /teacher với mã ITCGV9014, họ \"Hồ Văn\", tên \"Sơn\", email itc.gv9001@tlu.edu.vn, SĐT 0999000014, ngành Kỹ thuật phần mềm, học vị ThS.",
-            expected = "1. HTTP 409, code = 3014, message \"Email trùng với tài khoản đã tồn tại trong hệ thống\".\n"
-                    + "2. Không có giảng viên ITCGV9014; email itc.gv9001@tlu.edu.vn vẫn thuộc \"Nguyễn Văn Kiểm\" (ITCGV9001).",
+            description = "Verify that creating a lecturer with another person's account email is rejected",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call POST /teacher with code ITCGV9014, last name \"Hồ Văn\", first name \"Sơn\", email itc.gv9001@tlu.edu.vn, phone 0999000014, major \"Kỹ thuật phần mềm\", academic title \"ThS.\".",
+            expected = "1. The API returns HTTP 409 with code = 3014 and message \"Email trùng với tài khoản đã tồn tại trong hệ thống\".\n"
+                    + "2. There is no lecturer ITCGV9014; email itc.gv9001@tlu.edu.vn still belongs to \"Nguyễn Văn Kiểm\" (ITCGV9001).",
             precondition = PRE_T1)
     void ITC112_createTeacher_duplicateEmail() throws Exception {
         seedT1();
@@ -281,11 +290,11 @@ class QuanLyGiaoVienAdminIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC113", function = FN_CREATE,
-            description = "Kiểm tra thêm giảng viên có đơn vị công tác không khớp với đuôi email",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi POST /teacher với mã ITCGV9015, họ \"Bùi Đức\", tên \"Long\", email itc.gv9015@tlu.edu.vn, SĐT 0999000015, đơn vị \"Trường Đại học Bách khoa Hà Nội\", ngành Kỹ thuật phần mềm, học vị ThS.",
-            expected = "1. HTTP 400, code = 4000, message \"Đơn vị công tác và Ngành không hợp lệ, vui lòng kiểm tra lại\" (đơn vị không khớp email @tlu.edu.vn; đơn vị ngoài trường nên ngành bị bỏ).\n"
-                    + "2. Không có giảng viên ITCGV9015.",
+            description = "Verify that creating a lecturer whose organization does not match the email domain is rejected",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call POST /teacher with code ITCGV9015, last name \"Bùi Đức\", first name \"Long\", email itc.gv9015@tlu.edu.vn, phone 0999000015, organization \"Trường Đại học Bách khoa Hà Nội\", major \"Kỹ thuật phần mềm\", academic title \"ThS.\".",
+            expected = "1. The API returns HTTP 400 with code = 4000 and message \"Đơn vị công tác và Ngành không hợp lệ, vui lòng kiểm tra lại\" (the organization does not match the @tlu.edu.vn email; the organization is external so the major is dropped).\n"
+                    + "2. There is no lecturer ITCGV9015.",
             precondition = PRE_ADMIN)
     void ITC113_createTeacher_organizationNotMatchEmail() throws Exception {
         JsonNode res = expect(postTeacher(payload("ITCGV9015", "Bùi Đức", "Long", "itc.gv9015@tlu.edu.vn", "0999000015",
@@ -298,11 +307,11 @@ class QuanLyGiaoVienAdminIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC114", function = FN_UPDATE,
-            description = "Kiểm tra Quản trị viên cập nhật số điện thoại của giảng viên thuộc ngành bất kỳ",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi PUT /teacher/{mã định danh của giảng viên ITCGV9004} với số điện thoại 0999000094, giữ nguyên ngành Công nghệ thông tin và các thông tin khác.",
-            expected = "1. HTTP 200, code = 1000, message \"Cập nhật thông tin giảng viên thành công\".\n"
-                    + "2. Giảng viên ITCGV9004 có số điện thoại 0999000094, vẫn thuộc ngành Công nghệ thông tin.",
+            description = "Verify that an Admin can update the phone number of a lecturer of any major",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call PUT /teacher/{public id of lecturer ITCGV9004} with phone 0999000094, keeping the major \"Công nghệ thông tin\" and the other information.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Cập nhật thông tin giảng viên thành công\".\n"
+                    + "2. Lecturer ITCGV9004 has phone 0999000094 and still belongs to the major \"Công nghệ thông tin\".",
             precondition = PRE_T4)
     void ITC114_updatePhone_otherMajor() throws Exception {
         seedT4();
@@ -316,11 +325,11 @@ class QuanLyGiaoVienAdminIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC115", function = FN_UPDATE,
-            description = "Kiểm tra Quản trị viên chuyển ngành của giảng viên sang ngành khác",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi PUT /teacher/{mã định danh của giảng viên ITCGV9004} với ngành Kỹ thuật phần mềm, giữ nguyên các thông tin khác.",
-            expected = "1. HTTP 200, code = 1000, message \"Cập nhật thông tin giảng viên thành công\".\n"
-                    + "2. Giảng viên ITCGV9004 thuộc ngành Kỹ thuật phần mềm.",
+            description = "Verify that an Admin can move a lecturer to another major",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call PUT /teacher/{public id of lecturer ITCGV9004} with the major \"Kỹ thuật phần mềm\", keeping the other information.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Cập nhật thông tin giảng viên thành công\".\n"
+                    + "2. Lecturer ITCGV9004 belongs to the major \"Kỹ thuật phần mềm\".",
             precondition = PRE_T4)
     void ITC115_updateMajor() throws Exception {
         seedT4();
@@ -332,11 +341,12 @@ class QuanLyGiaoVienAdminIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC116", function = FN_UPDATE,
-            description = "Kiểm tra cập nhật số điện thoại trùng với tài khoản khác",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi PUT /teacher/{mã định danh của giảng viên ITCGV9001} với số điện thoại 0999000003.",
-            expected = "1. HTTP 409, code = 3014, message \"Số điện thoại đã tồn tại trong hệ thống\".\n"
-                    + "2. Số điện thoại của ITCGV9001 vẫn là 0999000001.",
-            precondition = PRE_T1 + "; giảng viên \"Lê Minh Tuấn\" (ITCGV9003, SĐT 0999000003) đã có trong hệ thống")
+            description = "Verify that updating a phone number to another account's phone number is rejected",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call PUT /teacher/{public id of lecturer ITCGV9001} with phone 0999000003.",
+            expected = "1. The API returns HTTP 409 with code = 3014 and message \"Số điện thoại đã tồn tại trong hệ thống\".\n"
+                    + "2. The phone number of ITCGV9001 is still 0999000001.",
+            precondition = PRE_T1 + "; lecturer \"Lê Minh Tuấn\" (ITCGV9003, phone 0999000003) exists in the system")
     void ITC116_updatePhone_duplicate() throws Exception {
         seedT1();
         seed("ITCGV9003", "Lê Minh", "Tuấn", "itc.gv9003@tlu.edu.vn", "0999000003", "Trường Đại học Thủy lợi", ktpmId, "ThS.");
@@ -352,11 +362,12 @@ class QuanLyGiaoVienAdminIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC117", function = FN_DELETE,
-            description = "Kiểm tra Quản trị viên xóa giảng viên thuộc ngành bất kỳ",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi DELETE /teacher/{mã định danh của giảng viên ITCGV9004}.",
-            expected = "1. HTTP 200, code = 1000, message \"Xóa giảng viên thành công\".\n"
-                    + "2. Hồ sơ giảng viên ITCGV9004 và tài khoản itc.gv9004@tlu.edu.vn bị xóa khỏi hệ thống.",
-            precondition = PRE_T4 + "; giảng viên chưa được phân công, chưa có đơn đăng ký hay đề tài nào")
+            description = "Verify that an Admin can delete a lecturer of any major",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call DELETE /teacher/{public id of lecturer ITCGV9004}.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Xóa giảng viên thành công\".\n"
+                    + "2. The profile of lecturer ITCGV9004 and the account itc.gv9004@tlu.edu.vn are removed from the system.",
+            precondition = PRE_T4 + "; the lecturer has no assignment, registration or thesis")
     void ITC117_deleteTeacher_otherMajor() throws Exception {
         seedT4();
         JsonNode res = expect(mockMvc.perform(delete("/teacher/" + teacher("ITCGV9004").getId()).cookie(admin)).andReturn(), 200, 1000);
@@ -369,13 +380,13 @@ class QuanLyGiaoVienAdminIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC118", function = FN_IMPORT,
-            description = "Kiểm tra Quản trị viên import giảng viên nhiều ngành, có 1 dòng ngành không tồn tại",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi POST /teacher/import với file giang_vien_admin.xlsx gồm 3 dòng: dòng 2 ITCGV9041 ngành Kỹ thuật phần mềm; dòng 3 ITCGV9042 ngành Công nghệ thông tin; dòng 4 ITCGV9043 ngành \"Ngành ABC\".",
-            expected = "1. HTTP 200, code = 1000, message \"Xử lý file import hoàn tất\"; tổng 3 dòng, 2 thành công, 1 lỗi.\n"
-                    + "2. Dòng 2, 3 \"Thêm giáo viên thành công\"; dòng 4 lỗi \"Ngành học không tồn tại trong hệ thống\".\n"
-                    + "3. ITCGV9041 thuộc ngành Kỹ thuật phần mềm, ITCGV9042 thuộc ngành Công nghệ thông tin; không có ITCGV9043.",
-            precondition = PRE_ADMIN + "; mã ITCGV9041–ITCGV9043 chưa có trong hệ thống")
+            description = "Verify that an Admin can import lecturers of several majors with 1 row referring to a major that does not exist",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call POST /teacher/import with file giang_vien_admin.xlsx containing 3 rows: row 2 ITCGV9041 of \"Kỹ thuật phần mềm\"; row 3 ITCGV9042 of \"Công nghệ thông tin\"; row 4 ITCGV9043 of \"Ngành ABC\".",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Xử lý file import hoàn tất\"; 3 rows in total, 2 succeeded, 1 failed.\n"
+                    + "2. Rows 2 and 3 \"Thêm giáo viên thành công\"; row 4 fails with \"Ngành học không tồn tại trong hệ thống\".\n"
+                    + "3. ITCGV9041 belongs to \"Kỹ thuật phần mềm\" and ITCGV9042 to \"Công nghệ thông tin\"; there is no ITCGV9043.",
+            precondition = PRE_ADMIN + "; codes ITCGV9041–ITCGV9043 do not exist in the system")
     void ITC118_import_multiMajor() throws Exception {
         byte[] xlsx = buildXlsx(List.of(
                 List.of("Mã giảng viên", "Họ và tên đệm", "Tên", "Email", "Số điện thoại", "Đơn vị công tác", "Ngành", "Học hàm / Học vị"),
@@ -400,9 +411,11 @@ class QuanLyGiaoVienAdminIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC119", function = FN_IMPORT,
-            description = "Kiểm tra import file Excel có dòng tiêu đề không đúng mẫu",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi POST /teacher/import với file sai_tieu_de.xlsx có tiêu đề \"Họ tên | Địa chỉ\" và 1 dòng dữ liệu.",
-            expected = "1. HTTP 400, code = 4000, message \"Dòng tiêu đề không đúng với file mẫu\".\n2. Không có giảng viên nào được tạo.",
+            description = "Verify that importing an Excel file whose header row does not match the template is rejected",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call POST /teacher/import with file sai_tieu_de.xlsx with the header \"Họ tên | Địa chỉ\" and 1 data row.",
+            expected = "1. The API returns HTTP 400 with code = 4000 and message \"Dòng tiêu đề không đúng với file mẫu\".\n"
+                    + "2. No lecturer is created.",
             precondition = PRE_ADMIN)
     void ITC119_import_wrongHeader() throws Exception {
         long before = teacherRepository.count();
@@ -415,11 +428,11 @@ class QuanLyGiaoVienAdminIntegrationTest {
     // ================================================================ SecurityTest
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-058", scenario = "Trưởng bộ môn truy cập danh sách giảng viên toàn hệ thống của Quản trị viên",
-            roleSession = "Trưởng bộ môn (HEAD_OF_MAJOR) ngành Kỹ thuật phần mềm", technique = Technique.EP,
-            given = "Giảng viên ITCGV9001 (Kỹ thuật phần mềm) và ITCGV9004 (Công nghệ thông tin) đã có trong hệ thống",
-            when = "GET /teacher với keyword = \"ITCGV900\", không gửi bộ lọc ngành, bằng phiên Trưởng bộ môn",
-            then = "HTTP 200, code = 1000; chỉ trả về giảng viên thuộc ngành mình phụ trách (ITCGV9001), không lộ giảng viên ngành khác (ITCGV9004)")
+    @SecurityTestCase(id = "TC-SEC-058", scenario = "A Head of Major accesses the Admin's system-wide lecturer list",
+            roleSession = "Head of Major (HEAD_OF_MAJOR) of \"Kỹ thuật phần mềm\"", technique = Technique.EP,
+            given = "Lecturers ITCGV9001 (\"Kỹ thuật phần mềm\") and ITCGV9004 (\"Công nghệ thông tin\") exist in the system",
+            when = "GET /teacher with keyword = \"ITCGV900\", without a major filter, with the Head of Major session",
+            then = "HTTP 200, code = 1000; only lecturers of the major in charge are returned (ITCGV9001), and lecturers of other majors are not exposed (ITCGV9004)")
     void TC_SEC_058_headOfMajor_cannotSeeOtherMajors() throws Exception {
         seedT1();
         seedT4();
@@ -432,11 +445,11 @@ class QuanLyGiaoVienAdminIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-059", scenario = "Sinh viên gọi API thêm giảng viên",
-            roleSession = "Sinh viên (STUDENT), đã đăng nhập", technique = Technique.EP,
-            given = "Đăng nhập bằng tài khoản Sinh viên",
-            when = "POST /teacher (mã ITCGV9051, itc.gv9051@tlu.edu.vn) bằng phiên Sinh viên",
-            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; không có giảng viên ITCGV9051 được tạo")
+    @SecurityTestCase(id = "TC-SEC-059", scenario = "A student calls the create lecturer API",
+            roleSession = "Student (STUDENT), logged in", technique = Technique.EP,
+            given = "Logged in with a Student account",
+            when = "POST /teacher (code ITCGV9051, itc.gv9051@tlu.edu.vn) with the Student session",
+            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; lecturer ITCGV9051 is not created")
     void TC_SEC_059_student_createTeacher() throws Exception {
         Cookie student = cookieOf(firstAccountId("SELECT a.id FROM account a JOIN user_role ur ON ur.user_id = a.id "
                 + "WHERE ur.role_name = 'STUDENT' AND a.status = 1 ORDER BY a.id LIMIT 1"));
@@ -449,11 +462,11 @@ class QuanLyGiaoVienAdminIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-060", scenario = "Chưa đăng nhập gọi API xóa giảng viên",
-            roleSession = "Chưa đăng nhập (không có cookie phiên)", technique = Technique.EP,
-            given = "Không gửi cookie đăng nhập; giảng viên ITCGV9001 đã có trong hệ thống",
-            when = "DELETE /teacher/{mã định danh của giảng viên ITCGV9001}",
-            then = "HTTP 401, code = 2000; giảng viên ITCGV9001 vẫn còn trong hệ thống")
+    @SecurityTestCase(id = "TC-SEC-060", scenario = "An unauthenticated user calls the delete lecturer API",
+            roleSession = "Not logged in (no session cookie)", technique = Technique.EP,
+            given = "No login cookie is sent; lecturer ITCGV9001 exists in the system",
+            when = "DELETE /teacher/{public id of lecturer ITCGV9001}",
+            then = "HTTP 401, code = 2000; lecturer ITCGV9001 still exists in the system")
     void TC_SEC_060_anonymous_deleteTeacher() throws Exception {
         seedT1();
         expect(mockMvc.perform(delete("/teacher/" + teacher("ITCGV9001").getId())).andReturn(), 401, 2000);

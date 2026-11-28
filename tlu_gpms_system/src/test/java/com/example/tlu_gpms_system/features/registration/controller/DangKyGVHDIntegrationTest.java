@@ -75,12 +75,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 @ExtendWith(ItcReportExtension.class)
 @IntegrationTestFeature(
-        name = "Sinh viên đăng ký giảng viên hướng dẫn",
+        name = "Student Supervisor Registration",
         sheet = "DangKyGVHD",
-        requirement = "Kiểm tra tính năng sinh viên đăng ký và cập nhật đơn đăng ký giảng viên hướng dẫn (vai trò Sinh viên)",
-        description = "Kiểm tra xem tổng quan, lịch sử, danh sách giảng viên còn chỉ tiêu, tạo đơn, cập nhật đơn đăng ký GVHD và phân quyền truy cập",
-        precondition = "Có học kỳ đang diễn ra; sinh viên có đề tài ở giai đoạn đăng ký GVHD; các giảng viên hướng dẫn đã được phân công chỉ tiêu trong kỳ"
-)
+        requirement = "Verify that a student can register for a supervisor and update the registration (Student role)",
+        description = "Verify viewing the overview, history and list of lecturers with remaining quota, creating and updating a supervisor registration, and access control",
+        precondition = "An ongoing semester exists; the student has a thesis in the supervisor registration stage; supervisors have been assigned quotas in the semester")
 class DangKyGVHDIntegrationTest {
 
     @Autowired
@@ -351,18 +350,17 @@ class DangKyGVHDIntegrationTest {
     @Test
     @IntegrationTestCase(
             id = "ITC001",
-            function = "Xem tổng quan và lịch sử đăng ký GVHD",
-            description = "Kiểm tra hiển thị tổng quan và lịch sử khi sinh viên chưa có đơn đăng ký trong học kỳ hiện tại đang mở hạn",
-            procedure = "1. Đăng nhập vai trò Sinh viên.\n"
-                    + "2. Mở màn hình \"Đăng ký GVHD\".",
-            expected = "Gọi GET /api/student/advisor-registrations/overview, HTTP 200, code = 1000 (trạng thái hạn OPEN).\n"
-                    + "Gọi GET /api/student/advisor-registrations/current, HTTP 200, code = 1000.\n"
-                    + "Gọi GET /api/student/advisor-registrations, HTTP 200, code = 1000.\n"
-                    + "Thẻ tổng quan hiển thị Giảng viên hướng dẫn \"Chưa có\", Đề tài đăng ký \"Chưa có\", nút \"Tạo đơn đăng ký GVHD\" đang bật.\n"
-                    + "Bảng lịch sử hiển thị \"Chưa có đơn đăng ký nào trong học kỳ này.\".\n"
-                    + "Sinh viên 9990000101 có đề tài đồ án ở giai đoạn đăng ký GVHD và chưa có đơn đăng ký nào trong học kỳ hiện tại.",
-            precondition = "Học kỳ hiện tại đang diễn ra, chưa khóa phân công GVHD, hạn đăng ký GVHD đang mở; sinh viên 9990000101 có đề tài ở giai đoạn đăng ký GVHD và chưa có đơn đăng ký"
-    )
+            function = "View Supervisor Registration Overview And History",
+            description = "Verify that the overview and history are displayed when the student has no registration in the current semester and the deadline is open",
+            procedure = "1. Log in as a Student.\n"
+                    + "2. Open the \"Đăng ký GVHD\" screen.",
+            expected = "GET /api/student/advisor-registrations/overview returns HTTP 200, code = 1000 (deadline status OPEN).\n"
+                    + "GET /api/student/advisor-registrations/current returns HTTP 200, code = 1000.\n"
+                    + "GET /api/student/advisor-registrations returns HTTP 200, code = 1000.\n"
+                    + "The overview card shows supervisor \"Chưa có\" and registered thesis \"Chưa có\", and the \"Tạo đơn đăng ký GVHD\" button is enabled.\n"
+                    + "The history table shows \"Chưa có đơn đăng ký nào trong học kỳ này.\".\n"
+                    + "Student 9990000101 has a thesis in the supervisor registration stage and no registration in the current semester.",
+            precondition = "The current semester is ongoing, supervisor assignment is not locked and the supervisor registration deadline is open; student 9990000101 has a thesis in the supervisor registration stage and no registration")
     void ITC001_viewOverviewAndHistory_whenOpenAndNoRegistration() throws Exception {
         mockMvc.perform(get("/api/student/advisor-registrations/overview")
                         .param("semesterPublicId", ongoingSemester.getPublicId().toString())
@@ -394,14 +392,13 @@ class DangKyGVHDIntegrationTest {
     @Test
     @IntegrationTestCase(
             id = "ITC002",
-            function = "Xem tổng quan và lịch sử đăng ký GVHD",
-            description = "Kiểm tra nút đăng ký bị khóa khi đợt đăng ký GVHD của học kỳ hiện tại đã hết hạn",
-            procedure = "1. Đăng nhập vai trò Sinh viên.\n"
-                    + "2. Mở màn hình \"Đăng ký GVHD\" khi thời hạn đăng ký GVHD đã kết thúc.",
-            expected = "Gọi GET /api/student/advisor-registrations/overview, HTTP 200, code = 1000 (trạng thái hạn CLOSED).\n"
-                    + "Thẻ tổng quan hiển thị trạng thái hạn \"Đã hết hạn\", nút \"Tạo đơn đăng ký GVHD\" bị vô hiệu hóa kèm lý do \"Đã hết thời hạn đăng ký GVHD\".",
-            precondition = "Học kỳ hiện tại đang diễn ra, thời hạn đăng ký GVHD đã kết thúc; sinh viên 9990000101 chưa có đơn đăng ký"
-    )
+            function = "View Supervisor Registration Overview And History",
+            description = "Verify that the registration button is disabled when the supervisor registration period of the current semester has ended",
+            procedure = "1. Log in as a Student.\n"
+                    + "2. Open the \"Đăng ký GVHD\" screen after the supervisor registration deadline has ended.",
+            expected = "GET /api/student/advisor-registrations/overview returns HTTP 200, code = 1000 (deadline status CLOSED).\n"
+                    + "The overview card shows deadline status \"Đã hết hạn\", and the \"Tạo đơn đăng ký GVHD\" button is disabled with the reason \"Đã hết thời hạn đăng ký GVHD\".",
+            precondition = "The current semester is ongoing and the supervisor registration deadline has ended; student 9990000101 has no registration")
     void ITC002_viewOverview_whenDeadlineClosed() throws Exception {
         openDeadline.setStartDate(LocalDateTime.now().minusDays(5));
         openDeadline.setEndDate(LocalDateTime.now().minusDays(1));
@@ -423,15 +420,14 @@ class DangKyGVHDIntegrationTest {
     @Test
     @IntegrationTestCase(
             id = "ITC003",
-            function = "Xem danh sách giảng viên có thể đăng ký",
-            description = "Kiểm tra mở hộp thoại đăng ký hiển thị danh sách giảng viên còn chỉ tiêu và tìm kiếm giảng viên theo mã/tên",
-            procedure = "1. Đăng nhập vai trò Sinh viên, mở màn hình \"Đăng ký GVHD\".\n"
-                    + "2. Bấm nút \"Tạo đơn đăng ký GVHD\".\n"
-                    + "3. Bấm vào ô \"Chọn giảng viên hướng dẫn\" để mở danh sách và nhập mã giảng viên \"GV999101\" vào ô tìm kiếm.",
-            expected = "Gọi GET /api/student/advisor-registrations/advisors, HTTP 200, code = 1000.\n"
-                    + "Danh sách hiển thị giảng viên còn chỉ tiêu \"Nguyễn Văn An (GV999101)\" kèm số chỉ tiêu còn lại và số đơn chờ duyệt, không hiển thị giảng viên đã hết chỉ tiêu.",
-            precondition = "Học kỳ hiện tại đang mở hạn đăng ký GVHD; giảng viên Nguyễn Văn An (GV999101) còn chỉ tiêu hướng dẫn; giảng viên Lê Hoàng Cường (GV999103) đã hết chỉ tiêu"
-    )
+            function = "View Available Supervisor List",
+            description = "Verify that the registration dialog lists lecturers with remaining quota and supports searching by code / name",
+            procedure = "1. Log in as a Student and open the \"Đăng ký GVHD\" screen.\n"
+                    + "2. Click the \"Tạo đơn đăng ký GVHD\" button.\n"
+                    + "3. Click the \"Chọn giảng viên hướng dẫn\" field to open the list and type lecturer code \"GV999101\" into the search box.",
+            expected = "GET /api/student/advisor-registrations/advisors returns HTTP 200, code = 1000.\n"
+                    + "The list shows the lecturer with remaining quota \"Nguyễn Văn An (GV999101)\" with the remaining quota and pending registration count, and does not show lecturers whose quota is full.",
+            precondition = "The supervisor registration deadline of the current semester is open; lecturer \"Nguyễn Văn An\" (GV999101) has remaining quota; lecturer \"Lê Hoàng Cường\" (GV999103) has no remaining quota")
     void ITC003_getAvailableAdvisors_returnsOnlyAdvisorsWithRemainingQuota() throws Exception {
         mockMvc.perform(get("/api/student/advisor-registrations/advisors")
                         .param("semesterPublicId", ongoingSemester.getPublicId().toString())
@@ -449,19 +445,18 @@ class DangKyGVHDIntegrationTest {
     @Test
     @IntegrationTestCase(
             id = "ITC004",
-            function = "Tạo đơn đăng ký GVHD",
-            description = "Kiểm tra tạo đơn đăng ký GVHD thành công khi chọn giảng viên còn chỉ tiêu và nhập tên đề tài dự kiến",
-            procedure = "1. Đăng nhập vai trò Sinh viên, mở màn hình \"Đăng ký GVHD\".\n"
-                    + "2. Bấm nút \"Tạo đơn đăng ký GVHD\".\n"
-                    + "3. Chọn giảng viên \"Nguyễn Văn An (GV999101)\".\n"
-                    + "4. Nhập tên đề tài \"Hệ thống quản lý đồ án tốt nghiệp thông minh\" và bấm \"Gửi đăng ký\".",
-            expected = "Gọi POST /api/student/advisor-registrations, HTTP 200, code = 1000.\n"
-                    + "Hiện thông báo \"Đăng ký giảng viên hướng dẫn thành công\".\n"
-                    + "Bảng lịch sử có dòng đơn đăng ký giảng viên \"Nguyễn Văn An\", đề tài \"Hệ thống quản lý đồ án tốt nghiệp thông minh\", trạng thái \"Chờ duyệt\" và nút \"Sửa đơn\".\n"
-                    + "Nút chính trên thẻ tổng quan đổi thành \"Chỉnh sửa đơn đăng ký\".\n"
-                    + "Đơn đăng ký của sinh viên 9990000101 trong học kỳ hiện tại được lưu ở trạng thái PENDING với giảng viên GV999101 và tên đề tài đã nhập.",
-            precondition = "Học kỳ hiện tại đang mở hạn đăng ký GVHD; sinh viên 9990000101 đủ điều kiện và chưa có đơn đăng ký; giảng viên Nguyễn Văn An (GV999101) còn chỉ tiêu"
-    )
+            function = "Create Supervisor Registration",
+            description = "Verify that a registration is created successfully when a lecturer with remaining quota is chosen and an expected thesis title is entered",
+            procedure = "1. Log in as a Student and open the \"Đăng ký GVHD\" screen.\n"
+                    + "2. Click the \"Tạo đơn đăng ký GVHD\" button.\n"
+                    + "3. Select lecturer \"Nguyễn Văn An (GV999101)\".\n"
+                    + "4. Enter the thesis title \"Hệ thống quản lý đồ án tốt nghiệp thông minh\" and click \"Gửi đăng ký\".",
+            expected = "POST /api/student/advisor-registrations returns HTTP 200, code = 1000.\n"
+                    + "The notification \"Đăng ký giảng viên hướng dẫn thành công\" is shown.\n"
+                    + "The history table has a row for lecturer \"Nguyễn Văn An\" with thesis \"Hệ thống quản lý đồ án tốt nghiệp thông minh\", status \"Chờ duyệt\" and a \"Sửa đơn\" button.\n"
+                    + "The primary button on the overview card changes to \"Chỉnh sửa đơn đăng ký\".\n"
+                    + "The registration of student 9990000101 in the current semester is stored with status PENDING, lecturer GV999101 and the entered thesis title.",
+            precondition = "The supervisor registration deadline of the current semester is open; student 9990000101 is eligible and has no registration; lecturer \"Nguyễn Văn An\" (GV999101) has remaining quota")
     void ITC004_submitRegistration_withValidLecturerAndTopic_savesPendingRegistration() throws Exception {
         SubmitAdvisorRegistrationRequest req = SubmitAdvisorRegistrationRequest.builder()
                 .teacherPublicId(teacher1.getPublicId())
@@ -492,17 +487,16 @@ class DangKyGVHDIntegrationTest {
     @Test
     @IntegrationTestCase(
             id = "ITC005",
-            function = "Tạo đơn đăng ký GVHD",
-            description = "Kiểm tra tạo đơn đăng ký GVHD thành công khi sinh viên để trống tên đề tài dự kiến",
-            procedure = "1. Đăng nhập vai trò Sinh viên, mở màn hình \"Đăng ký GVHD\".\n"
-                    + "2. Bấm nút \"Tạo đơn đăng ký GVHD\".\n"
-                    + "3. Chọn giảng viên \"Nguyễn Văn An (GV999101)\", để trống ô Tên đề tài và bấm \"Gửi đăng ký\".",
-            expected = "Gọi POST /api/student/advisor-registrations với topicName = null, HTTP 200, code = 1000.\n"
-                    + "Hiện thông báo \"Đăng ký giảng viên hướng dẫn thành công\".\n"
-                    + "Bảng lịch sử hiển thị dòng đơn của giảng viên \"Nguyễn Văn An\" với cột Tên đề tài dự kiến là \"Chưa có tên đề tài\" và trạng thái \"Chờ duyệt\".\n"
-                    + "Đơn đăng ký của sinh viên 9990000101 trong học kỳ hiện tại được lưu ở trạng thái PENDING với tên đề tài để trống (null).",
-            precondition = "Học kỳ hiện tại đang mở hạn đăng ký GVHD; sinh viên 9990000101 đủ điều kiện và chưa có đơn đăng ký; giảng viên Nguyễn Văn An (GV999101) còn chỉ tiêu"
-    )
+            function = "Create Supervisor Registration",
+            description = "Verify that a registration is created successfully when the student leaves the expected thesis title empty",
+            procedure = "1. Log in as a Student and open the \"Đăng ký GVHD\" screen.\n"
+                    + "2. Click the \"Tạo đơn đăng ký GVHD\" button.\n"
+                    + "3. Select lecturer \"Nguyễn Văn An (GV999101)\", leave the \"Tên đề tài\" field empty and click \"Gửi đăng ký\".",
+            expected = "POST /api/student/advisor-registrations with topicName = null returns HTTP 200, code = 1000.\n"
+                    + "The notification \"Đăng ký giảng viên hướng dẫn thành công\" is shown.\n"
+                    + "The history table shows the row of lecturer \"Nguyễn Văn An\" with \"Chưa có tên đề tài\" in the expected thesis title column and status \"Chờ duyệt\".\n"
+                    + "The registration of student 9990000101 in the current semester is stored with status PENDING and an empty (null) thesis title.",
+            precondition = "The supervisor registration deadline of the current semester is open; student 9990000101 is eligible and has no registration; lecturer \"Nguyễn Văn An\" (GV999101) has remaining quota")
     void ITC005_submitRegistration_withNullTopicName_savesPendingWithNullTopic() throws Exception {
         SubmitAdvisorRegistrationRequest req = SubmitAdvisorRegistrationRequest.builder()
                 .teacherPublicId(teacher1.getPublicId())
@@ -530,16 +524,15 @@ class DangKyGVHDIntegrationTest {
     @Test
     @IntegrationTestCase(
             id = "ITC006",
-            function = "Tạo đơn đăng ký GVHD",
-            description = "Kiểm tra giao diện chặn gửi form khi sinh viên chưa chọn giảng viên hướng dẫn",
-            procedure = "1. Đăng nhập vai trò Sinh viên, mở màn hình \"Đăng ký GVHD\".\n"
-                    + "2. Bấm nút \"Tạo đơn đăng ký GVHD\".\n"
-                    + "3. Không chọn giảng viên hướng dẫn, nhập tên đề tài \"Đề tài thử nghiệm\" và bấm \"Gửi đăng ký\".",
-            expected = "Không gọi POST /api/student/advisor-registrations.\n"
-                    + "Hộp thoại hiển thị thông báo lỗi \"Vui lòng chọn một giảng viên hướng dẫn từ danh sách.\".\n"
-                    + "Sinh viên 9990000101 vẫn chưa có đơn đăng ký nào trong học kỳ hiện tại.",
-            precondition = "Học kỳ hiện tại đang mở hạn đăng ký GVHD; sinh viên 9990000101 chưa có đơn đăng ký"
-    )
+            function = "Create Supervisor Registration",
+            description = "Verify that the UI blocks the form submission when the student has not selected a supervisor",
+            procedure = "1. Log in as a Student and open the \"Đăng ký GVHD\" screen.\n"
+                    + "2. Click the \"Tạo đơn đăng ký GVHD\" button.\n"
+                    + "3. Do not select a supervisor, enter the thesis title \"Đề tài thử nghiệm\" and click \"Gửi đăng ký\".",
+            expected = "POST /api/student/advisor-registrations is not called.\n"
+                    + "The dialog shows the error \"Vui lòng chọn một giảng viên hướng dẫn từ danh sách.\".\n"
+                    + "Student 9990000101 still has no registration in the current semester.",
+            precondition = "The supervisor registration deadline of the current semester is open; student 9990000101 has no registration")
     void ITC006_submitRegistration_withoutTeacher_rejectedWithValidationMessage() throws Exception {
         SubmitAdvisorRegistrationRequest req = SubmitAdvisorRegistrationRequest.builder()
                 .teacherPublicId(null)
@@ -560,16 +553,15 @@ class DangKyGVHDIntegrationTest {
     @Test
     @IntegrationTestCase(
             id = "ITC007",
-            function = "Tạo đơn đăng ký GVHD",
-            description = "Kiểm tra chặn tạo đơn mới khi giảng viên vừa hết chỉ tiêu hướng dẫn trước thời điểm bấm gửi",
-            procedure = "1. Đăng nhập vai trò Sinh viên, mở màn hình \"Đăng ký GVHD\" và bấm \"Tạo đơn đăng ký GVHD\".\n"
-                    + "2. Chọn giảng viên \"Lê Hoàng Cường (GV999103)\" khi giảng viên còn 1 chỉ tiêu (ngay sau đó chỉ tiêu của giảng viên giảm về 0).\n"
-                    + "3. Nhập tên đề tài \"Đề tài kiểm thử hết chỉ tiêu\" và bấm \"Gửi đăng ký\".",
-            expected = "Gọi POST /api/student/advisor-registrations, HTTP 400, code = 4000.\n"
-                    + "Hộp thoại hiển thị thông báo lỗi \"Giảng viên đã đủ chỉ tiêu hướng dẫn trong học kỳ này\".\n"
-                    + "Sinh viên 9990000101 không có đơn đăng ký mới được tạo trong học kỳ hiện tại.",
-            precondition = "Học kỳ hiện tại đang mở hạn đăng ký GVHD; giảng viên Lê Hoàng Cường (GV999103) đạt đủ chỉ tiêu ngay trước khi sinh viên bấm gửi đơn"
-    )
+            function = "Create Supervisor Registration",
+            description = "Verify that a new registration is blocked when the lecturer's quota becomes full right before submitting",
+            procedure = "1. Log in as a Student, open the \"Đăng ký GVHD\" screen and click \"Tạo đơn đăng ký GVHD\".\n"
+                    + "2. Select lecturer \"Lê Hoàng Cường (GV999103)\" while the lecturer has 1 remaining slot (right after that the remaining quota drops to 0).\n"
+                    + "3. Enter the thesis title \"Đề tài kiểm thử hết chỉ tiêu\" and click \"Gửi đăng ký\".",
+            expected = "POST /api/student/advisor-registrations returns HTTP 400, code = 4000.\n"
+                    + "The dialog shows the error \"Giảng viên đã đủ chỉ tiêu hướng dẫn trong học kỳ này\".\n"
+                    + "No new registration is created for student 9990000101 in the current semester.",
+            precondition = "The supervisor registration deadline of the current semester is open; the quota of lecturer \"Lê Hoàng Cường\" (GV999103) becomes full right before the student submits")
     void ITC007_submitRegistration_whenAdvisorQuotaFull_returnsQuotaExceeded() throws Exception {
         SubmitAdvisorRegistrationRequest req = SubmitAdvisorRegistrationRequest.builder()
                 .teacherPublicId(teacher3Full.getPublicId())
@@ -590,16 +582,15 @@ class DangKyGVHDIntegrationTest {
     @Test
     @IntegrationTestCase(
             id = "ITC008",
-            function = "Tạo đơn đăng ký GVHD",
-            description = "Kiểm tra chặn tạo đơn mới khi đợt đăng ký GVHD vừa hết hạn trước thời điểm bấm gửi",
-            procedure = "1. Đăng nhập vai trò Sinh viên, mở màn hình \"Đăng ký GVHD\" và bấm \"Tạo đơn đăng ký GVHD\".\n"
-                    + "2. Chọn giảng viên \"Nguyễn Văn An (GV999101)\" và nhập tên đề tài \"Đề tài kiểm thử hết hạn\" (ngay sau đó thời hạn đăng ký kết thúc).\n"
-                    + "3. Bấm \"Gửi đăng ký\".",
-            expected = "Gọi POST /api/student/advisor-registrations, HTTP 403, code = 2001.\n"
-                    + "Hộp thoại hiển thị thông báo lỗi \"Đợt đăng ký GVHD chưa mở hoặc đã hết hạn\".\n"
-                    + "Sinh viên 9990000101 không có đơn đăng ký mới được tạo trong học kỳ hiện tại.",
-            precondition = "Sinh viên mở hộp thoại khi còn hạn, nhưng thời hạn đăng ký GVHD kết thúc trước khi bấm gửi"
-    )
+            function = "Create Supervisor Registration",
+            description = "Verify that a new registration is blocked when the supervisor registration period ends right before submitting",
+            procedure = "1. Log in as a Student, open the \"Đăng ký GVHD\" screen and click \"Tạo đơn đăng ký GVHD\".\n"
+                    + "2. Select lecturer \"Nguyễn Văn An (GV999101)\" and enter the thesis title \"Đề tài kiểm thử hết hạn\" (right after that the registration period ends).\n"
+                    + "3. Click \"Gửi đăng ký\".",
+            expected = "POST /api/student/advisor-registrations returns HTTP 403, code = 2001.\n"
+                    + "The dialog shows the error \"Đợt đăng ký GVHD chưa mở hoặc đã hết hạn\".\n"
+                    + "No new registration is created for student 9990000101 in the current semester.",
+            precondition = "The student opens the dialog while the deadline is open, but the supervisor registration deadline ends before submitting")
     void ITC008_submitRegistration_whenDeadlineExpired_returnsForbidden() throws Exception {
         openDeadline.setStartDate(LocalDateTime.now().minusDays(5));
         openDeadline.setEndDate(LocalDateTime.now().minusMinutes(5));
@@ -624,16 +615,15 @@ class DangKyGVHDIntegrationTest {
     @Test
     @IntegrationTestCase(
             id = "ITC009",
-            function = "Tạo đơn đăng ký GVHD",
-            description = "Kiểm tra chặn tạo đơn mới khi sinh viên đã có đơn đăng ký chưa bị từ chối trong học kỳ",
-            procedure = "1. Đăng nhập vai trò Sinh viên, mở màn hình \"Đăng ký GVHD\" khi chưa có đơn và mở hộp thoại \"Tạo đơn đăng ký GVHD\".\n"
-                    + "2. Chọn giảng viên \"Nguyễn Văn An (GV999101)\" (đồng thời ở phiên khác sinh viên đã gửi 1 đơn đang chờ duyệt).\n"
-                    + "3. Bấm \"Gửi đăng ký\".",
-            expected = "Gọi POST /api/student/advisor-registrations, HTTP 409, code = 1004.\n"
-                    + "Hộp thoại hiển thị thông báo lỗi \"Bạn đã có đơn đăng ký GVHD chưa bị từ chối, không thể tạo đơn mới\".\n"
-                    + "Sinh viên 9990000101 vẫn chỉ có duy nhất 1 đơn đăng ký trong học kỳ hiện tại.",
-            precondition = "Sinh viên 9990000101 đã có 1 đơn đăng ký ở trạng thái PENDING trong học kỳ hiện tại trước thời điểm gửi"
-    )
+            function = "Create Supervisor Registration",
+            description = "Verify that a new registration is blocked when the student already has a non-rejected registration in the semester",
+            procedure = "1. Log in as a Student, open the \"Đăng ký GVHD\" screen while there is no registration and open the \"Tạo đơn đăng ký GVHD\" dialog.\n"
+                    + "2. Select lecturer \"Nguyễn Văn An (GV999101)\" (meanwhile, in another session, the student has submitted a pending registration).\n"
+                    + "3. Click \"Gửi đăng ký\".",
+            expected = "POST /api/student/advisor-registrations returns HTTP 409, code = 1004.\n"
+                    + "The dialog shows the error \"Bạn đã có đơn đăng ký GVHD chưa bị từ chối, không thể tạo đơn mới\".\n"
+                    + "Student 9990000101 still has exactly 1 registration in the current semester.",
+            precondition = "Student 9990000101 already has 1 PENDING registration in the current semester before submitting")
     void ITC009_submitRegistration_whenActiveRegistrationAlreadyExists_returnsConflict() throws Exception {
         advisorRegistrationRepository.save(AdvisorRegistration.builder()
                 .student(student)
@@ -664,17 +654,16 @@ class DangKyGVHDIntegrationTest {
     @Test
     @IntegrationTestCase(
             id = "ITC010",
-            function = "Tạo đơn đăng ký GVHD",
-            description = "Kiểm tra sinh viên tạo lại đơn đăng ký mới thành công sau khi đơn trước đó bị giảng viên từ chối",
-            procedure = "1. Đăng nhập vai trò Sinh viên (đơn gần nhất đã bị giảng viên Nguyễn Văn An từ chối), mở màn hình \"Đăng ký GVHD\".\n"
-                    + "2. Bấm nút \"Tạo đơn đăng ký mới\".\n"
-                    + "3. Chọn giảng viên \"Trần Thị Bình (GV999102)\", nhập tên đề tài \"Ứng dụng AI phân tích dữ liệu học tập\" và bấm \"Gửi đăng ký\".",
-            expected = "Gọi POST /api/student/advisor-registrations, HTTP 200, code = 1000.\n"
-                    + "Hiện thông báo \"Đăng ký giảng viên hướng dẫn thành công\".\n"
-                    + "Bảng lịch sử hiển thị 2 dòng: dòng mới nhất của giảng viên \"Trần Thị Bình\" ở trạng thái \"Chờ duyệt\" và dòng cũ của giảng viên \"Nguyễn Văn An\" ở trạng thái \"Đã từ chối\".\n"
-                    + "Sinh viên 9990000101 có 2 bản ghi lịch sử đơn đăng ký trong học kỳ hiện tại (1 đơn REJECTED và 1 đơn PENDING mới).",
-            precondition = "Học kỳ hiện tại đang mở hạn đăng ký GVHD; đơn đăng ký trước đó của sinh viên 9990000101 đã ở trạng thái REJECTED; giảng viên Trần Thị Bình (GV999102) còn chỉ tiêu"
-    )
+            function = "Create Supervisor Registration",
+            description = "Verify that a student can create a new registration after the previous one was rejected by the lecturer",
+            procedure = "1. Log in as a Student (the latest registration was rejected by lecturer \"Nguyễn Văn An\") and open the \"Đăng ký GVHD\" screen.\n"
+                    + "2. Click the \"Tạo đơn đăng ký mới\" button.\n"
+                    + "3. Select lecturer \"Trần Thị Bình (GV999102)\", enter the thesis title \"Ứng dụng AI phân tích dữ liệu học tập\" and click \"Gửi đăng ký\".",
+            expected = "POST /api/student/advisor-registrations returns HTTP 200, code = 1000.\n"
+                    + "The notification \"Đăng ký giảng viên hướng dẫn thành công\" is shown.\n"
+                    + "The history table shows 2 rows: the newest one for lecturer \"Trần Thị Bình\" with status \"Chờ duyệt\" and the older one for lecturer \"Nguyễn Văn An\" with status \"Đã từ chối\".\n"
+                    + "Student 9990000101 has 2 registration history records in the current semester (1 REJECTED and 1 new PENDING).",
+            precondition = "The supervisor registration deadline of the current semester is open; the previous registration of student 9990000101 is REJECTED; lecturer \"Trần Thị Bình\" (GV999102) has remaining quota")
     void ITC010_submitRegistration_afterPreviousRejected_createsNewPendingRegistration() throws Exception {
         advisorRegistrationRepository.save(AdvisorRegistration.builder()
                 .student(student)
@@ -721,17 +710,16 @@ class DangKyGVHDIntegrationTest {
     @Test
     @IntegrationTestCase(
             id = "ITC011",
-            function = "Cập nhật đơn đăng ký GVHD",
-            description = "Kiểm tra cập nhật đơn đăng ký đang chờ duyệt thành công khi đổi giảng viên hướng dẫn và sửa tên đề tài",
-            procedure = "1. Đăng nhập vai trò Sinh viên đang có đơn ở trạng thái \"Chờ duyệt\" với giảng viên Nguyễn Văn An, mở màn hình \"Đăng ký GVHD\".\n"
-                    + "2. Bấm nút \"Sửa đơn\" trên dòng đơn đang chờ duyệt.\n"
-                    + "3. Đổi giảng viên sang \"Trần Thị Bình (GV999102)\", sửa tên đề tài thành \"Hệ thống gợi ý lộ trình học tập cá nhân hóa\" và bấm \"Cập nhật đăng ký\".",
-            expected = "Gọi PUT /api/student/advisor-registrations, HTTP 200, code = 1000.\n"
-                    + "Hiện thông báo \"Cập nhật đơn đăng ký giảng viên hướng dẫn thành công\".\n"
-                    + "Bảng lịch sử cập nhật dòng đơn sang giảng viên \"Trần Thị Bình\", tên đề tài \"Hệ thống gợi ý lộ trình học tập cá nhân hóa\", trạng thái \"Chờ duyệt\".\n"
-                    + "Đơn đăng ký PENDING của sinh viên 9990000101 trong học kỳ hiện tại được cập nhật sang giảng viên GV999102 và tên đề tài mới (không tạo thêm bản ghi mới).",
-            precondition = "Học kỳ hiện tại đang mở hạn đăng ký GVHD; sinh viên 9990000101 đang có 1 đơn ở trạng thái PENDING; giảng viên Trần Thị Bình (GV999102) còn chỉ tiêu"
-    )
+            function = "Update Supervisor Registration",
+            description = "Verify that a pending registration is updated successfully when the supervisor and thesis title are changed",
+            procedure = "1. Log in as a Student with a \"Chờ duyệt\" registration to lecturer \"Nguyễn Văn An\" and open the \"Đăng ký GVHD\" screen.\n"
+                    + "2. Click the \"Sửa đơn\" button on the pending registration row.\n"
+                    + "3. Change the lecturer to \"Trần Thị Bình (GV999102)\", change the thesis title to \"Hệ thống gợi ý lộ trình học tập cá nhân hóa\" and click \"Cập nhật đăng ký\".",
+            expected = "PUT /api/student/advisor-registrations returns HTTP 200, code = 1000.\n"
+                    + "The notification \"Cập nhật đơn đăng ký giảng viên hướng dẫn thành công\" is shown.\n"
+                    + "The history table row is updated to lecturer \"Trần Thị Bình\", thesis title \"Hệ thống gợi ý lộ trình học tập cá nhân hóa\", status \"Chờ duyệt\".\n"
+                    + "The PENDING registration of student 9990000101 in the current semester is updated to lecturer GV999102 and the new thesis title (no new record is created).",
+            precondition = "The supervisor registration deadline of the current semester is open; student 9990000101 has 1 PENDING registration; lecturer \"Trần Thị Bình\" (GV999102) has remaining quota")
     void ITC011_updateRegistration_whenPending_updatesLecturerAndTopicInPlace() throws Exception {
         advisorRegistrationRepository.save(AdvisorRegistration.builder()
                 .student(student)
@@ -771,17 +759,16 @@ class DangKyGVHDIntegrationTest {
     @Test
     @IntegrationTestCase(
             id = "ITC012",
-            function = "Cập nhật đơn đăng ký GVHD",
-            description = "Kiểm tra cập nhật đơn đăng ký đang chờ duyệt thành công khi xóa trắng tên đề tài dự kiến",
-            procedure = "1. Đăng nhập vai trò Sinh viên đang có đơn ở trạng thái \"Chờ duyệt\" kèm tên đề tài, mở màn hình \"Đăng ký GVHD\".\n"
-                    + "2. Bấm nút \"Chỉnh sửa đơn đăng ký\" trên thẻ tổng quan.\n"
-                    + "3. Giữ nguyên giảng viên, xóa trắng ô Tên đề tài và bấm \"Cập nhật đăng ký\".",
-            expected = "Gọi PUT /api/student/advisor-registrations với topicName = null, HTTP 200, code = 1000.\n"
-                    + "Hiện thông báo \"Cập nhật đơn đăng ký giảng viên hướng dẫn thành công\".\n"
-                    + "Bảng lịch sử hiển thị dòng đơn với cột Tên đề tài dự kiến là \"Chưa có tên đề tài\".\n"
-                    + "Đơn đăng ký PENDING của sinh viên 9990000101 trong học kỳ hiện tại có tên đề tài được cập nhật về null.",
-            precondition = "Học kỳ hiện tại đang mở hạn đăng ký GVHD; sinh viên 9990000101 đang có đơn PENDING có tên đề tài"
-    )
+            function = "Update Supervisor Registration",
+            description = "Verify that a pending registration is updated successfully when the expected thesis title is cleared",
+            procedure = "1. Log in as a Student with a \"Chờ duyệt\" registration that has a thesis title and open the \"Đăng ký GVHD\" screen.\n"
+                    + "2. Click the \"Chỉnh sửa đơn đăng ký\" button on the overview card.\n"
+                    + "3. Keep the lecturer, clear the \"Tên đề tài\" field and click \"Cập nhật đăng ký\".",
+            expected = "PUT /api/student/advisor-registrations with topicName = null returns HTTP 200, code = 1000.\n"
+                    + "The notification \"Cập nhật đơn đăng ký giảng viên hướng dẫn thành công\" is shown.\n"
+                    + "The history table row shows \"Chưa có tên đề tài\" in the expected thesis title column.\n"
+                    + "The thesis title of the PENDING registration of student 9990000101 in the current semester is updated to null.",
+            precondition = "The supervisor registration deadline of the current semester is open; student 9990000101 has a PENDING registration with a thesis title")
     void ITC012_updateRegistration_clearTopicName_setsTopicNameToNull() throws Exception {
         advisorRegistrationRepository.save(AdvisorRegistration.builder()
                 .student(student)
@@ -817,16 +804,15 @@ class DangKyGVHDIntegrationTest {
     @Test
     @IntegrationTestCase(
             id = "ITC013",
-            function = "Cập nhật đơn đăng ký GVHD",
-            description = "Kiểm tra chặn cập nhật đơn khi đơn vừa được giảng viên duyệt sơ bộ trước thời điểm sinh viên bấm lưu",
-            procedure = "1. Đăng nhập vai trò Sinh viên đang có đơn ở trạng thái \"Chờ duyệt\", mở màn hình \"Đăng ký GVHD\" và bấm \"Sửa đơn\".\n"
-                    + "2. Trong khi hộp thoại cập nhật đang mở, giảng viên duyệt chấp thuận đơn của sinh viên.\n"
-                    + "3. Sinh viên sửa tên đề tài thành \"Tên đề tài sửa muộn\" và bấm \"Cập nhật đăng ký\".",
-            expected = "Gọi PUT /api/student/advisor-registrations, HTTP 400, code = 4000.\n"
-                    + "Hộp thoại hiển thị thông báo lỗi \"Chỉ được cập nhật đơn khi trạng thái là Chờ duyệt\".\n"
-                    + "Đơn đăng ký của sinh viên 9990000101 trong học kỳ hiện tại giữ nguyên trạng thái TEACHER_APPROVED và tên đề tài ban đầu.",
-            precondition = "Sinh viên mở hộp thoại sửa đơn khi đơn đang PENDING, nhưng giảng viên duyệt đơn sang TEACHER_APPROVED trước khi sinh viên bấm lưu"
-    )
+            function = "Update Supervisor Registration",
+            description = "Verify that updating is blocked when the lecturer approves the registration right before the student saves",
+            procedure = "1. Log in as a Student with a \"Chờ duyệt\" registration, open the \"Đăng ký GVHD\" screen and click \"Sửa đơn\".\n"
+                    + "2. While the update dialog is open, the lecturer approves the student's registration.\n"
+                    + "3. The student changes the thesis title to \"Tên đề tài sửa muộn\" and clicks \"Cập nhật đăng ký\".",
+            expected = "PUT /api/student/advisor-registrations returns HTTP 400, code = 4000.\n"
+                    + "The dialog shows the error \"Chỉ được cập nhật đơn khi trạng thái là Chờ duyệt\".\n"
+                    + "The registration of student 9990000101 in the current semester keeps status TEACHER_APPROVED and the original thesis title.",
+            precondition = "The student opens the edit dialog while the registration is PENDING, but the lecturer changes it to TEACHER_APPROVED before the student saves")
     void ITC013_updateRegistration_whenAlreadyApprovedByTeacher_returnsInvalidStatus() throws Exception {
         advisorRegistrationRepository.save(AdvisorRegistration.builder()
                 .student(student)
@@ -863,15 +849,14 @@ class DangKyGVHDIntegrationTest {
     @Test
     @IntegrationTestCase(
             id = "ITC014",
-            function = "Cập nhật đơn đăng ký GVHD",
-            description = "Kiểm tra trạng thái hiển thị khi đơn đã được giảng viên chấp thuận sơ bộ và đang chờ Trưởng bộ môn chốt danh sách",
-            procedure = "1. Đăng nhập vai trò Sinh viên có đơn đã được giảng viên duyệt sơ bộ (TEACHER_APPROVED) khi Trưởng bộ môn chưa chốt danh sách.\n"
-                    + "2. Mở màn hình \"Đăng ký GVHD\".",
-            expected = "Gọi GET /api/student/advisor-registrations/current và GET /api/student/advisor-registrations, HTTP 200, code = 1000.\n"
-                    + "Thẻ tổng quan hiển thị nút bị khóa \"Đang chờ TBM chốt danh sách\" kèm lý do \"GVHD đã duyệt, chờ Trưởng bộ môn thẩm định\".\n"
-                    + "Bảng lịch sử hiển thị dòng đơn với trạng thái \"GVHD đã duyệt\" và không có nút \"Sửa đơn\".",
-            precondition = "Học kỳ hiện tại chưa khóa phân công GVHD; sinh viên 9990000101 có đơn ở trạng thái TEACHER_APPROVED"
-    )
+            function = "Update Supervisor Registration",
+            description = "Verify the displayed state when the lecturer has approved the registration and it is waiting for the Head of Major to finalize the list",
+            procedure = "1. Log in as a Student whose registration was approved by the lecturer (TEACHER_APPROVED) while the Head of Major has not finalized the list.\n"
+                    + "2. Open the \"Đăng ký GVHD\" screen.",
+            expected = "GET /api/student/advisor-registrations/current and GET /api/student/advisor-registrations return HTTP 200, code = 1000.\n"
+                    + "The overview card shows the disabled button \"Đang chờ TBM chốt danh sách\" with the reason \"GVHD đã duyệt, chờ Trưởng bộ môn thẩm định\".\n"
+                    + "The history table row has status \"GVHD đã duyệt\" and no \"Sửa đơn\" button.",
+            precondition = "Supervisor assignment of the current semester is not locked; student 9990000101 has a TEACHER_APPROVED registration")
     void ITC014_viewCurrentAndHistory_whenTeacherApprovedAndUnlocked() throws Exception {
         advisorRegistrationRepository.save(AdvisorRegistration.builder()
                 .student(student)
@@ -906,13 +891,12 @@ class DangKyGVHDIntegrationTest {
     @Test
     @SecurityTestCase(
             id = "TC-SEC-001",
-            scenario = "Người dùng chưa đăng nhập mở thẳng màn hình Đăng ký GVHD của sinh viên",
-            roleSession = "Chưa đăng nhập (Anonymous)",
+            scenario = "An unauthenticated user opens the student supervisor registration screen directly",
+            roleSession = "Not logged in (Anonymous)",
             technique = Technique.EP,
-            given = "Trình duyệt không có phiên đăng nhập (không có cookie access_token)",
-            when = "Mở thẳng đường dẫn \"/student/registration\" của cổng Sinh viên",
-            then = "GET /my-info trả HTTP 401, code = 2000; giao diện tự động chuyển hướng về trang \"/login\", không hiển thị màn hình Đăng ký GVHD"
-    )
+            given = "The browser has no login session (no access_token cookie)",
+            when = "Open the path \"/student/registration\" of the Student portal directly",
+            then = "GET /my-info returns HTTP 401, code = 2000; the UI redirects to \"/login\" automatically and does not show the supervisor registration screen")
     void TC_SEC_001_unauthenticatedAccess_returns401() throws Exception {
         mockMvc.perform(get("/my-info"))
                 .andExpect(status().isUnauthorized())
@@ -926,13 +910,12 @@ class DangKyGVHDIntegrationTest {
     @Test
     @SecurityTestCase(
             id = "TC-SEC-002",
-            scenario = "Giảng viên hướng dẫn mở thẳng màn hình Đăng ký GVHD của cổng Sinh viên và gọi API đăng ký GVHD",
-            roleSession = "Giảng viên hướng dẫn (SUPERVISOR), đã đăng nhập",
+            scenario = "A supervisor opens the Student portal supervisor registration screen directly and calls the registration API",
+            roleSession = "Supervisor (SUPERVISOR), logged in",
             technique = Technique.EP,
-            given = "Đăng nhập bằng tài khoản Giảng viên hướng dẫn (không có vai trò STUDENT)",
-            when = "Mở thẳng đường dẫn \"/student/registration\" trên cổng Sinh viên và gửi yêu cầu GET /api/student/advisor-registrations/current",
-            then = "Giao diện chặn truy cập với thông báo \"Tài khoản của bạn không có quyền truy cập cổng sinh viên.\"; API trả HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\""
-    )
+            given = "Logged in with a Supervisor account (without the STUDENT role)",
+            when = "Open the path \"/student/registration\" on the Student portal directly and send GET /api/student/advisor-registrations/current",
+            then = "The UI blocks access with the message \"Tài khoản của bạn không có quyền truy cập cổng sinh viên.\"; the API returns HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"")
     void TC_SEC_002_supervisorRoleCallsStudentRegistrationApi_returns403() throws Exception {
         mockMvc.perform(get("/api/student/advisor-registrations/current")
                         .cookie(supervisorCookie))
@@ -944,13 +927,12 @@ class DangKyGVHDIntegrationTest {
     @Test
     @SecurityTestCase(
             id = "TC-SEC-003",
-            scenario = "Trưởng bộ môn gọi các API đăng ký và cập nhật đơn đăng ký GVHD dành riêng cho sinh viên",
-            roleSession = "Trưởng bộ môn (HEAD_OF_MAJOR), đã đăng nhập",
+            scenario = "A Head of Major calls the student-only APIs that create and update supervisor registrations",
+            roleSession = "Head of Major (HEAD_OF_MAJOR), logged in",
             technique = Technique.EP,
-            given = "Đăng nhập bằng tài khoản Trưởng bộ môn (không có vai trò STUDENT)",
-            when = "Mở thẳng đường dẫn \"/student/registration\" trên cổng Sinh viên và gọi POST /api/student/advisor-registrations",
-            then = "Giao diện chặn truy cập cổng sinh viên; POST /api/student/advisor-registrations trả HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\""
-    )
+            given = "Logged in with a Head of Major account (without the STUDENT role)",
+            when = "Open the path \"/student/registration\" on the Student portal directly and call POST /api/student/advisor-registrations",
+            then = "The UI blocks access to the student portal; POST /api/student/advisor-registrations returns HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"")
     void TC_SEC_003_hodRoleCallsStudentSubmitApi_returns403() throws Exception {
         SubmitAdvisorRegistrationRequest req = SubmitAdvisorRegistrationRequest.builder()
                 .teacherPublicId(teacher1.getPublicId())
@@ -969,13 +951,12 @@ class DangKyGVHDIntegrationTest {
     @Test
     @SecurityTestCase(
             id = "TC-SEC-004",
-            scenario = "Phiên đăng nhập sinh viên có token đã đăng xuất mở màn hình Đăng ký GVHD",
-            roleSession = "Sinh viên (STUDENT), token đã đăng xuất",
+            scenario = "A student session with a logged-out token opens the supervisor registration screen",
+            roleSession = "Student (STUDENT), logged-out token",
             technique = Technique.STATE_TRANSITION,
-            given = "Sinh viên đã đăng xuất khiến token nằm trong danh sách vô hiệu hóa, nhưng trình duyệt vẫn gửi lại cookie access_token cũ",
-            when = "Mở đường dẫn \"/student/registration\" và gọi GET /api/student/advisor-registrations/current bằng token đã đăng xuất",
-            then = "API trả HTTP 401, code = 2000; giao diện chuyển về trang \"/login\" và không hiển thị dữ liệu đăng ký GVHD"
-    )
+            given = "The student has logged out so the token is in the invalidated list, but the browser still sends the old access_token cookie",
+            when = "Open the path \"/student/registration\" and call GET /api/student/advisor-registrations/current with the logged-out token",
+            then = "The API returns HTTP 401, code = 2000; the UI redirects to \"/login\" and shows no supervisor registration data")
     void TC_SEC_004_loggedOutStudentToken_returns401() throws Exception {
         String rawToken = authenticationService.createToken(student.getAccount());
         Cookie loggedOutCookie = new Cookie("access_token", rawToken);

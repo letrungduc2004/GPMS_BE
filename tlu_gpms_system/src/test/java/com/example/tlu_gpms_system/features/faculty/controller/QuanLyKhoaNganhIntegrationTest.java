@@ -52,22 +52,22 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 @ExtendWith(ItcReportExtension.class)
 @IntegrationTestFeature(
-        name = "Quản lý khoa, ngành (Quản trị viên)",
+        name = "Faculty And Major Management (Admin)",
         sheet = "QuanLyKhoaNganh",
-        requirement = "Quản trị viên xem, tìm kiếm, thêm, cập nhật khoa; xem, thêm, cập nhật ngành của khoa",
-        description = "Màn hình Khoa (/admin/faculties)",
-        precondition = "Có tài khoản Quản trị viên, Trưởng bộ môn và Sinh viên đang hoạt động; có giảng viên trong trường thuộc ngành Kỹ thuật phần mềm")
+        requirement = "Verify that an Admin views, searches, creates and updates faculties, and views, creates and updates the majors of a faculty",
+        description = "\"Khoa\" screen (/admin/faculties)",
+        precondition = "Active Admin, Head of Major and Student accounts exist; an internal lecturer of the major \"Kỹ thuật phần mềm\" exists")
 class QuanLyKhoaNganhIntegrationTest {
 
-    private static final String FN_LIST = "Xem danh sách khoa";
-    private static final String FN_CREATE = "Thêm khoa";
-    private static final String FN_UPDATE = "Cập nhật khoa";
-    private static final String FN_DETAIL = "Xem chi tiết khoa";
-    private static final String FN_MAJOR_CREATE = "Thêm ngành";
-    private static final String FN_MAJOR_UPDATE = "Cập nhật ngành";
+    private static final String FN_LIST = "View Faculty List";
+    private static final String FN_CREATE = "Create Faculty";
+    private static final String FN_UPDATE = "Update Faculty";
+    private static final String FN_DETAIL = "View Faculty Detail";
+    private static final String FN_MAJOR_CREATE = "Create Major";
+    private static final String FN_MAJOR_UPDATE = "Update Major";
 
-    private static final String PRE_ADMIN = "Quản trị viên (ADMIN) đã đăng nhập";
-    private static final String PRE_K1 = PRE_ADMIN + "; khoa \"Khoa Kiểm thử Tích hợp ITC 901\" (mã ITCK901, mô tả \"Mô tả khoa ITC 901\", đang hoạt động) đã có trong hệ thống, gồm 1 ngành \"Ngành Kiểm thử 901\" (mã ITCN901, mô tả \"Mô tả ngành ITC 901\", đang hoạt động, chưa có Trưởng bộ môn)";
+    private static final String PRE_ADMIN = "The Admin (ADMIN) is logged in";
+    private static final String PRE_K1 = PRE_ADMIN + "; faculty \"Khoa Kiểm thử Tích hợp ITC 901\" (code ITCK901, description \"Mô tả khoa ITC 901\", active) exists in the system with 1 major \"Ngành Kiểm thử 901\" (code ITCN901, description \"Mô tả ngành ITC 901\", active, no Head of Major yet)";
 
     private static final String K1_CODE = "ITCK901";
     private static final String K1_NAME = "Khoa Kiểm thử Tích hợp ITC 901";
@@ -93,11 +93,12 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC120", function = FN_LIST,
-            description = "Kiểm tra lấy danh sách khoa, khoa mới thêm ở đầu danh sách",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi GET /faculty (mặc định trang 0, 10 khoa, mới nhất trước).",
-            expected = "1. HTTP 200, code = 1000.\n"
-                    + "2. Khoa đầu tiên là ITCK901 \"Khoa Kiểm thử Tích hợp ITC 901\", có 1 ngành, trạng thái \"Hoạt động\".",
-            precondition = PRE_K1 + "; ITCK901 là khoa được thêm gần nhất")
+            description = "Verify that the faculty list is loaded with the newest faculty first",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call GET /faculty (default page 0, 10 faculties, newest first).",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. The first faculty is ITCK901 \"Khoa Kiểm thử Tích hợp ITC 901\" with 1 major and status \"Hoạt động\".",
+            precondition = PRE_K1 + "; ITCK901 is the most recently added faculty")
     void ITC120_listFaculties_newestFirst() throws Exception {
         seedK1();
         JsonNode content = expect(mockMvc.perform(get("/faculty").cookie(admin)).andReturn(), 200, 1000)
@@ -112,11 +113,12 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC121", function = FN_LIST,
-            description = "Kiểm tra tìm khoa theo mã kết hợp lọc trạng thái \"Không hoạt động\"",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi GET /faculty với keyword = \"ITCK90\", status = INACTIVE.",
-            expected = "1. HTTP 200, code = 1000.\n"
-                    + "2. Chỉ trả về khoa ITCK902 \"Khoa Kiểm thử Tích hợp ITC 902\" trạng thái \"Không hoạt động\"; không có ITCK901.",
-            precondition = PRE_K1 + "; khoa \"Khoa Kiểm thử Tích hợp ITC 902\" (mã ITCK902, không hoạt động, chưa có ngành) đã có trong hệ thống")
+            description = "Verify searching a faculty by code combined with the \"Không hoạt động\" status filter",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call GET /faculty with keyword = \"ITCK90\" and status = INACTIVE.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. Only faculty ITCK902 \"Khoa Kiểm thử Tích hợp ITC 902\" with status \"Không hoạt động\" is returned; ITCK901 is not.",
+            precondition = PRE_K1 + "; faculty \"Khoa Kiểm thử Tích hợp ITC 902\" (code ITCK902, inactive, no major) exists in the system")
     void ITC121_searchAndFilterInactive() throws Exception {
         seedK1();
         seedFaculty("ITCK902", "Khoa Kiểm thử Tích hợp ITC 902", "Mô tả khoa ITC 902");
@@ -131,10 +133,12 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC122", function = FN_LIST,
-            description = "Kiểm tra tìm khoa với từ khóa không khớp khoa nào",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi GET /faculty với keyword = \"KHONGTONTAI9999\".",
-            expected = "1. HTTP 200, code = 1000.\n2. Tổng số khoa = 0, danh sách rỗng.",
-            precondition = PRE_ADMIN + "; không có khoa nào khớp từ khóa \"KHONGTONTAI9999\"")
+            description = "Verify searching faculties with a keyword that matches no faculty",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call GET /faculty with keyword = \"KHONGTONTAI9999\".",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. The total number of faculties is 0 and the list is empty.",
+            precondition = PRE_ADMIN + "; no faculty matches the keyword \"KHONGTONTAI9999\"")
     void ITC122_searchNoMatch() throws Exception {
         JsonNode data = expect(mockMvc.perform(get("/faculty").param("keyword", "KHONGTONTAI9999").cookie(admin)).andReturn(), 200, 1000).path("data");
         assertThat(totalOf(data)).isZero();
@@ -145,12 +149,12 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC123", function = FN_CREATE,
-            description = "Kiểm tra Quản trị viên thêm khoa mới hợp lệ",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi POST /faculty với mã \"ITCK911\", tên \"Khoa Kiểm thử Tích hợp ITC 911\", mô tả \"Mô tả khoa ITC 911\", trạng thái ACTIVE.",
-            expected = "1. HTTP 200, code = 1000, message \"Thêm mới khoa thành công\".\n"
-                    + "2. Dữ liệu: khoa ITCK911 được lưu với tên, mô tả đã nhập, trạng thái hoạt động, chưa có ngành.",
-            precondition = PRE_ADMIN + "; mã ITCK911 và tên \"Khoa Kiểm thử Tích hợp ITC 911\" chưa có trong hệ thống")
+            description = "Verify that an Admin can create a new valid faculty",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call POST /faculty with code \"ITCK911\", name \"Khoa Kiểm thử Tích hợp ITC 911\", description \"Mô tả khoa ITC 911\", status ACTIVE.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Thêm mới khoa thành công\".\n"
+                    + "2. Data: faculty ITCK911 is stored with the entered name and description, active, with no major.",
+            precondition = PRE_ADMIN + "; code ITCK911 and name \"Khoa Kiểm thử Tích hợp ITC 911\" do not exist in the system")
     void ITC123_createFaculty_success() throws Exception {
         JsonNode res = expect(postFaculty(facultyBody("ITCK911", "Khoa Kiểm thử Tích hợp ITC 911", "Mô tả khoa ITC 911", "ACTIVE")), 200, 1000);
         assertThat(res.path("message").asText()).isEqualTo("Thêm mới khoa thành công");
@@ -163,10 +167,11 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC124", function = FN_CREATE,
-            description = "Kiểm tra thêm khoa khi bỏ trống mã khoa và tên khoa",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi POST /faculty với mã khoa và tên khoa để trống.",
-            expected = "1. HTTP 400, code = 4000, message \"Mã khoa không được để trống\" hoặc \"Tên khoa không được để trống\".\n"
-                    + "2. Dữ liệu: không có khoa nào được tạo thêm.",
+            description = "Verify that creating a faculty with an empty code and name is rejected",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call POST /faculty with an empty faculty code and name.",
+            expected = "1. The API returns HTTP 400 with code = 4000 and message \"Mã khoa không được để trống\" or \"Tên khoa không được để trống\".\n"
+                    + "2. Data: no new faculty is created.",
             precondition = PRE_ADMIN)
     void ITC124_createFaculty_blankFields() throws Exception {
         long before = count("SELECT COUNT(*) FROM faculty");
@@ -177,9 +182,11 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC125", function = FN_CREATE,
-            description = "Kiểm tra thêm khoa có tên trùng với khoa đã có",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi POST /faculty với mã \"ITCK912\", tên \"Khoa Kiểm thử Tích hợp ITC 901\".",
-            expected = "1. HTTP 409, code = 3010, message \"Tên khoa đã tồn tại trong hệ thống\".\n2. Dữ liệu: không có khoa ITCK912.",
+            description = "Verify that creating a faculty with an existing faculty name is rejected",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call POST /faculty with code \"ITCK912\" and name \"Khoa Kiểm thử Tích hợp ITC 901\".",
+            expected = "1. The API returns HTTP 409 with code = 3010 and message \"Tên khoa đã tồn tại trong hệ thống\".\n"
+                    + "2. Data: there is no faculty ITCK912.",
             precondition = PRE_K1)
     void ITC125_createFaculty_duplicateName() throws Exception {
         seedK1();
@@ -190,10 +197,11 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC126", function = FN_CREATE,
-            description = "Kiểm tra thêm khoa có mã trùng với khoa đã có",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi POST /faculty với mã \"ITCK901\", tên \"Khoa Kiểm thử Tích hợp ITC 913\".",
-            expected = "1. HTTP 409, code = 3009, message \"Mã khoa đã tồn tại trong hệ thống\".\n"
-                    + "2. Dữ liệu: không có khoa tên \"Khoa Kiểm thử Tích hợp ITC 913\".",
+            description = "Verify that creating a faculty with an existing faculty code is rejected",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call POST /faculty with code \"ITCK901\" and name \"Khoa Kiểm thử Tích hợp ITC 913\".",
+            expected = "1. The API returns HTTP 409 with code = 3009 and message \"Mã khoa đã tồn tại trong hệ thống\".\n"
+                    + "2. Data: there is no faculty named \"Khoa Kiểm thử Tích hợp ITC 913\".",
             precondition = PRE_K1)
     void ITC126_createFaculty_duplicateCode() throws Exception {
         seedK1();
@@ -206,11 +214,11 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC127", function = FN_UPDATE,
-            description = "Kiểm tra Quản trị viên đổi tên khoa",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi PUT /faculty/{mã định danh của khoa ITCK901} với mã ITCK901, tên \"Khoa Kiểm thử Tích hợp ITC 901 Sửa\", trạng thái ACTIVE.",
-            expected = "1. HTTP 200, code = 1000, message \"Cập nhật thông tin khoa thành công\".\n"
-                    + "2. Dữ liệu: khoa ITCK901 có tên \"Khoa Kiểm thử Tích hợp ITC 901 Sửa\", vẫn đang hoạt động.",
+            description = "Verify that an Admin can rename a faculty",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call PUT /faculty/{public id of faculty ITCK901} with code ITCK901, name \"Khoa Kiểm thử Tích hợp ITC 901 Sửa\", status ACTIVE.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Cập nhật thông tin khoa thành công\".\n"
+                    + "2. Data: faculty ITCK901 is named \"Khoa Kiểm thử Tích hợp ITC 901 Sửa\" and is still active.",
             precondition = PRE_K1)
     void ITC127_updateFaculty_rename() throws Exception {
         seedK1();
@@ -223,13 +231,13 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC128", function = FN_UPDATE,
-            description = "Kiểm tra cập nhật tên khoa không làm thay đổi phần mô tả của khoa",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi GET /faculty/{mã định danh của khoa ITCK901} để lấy mô tả đang lưu.\n"
-                    + "3. Gọi PUT /faculty/{mã định danh của khoa ITCK901} với tên mới \"Khoa Kiểm thử Tích hợp ITC 901 Sửa\" và giữ nguyên mô tả vừa lấy.",
-            expected = "1. GET trả mô tả \"Mô tả khoa ITC 901\".\n"
-                    + "2. PUT: HTTP 200, code = 1000.\n"
-                    + "3. Dữ liệu: mô tả của khoa ITCK901 vẫn là \"Mô tả khoa ITC 901\".",
+            description = "Verify that renaming a faculty does not change its description",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call GET /faculty/{public id of faculty ITCK901} to get the stored description.\n"
+                    + "3. Call PUT /faculty/{public id of faculty ITCK901} with the new name \"Khoa Kiểm thử Tích hợp ITC 901 Sửa\", keeping the description just retrieved.",
+            expected = "1. GET returns the description \"Mô tả khoa ITC 901\".\n"
+                    + "2. PUT returns HTTP 200 with code = 1000.\n"
+                    + "3. Data: the description of faculty ITCK901 is still \"Mô tả khoa ITC 901\".",
             precondition = PRE_K1)
     void ITC128_updateFaculty_keepsDescription() throws Exception {
         seedK1();
@@ -243,10 +251,11 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC129", function = FN_UPDATE,
-            description = "Kiểm tra không cho vô hiệu hóa khoa còn ngành đang hoạt động",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi PUT /faculty/{mã định danh của khoa ITCK901} với trạng thái INACTIVE.",
-            expected = "1. HTTP 400, code = 3012, message \"Không thể vô hiệu hóa khoa nếu vẫn còn ngành hoặc sinh viên/giảng viên đang hoạt động trong khoa đó\".\n"
-                    + "2. Dữ liệu: khoa ITCK901 vẫn đang hoạt động.",
+            description = "Verify that a faculty with an active major cannot be deactivated",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call PUT /faculty/{public id of faculty ITCK901} with status INACTIVE.",
+            expected = "1. The API returns HTTP 400 with code = 3012 and message \"Không thể vô hiệu hóa khoa nếu vẫn còn ngành hoặc sinh viên/giảng viên đang hoạt động trong khoa đó\".\n"
+                    + "2. Data: faculty ITCK901 is still active.",
             precondition = PRE_K1)
     void ITC129_deactivateFaculty_withActiveMajor() throws Exception {
         seedK1();
@@ -260,10 +269,11 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC130", function = FN_DETAIL,
-            description = "Kiểm tra xem danh sách ngành của khoa",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi GET /faculty/{mã định danh của khoa ITCK901}/majors.",
-            expected = "1. HTTP 200, code = 1000.\n"
-                    + "2. Trả về đúng 1 ngành ITCN901 \"Ngành Kiểm thử 901\", mô tả \"Mô tả ngành ITC 901\", trạng thái \"Hoạt động\", chưa có Trưởng bộ môn.",
+            description = "Verify that the majors of a faculty can be viewed",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call GET /faculty/{public id of faculty ITCK901}/majors.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. Exactly 1 major ITCN901 \"Ngành Kiểm thử 901\" is returned, with description \"Mô tả ngành ITC 901\", status \"Hoạt động\" and no Head of Major.",
             precondition = PRE_K1)
     void ITC130_listMajorsOfFaculty() throws Exception {
         seedK1();
@@ -279,10 +289,11 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC131", function = FN_DETAIL,
-            description = "Kiểm tra chi tiết khoa trả về đúng mô tả khoa đang lưu",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi GET /faculty/{mã định danh của khoa ITCK901}.",
-            expected = "1. HTTP 200, code = 1000.\n"
-                    + "2. Dữ liệu: mã ITCK901, tên \"Khoa Kiểm thử Tích hợp ITC 901\", mô tả \"Mô tả khoa ITC 901\", trạng thái \"Hoạt động\", có 1 ngành ITCN901.",
+            description = "Verify that the faculty detail returns the stored faculty description",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call GET /faculty/{public id of faculty ITCK901}.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. Data: code ITCK901, name \"Khoa Kiểm thử Tích hợp ITC 901\", description \"Mô tả khoa ITC 901\", status \"Hoạt động\", with 1 major ITCN901.",
             precondition = PRE_K1)
     void ITC131_facultyDetail_description() throws Exception {
         seedK1();
@@ -298,12 +309,12 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC132", function = FN_MAJOR_CREATE,
-            description = "Kiểm tra Quản trị viên thêm ngành mới vào khoa, không chọn Trưởng bộ môn",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi POST /faculty/{mã định danh của khoa ITCK901}/majors với mã \"ITCN911\", tên \"Ngành Kiểm thử 911\", mô tả \"Mô tả ngành ITC 911\", trạng thái ACTIVE, không kèm Trưởng bộ môn.",
-            expected = "1. HTTP 200, code = 1000, message \"Thêm mới ngành thành công\".\n"
-                    + "2. Dữ liệu: ngành ITCN911 thuộc khoa ITCK901, đang hoạt động, chưa có Trưởng bộ môn.",
-            precondition = PRE_K1 + "; mã ngành ITCN911 chưa có trong hệ thống")
+            description = "Verify that an Admin can add a new major to a faculty without choosing a Head of Major",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call POST /faculty/{public id of faculty ITCK901}/majors with code \"ITCN911\", name \"Ngành Kiểm thử 911\", description \"Mô tả ngành ITC 911\", status ACTIVE, without a Head of Major.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Thêm mới ngành thành công\".\n"
+                    + "2. Data: major ITCN911 belongs to faculty ITCK901, is active and has no Head of Major.",
+            precondition = PRE_K1 + "; major code ITCN911 does not exist in the system")
     void ITC132_addMajor_success() throws Exception {
         seedK1();
         JsonNode res = expect(postMajor(facultyId(K1_CODE), majorBody("ITCN911", "Ngành Kiểm thử 911", "Mô tả ngành ITC 911", "ACTIVE", null)), 200, 1000);
@@ -316,9 +327,11 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC133", function = FN_MAJOR_CREATE,
-            description = "Kiểm tra thêm ngành khi bỏ trống mã và tên chuyên ngành",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi POST /faculty/{mã định danh của khoa ITCK901}/majors với mã và tên ngành để trống.",
-            expected = "1. HTTP 400, code = 4000, message \"Tên ngành không được để trống\".\n2. Dữ liệu: khoa ITCK901 vẫn chỉ có 1 ngành.",
+            description = "Verify that creating a major with an empty code and name is rejected",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call POST /faculty/{public id of faculty ITCK901}/majors with an empty major code and name.",
+            expected = "1. The API returns HTTP 400 with code = 4000 and message \"Tên ngành không được để trống\".\n"
+                    + "2. Data: faculty ITCK901 still has only 1 major.",
             precondition = PRE_K1)
     void ITC133_addMajor_blankFields() throws Exception {
         seedK1();
@@ -329,10 +342,11 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC134", function = FN_MAJOR_CREATE,
-            description = "Kiểm tra thêm ngành có mã trùng với ngành đã có",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi POST /faculty/{mã định danh của khoa ITCK901}/majors với mã \"ITCN901\", tên \"Ngành Kiểm thử 912\".",
-            expected = "1. HTTP 409, code = 3021, message \"Mã ngành đã tồn tại trong hệ thống\".\n"
-                    + "2. Dữ liệu: không có ngành \"Ngành Kiểm thử 912\"; khoa ITCK901 vẫn chỉ có 1 ngành.",
+            description = "Verify that creating a major with an existing major code is rejected",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call POST /faculty/{public id of faculty ITCK901}/majors with code \"ITCN901\" and name \"Ngành Kiểm thử 912\".",
+            expected = "1. The API returns HTTP 409 with code = 3021 and message \"Mã ngành đã tồn tại trong hệ thống\".\n"
+                    + "2. Data: there is no major \"Ngành Kiểm thử 912\"; faculty ITCK901 still has only 1 major.",
             precondition = PRE_K1)
     void ITC134_addMajor_duplicateCode() throws Exception {
         seedK1();
@@ -344,9 +358,11 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC135", function = FN_MAJOR_CREATE,
-            description = "Kiểm tra thêm ngành có tên trùng với ngành khác trong cùng khoa",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi POST /faculty/{mã định danh của khoa ITCK901}/majors với mã \"ITCN912\", tên \"Ngành Kiểm thử 901\".",
-            expected = "1. HTTP 409, code = 3011, message \"Tên ngành đã tồn tại trong cùng một khoa\".\n2. Dữ liệu: không có ngành ITCN912.",
+            description = "Verify that creating a major with the name of another major in the same faculty is rejected",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call POST /faculty/{public id of faculty ITCK901}/majors with code \"ITCN912\" and name \"Ngành Kiểm thử 901\".",
+            expected = "1. The API returns HTTP 409 with code = 3011 and message \"Tên ngành đã tồn tại trong cùng một khoa\".\n"
+                    + "2. Data: there is no major ITCN912.",
             precondition = PRE_K1)
     void ITC135_addMajor_duplicateNameInFaculty() throws Exception {
         seedK1();
@@ -357,12 +373,12 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC136", function = FN_MAJOR_CREATE,
-            description = "Kiểm tra thêm ngành và chọn Trưởng bộ môn là giảng viên đang thuộc ngành khác",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi POST /faculty/{mã định danh của khoa ITCK901}/majors với mã \"ITCN913\", tên \"Ngành Kiểm thử 913\", Trưởng bộ môn là một giảng viên trong trường đang thuộc ngành Kỹ thuật phần mềm.",
-            expected = "1. HTTP 400, code = 3016, message \"Trưởng ngành phải là giáo viên trong trường thuộc ngành này và tài khoản đang hoạt động\".\n"
-                    + "2. Dữ liệu: không có ngành ITCN913 (không lưu dở dang).",
-            precondition = PRE_K1 + "; có giảng viên trong trường, tài khoản đang hoạt động, thuộc ngành Kỹ thuật phần mềm")
+            description = "Verify that creating a major whose Head of Major belongs to another major is rejected",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call POST /faculty/{public id of faculty ITCK901}/majors with code \"ITCN913\", name \"Ngành Kiểm thử 913\" and, as Head of Major, an internal lecturer who belongs to the major \"Kỹ thuật phần mềm\".",
+            expected = "1. The API returns HTTP 400 with code = 3016 and message \"Trưởng ngành phải là giáo viên trong trường thuộc ngành này và tài khoản đang hoạt động\".\n"
+                    + "2. Data: there is no major ITCN913 (nothing is partially saved).",
+            precondition = PRE_K1 + "; an internal lecturer with an active account belongs to the major \"Kỹ thuật phần mềm\"")
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void ITC136_addMajor_headFromOtherMajor() throws Exception {
         // Chạy ngoài transaction của test để thấy đúng việc API rollback toàn bộ; dữ liệu test được dọn bằng API ở finally
@@ -391,11 +407,11 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC137", function = FN_MAJOR_UPDATE,
-            description = "Kiểm tra Quản trị viên đổi tên và chuyển ngành sang trạng thái không hoạt động",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi PUT /major/{mã định danh của ngành ITCN901} với tên \"Ngành Kiểm thử 901 Sửa\", trạng thái INACTIVE.",
-            expected = "1. HTTP 200, code = 1000, message \"Cập nhật ngành thành công\".\n"
-                    + "2. Dữ liệu: ngành ITCN901 có tên \"Ngành Kiểm thử 901 Sửa\", trạng thái không hoạt động.",
+            description = "Verify that an Admin can rename a major and set it to inactive",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call PUT /major/{public id of major ITCN901} with name \"Ngành Kiểm thử 901 Sửa\" and status INACTIVE.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Cập nhật ngành thành công\".\n"
+                    + "2. Data: major ITCN901 is named \"Ngành Kiểm thử 901 Sửa\" and is inactive.",
             precondition = PRE_K1)
     void ITC137_updateMajor_renameAndDeactivate() throws Exception {
         seedK1();
@@ -409,11 +425,12 @@ class QuanLyKhoaNganhIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC138", function = FN_MAJOR_UPDATE,
-            description = "Kiểm tra đổi tên ngành trùng với ngành khác trong cùng khoa",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi PUT /major/{mã định danh của ngành ITCN902} với tên \"Ngành Kiểm thử 901\".",
-            expected = "1. HTTP 409, code = 3011, message \"Tên ngành đã tồn tại trong cùng một khoa\".\n"
-                    + "2. Dữ liệu: ngành ITCN902 vẫn có tên \"Ngành Kiểm thử 902\".",
-            precondition = PRE_K1 + "; khoa ITCK901 có thêm ngành \"Ngành Kiểm thử 902\" (mã ITCN902)")
+            description = "Verify that renaming a major to the name of another major in the same faculty is rejected",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call PUT /major/{public id of major ITCN902} with name \"Ngành Kiểm thử 901\".",
+            expected = "1. The API returns HTTP 409 with code = 3011 and message \"Tên ngành đã tồn tại trong cùng một khoa\".\n"
+                    + "2. Data: major ITCN902 is still named \"Ngành Kiểm thử 902\".",
+            precondition = PRE_K1 + "; faculty ITCK901 also has the major \"Ngành Kiểm thử 902\" (code ITCN902)")
     void ITC138_updateMajor_duplicateName() throws Exception {
         seedK1();
         expect(postMajor(facultyId(K1_CODE), majorBody("ITCN902", "Ngành Kiểm thử 902", "Mô tả ngành ITC 902", "ACTIVE", null)), 200, 1000);
@@ -426,11 +443,11 @@ class QuanLyKhoaNganhIntegrationTest {
     // ================================================================ SecurityTest
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-061", scenario = "Trưởng bộ môn gọi API danh sách khoa của Quản trị viên",
-            roleSession = "Trưởng bộ môn (HEAD_OF_MAJOR), đã đăng nhập", technique = Technique.EP,
-            given = "Đăng nhập bằng tài khoản Trưởng bộ môn (không có vai trò ADMIN)",
+    @SecurityTestCase(id = "TC-SEC-061", scenario = "A Head of Major calls the Admin's faculty list API",
+            roleSession = "Head of Major (HEAD_OF_MAJOR), logged in", technique = Technique.EP,
+            given = "Logged in with a Head of Major account (without the ADMIN role)",
             when = "GET /faculty",
-            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; không trả danh sách khoa")
+            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; the faculty list is not returned")
     void TC_SEC_061_headOfMajor_listFaculties() throws Exception {
         Cookie hom = cookieOf(firstAccountId("SELECT a.id FROM account a JOIN user_role ur ON ur.user_id = a.id "
                 + "WHERE ur.role_name = 'HEAD_OF_MAJOR' AND a.status = 1 "
@@ -441,11 +458,11 @@ class QuanLyKhoaNganhIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-062", scenario = "Sinh viên gọi API thêm khoa",
-            roleSession = "Sinh viên (STUDENT), đã đăng nhập", technique = Technique.EP,
-            given = "Đăng nhập bằng tài khoản Sinh viên",
-            when = "POST /faculty với mã ITCK951",
-            then = "HTTP 403, code = 2001; không có khoa ITCK951 được tạo")
+    @SecurityTestCase(id = "TC-SEC-062", scenario = "A student calls the create faculty API",
+            roleSession = "Student (STUDENT), logged in", technique = Technique.EP,
+            given = "Logged in with a Student account",
+            when = "POST /faculty with code ITCK951",
+            then = "HTTP 403, code = 2001; faculty ITCK951 is not created")
     void TC_SEC_062_student_createFaculty() throws Exception {
         Cookie student = cookieOf(firstAccountId("SELECT a.id FROM account a JOIN user_role ur ON ur.user_id = a.id "
                 + "WHERE ur.role_name = 'STUDENT' AND a.status = 1 ORDER BY a.id LIMIT 1"));
@@ -456,11 +473,11 @@ class QuanLyKhoaNganhIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-063", scenario = "Chưa đăng nhập gọi API cập nhật ngành",
-            roleSession = "Chưa đăng nhập (không có cookie phiên)", technique = Technique.EP,
-            given = "Không gửi cookie đăng nhập; ngành ITCN901 \"Ngành Kiểm thử 901\" đã có trong hệ thống",
-            when = "PUT /major/{mã định danh của ngành ITCN901} đổi tên",
-            then = "HTTP 401, code = 2000; ngành ITCN901 vẫn tên \"Ngành Kiểm thử 901\"")
+    @SecurityTestCase(id = "TC-SEC-063", scenario = "An unauthenticated user calls the update major API",
+            roleSession = "Not logged in (no session cookie)", technique = Technique.EP,
+            given = "No login cookie is sent; major ITCN901 \"Ngành Kiểm thử 901\" exists in the system",
+            when = "PUT /major/{public id of major ITCN901} to rename it",
+            then = "HTTP 401, code = 2000; major ITCN901 is still named \"Ngành Kiểm thử 901\"")
     void TC_SEC_063_anonymous_updateMajor() throws Exception {
         seedK1();
         String id = majorId(K1_CODE, "ITCN901");
