@@ -15,6 +15,7 @@ import com.example.tlu_gpms_system.features.advisor.dto.response.SemesterAdvisor
 import com.example.tlu_gpms_system.features.advisor.service.AdvisorService;
 import com.example.tlu_gpms_system.features.advisor.service.helper.AdvisorPayloadParser;
 import com.example.tlu_gpms_system.features.faculty.dto.response.MajorResponse;
+import feign.Body;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
