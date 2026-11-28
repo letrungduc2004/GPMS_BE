@@ -55,7 +55,6 @@ Kiểm tra mốc qua `DeadlineCheckService` (`checkDeadline` / `isDeadlineOpen` 
 * **Thực thi:** Lưu `DefenseCouncilMember`; (nếu có) kích hoạt tài khoản giảng viên.
 
 #### Pha 3: TBM gán Danh sách Sinh viên vào Hội đồng (`assignTopicsToCouncil`)
-
 * **Actor:** `HEAD_OF_MAJOR`.
 * **Input:** `councilId`, `topicIds`.
 * **Ràng buộc với từng đề tài:**
