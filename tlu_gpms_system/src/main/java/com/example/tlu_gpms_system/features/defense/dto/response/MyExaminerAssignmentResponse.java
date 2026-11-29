@@ -72,7 +72,7 @@ public class MyExaminerAssignmentResponse {
     LocalDateTime scheduleEndAt;
     boolean scheduleOpen;
 
-    // Khung chấm / quyết định = [đầu mốc GVPB, 00:00 của (ngày bảo vệ - 2 ngày))
+    // Khung chấm / quyết định = [startDate, endDate] của mốc GVPB
     LocalDateTime gradingStartAt;
     LocalDateTime gradingCloseAt;
     boolean gradingOpen;

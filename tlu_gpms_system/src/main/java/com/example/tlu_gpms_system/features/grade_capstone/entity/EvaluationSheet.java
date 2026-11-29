@@ -23,7 +23,7 @@ import java.util.UUID;
  * - type luôn bằng template.type; vẫn giữ cột type vì nằm trong ràng buộc duy nhất.
  * - totalScore = Σ(score * weight / 100), server tính khi nộp, không làm tròn.
  * - Phiếu SUBMITTED được sửa / nộp lại trong khung chấm của từng loại (feature gọi tới kiểm tra, Inter 3):
- *   EXAMINER: đầu mốc GVPB_NOP_BAN_MEM_NHAN_XET -> trước ngày bảo vệ 2 ngày;
+ *   EXAMINER: trong mốc GVPB_NOP_BAN_MEM_NHAN_XET;
  *   COUNCIL: trong mốc TO_CHUC_HOI_DONG_BAO_VE, khi bảo vệ chưa COMPLETED;
  *   ADVISOR: trong mốc NOP_BAO_CAO_VA_PHIEU_THEO_DOI (chỉ GVHD chính).
  * - validForFinal / deviation: kết quả xét điểm không hợp lệ ở Bước 14, cập nhật qua EvaluationSheetService.

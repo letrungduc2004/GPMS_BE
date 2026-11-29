@@ -7,7 +7,6 @@ import com.example.tlu_gpms_system.features.registration.dto.response.LecturerAs
 import com.example.tlu_gpms_system.features.registration.service.AdvisorAssignmentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -31,7 +30,6 @@ public class AdvisorAssignmentController {
          * mục (trong/ngoài bộ môn), từ khóa.
          */
         @GetMapping
-        @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
         public APIResponse<AdvisorAssignmentWorkspaceResponse> getWorkspace(
                         @PathVariable("semesterId") String semesterId,
                         @RequestParam(name = "majorId", required = false) String majorId,
@@ -51,7 +49,6 @@ public class AdvisorAssignmentController {
          * trường / ngoài trường, danh mục, từ khóa).
          */
         @GetMapping("/lecturers")
-        @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
         public APIResponse<List<LecturerAssignmentItemResponse>> getLecturers(
                         @PathVariable("semesterId") String semesterId,
                         @RequestParam(name = "majorId", required = false) String majorId,
@@ -73,7 +70,6 @@ public class AdvisorAssignmentController {
          * (thesis_topic).
          */
         @PutMapping("/approve")
-        @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
         public APIResponse<Void> approveRegistrations(
                         @PathVariable("semesterId") String semesterId,
                         @RequestBody @Valid ApproveRegistrationsRequest request) {
@@ -89,7 +85,6 @@ public class AdvisorAssignmentController {
          * REJECTED, đưa về Chưa nhận GV).
          */
         @PutMapping("/reject")
-        @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
         public APIResponse<Void> rejectRegistrations(
                         @PathVariable("semesterId") String semesterId,
                         @RequestBody @Valid RejectRegistrationsRequest request) {
@@ -105,7 +100,6 @@ public class AdvisorAssignmentController {
          * reject (ASSIGNED_BY_HOD).
          */
         @PostMapping("/assign")
-        @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
         public APIResponse<Void> assignAdvisor(
                         @PathVariable("semesterId") String semesterId,
                         @RequestBody @Valid AssignAdvisorRequest request) {
@@ -120,7 +114,6 @@ public class AdvisorAssignmentController {
          * TBM thay đổi GVHD 1 (chính) cho sinh viên trong nhóm đã phân công.
          */
         @PutMapping("/students/{studentPublicId}/supervisor")
-        @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
         public APIResponse<Void> changeSupervisor(
                         @PathVariable("semesterId") String semesterId,
                         @PathVariable("studentPublicId") UUID studentPublicId,
@@ -136,7 +129,6 @@ public class AdvisorAssignmentController {
          * TBM thêm, thay đổi hoặc gỡ bỏ GVHD 2 (đồng hướng dẫn) cho sinh viên.
          */
         @PutMapping("/students/{studentPublicId}/co-supervisor")
-        @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
         public APIResponse<Void> changeCoSupervisor(
                         @PathVariable("semesterId") String semesterId,
                         @PathVariable("studentPublicId") UUID studentPublicId,
@@ -154,7 +146,6 @@ public class AdvisorAssignmentController {
          * TBM khóa hoặc mở khóa danh sách phân công GVHD trong học kỳ.
          */
         @PutMapping("/lock-status")
-        @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
         public APIResponse<Void> toggleLockAssignment(
                         @PathVariable("semesterId") String semesterId,
                         @RequestBody @Valid ToggleLockAssignmentRequest request) {
