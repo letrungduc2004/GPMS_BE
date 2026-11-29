@@ -43,6 +43,12 @@ public interface DefenseEvaluationService {
     // Pha 3: Chủ tịch / Thư ký bấm "Hoàn tất bảo vệ"
     void completeDefense(UUID defenseAssignmentPublicId);
 
+    // confirmAbsent = true: người bấm xác nhận coi thành viên đang để phiếu nháp là vắng
+    void completeDefense(UUID defenseAssignmentPublicId, boolean confirmAbsent);
+
+    // Thư ký mở lại biên bản đã chốt (FINALIZED -> DRAFT) khi chưa Hoàn tất bảo vệ
+    void reopenDefenseMinutes(UUID defenseAssignmentPublicId);
+
     /**
      * Xét lại điểm bảo vệ (Pha 1b) của đề tài khi phiếu ADVISOR thay đổi (feature report gọi tới).
      * Bỏ qua nếu đề tài chưa được gán Hội đồng hoặc đã hoàn tất bảo vệ. Không đặt @PreAuthorize (gọi nội bộ).

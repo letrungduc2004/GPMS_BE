@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.defense.dto.request;
 
+import jakarta.validation.constraints.Size;
 import com.example.tlu_gpms_system.features.defense.enums.RevisionStatus;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
@@ -20,5 +21,6 @@ public class DefenseRevisionReviewRequest {
     @NotNull(message = "DEFENSE_REVISION_DECISION_INVALID")
     RevisionStatus decision;
 
+    @Size(max = 10000, message = "DEFENSE_REVIEW_NOTE_TOO_LONG")
     String reviewNote;
 }

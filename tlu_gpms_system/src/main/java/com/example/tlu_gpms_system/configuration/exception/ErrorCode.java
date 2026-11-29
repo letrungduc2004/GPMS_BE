@@ -683,6 +683,39 @@ public enum ErrorCode {
                         "Đã qua thời gian tổ chức hội đồng bảo vệ, không thể chấm hoặc sửa điểm hướng dẫn",
                         HttpStatus.FORBIDDEN),
 
+        // Lịch bảo vệ giữa các Hội đồng / chuyển sinh viên sang Hội đồng khác
+        DEFENSE_SLOT_ROOM_CONFLICT(3193, "Phòng đã có ca bảo vệ trùng giờ ở Hội đồng khác", HttpStatus.CONFLICT),
+        DEFENSE_SLOT_MEMBER_CONFLICT(3194, "Thành viên Hội đồng đã có ca bảo vệ trùng giờ ở Hội đồng khác",
+                        HttpStatus.CONFLICT),
+        DEFENSE_SLOT_OUT_OF_SESSION(3195, "Giờ bảo vệ phải nằm trong ngày và khung giờ của ca bảo vệ đã chọn",
+                        HttpStatus.BAD_REQUEST),
+        COUNCIL_SCHEDULE_MOVE_INVALID(3196, "Không thể đổi lịch Hội đồng vì có ca bảo vệ không còn hợp lệ",
+                        HttpStatus.CONFLICT),
+        DEFENSE_ASSIGNMENT_TRANSFER_INVALID(3197, "Không thể chuyển sinh viên sang Hội đồng đã chọn",
+                        HttpStatus.CONFLICT),
+
+        // Chấm / biên bản / hoàn tất bảo vệ, lịch phản biện
+        EXAMINER_SCORE_BELOW_PASS_IN_DEFENSE(3198,
+                        "Sinh viên đã ra Hội đồng: không thể sửa điểm làm điểm phản biện trung bình xuống dưới mức đạt",
+                        HttpStatus.CONFLICT),
+        DEFENSE_MINUTES_NOT_REOPENABLE(3199, "Chỉ mở lại được biên bản đã chốt", HttpStatus.CONFLICT),
+        DEFENSE_COMPLETE_TOO_EARLY(3200, "Chưa đến giờ bảo vệ, không thể hoàn tất", HttpStatus.CONFLICT),
+        DEFENSE_COUNCIL_DRAFT_PENDING(3201, "Còn thành viên Hội đồng đang để phiếu nháp", HttpStatus.CONFLICT),
+        EXAMINER_REVIEW_IN_PAST(3202, "Lịch phản biện phải ở thời điểm chưa diễn ra", HttpStatus.BAD_REQUEST),
+        EXAMINER_REVIEW_TEACHER_CONFLICT(3203, "Giảng viên đã có lịch phản biện khác trùng giờ", HttpStatus.CONFLICT),
+        EXAMINER_REVIEW_STUDENT_CONFLICT(3204, "Sinh viên đã có lịch phản biện khác trùng giờ", HttpStatus.CONFLICT),
+
+        // Validate dữ liệu Hội đồng
+        COUNCIL_MEMBER_NULL(4000, "Danh sách thành viên Hội đồng không được chứa phần tử rỗng", HttpStatus.BAD_REQUEST),
+        COUNCIL_TOPIC_NULL(4000, "Danh sách đề tài không được chứa phần tử rỗng", HttpStatus.BAD_REQUEST),
+        COUNCIL_ASSIGNMENT_LIST_EMPTY(4000, "Danh sách sinh viên cần chuyển không được để trống", HttpStatus.BAD_REQUEST),
+        COUNCIL_LOCATION_TOO_LONG(4000, "Địa điểm Hội đồng tối đa 255 ký tự", HttpStatus.BAD_REQUEST),
+        EXAMINER_BATCH_ITEM_NULL(4000, "Danh sách phân công phản biện không được chứa phần tử rỗng", HttpStatus.BAD_REQUEST),
+        EVALUATION_CRITERIA_ITEM_NULL(4000, "Danh sách điểm tiêu chí không được chứa phần tử rỗng", HttpStatus.BAD_REQUEST),
+        EVALUATION_TEXT_TOO_LONG(4000, "Nhận xét / câu hỏi tối đa 10000 ký tự", HttpStatus.BAD_REQUEST),
+        DEFENSE_MINUTES_TEXT_TOO_LONG(4000, "Mỗi mục của biên bản tối đa 10000 ký tự", HttpStatus.BAD_REQUEST),
+        DEFENSE_REVIEW_NOTE_TOO_LONG(4000, "Ghi chú tối đa 10000 ký tự", HttpStatus.BAD_REQUEST),
+
         // Validate dữ liệu phiếu chấm
         EVALUATION_DETAILS_REQUIRED(4000, "Danh sách điểm tiêu chí không được để trống", HttpStatus.BAD_REQUEST),
         EVALUATION_CRITERIA_ID_REQUIRED(4000, "Mã tiêu chí không được để trống", HttpStatus.BAD_REQUEST),

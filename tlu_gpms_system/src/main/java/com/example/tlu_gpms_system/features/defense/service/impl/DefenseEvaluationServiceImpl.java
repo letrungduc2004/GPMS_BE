@@ -1,5 +1,7 @@
 package com.example.tlu_gpms_system.features.defense.service.impl;
 
+import com.example.tlu_gpms_system.features.defense.service.DefenseLockService;
+import org.springframework.transaction.annotation.Isolation;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -112,6 +114,7 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
     private final ThesisReportService thesisReportService;
     private final ApplicationEventPublisher eventPublisher;
     private final RubricSheetFileService rubricSheetFileService;
+    private final DefenseLockService defenseLockService;
 
     // =========================================================================
     // PHA 1: CHẤM PHIẾU HỘI ĐỒNG
@@ -238,8 +241,9 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void saveCouncilEvaluation(UUID defenseAssignmentPublicId, CouncilEvaluationRequest req) {
+        defenseLockService.lockAssignment(defenseAssignmentPublicId);
         DefenseAssignment assignment = findAssignment(defenseAssignmentPublicId);
         DefenseCouncil council = assignment.getCouncil();
         Teacher me = currentTeacher();
@@ -390,7 +394,11 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                 .defenseStartTime(assignment.getDefenseStartTime())
                 .defenseEndTime(assignment.getDefenseEndTime())
                 .room(assignment.getRoom())
-                .editable(editable);
+                .editable(editable)
+                .reopenable(minutes != null && minutes.getStatus() == DefenseMinutesStatus.FINALIZED
+                        && council.getStatus() == CouncilStatus.PUBLISHED
+                        && isEvaluable(assignment)
+                        && councilPermissionService.hasPermission(membership, CouncilPermissionService.UPDATE_MINUTES));
         if (minutes != null) {
             builder.minutesPublicId(minutes.getPublicId())
                     .secretaryName(minutes.getSecretary() != null ? fullName(minutes.getSecretary().getAccount()) : null)
@@ -408,8 +416,9 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void saveDefenseMinutes(UUID defenseAssignmentPublicId, DefenseMinutesRequest req) {
+        defenseLockService.lockAssignment(defenseAssignmentPublicId);
         DefenseAssignment assignment = findAssignment(defenseAssignmentPublicId);
         DefenseCouncil council = assignment.getCouncil();
         Teacher me = currentTeacher();
@@ -443,8 +452,9 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void finalizeDefenseMinutes(UUID defenseAssignmentPublicId) {
+        defenseLockService.lockAssignment(defenseAssignmentPublicId);
         DefenseAssignment assignment = findAssignment(defenseAssignmentPublicId);
         DefenseCouncil council = assignment.getCouncil();
         Teacher me = currentTeacher();
@@ -477,14 +487,49 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
         minutesRepository.save(minutes);
     }
 
+    @Override
+    @PreAuthorize(TEACHER_ROLES)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public void reopenDefenseMinutes(UUID defenseAssignmentPublicId) {
+        defenseLockService.lockAssignment(defenseAssignmentPublicId);
+        DefenseAssignment assignment = findAssignment(defenseAssignmentPublicId);
+        DefenseCouncil council = assignment.getCouncil();
+
+        // Cùng quyền ghi biên bản (Thư ký); chỉ mở lại được khi chưa Hoàn tất bảo vệ
+        councilPermissionService.requirePermission(council, currentTeacher(), CouncilPermissionService.UPDATE_MINUTES);
+        requireCouncilPublished(council);
+        requireEvaluable(assignment);
+        DefenseMinutes minutes = minutesRepository.findByDefenseAssignmentId(assignment.getId())
+                .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_MINUTES_NOT_FOUND));
+        if (minutes.getStatus() != DefenseMinutesStatus.FINALIZED) {
+            throw new AppException(ErrorCode.DEFENSE_MINUTES_NOT_REOPENABLE);
+        }
+        minutes.setStatus(DefenseMinutesStatus.DRAFT);
+        minutes.setFinalizedAt(null);
+        minutesRepository.save(minutes);
+    }
+
     // =========================================================================
     // PHA 3: HOÀN TẤT BẢO VỆ
     // =========================================================================
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void completeDefense(UUID defenseAssignmentPublicId) {
+        doCompleteDefense(defenseAssignmentPublicId, false);
+    }
+
+    @Override
+    @PreAuthorize(TEACHER_ROLES)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public void completeDefense(UUID defenseAssignmentPublicId, boolean confirmAbsent) {
+        doCompleteDefense(defenseAssignmentPublicId, confirmAbsent);
+    }
+
+    // Chỉ gọi từ 2 method completeDefense ở trên (đã mở transaction)
+    private void doCompleteDefense(UUID defenseAssignmentPublicId, boolean confirmAbsent) {
+        defenseLockService.lockCouncilAndAssignment(defenseAssignmentPublicId);
         DefenseAssignment assignment = findAssignment(defenseAssignmentPublicId);
         DefenseCouncil council = assignment.getCouncil();
         ThesisTopic topic = assignment.getThesisTopic();
@@ -493,6 +538,7 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
         councilPermissionService.requirePermission(council, me, CouncilPermissionService.COMPLETE_DEFENSE);
         requireCouncilPublished(council);
         requireEvaluable(assignment);
+        requireDefenseStarted(assignment, council);
 
         // 1. Xét lại Pha 1b trên bộ điểm mới nhất
         DefenseScoreSnapshot snapshot = scoreSnapshotService.recalculate(assignment);
@@ -521,6 +567,14 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                 .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_MINUTES_NOT_FINALIZED));
         if (minutes.getStatus() != DefenseMinutesStatus.FINALIZED) {
             throw new AppException(ErrorCode.DEFENSE_MINUTES_NOT_FINALIZED);
+        }
+
+        // Còn người đang để nháp: Chủ tịch / Thư ký phải xác nhận coi họ là vắng thì mới hoàn tất
+        List<String> draftMembers = membersWithDraftSheet(snapshot);
+        if (!confirmAbsent && !draftMembers.isEmpty()) {
+            throw new AppException(ErrorCode.DEFENSE_COUNCIL_DRAFT_PENDING, String.format(
+                    "Còn thành viên đang để phiếu nháp: %s. Xác nhận coi những người này vắng để hoàn tất",
+                    String.join(", ", draftMembers)));
         }
 
         // 3. Thực thi
@@ -564,6 +618,35 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
     // =========================================================================
     // HELPER
     // =========================================================================
+
+    // Không hoàn tất trước buổi bảo vệ: tính từ giờ ca của sinh viên; chưa xếp ca thì từ khi mở mốc tổ chức bảo vệ.
+    // Không chặn sau khi hết mốc để hồ sơ không bị kẹt.
+    private void requireDefenseStarted(DefenseAssignment assignment, DefenseCouncil council) {
+        LocalDateTime earliest = assignment.getDefenseStartTime();
+        if (earliest == null) {
+            earliest = deadlineCheckService.getToChucHoiDongBaoVeDeadline(council.getSemester().getId())
+                    .map(SemesterDeadline::getStartDate)
+                    .orElseThrow(() -> new AppException(ErrorCode.DEADLINE_NOT_CONFIGURED,
+                            "Chưa thiết lập mốc 'Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN' cho học kỳ của Hội đồng"));
+        }
+        if (LocalDateTime.now().isBefore(earliest)) {
+            throw new AppException(ErrorCode.DEFENSE_COMPLETE_TOO_EARLY, String.format(
+                    "Chỉ được hoàn tất bảo vệ từ %s", earliest.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"))));
+        }
+    }
+
+    private List<String> membersWithDraftSheet(DefenseScoreSnapshot snapshot) {
+        if (snapshot.members() == null || snapshot.councilSheetByTeacherId() == null) {
+            return List.of();
+        }
+        return snapshot.members().stream()
+                .filter(m -> {
+                    EvaluationSheet sheet = snapshot.councilSheetByTeacherId().get(m.getTeacher().getId());
+                    return sheet != null && sheet.getStatus() == EvaluationSheetStatus.DRAFT;
+                })
+                .map(m -> fullName(m.getTeacher().getAccount()))
+                .toList();
+    }
 
     private DefenseAssignment findAssignment(UUID publicId) {
         return assignmentRepository.findByPublicId(publicId)

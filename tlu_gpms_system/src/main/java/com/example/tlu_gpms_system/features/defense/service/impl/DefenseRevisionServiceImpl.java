@@ -1,5 +1,11 @@
 package com.example.tlu_gpms_system.features.defense.service.impl;
 
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.PlatformTransactionManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.EntityManager;
 import com.example.tlu_gpms_system.common.utils.cloudinary.CloudinaryFunction;
 import com.example.tlu_gpms_system.common.utils.cloudinary.CloudinaryUploadResult;
 import com.example.tlu_gpms_system.common.utils.file.DocumentFileValidator;
@@ -54,6 +60,10 @@ import java.util.stream.Collectors;
  * - Người duyệt: Thư ký, Chủ tịch (permission REVIEW_DEFENSE_REVISION của vai trò trong Hội đồng).
  *   APPROVED -> thesisTopic.status = COMPLETED; RETURNED bắt buộc lý do, sinh viên nộp lại nếu còn trong mốc.
  * - Quá hạn (REQUIRED / RETURNED khi hết mốc) -> OVERDUE, GIỮ điểm, đề tài giữ IN_PROGRESS (không tự DISQUALIFIED).
+ * - OVERDUE không phải trạng thái cuối: mốc chung được lùi ngày kết thúc (còn hạn) thì tự mở lại
+ *   (đã từng bị trả lại -> RETURNED, chưa -> REQUIRED), sinh viên nộp được ngay, job gửi thông báo hạn mới.
+ *   Không có hạn riêng cho từng bản: bị trả lại sau hạn thì chỉ nộp lại được khi mốc chung được gia hạn.
+ * - Nộp / duyệt / job khóa dòng defense_revision trước khi ghi để không ghi đè nhau.
  * - Thông báo (hệ thống + email theo bảng inter_3.md) gửi sau commit qua DefenseRevisionEvent.
  */
 @Slf4j
@@ -65,6 +75,9 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
             "hasAnyRole('SUPERVISOR', 'LECTURER', 'HEAD_OF_MAJOR', 'CHAIRPERSON', 'SECRETARY', 'COUNCIL_MEMBER', 'EXAMINER', 'COMMENTING_LECTURER', 'ADMIN')";
 
     private static final String REVISION_FILE_FOLDER = "gpms/defense-revision";
+    // Sinh viên nộp được khi còn trong mốc; OVERDUE nộp được khi mốc đã được gia hạn
+    private static final Set<RevisionStatus> SUBMITTABLE_STATUSES =
+            EnumSet.of(RevisionStatus.REQUIRED, RevisionStatus.RETURNED, RevisionStatus.OVERDUE);
     private static final Duration REMIND_D3 = Duration.ofDays(3);
     private static final Duration REMIND_D1 = Duration.ofDays(1);
 
@@ -84,6 +97,8 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
     private final MajorScopeResolver majorScopeResolver;
     private final CloudinaryFunction cloudinaryFunction;
     private final ApplicationEventPublisher eventPublisher;
+    private final EntityManager entityManager;
+    private final PlatformTransactionManager transactionManager;
 
     // =========================================================================
     // SINH VIÊN
@@ -114,7 +129,7 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
 
     @Override
     @PreAuthorize("hasRole('STUDENT')")
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void submitRevision(UUID revisionPublicId, MultipartFile revisedReportFile,
                                MultipartFile explanationFile, String studentNote) {
         DefenseRevision revision = revisionRepository.findByPublicIdWithDetails(revisionPublicId)
@@ -128,9 +143,9 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
         if (topic.getStudent().getAccount() == null || !topic.getStudent().getAccount().getId().equals(me.getId())) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
-        if (revision.getStatus() != RevisionStatus.REQUIRED && revision.getStatus() != RevisionStatus.RETURNED) {
-            throw new AppException(ErrorCode.DEFENSE_REVISION_SUBMIT_NOT_ALLOWED);
-        }
+        requireSubmittable(revision);
+        // Thời điểm nộp tính lúc nhận yêu cầu: upload kéo dài qua hạn không làm bản nộp thành trễ
+        LocalDateTime requestedAt = LocalDateTime.now();
         // Trong mốc HOAN_THIEN_HO_SO_SAU_BAO_VE: startDate <= now <= endDate
         deadlineCheckService.checkHoanThienHoSoSauBaoVe(council.getSemester().getId());
 
@@ -153,7 +168,11 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
                 uploadedIds.add(explanation.publicId());
             }
 
-            LocalDateTime now = LocalDateTime.now();
+            // Chỉ khóa SAU khi upload xong để không giữ khóa trong lúc gọi mạng; đọc lại bản mới nhất rồi kiểm tra lại
+            // (nộp 2 lần cùng lúc, hoặc job vừa đổi trạng thái)
+            entityManager.refresh(revision, LockModeType.PESSIMISTIC_WRITE);
+            requireSubmittable(revision);
+
             String note = trimToNull(studentNote);
             // File cũ giữ lại trên Cloudinary vì lịch sử nộp vẫn tham chiếu
             revision.setRevisedReportFile(report.url());
@@ -164,7 +183,7 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
             revision.setExplanationFileName(explanation != null ? fileName(explanationFile) : null);
             revision.setStudentNote(note);
             revision.setStatus(RevisionStatus.SUBMITTED);
-            revision.setSubmittedAt(now);
+            revision.setSubmittedAt(requestedAt);
             revision.setReviewedBy(null);
             revision.setReviewedAt(null);
             revision.setReviewNote(null);
@@ -178,7 +197,7 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
                     .explanationFileName(explanation != null ? fileName(explanationFile) : null)
                     .studentNote(note)
                     .status(RevisionStatus.SUBMITTED)
-                    .submittedAt(now)
+                    .submittedAt(requestedAt)
                     .build());
         } catch (RuntimeException ex) {
             // Lưu lỗi thì xóa file vừa upload để không để rác trên Cloudinary
@@ -256,8 +275,10 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void reviewRevision(UUID revisionPublicId, DefenseRevisionReviewRequest req) {
+        // Khóa trước khi đọc: 2 người duyệt / job chạy cùng lúc phải lần lượt
+        revisionRepository.findIdByPublicId(revisionPublicId).ifPresent(revisionRepository::findByIdForUpdate);
         DefenseRevision revision = revisionRepository.findByPublicIdWithDetails(revisionPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_REVISION_NOT_FOUND));
         DefenseAssignment assignment = revision.getDefenseAssignment();
@@ -329,71 +350,101 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
         return revision;
     }
 
+    // Không đặt @Transactional ở đây: mỗi yêu cầu chạy trong 1 transaction riêng,
+    // để khóa được giữ ngắn và 1 bản ghi lỗi không làm rollback cả lượt quét.
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void processRevisionDeadlines() {
-        List<DefenseRevision> pending = revisionRepository.findAllByStatusInWithCouncil(
-                EnumSet.of(RevisionStatus.REQUIRED, RevisionStatus.RETURNED));
-        if (pending.isEmpty()) {
+        List<Long> ids = revisionRepository.findIdsByStatusIn(SUBMITTABLE_STATUSES);
+        if (ids.isEmpty()) {
             return;
         }
+        TransactionTemplate perRevision = new TransactionTemplate(transactionManager);
+        perRevision.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        perRevision.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+
         LocalDateTime now = LocalDateTime.now();
         // Mốc chung cả khoa: mỗi học kỳ chỉ truy vấn một lần
         Map<Long, Optional<SemesterDeadline>> deadlineCache = new HashMap<>();
-
-        for (DefenseRevision r : pending) {
-            DefenseCouncil council = r.getDefenseAssignment().getCouncil();
-            Long semesterId = council.getSemester().getId();
-            SemesterDeadline deadline = deadlineCache
-                    .computeIfAbsent(semesterId, deadlineCheckService::getHoanThienHoSoSauBaoVeDeadline)
-                    .orElse(null);
-            if (deadline == null || deadline.getEndDate() == null) {
-                // Chưa cấu hình mốc: chờ TBM cấu hình
-                continue;
-            }
-            LocalDateTime end = deadline.getEndDate();
-
-            // Hết mốc mà chưa nộp / bị trả lại chưa nộp lại -> OVERDUE (giữ điểm, đề tài giữ IN_PROGRESS)
-            if (now.isAfter(end)) {
-                r.setStatus(RevisionStatus.OVERDUE);
-                r.setDeadlineNotified(true);
-                revisionRepository.save(r);
-                publish(r, DefenseRevisionEvent.Type.OVERDUE);
-                continue;
-            }
-
-            Duration left = Duration.between(now, end);
-            RevisionReminderType due = left.compareTo(REMIND_D1) <= 0 ? RevisionReminderType.D1
-                    : left.compareTo(REMIND_D3) <= 0 ? RevisionReminderType.D3
-                    : null;
-
-            // TBM mới cấu hình mốc: gửi lại thông báo có hạn nộp cụ thể (đã kèm hạn nên tính luôn là đã nhắc mốc hiện tại)
-            if (!Boolean.TRUE.equals(r.getDeadlineNotified())) {
-                r.setDeadlineNotified(true);
-                if (due != null) {
-                    r.setLastReminderType(due);
-                }
-                revisionRepository.save(r);
-                publish(r, DefenseRevisionEvent.Type.DEADLINE_ANNOUNCED);
-                continue;
-            }
-
-            // Nhắc hạn: mỗi mốc (D3, D1) chỉ gửi 1 lần
-            if (due == RevisionReminderType.D1 && r.getLastReminderType() != RevisionReminderType.D1) {
-                r.setLastReminderType(RevisionReminderType.D1);
-                revisionRepository.save(r);
-                publish(r, DefenseRevisionEvent.Type.REMINDER_D1);
-            } else if (due == RevisionReminderType.D3 && r.getLastReminderType() == null) {
-                r.setLastReminderType(RevisionReminderType.D3);
-                revisionRepository.save(r);
-                publish(r, DefenseRevisionEvent.Type.REMINDER_D3);
+        for (Long id : ids) {
+            try {
+                perRevision.executeWithoutResult(status -> processRevisionDeadline(id, now, deadlineCache));
+            } catch (RuntimeException ex) {
+                log.error("Không xử lý được hạn nộp của yêu cầu sửa báo cáo (revisionId={}): {}", id, ex.getMessage(), ex);
             }
         }
     }
 
+    private void processRevisionDeadline(Long revisionId, LocalDateTime now,
+                                         Map<Long, Optional<SemesterDeadline>> deadlineCache) {
+        // Khóa và đọc bản mới nhất: trạng thái có thể đã đổi từ lúc lấy danh sách (sinh viên vừa nộp)
+        DefenseRevision r = revisionRepository.findByIdForUpdate(revisionId).orElse(null);
+        if (r == null || !SUBMITTABLE_STATUSES.contains(r.getStatus())) {
+            return;
+        }
+        Long semesterId = r.getDefenseAssignment().getCouncil().getSemester().getId();
+        SemesterDeadline deadline = deadlineCache
+                .computeIfAbsent(semesterId, deadlineCheckService::getHoanThienHoSoSauBaoVeDeadline)
+                .orElse(null);
+        if (deadline == null || deadline.getEndDate() == null) {
+            // Chưa cấu hình mốc: chờ TBM cấu hình
+            return;
+        }
+        LocalDateTime end = deadline.getEndDate();
+
+        if (r.getStatus() == RevisionStatus.OVERDUE) {
+            if (now.isAfter(end)) {
+                return;
+            }
+            // Mốc đã được gia hạn: mở lại, đoạn dưới sẽ gửi thông báo hạn mới
+            r.setStatus(r.getReviewedAt() != null ? RevisionStatus.RETURNED : RevisionStatus.REQUIRED);
+            r.setDeadlineNotified(false);
+            r.setLastReminderType(null);
+        }
+
+        // Hết mốc mà chưa nộp / bị trả lại chưa nộp lại -> OVERDUE (giữ điểm, đề tài giữ IN_PROGRESS)
+        if (now.isAfter(end)) {
+            r.setStatus(RevisionStatus.OVERDUE);
+            r.setDeadlineNotified(true);
+            revisionRepository.save(r);
+            publish(r, DefenseRevisionEvent.Type.OVERDUE);
+            return;
+        }
+
+        Duration left = Duration.between(now, end);
+        RevisionReminderType due = left.compareTo(REMIND_D1) <= 0 ? RevisionReminderType.D1
+                : left.compareTo(REMIND_D3) <= 0 ? RevisionReminderType.D3
+                : null;
+
+        // TBM mới cấu hình / gia hạn mốc: gửi thông báo có hạn nộp cụ thể (đã kèm hạn nên tính luôn là đã nhắc mốc hiện tại)
+        if (!Boolean.TRUE.equals(r.getDeadlineNotified())) {
+            r.setDeadlineNotified(true);
+            if (due != null) {
+                r.setLastReminderType(due);
+            }
+            revisionRepository.save(r);
+            publish(r, DefenseRevisionEvent.Type.DEADLINE_ANNOUNCED);
+            return;
+        }
+
+        // Nhắc hạn: mỗi mốc (D3, D1) chỉ gửi 1 lần
+        if (due == RevisionReminderType.D1 && r.getLastReminderType() != RevisionReminderType.D1) {
+            r.setLastReminderType(RevisionReminderType.D1);
+            revisionRepository.save(r);
+            publish(r, DefenseRevisionEvent.Type.REMINDER_D1);
+        } else if (due == RevisionReminderType.D3 && r.getLastReminderType() == null) {
+            r.setLastReminderType(RevisionReminderType.D3);
+            revisionRepository.save(r);
+            publish(r, DefenseRevisionEvent.Type.REMINDER_D3);
+        }
+    }
+
     // =========================================================================
-    // HELPER
-    // =========================================================================
+
+    private void requireSubmittable(DefenseRevision revision) {
+        if (!SUBMITTABLE_STATUSES.contains(revision.getStatus())) {
+            throw new AppException(ErrorCode.DEFENSE_REVISION_SUBMIT_NOT_ALLOWED);
+        }
+    }
 
     private void publish(DefenseRevision r, DefenseRevisionEvent.Type type) {
         eventPublisher.publishEvent(new DefenseRevisionEvent(r.getId(), type));
@@ -431,7 +482,7 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
                 .getHoanThienHoSoSauBaoVeDeadline(council.getSemester().getId())
                 .orElse(null);
         LocalDateTime now = LocalDateTime.now();
-        boolean submitOpen = (r.getStatus() == RevisionStatus.REQUIRED || r.getStatus() == RevisionStatus.RETURNED)
+        boolean submitOpen = SUBMITTABLE_STATUSES.contains(r.getStatus())
                 && deadline != null && deadline.getStartDate() != null && deadline.getEndDate() != null
                 && !now.isBefore(deadline.getStartDate()) && !now.isAfter(deadline.getEndDate());
 

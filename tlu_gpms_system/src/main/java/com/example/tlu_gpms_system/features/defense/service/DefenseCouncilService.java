@@ -50,4 +50,8 @@ public interface DefenseCouncilService {
     List<DefenseCouncilResponse> updateCommonDefenseDate(UpdateDefenseDateRequest request);
 
     void deleteCouncil(UUID councilPublicId);
+
+    /** Chuyển nhiều sinh viên đã gán sang Hội đồng khác (tất cả hoặc không). */
+    DefenseCouncilResponse transferAssignments(UUID targetCouncilPublicId,
+            com.example.tlu_gpms_system.features.defense.dto.request.TransferAssignmentsRequest request);
 }

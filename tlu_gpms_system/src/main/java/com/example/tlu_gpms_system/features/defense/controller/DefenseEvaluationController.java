@@ -160,14 +160,24 @@ public class DefenseEvaluationController {
                 .build();
     }
 
+    @PatchMapping("/defense-assignment/{defenseAssignmentPublicId}/defense-minutes/reopen")
+    public APIResponse<Void> reopenDefenseMinutes(@PathVariable UUID defenseAssignmentPublicId) {
+        defenseEvaluationService.reopenDefenseMinutes(defenseAssignmentPublicId);
+        return APIResponse.<Void>builder()
+                .code(1000)
+                .message("Mở lại biên bản bảo vệ thành công")
+                .build();
+    }
+
     // ===================== Pha 3: hoàn tất bảo vệ =====================
 
     /**
      * Chủ tịch / Thư ký bấm "Hoàn tất bảo vệ".
      */
     @PostMapping("/defense-assignment/{defenseAssignmentPublicId}/completion")
-    public APIResponse<Void> completeDefense(@PathVariable UUID defenseAssignmentPublicId) {
-        defenseEvaluationService.completeDefense(defenseAssignmentPublicId);
+    public APIResponse<Void> completeDefense(@PathVariable UUID defenseAssignmentPublicId,
+            @RequestParam(defaultValue = "false") boolean confirmAbsent) {
+        defenseEvaluationService.completeDefense(defenseAssignmentPublicId, confirmAbsent);
         return APIResponse.<Void>builder()
                 .code(1000)
                 .message("Hoàn tất bảo vệ thành công")

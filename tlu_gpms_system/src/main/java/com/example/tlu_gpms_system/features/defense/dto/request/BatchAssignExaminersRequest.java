@@ -26,7 +26,7 @@ public class BatchAssignExaminersRequest {
     @Builder.Default
     @NotEmpty(message = "EXAMINER_BATCH_EMPTY")
     @Size(max = 500, message = "EXAMINER_BATCH_TOO_LARGE")
-    List<Item> items = new ArrayList<>();
+    List<@NotNull(message = "EXAMINER_BATCH_ITEM_NULL") Item> items = new ArrayList<>();
 
     @Getter
     @Setter

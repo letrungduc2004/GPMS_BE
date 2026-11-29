@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Trạng thái nộp lại báo cáo cuối cùng sau bảo vệ (Bước 14 – Pha 3b).
- * REQUIRED -> SUBMITTED -> APPROVED | RETURNED (nộp lại -> SUBMITTED); REQUIRED / RETURNED quá hạn -> OVERDUE.
+ * REQUIRED -> SUBMITTED -> APPROVED | RETURNED (nộp lại -> SUBMITTED); REQUIRED / RETURNED quá hạn -> OVERDUE (mốc được gia hạn thì mở lại).
  */
 @Getter
 @RequiredArgsConstructor

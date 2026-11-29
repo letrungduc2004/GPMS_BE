@@ -1,5 +1,7 @@
 package com.example.tlu_gpms_system.features.defense.repository;
 
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import com.example.tlu_gpms_system.features.defense.entity.DefenseRevision;
 import com.example.tlu_gpms_system.features.defense.enums.RevisionStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -62,16 +64,17 @@ public interface DefenseRevisionRepository extends JpaRepository<DefenseRevision
     """)
     List<DefenseRevision> findAllByStudentAccountId(@Param("accountId") Long accountId);
 
-    // Yêu cầu chỉnh sửa còn chờ sinh viên nộp (job nhắc hạn / quá hạn)
-    @Query("""
-        SELECT r FROM DefenseRevision r
-        JOIN FETCH r.defenseAssignment da
-        JOIN FETCH da.council c
-        JOIN FETCH c.semester s
-        JOIN FETCH c.major mj
-        WHERE r.status IN :statuses
-    """)
-    List<DefenseRevision> findAllByStatusInWithCouncil(@Param("statuses") Collection<RevisionStatus> statuses);
+    // Id các yêu cầu job hạn nộp cần xét (mỗi id được xử lý trong 1 transaction riêng)
+    @Query("SELECT r.id FROM DefenseRevision r WHERE r.status IN :statuses ORDER BY r.id")
+    List<Long> findIdsByStatusIn(@Param("statuses") Collection<RevisionStatus> statuses);
+
+    // Chỉ lấy id (không nạp entity) để khóa trước khi đọc dữ liệu
+    @Query("SELECT r.id FROM DefenseRevision r WHERE r.publicId = :publicId")
+    Optional<Long> findIdByPublicId(@Param("publicId") UUID publicId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM DefenseRevision r WHERE r.id = :id")
+    Optional<DefenseRevision> findByIdForUpdate(@Param("id") Long id);
 
     List<DefenseRevision> findAllByDefenseAssignmentIdIn(Collection<Long> defenseAssignmentIds);
 }

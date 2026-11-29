@@ -1,5 +1,7 @@
 package com.example.tlu_gpms_system.features.defense.repository;
 
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import com.example.tlu_gpms_system.features.defense.entity.DefenseAssignment;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -85,4 +87,41 @@ public interface DefenseAssignmentRepository extends JpaRepository<DefenseAssign
            "LEFT JOIN FETCH a.defenseSession ds " +
            "WHERE st.account.id = :accountId")
     List<DefenseAssignment> findAllByStudentAccountIdWithCouncil(@Param("accountId") Long accountId);
+
+    // Các truy vấn tra id dưới đây không nạp entity, dùng để khóa trước khi đọc dữ liệu
+    @Query("SELECT a.id FROM DefenseAssignment a WHERE a.publicId = :publicId")
+    Optional<Long> findIdByPublicId(@Param("publicId") UUID publicId);
+
+    @Query("SELECT a.council.id FROM DefenseAssignment a WHERE a.publicId = :publicId")
+    Optional<Long> findCouncilIdByPublicId(@Param("publicId") UUID publicId);
+
+    @Query("SELECT a.id FROM DefenseAssignment a WHERE a.council.id = :councilId ORDER BY a.id")
+    List<Long> findIdsByCouncilId(@Param("councilId") Long councilId);
+
+    @Query("SELECT a.id FROM DefenseAssignment a WHERE a.thesisTopic.publicId = :topicPublicId")
+    Optional<Long> findIdByThesisTopicPublicId(@Param("topicPublicId") UUID topicPublicId);
+
+    // JOIN sang EvaluationSheet chỉ để đọc
+    @Query("SELECT a.id FROM DefenseAssignment a, EvaluationSheet es " +
+           "WHERE es.publicId = :sheetPublicId AND a.thesisTopic.id = es.thesisTopic.id")
+    Optional<Long> findIdByEvaluationSheetPublicId(@Param("sheetPublicId") UUID sheetPublicId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM DefenseAssignment a WHERE a.id = :id")
+    Optional<DefenseAssignment> findByIdForUpdate(@Param("id") Long id);
+
+    @Query("SELECT a.council.semester.id FROM DefenseAssignment a WHERE a.publicId = :publicId")
+    Optional<Long> findSemesterIdByPublicId(@Param("publicId") UUID publicId);
+
+    // Ca (đã xếp / đã bảo vệ) của Hội đồng khác chồng giờ với khoảng [start, end); ca liền kề không tính
+    @Query("SELECT a FROM DefenseAssignment a JOIN FETCH a.council c " +
+           "WHERE c.id <> :councilId " +
+           "AND c.status <> com.example.tlu_gpms_system.features.defense.enums.CouncilStatus.CANCELLED " +
+           "AND a.defenseStatus IN (com.example.tlu_gpms_system.features.defense.enums.DefenseStatus.SCHEDULED, " +
+           "                        com.example.tlu_gpms_system.features.defense.enums.DefenseStatus.COMPLETED) " +
+           "AND a.defenseStartTime < :end AND a.defenseEndTime > :start " +
+           "ORDER BY a.defenseStartTime, a.id")
+    List<DefenseAssignment> findOverlapsInOtherCouncils(@Param("councilId") Long councilId,
+                                                        @Param("start") java.time.LocalDateTime start,
+                                                        @Param("end") java.time.LocalDateTime end);
 }

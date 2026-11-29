@@ -52,4 +52,7 @@ public class ExaminerSlotResponse {
 
     String reviewFileUrl;
     String reviewFileName;
+
+    // true = người xem chưa được thấy quyết định / điểm / file của GVPB này (các trường đó để null)
+    boolean restricted;
 }

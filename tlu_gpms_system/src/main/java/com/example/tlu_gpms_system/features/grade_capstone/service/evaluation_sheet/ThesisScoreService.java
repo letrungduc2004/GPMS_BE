@@ -13,7 +13,7 @@ import java.math.BigDecimal;
  * - không lỗi trùng khi hai phần cùng tạo dòng điểm lần đầu;
  * - finalScore KHÔNG tính ở đây: điểm Tổng kết theo QĐ1305 do phần bảo vệ (defense) tính và ghi.
  *
- * Thứ tự khóa: gọi SAU khi đã khóa phiếu chấm (phiếu trước, ThesisScore sau) để không bị deadlock.
+ * Thứ tự khóa: defense_assignment (nếu đề tài đã gán Hội đồng) -> phiếu chấm -> ThesisScore, để không bị deadlock.
  * Gọi TRƯỚC khi sửa dòng thesis_topic trong cùng transaction: dòng điểm được tạo trong transaction riêng,
  * khóa ngoại tới thesis_topic phải đọc được dòng đề tài, nếu transaction ngoài đang khóa dòng đó thì sẽ tự chờ chính mình.
  */
@@ -24,4 +24,10 @@ public interface ThesisScoreService {
      * Không tính finalScore: phần gọi tự xét lại điểm bảo vệ (QĐ1305) sau khi ghi.
      */
     void updateAdvisorScore(ThesisTopic topic, BigDecimal advisorScore);
+
+    /**
+     * Khóa dòng điểm của đề tài (chưa có thì tạo) tới hết transaction của nơi gọi.
+     * Gọi trước khi đọc ThesisScore để sửa: lần đọc sau trong cùng transaction dùng đúng bản đã khóa.
+     */
+    void lockScore(ThesisTopic topic);
 }

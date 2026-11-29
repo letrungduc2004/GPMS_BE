@@ -165,7 +165,10 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
                 recipients.values().forEach(acc -> push(acc, content));
             }
             case RETURNED -> {
-                String remain = end != null ? String.format("%s (còn %s)", deadlineText, remaining(end)) : deadlineText;
+                String remain = end == null ? deadlineText
+                        : LocalDateTime.now().isAfter(end)
+                        ? String.format("%s (đã hết hạn, chỉ nộp lại được khi mốc được gia hạn)", deadlineText)
+                        : String.format("%s (còn %s)", deadlineText, remaining(end));
                 String content = String.format("""
                         Bản sửa báo cáo cuối cùng của đồ án "%s" đã bị trả lại.
                         Lý do: %s
