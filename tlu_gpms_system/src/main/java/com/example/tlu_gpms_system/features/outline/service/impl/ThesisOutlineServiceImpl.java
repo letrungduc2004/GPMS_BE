@@ -3,7 +3,6 @@ package com.example.tlu_gpms_system.features.outline.service.impl;
 import com.example.tlu_gpms_system.common.enums.SemesterStatus;
 import com.example.tlu_gpms_system.common.utils.cloudinary.CloudinaryFunction;
 import com.example.tlu_gpms_system.common.utils.file.DocumentFileValidator;
-import com.example.tlu_gpms_system.common.utils.pdf_scanner.PlagiarismReportExtractorService;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -80,7 +79,6 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
                 ErrorCode.OUTLINE_FILE_INVALID_FORMAT,
                 ErrorCode.OUTLINE_FILE_TOO_LARGE
         );
-        PlagiarismReportExtractorService.validateDocumentFileName(file);
         String normalizedTitle = normalizeOptionalTitle(title);
 
         Account account = getCurrentAccount();
@@ -96,23 +94,25 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         validateTopicEligibleForSubmission(topic);
 
         // GV nhận xét do TBM phân công được lưu ở ThesisOutline.reviewer (module assignment).
+        // Sinh viên có thể nộp đề cương sau khi có GVHD và tên đề tài, chưa cần có GV nhận xét.
         ThesisOutline outline = thesisOutlineRepository.findByThesisTopicId(topic.getId())
                 .orElse(null);
         Teacher assignedReviewer = outline != null ? outline.getReviewer() : null;
-
-        if (assignedReviewer == null) {
-            throw new AppException(ErrorCode.OUTLINE_REVIEWER_NOT_ASSIGNED);
-        }
 
         if (outline != null
                 && (outline.getStatus() == OutlineStatus.APPROVED || outline.getStatus() == OutlineStatus.REJECTED)) {
             throw new AppException(ErrorCode.OUTLINE_ALREADY_FINALIZED);
         }
 
-        // Chỉ nộp ở STAGE_1 / STAGE_2. Kiểm tra sau OUTLINE_ALREADY_FINALIZED để đề tài đã duyệt đạt
-        // (STAGE_3 trở đi, đề cương APPROVED) vẫn nhận đúng lỗi "đã có kết quả cuối cùng"
+        // Chỉ nộp ở STAGE_2_TOPIC_CONFIRMED khi đã có tên đề tài chính thức.
+        // Kiểm tra sau OUTLINE_ALREADY_FINALIZED để đề tài đã duyệt đạt
+        // (STAGE_3 trở đi, đề cương APPROVED) vẫn nhận đúng lỗi "đã có kết quả cuối cùng".
         if (topic.getCurrentStage().getOrder() > ThesisStage.STAGE_2_TOPIC_CONFIRMED.getOrder()) {
             throw new AppException(ErrorCode.OUTLINE_STAGE_INVALID);
+        }
+        if (topic.getCurrentStage() != ThesisStage.STAGE_2_TOPIC_CONFIRMED
+                || topic.getName() == null || topic.getName().isBlank()) {
+            throw new AppException(ErrorCode.OUTLINE_TOPIC_TITLE_REQUIRED);
         }
 
         LocalDateTime now = LocalDateTime.now();
@@ -204,7 +204,7 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
             thesisOutlineHistoryRepository.save(history);
         }
 
-        if (assignedReviewer.getAccount() != null) {
+        if (assignedReviewer != null && assignedReviewer.getAccount() != null) {
             notificationService.pushNotification(
                     "Sinh viên " + getStudentName(topic) + " đã nộp đề cương chờ bạn thẩm định.",
                     assignedReviewer.getAccount()
@@ -385,7 +385,7 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
                 .findForReviewerView(teacher.getId(), semester.getPublicId(), status);
 
         return outlines.stream()
-                .map(o -> thesisOutlineMapping.toResponse(o, null, true, false))
+                .map(o -> thesisOutlineMapping.toResponse(o, null, o.getStatus() != null, false))
                 .toList();
     }
 
@@ -513,9 +513,10 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         if (topic.getStatus() != TopicStatus.IN_PROGRESS) {
             throw new AppException(ErrorCode.TOPIC_NOT_IN_PROGRESS);
         }
-        // Không cần chốt tên xong mới được nộp đề cương: từ STAGE_1_ADVISOR_ASSIGNED là nộp được.
-        // Cận trên (tối đa STAGE_2) kiểm tra trong submitOutline, sau khi kiểm tra đề cương đã có kết quả
-        if (topic.getCurrentStage() == null
+        // Phải đã được phân công GVHD chính và qua giai đoạn đăng ký GVHD.
+        // Điều kiện có tên đề tài chính thức và cận trên STAGE_2 kiểm tra sau OUTLINE_ALREADY_FINALIZED
+        if (topic.getLecturer() == null
+                || topic.getCurrentStage() == null
                 || topic.getCurrentStage().getOrder() < ThesisStage.STAGE_1_ADVISOR_ASSIGNED.getOrder()) {
             throw new AppException(ErrorCode.OUTLINE_STAGE_INVALID);
         }

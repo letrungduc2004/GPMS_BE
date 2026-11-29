@@ -692,6 +692,50 @@ class DuyetDeCuongIntegrationTest {
                 .andExpect(jsonPath("$.data[0].status").value("PENDING"));
     }
 
+    @Test
+    @IntegrationTestCase(
+            id = "ITC447",
+            function = "View and Filter Assigned Outlines for Review",
+            description = "Verify that a commenting lecturer sees newly assigned students who have not submitted an outline yet (status = null) with canReview = false alongside submitted outlines",
+            procedure = "1. Log in as Commenting Lecturer (\"Hoàng Thị Thu\").\n"
+                    + "2. Call GET /outline/review-list with no status filter and with status = PENDING.",
+            expected = "1. GET /outline/review-list (status = null) returns HTTP 200 with 2 students: submitted PENDING student (canReview = true) first, unsubmitted student (status = null, canReview = false) second.\n"
+                    + "2. GET /outline/review-list?status=PENDING returns only the 1 submitted PENDING student.",
+            precondition = "Commenting lecturer \"Hoàng Thị Thu\" is assigned 1 unsubmitted outline (status = null) and 1 submitted PENDING outline."
+    )
+    void ITC447_viewAssignedStudents_includesUnsubmittedWithCanReviewFalse() throws Exception {
+        ThesisTopic unsubmittedTopic = saveTopic(student1, mainSupervisor, "Đề tài chưa nộp đề cương",
+                ThesisStage.STAGE_2_TOPIC_CONFIRMED, TopicStatus.IN_PROGRESS);
+        saveOutline(unsubmittedTopic, primaryReviewer, null, null, null, null, null);
+
+        ThesisTopic submittedTopic = saveTopic(student2, mainSupervisor, "Đề tài đã nộp đề cương",
+                ThesisStage.STAGE_2_TOPIC_CONFIRMED, TopicStatus.IN_PROGRESS);
+        saveOutline(submittedTopic, primaryReviewer, SAMPLE_PDF_URL_2, OutlineStatus.PENDING,
+                null, null, LocalDateTime.now().minusMinutes(30));
+
+        mockMvc.perform(get("/outline/review-list")
+                        .param("semesterId", ongoingSemester.getPublicId().toString())
+                        .cookie(primaryReviewerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data", hasSize(2)))
+                .andExpect(jsonPath("$.data[0].studentCode").value("9990000702"))
+                .andExpect(jsonPath("$.data[0].status").value("PENDING"))
+                .andExpect(jsonPath("$.data[0].canReview").value(true))
+                .andExpect(jsonPath("$.data[1].studentCode").value("9990000701"))
+                .andExpect(jsonPath("$.data[1].status").doesNotExist())
+                .andExpect(jsonPath("$.data[1].canReview").value(false));
+
+        mockMvc.perform(get("/outline/review-list")
+                        .param("semesterId", ongoingSemester.getPublicId().toString())
+                        .param("status", "PENDING")
+                        .cookie(primaryReviewerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].studentCode").value("9990000702"));
+    }
+
     // =========================================================================
     // FUNCTION 2: View Outline Detail, Preview Gate, and Submission History (ITC072..ITC073)
     // =========================================================================

@@ -21,6 +21,7 @@ public class RegistrationOverviewResponse {
 
     UUID semesterPublicId;
     String mentorName;
+    String coMentorName;
     String topicName;
     String deadlineName;
     LocalDateTime deadlineStartDate;
@@ -35,6 +36,10 @@ public class RegistrationOverviewResponse {
 
     public String mentorName() {
         return mentorName;
+    }
+
+    public String coMentorName() {
+        return coMentorName;
     }
 
     public String topicName() {

@@ -362,32 +362,34 @@ class ThesisOutlineServiceImplTest {
     // submitOutline(MultipartFile file, String submissionNote, String title)
     @Test
     @UnitTestCase(id = "UTC003", method = "submitOutline", type = Type.NORMAL,
-            precondition = "Student Lê Trung Đức has an in-progress topic at advisor-assigned stage (title not officially confirmed yet, tentative name \"Đề tài dự kiến\") in Học kỳ 1 năm học 2025-2026, assigned commenting lecturer Trần Thị Hoa, and the submission window is open",
+            precondition = "Student Lê Trung Đức has an in-progress topic with assigned main supervisor and official title \"Hệ thống quản lý đồ án tốt nghiệp\" in Học kỳ 1 năm học 2025-2026, no commenting lecturer assigned yet (no ThesisOutline record), and the submission window is open",
             input = "file = valid .doc file named \"64KTPM1_2251172489_LeTrungDuc.doc\" (1024 bytes)\n" +
                     "submissionNote = null\n" +
                     "title = null",
-            returns = "The outline is saved with status Pending without inheriting the unconfirmed tentative topic name (title remains empty), a new Pending submission history is created, and commenting lecturer Trần Thị Hoa is notified",
-            log = "\"Sinh viên Lê Trung Đức đã nộp đề cương chờ bạn thẩm định.\"")
-    void UTC003_submitOutline_stage1NullTitle_doesNotInheritTentativeName() {
-        topic.setCurrentStage(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
-        topic.setName("Đề tài dự kiến");
+            returns = "A new ThesisOutline is created with reviewer = null, inherits official topic title, and status Pending; a new Pending submission history is created; no notification is sent to reviewer",
+            log = "N/A")
+    void UTC003_submitOutline_noReviewerAssignedYet_saveOutlineWithNullReviewer() {
         MultipartFile file = mockDocumentFile("64KTPM1_2251172489_LeTrungDuc.doc", 1024);
-        String uploadedUrl = "https://cdn.example.com/outline-stage1.doc";
+        String uploadedUrl = "https://cdn.example.com/outline-no-reviewer.doc";
 
         given(authenticationService.getAccountInfo()).willReturn(studentAccount);
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(topic));
-        given(thesisOutlineRepository.findByThesisTopicId(topic.getId())).willReturn(Optional.of(outline));
+        given(thesisOutlineRepository.findByThesisTopicId(topic.getId())).willReturn(Optional.empty());
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(openDeadline));
         given(cloudinaryFunction.uploadFile(file)).willReturn(uploadedUrl);
-        given(thesisOutlineMapping.formatFullName(studentAccount)).willReturn("Lê Trung Đức");
 
         thesisOutlineService.submitOutline(file, null, null);
 
         ArgumentCaptor<ThesisOutline> outlineCaptor = ArgumentCaptor.forClass(ThesisOutline.class);
         verify(thesisOutlineRepository).save(outlineCaptor.capture());
-        assertThat(outlineCaptor.getValue().getTitle()).isNull();
-        assertThat(outlineCaptor.getValue().getStatus()).isEqualTo(OutlineStatus.PENDING);
+        ThesisOutline savedOutline = outlineCaptor.getValue();
+        assertThat(savedOutline.getReviewer()).isNull();
+        assertThat(savedOutline.getTitle()).isEqualTo("Hệ thống quản lý đồ án tốt nghiệp");
+        assertThat(savedOutline.getOutlineFile()).isEqualTo(uploadedUrl);
+        assertThat(savedOutline.getStatus()).isEqualTo(OutlineStatus.PENDING);
 
         ArgumentCaptor<ThesisOutlineHistory> historyCaptor = ArgumentCaptor.forClass(ThesisOutlineHistory.class);
         verify(thesisOutlineHistoryRepository).save(historyCaptor.capture());
@@ -395,10 +397,7 @@ class ThesisOutlineServiceImplTest {
         assertThat(historyCaptor.getValue().getSubmissionNote()).isNull();
         assertThat(historyCaptor.getValue().getStatus()).isEqualTo(OutlineStatus.PENDING);
 
-        verify(notificationService).pushNotification(
-                eq("Sinh viên Lê Trung Đức đã nộp đề cương chờ bạn thẩm định."),
-                eq(reviewerAccount)
-        );
+        verify(notificationService, never()).pushNotification(any(), any());
     }
 
     // submitOutline(MultipartFile file, String submissionNote, String title)
@@ -792,25 +791,25 @@ class ThesisOutlineServiceImplTest {
     // submitOutline(MultipartFile file, String submissionNote, String title)
     @Test
     @UnitTestCase(id = "UTC017", method = "submitOutline", type = Type.ABNORMAL,
-            precondition = "Student Lê Trung Đức has an in-progress thesis topic at confirmed-title stage in Học kỳ 1 năm học 2025-2026, but no commenting lecturer has been assigned yet",
+            precondition = "Student Lê Trung Đức has an in-progress thesis topic with assigned supervisor in Học kỳ 1 năm học 2025-2026, but the official topic title is still null",
             input = "file = valid .pdf file named \"64KTPM1_2251172489_LeTrungDuc.pdf\" (2048 bytes)\n" +
                     "submissionNote = \"Nộp đề cương\"\n" +
                     "title = \"Đề cương\"",
-            exception = "Đề tài chưa được phân công giảng viên nhận xét đề cương")
-    void UTC017_submitOutline_reviewerNotAssigned_throwOutlineReviewerNotAssigned() {
-        outline.setReviewer(null);
+            exception = "Đề tài chưa có tên chính thức, vui lòng chốt tên đề tài trước khi nộp đề cương")
+    void UTC017_submitOutline_topicTitleNull_throwOutlineTopicTitleRequired() {
+        topic.setName(null);
         MultipartFile file = mockDocumentFile("64KTPM1_2251172489_LeTrungDuc.pdf", 2048);
         given(authenticationService.getAccountInfo()).willReturn(studentAccount);
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(topic));
-        given(thesisOutlineRepository.findByThesisTopicId(topic.getId())).willReturn(Optional.of(outline));
+        given(thesisOutlineRepository.findByThesisTopicId(topic.getId())).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> thesisOutlineService.submitOutline(file, "Nộp đề cương", "Đề cương"))
                 .isInstanceOf(AppException.class)
-                .hasMessage(ErrorCode.OUTLINE_REVIEWER_NOT_ASSIGNED.getMessage())
+                .hasMessage(ErrorCode.OUTLINE_TOPIC_TITLE_REQUIRED.getMessage())
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.OUTLINE_REVIEWER_NOT_ASSIGNED);
+                .isEqualTo(ErrorCode.OUTLINE_TOPIC_TITLE_REQUIRED);
 
         verify(cloudinaryFunction, never()).uploadFile(any());
         verify(thesisOutlineRepository, never()).save(any());
@@ -2287,6 +2286,106 @@ class ThesisOutlineServiceImplTest {
         thesisOutlineService.processExpiredOutlineSubmissionDeadlines();
 
         verify(thesisOutlineRepository, never()).findAllByThesisTopicIdIn(any());
+        verify(thesisOutlineRepository, never()).save(any());
+        verify(thesisTopicRepository, never()).save(any());
+        verify(notificationService, never()).pushNotification(any(), any());
+    }
+
+    // submitOutline(MultipartFile file, String submissionNote, String title)
+    @Test
+    @UnitTestCase(id = "UTC067", method = "submitOutline", type = Type.ABNORMAL,
+            precondition = "Student Lê Trung Đức's thesis topic has no assigned main supervisor (lecturer == null)",
+            input = "file = valid .pdf file named \"64KTPM1_2251172489_LeTrungDuc.pdf\" (2048 bytes)\n" +
+                    "submissionNote = \"Nộp đề cương\"\n" +
+                    "title = \"Đề cương\"",
+            exception = "Đề tài không ở giai đoạn nộp hoặc thẩm định đề cương")
+    void UTC067_submitOutline_lecturerNull_throwOutlineStageInvalid() {
+        topic.setLecturer(null);
+        MultipartFile file = mockDocumentFile("64KTPM1_2251172489_LeTrungDuc.pdf", 2048);
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
+        given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(topic));
+
+        assertThatThrownBy(() -> thesisOutlineService.submitOutline(file, "Nộp đề cương", "Đề cương"))
+                .isInstanceOf(AppException.class)
+                .hasMessage(ErrorCode.OUTLINE_STAGE_INVALID.getMessage())
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OUTLINE_STAGE_INVALID);
+
+        verify(cloudinaryFunction, never()).uploadFile(any());
+        verify(thesisOutlineRepository, never()).save(any());
+    }
+
+    // getOutlinesForReviewer(UUID semesterPublicId, OutlineStatus status)
+    @Test
+    @UnitTestCase(id = "UTC068", method = "getOutlinesForReviewer", type = Type.NORMAL,
+            precondition = "Commenting lecturer Trần Thị Hoa is assigned 1 unsubmitted outline (status == null) and 1 submitted Pending outline in Học kỳ 1 năm học 2025-2026",
+            input = "semesterPublicId = Học kỳ 1 năm học 2025-2026\n" +
+                    "status = null",
+            returns = "Returns both outlines: the unsubmitted outline has canReview = false and the Pending outline has canReview = true")
+    void UTC068_getOutlinesForReviewer_includesUnsubmittedWithCanReviewFalse() {
+        ThesisOutline unsubmittedOutline = ThesisOutline.builder()
+                .id(410L)
+                .publicId(UUID.randomUUID())
+                .thesisTopic(topic)
+                .reviewer(reviewer)
+                .status(null)
+                .build();
+        outline.setStatus(OutlineStatus.PENDING);
+
+        ThesisOutlineResponse unsubmittedResp = ThesisOutlineResponse.builder()
+                .publicId(unsubmittedOutline.getPublicId())
+                .status(null)
+                .canReview(false)
+                .canWriteAdvisorFeedback(false)
+                .build();
+        ThesisOutlineResponse pendingResp = ThesisOutlineResponse.builder()
+                .publicId(outline.getPublicId())
+                .status(OutlineStatus.PENDING)
+                .canReview(true)
+                .canWriteAdvisorFeedback(false)
+                .build();
+
+        given(authenticationService.getAccountInfo()).willReturn(reviewerAccount);
+        given(teacherService.findTeacherByEmail(reviewerAccount.getEmail())).willReturn(Optional.of(reviewer));
+        given(semesterService.getSemesterEntity(ongoingSemester.getPublicId())).willReturn(ongoingSemester);
+        given(thesisOutlineRepository.findForReviewerView(
+                reviewer.getId(), ongoingSemester.getPublicId(), null))
+                .willReturn(List.of(outline, unsubmittedOutline));
+        given(thesisOutlineMapping.toResponse(outline, null, true, false)).willReturn(pendingResp);
+        given(thesisOutlineMapping.toResponse(unsubmittedOutline, null, false, false)).willReturn(unsubmittedResp);
+
+        List<ThesisOutlineResponse> result = thesisOutlineService.getOutlinesForReviewer(
+                ongoingSemester.getPublicId(), null);
+
+        assertThat(result).containsExactly(pendingResp, unsubmittedResp);
+        verify(thesisOutlineMapping).toResponse(eq(outline), isNull(), eq(true), eq(false));
+        verify(thesisOutlineMapping).toResponse(eq(unsubmittedOutline), isNull(), eq(false), eq(false));
+    }
+
+    // processExpiredOutlineSubmissionDeadlines()
+    @Test
+    @UnitTestCase(id = "UTC069", method = "processExpiredOutlineSubmissionDeadlines", type = Type.NORMAL,
+            precondition = "Học kỳ 1 năm học 2025-2026 is ongoing and its outline deadline is closed; a student submitted an outline (Pending) before a commenting lecturer was assigned (reviewer == null)",
+            input = "N/A",
+            returns = "The Pending outline without reviewer is skipped completely without disqualifying the topic")
+    void UTC069_processExpiredOutlineSubmissionDeadlines_pendingWithoutReviewer_skipCompletely() {
+        outline.setReviewer(null);
+        outline.setStatus(OutlineStatus.PENDING);
+
+        given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId()))
+                .willReturn(Optional.of(extendedDeadline));
+        given(thesisTopicRepository.findTopicsForOutlineScan(ongoingSemester.getId()))
+                .willReturn(List.of(topic));
+        given(thesisOutlineRepository.findAllByThesisTopicIdIn(List.of(topic.getId())))
+                .willReturn(List.of(outline));
+
+        thesisOutlineService.processExpiredOutlineSubmissionDeadlines();
+
+        assertThat(outline.getStatus()).isEqualTo(OutlineStatus.PENDING);
+        assertThat(topic.getStatus()).isEqualTo(TopicStatus.IN_PROGRESS);
         verify(thesisOutlineRepository, never()).save(any());
         verify(thesisTopicRepository, never()).save(any());
         verify(notificationService, never()).pushNotification(any(), any());

@@ -14,6 +14,7 @@ import com.example.tlu_gpms_system.features.advisor.service.AdvisorService;
 import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
 import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
 import com.example.tlu_gpms_system.features.faculty.entity.Major;
+import com.example.tlu_gpms_system.features.faculty.repository.MajorRepository;
 import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScope;
 import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
@@ -108,6 +109,7 @@ class AdvisorAssignmentServiceImplTest {
     @Mock NotificationService notificationService;
     @Mock AdvisorAssignmentLockService advisorAssignmentLockService;
     @Mock AdvisorAssignmentLockRepository advisorAssignmentLockRepository;
+    @Mock MajorRepository majorRepository;
     @InjectMocks AdvisorAssignmentServiceImpl service;
 
     private Semester semester;
@@ -1724,6 +1726,7 @@ class AdvisorAssignmentServiceImplTest {
         AdvisorRegistration r1 = reg(1L, s1, an, RegistrationStatus.TEACHER_APPROVED);
         r1.setTopicName("Hệ thống quản lý thư viện");
         given(advisorRegistrationRepository.findAllWithDetailsBySemesterId(10L)).willReturn(List.of(r1));
+        given(majorRepository.findAllById(Set.of(1L))).willReturn(List.of(se));
         stubFullName(an, "TS. Nguyễn Văn An");
         given(advisorAssignmentMapping.mapAccountName(s1.getAccount())).willReturn("Phạm Văn Hùng");
 
@@ -1751,6 +1754,10 @@ class AdvisorAssignmentServiceImplTest {
         assertThat(locks.get(0).getSemester()).isSameAs(semester);
         assertThat(locks.get(0).getLockedAt()).isNotNull();
         assertThat(locks.get(0).getLockedBy()).isSameAs(current);
+        assertThat(semester.getIsAdvisorAssignmentLocked()).isTrue();
+        assertThat(semester.getAdvisorAssignmentLockedAt()).isNotNull();
+        assertThat(semester.getAdvisorAssignmentLockedBy()).isSameAs(current);
+        verify(semesterService).saveSemesterEntity(semester);
     }
 
     @Test
@@ -1765,6 +1772,7 @@ class AdvisorAssignmentServiceImplTest {
         ThesisTopic tp2 = topic(2L, s2, binh);
         tp2.setCurrentStage(ThesisStage.STAGE_3_OUTLINE_APPROVED);
         stubTopics(tp2);
+        given(majorRepository.findAllById(Set.of(1L))).willReturn(List.of(se));
         stubFullName(binh, "ThS. Trần Thị Bình");
         given(advisorAssignmentMapping.mapAccountName(s2.getAccount())).willReturn("Ngô Thị Lan");
 
@@ -1786,6 +1794,7 @@ class AdvisorAssignmentServiceImplTest {
         stubAll();
         given(authenticationService.getAccountInfo()).willReturn(Account.builder().id(7L).build());
         stubTopics(topic(2L, s2, binh));
+        given(majorRepository.findAllById(Set.of(1L))).willReturn(List.of(se));
         stubFullName(binh, "ThS. Trần Thị Bình");
         given(advisorAssignmentMapping.mapAccountName(s2.getAccount())).willReturn("Ngô Thị Lan");
         doThrow(new RuntimeException("mail down")).when(notificationService).pushNotification(anyString(), any(Account.class));
@@ -1838,7 +1847,7 @@ class AdvisorAssignmentServiceImplTest {
     @UnitTestCase(id = "UTC075", method = "finalizeSupervisors", type = Type.NORMAL,
             precondition = "The advisor list of the managed major Kỹ thuật phần mềm is already locked. Student 2251172001 has a registration approved by the head of major for TS. Nguyễn Văn An with the proposed topic \"Hệ thống quản lý thư viện\" but has no topic record",
             input = IN_SEM_ONLY,
-            returns = "A new topic \"Hệ thống quản lý thư viện\" is created for student 2251172001 with TS. Nguyễn Văn An as supervisor, in progress, at the stage where the supervisor has just been assigned")
+            returns = "A new topic \"Hệ thống quản lý thư viện\" is created for student 2251172001 with TS. Nguyễn Văn An as supervisor, in progress, at the stage where the topic name is confirmed")
     void UTC075_finalizeSupervisors_noTopic_createTopic() {
         stubSemester();
         stubScope();
@@ -1857,7 +1866,7 @@ class AdvisorAssignmentServiceImplTest {
         assertThat(created.getLecturer()).isSameAs(an);
         assertThat(created.getName()).isEqualTo("Hệ thống quản lý thư viện");
         assertThat(created.getAdvisorRegistration()).isSameAs(r1);
-        assertThat(created.getCurrentStage()).isEqualTo(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+        assertThat(created.getCurrentStage()).isEqualTo(ThesisStage.STAGE_2_TOPIC_CONFIRMED);
         assertThat(created.getStatus()).isEqualTo(TopicStatus.IN_PROGRESS);
     }
 
@@ -2213,5 +2222,110 @@ class AdvisorAssignmentServiceImplTest {
         verify(thesisTopicService).save(captor.capture());
         assertThat(captor.getValue().getStudent()).isSameAs(s1);
         verify(thesisTopicService, never()).getTopicBySemesterAndStudent(10L, 505L);
+    }
+
+    // toggleLockAssignment(String semesterIdStr, ToggleLockAssignmentRequest request)
+    @Test
+    @UnitTestCase(id = "UTC094", method = "toggleLockAssignment", type = Type.NORMAL,
+            precondition = PRE_OPEN + ". The head of major manages both Kỹ thuật phần mềm and Hệ thống thông tin, but only student 2251172001 (Kỹ thuật phần mềm) is in the semester topic list",
+            input = IN_SEM +
+                    "request = {isLocked: true}",
+            returns = "Both managed majors receive AdvisorAssignmentLock records via MajorRepository and Semester.isAdvisorAssignmentLocked is set to true")
+    void UTC094_toggleLockAssignment_scopeHasMajorWithoutStudents_locksAllTargetMajors() {
+        stubAll();
+        given(majorScopeResolver.current()).willReturn(MajorScope.of(Set.of(1L, 2L)));
+        Account current = Account.builder().id(7L).build();
+        given(authenticationService.getAccountInfo()).willReturn(current);
+        stubTopics(topic(1L, s1, an));
+        given(majorRepository.findAllById(Set.of(1L, 2L))).willReturn(List.of(se, other));
+        stubFullName(an, "TS. Nguyễn Văn An");
+        given(advisorAssignmentMapping.mapAccountName(s1.getAccount())).willReturn("Phạm Văn Hùng");
+
+        service.toggleLockAssignment(SEM, ToggleLockAssignmentRequest.builder().isLocked(true).build());
+
+        assertThat(savedLocks()).extracting(AdvisorAssignmentLock::getMajor).containsExactlyInAnyOrder(se, other);
+        assertThat(semester.getIsAdvisorAssignmentLocked()).isTrue();
+        assertThat(semester.getAdvisorAssignmentLockedBy()).isSameAs(current);
+        verify(semesterService).saveSemesterEntity(semester);
+    }
+
+    // toggleLockAssignment(String semesterIdStr, ToggleLockAssignmentRequest request)
+    @Test
+    @UnitTestCase(id = "UTC095", method = "toggleLockAssignment", type = Type.NORMAL,
+            precondition = "Only Kỹ thuật phần mềm is locked in the semester and Semester.isAdvisorAssignmentLocked is true. " + PRE_PERIOD_ONLY,
+            input = IN_SEM +
+                    "request = {isLocked: false}",
+            returns = "The last lock is deleted and Semester.isAdvisorAssignmentLocked is reset to false with lockedAt and lockedBy cleared")
+    void UTC095_toggleLockAssignment_unlockLastMajor_resetSemesterLockFlag() {
+        stubAll();
+        Account locker = Account.builder().id(8L).build();
+        given(authenticationService.getAccountInfo()).willReturn(Account.builder().id(7L).build());
+        semester.setIsAdvisorAssignmentLocked(true);
+        semester.setAdvisorAssignmentLockedAt(T);
+        semester.setAdvisorAssignmentLockedBy(locker);
+        AdvisorAssignmentLock seLock = lock(se, locker, T);
+        given(advisorAssignmentLockRepository.findAllWithDetailsBySemesterId(10L))
+                .willReturn(List.of(seLock))
+                .willReturn(List.of());
+
+        service.toggleLockAssignment(SEM, ToggleLockAssignmentRequest.builder().isLocked(false).build());
+
+        verify(advisorAssignmentLockRepository).deleteAll(List.of(seLock));
+        assertThat(semester.getIsAdvisorAssignmentLocked()).isFalse();
+        assertThat(semester.getAdvisorAssignmentLockedAt()).isNull();
+        assertThat(semester.getAdvisorAssignmentLockedBy()).isNull();
+        verify(semesterService).saveSemesterEntity(semester);
+    }
+
+    // finalizeSupervisors(String semesterIdStr)
+    @Test
+    @UnitTestCase(id = "UTC096", method = "finalizeSupervisors", type = Type.NORMAL,
+            precondition = PRE_OPEN + ". Student 2251172001 has TS. Nguyễn Văn An as supervisor and the major is not locked yet",
+            input = IN_SEM_ONLY,
+            returns = "finalizeSupervisors locks all target majors, saves AdvisorAssignmentLock, and sets Semester.isAdvisorAssignmentLocked to true")
+    void UTC096_finalizeSupervisors_notLocked_locksAndSetsSemesterLockedFlag() {
+        stubAll();
+        Account current = Account.builder().id(7L).build();
+        given(authenticationService.getAccountInfo()).willReturn(current);
+        ThesisTopic tp1 = topic(1L, s1, an);
+        stubTopics(tp1);
+        given(majorRepository.findAllById(Set.of(1L))).willReturn(List.of(se));
+        stubFullName(an, "TS. Nguyễn Văn An");
+        given(advisorAssignmentMapping.mapAccountName(s1.getAccount())).willReturn("Phạm Văn Hùng");
+        AdvisorAssignmentLock savedLock = lock(se, current, T);
+        given(advisorAssignmentLockRepository.findAllWithDetailsBySemesterId(10L))
+                .willReturn(List.of())
+                .willReturn(List.of())
+                .willReturn(List.of(savedLock));
+
+        service.finalizeSupervisors(SEM);
+
+        assertThat(savedLocks()).extracting(AdvisorAssignmentLock::getMajor).containsExactly(se);
+        assertThat(semester.getIsAdvisorAssignmentLocked()).isTrue();
+        assertThat(semester.getAdvisorAssignmentLockedAt()).isNotNull();
+        assertThat(semester.getAdvisorAssignmentLockedBy()).isSameAs(current);
+        verify(semesterService).saveSemesterEntity(semester);
+    }
+
+    // finalizeSupervisors(String semesterIdStr)
+    @Test
+    @UnitTestCase(id = "UTC097", method = "finalizeSupervisors", type = Type.BOUNDARY,
+            precondition = "AdvisorAssignmentLock already exists for Kỹ thuật phần mềm, but Semester.isAdvisorAssignmentLocked is still false",
+            input = IN_SEM_ONLY,
+            returns = "Semester.isAdvisorAssignmentLocked is synced to true and Semester is saved")
+    void UTC097_finalizeSupervisors_lockExistsButSemesterFlagFalse_syncSemesterFlag() {
+        stubSemester();
+        stubScope();
+        Account current = Account.builder().id(7L).build();
+        given(authenticationService.getAccountInfo()).willReturn(current);
+        stubTopics(topic(1L, s1, an));
+        stubLocks(lock(se, current, T));
+
+        service.finalizeSupervisors(SEM);
+
+        assertThat(semester.getIsAdvisorAssignmentLocked()).isTrue();
+        assertThat(semester.getAdvisorAssignmentLockedAt()).isNotNull();
+        assertThat(semester.getAdvisorAssignmentLockedBy()).isSameAs(current);
+        verify(semesterService).saveSemesterEntity(semester);
     }
 }

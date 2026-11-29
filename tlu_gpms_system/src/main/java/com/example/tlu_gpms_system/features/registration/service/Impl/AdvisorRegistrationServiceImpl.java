@@ -401,7 +401,11 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
     // Danh sách phân công GVHD đã chốt cho ngành của sinh viên trong học kỳ chưa
     private boolean isAssignmentLocked(Semester semester, Student student) {
         Long majorId = student != null && student.getMajor() != null ? student.getMajor().getId() : null;
-        return advisorAssignmentLockService.isLocked(semester.getId(), majorId);
+        if (advisorAssignmentLockService.isLocked(semester.getId(), majorId)) {
+            return true;
+        }
+        // Fallback an toàn khi student.getMajor() == null hoặc dữ liệu cũ chỉ set cờ trên Semester
+        return majorId == null && Boolean.TRUE.equals(semester.getIsAdvisorAssignmentLocked());
     }
 
     private void checkStudentCanRegister(Student student) {
@@ -688,21 +692,13 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
         // Chỉ bóc tách thông tin GVHD và đề tài khi TBM đã chốt danh sách phân công.
         boolean isAssignmentLocked = isAssignmentLocked(semester, student);
         String mentorName = null;
+        String coMentorName = null;
         String topicName = null;
         if (isAssignmentLocked && topicOptional.isPresent()) {
             ThesisTopic thesisTopic = topicOptional.get();
-            // GVHD chính thức lấy từ ThesisTopic.lecturer.
-            if (thesisTopic.getLecturer() != null
-                    && thesisTopic.getLecturer().getAccount() != null) {
-                Account account = thesisTopic.getLecturer().getAccount();
-                String firstName = account.getFirstName() == null
-                        ? ""
-                        : account.getFirstName();
-                String lastName = account.getLastName() == null
-                        ? ""
-                        : account.getLastName();
-                mentorName = (firstName + " " + lastName).trim();
-            }
+            // GVHD chính thức lấy từ ThesisTopic.lecturer và ThesisTopic.coLecturer (nếu có).
+            mentorName = formatTeacherName(thesisTopic.getLecturer());
+            coMentorName = formatTeacherName(thesisTopic.getCoLecturer());
             // Tên đề tài ưu tiên lấy từ ThesisTopic.name (đã chốt ở GĐ2);
             // nếu chưa chốt chính thức thì fallback sang tên đề tài của đơn đăng ký đã được duyệt.
             topicName = resolveOverviewTopicName(thesisTopic, student, semester);
@@ -717,6 +713,7 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
             return RegistrationOverviewResponse.builder()
                     .semesterPublicId(semester.getPublicId())
                     .mentorName(mentorName)
+                    .coMentorName(coMentorName)
                     .topicName(topicName)
                     .deadlineName(null)
                     .deadlineStartDate(null)
@@ -748,6 +745,7 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
         return RegistrationOverviewResponse.builder()
                 .semesterPublicId(semester.getPublicId())
                 .mentorName(mentorName)
+                .coMentorName(coMentorName)
                 .topicName(topicName)
                 .deadlineName(deadlineName)
                 .deadlineStartDate(selectedDeadline.getStartDate())
