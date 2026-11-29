@@ -1,5 +1,9 @@
 package com.example.tlu_gpms_system.features.defense.service.impl;
 
+import com.example.tlu_gpms_system.features.defense.enums.DefenseScoreGroup;
+import com.example.tlu_gpms_system.features.defense.dto.response.DefenseGraderSheetResponse;
+import com.example.tlu_gpms_system.features.defense.service.DefenseLockService;
+import org.springframework.transaction.annotation.Isolation;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -28,6 +32,7 @@ import com.example.tlu_gpms_system.features.defense.event.DefenseCompletedEvent;
 import com.example.tlu_gpms_system.features.defense.repository.DefenseAssignmentRepository;
 import com.example.tlu_gpms_system.features.defense.repository.DefenseCouncilRepository;
 import com.example.tlu_gpms_system.features.defense.repository.DefenseMinutesRepository;
+import com.example.tlu_gpms_system.features.defense.repository.ExaminerAssignmentRepository;
 import com.example.tlu_gpms_system.features.defense.service.CouncilPermissionService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseEvaluationService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseRevisionService;
@@ -112,6 +117,8 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
     private final ThesisReportService thesisReportService;
     private final ApplicationEventPublisher eventPublisher;
     private final RubricSheetFileService rubricSheetFileService;
+    private final DefenseLockService defenseLockService;
+    private final ExaminerAssignmentRepository examinerAssignmentRepository;
 
     // =========================================================================
     // PHA 1: CHẤM PHIẾU HỘI ĐỒNG
@@ -238,8 +245,9 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void saveCouncilEvaluation(UUID defenseAssignmentPublicId, CouncilEvaluationRequest req) {
+        defenseLockService.lockAssignment(defenseAssignmentPublicId);
         DefenseAssignment assignment = findAssignment(defenseAssignmentPublicId);
         DefenseCouncil council = assignment.getCouncil();
         Teacher me = currentTeacher();
@@ -326,6 +334,103 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                 .build();
     }
 
+    /**
+     * Phiếu đã nộp của 1 người chấm cho Chủ tịch / Thư ký xem thử khi điểm lệch. Chỉ đọc.
+     * Người chấm phải có trong nhóm đó trên bảng điểm của chính sinh viên này nên không đọc được phiếu ngoài bảng điểm.
+     */
+    @Override
+    @PreAuthorize(TEACHER_ROLES)
+    @Transactional(readOnly = true)
+    public DefenseGraderSheetResponse getGraderSheet(UUID defenseAssignmentPublicId, DefenseScoreGroup group,
+                                                     UUID graderPublicId) {
+        DefenseAssignment assignment = findAssignment(defenseAssignmentPublicId);
+        Teacher me = currentTeacher();
+        councilPermissionService.requirePermission(assignment.getCouncil(), me,
+                CouncilPermissionService.VIEW_COUNCIL_FINAL_SCORES);
+
+        DefenseScoreSnapshot snapshot = scoreSnapshotService.load(assignment);
+        // Phiếu và bộ điểm tính thử có điểm hướng dẫn: GVPB phải nộp phiếu của mình trước
+        if (snapshot.isExaminerPendingSubmit(me.getId())) {
+            throw new AppException(ErrorCode.FORBIDDEN,
+                    "Bạn là giảng viên phản biện của sinh viên này, hãy nộp phiếu phản biện trước khi xem phiếu chấm của người khác");
+        }
+        List<Teacher> graders = switch (group) {
+            case ADVISOR -> snapshot.advisorTeachers();
+            case EXAMINER -> snapshot.examiners().stream().map(ea -> ea.getCouncilMember().getTeacher()).toList();
+            case COUNCIL -> snapshot.members().stream().map(DefenseCouncilMember::getTeacher).toList();
+        };
+        // Người chấm đã bị thay thì báo không tìm thấy, không trả phiếu của người đang ở vị trí đó
+        Teacher grader = graders.stream()
+                .filter(t -> t.getPublicId().equals(graderPublicId))
+                .findFirst()
+                .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_GRADER_SHEET_NOT_FOUND));
+        EvaluationSheet sheet = sheetsOf(snapshot, group).get(grader.getId());
+        if (!isSubmittedSheet(sheet)) {
+            throw new AppException(ErrorCode.DEFENSE_GRADER_SHEET_NOT_FOUND);
+        }
+
+        return DefenseGraderSheetResponse.builder()
+                .teacherName(fullName(grader.getAccount()))
+                .studentName(fullName(assignment.getThesisTopic().getStudent().getAccount()))
+                .totalScore(sheet.getTotalScore())
+                .groups(evaluationSheetService.getSheetDetail(sheet.getTemplate(), sheet).getGroups())
+                .trialInput(trialInput(snapshot, group, grader))
+                .build();
+    }
+
+    private Map<Long, EvaluationSheet> sheetsOf(DefenseScoreSnapshot snapshot, DefenseScoreGroup group) {
+        return switch (group) {
+            case ADVISOR -> snapshot.advisorSheetByTeacherId();
+            case EXAMINER -> snapshot.examinerSheetByTeacherId();
+            case COUNCIL -> snapshot.councilSheetByTeacherId();
+        };
+    }
+
+    private boolean isSubmittedSheet(EvaluationSheet sheet) {
+        return sheet != null && sheet.getStatus() == EvaluationSheetStatus.SUBMITTED && sheet.getTotalScore() != null;
+    }
+
+    // Cùng đầu vào như khi tính điểm thật: đủ mọi GVHD, đủ 2 GVPB, thành viên Hội đồng chưa nộp coi như vắng
+    private DefenseGraderSheetResponse.TrialInput trialInput(DefenseScoreSnapshot snapshot, DefenseScoreGroup group,
+                                                             Teacher grader) {
+        List<Teacher> examinerTeachers = snapshot.examiners().stream()
+                .map(ea -> ea.getCouncilMember().getTeacher())
+                .toList();
+        List<Teacher> presentMembers = snapshot.members().stream()
+                .map(DefenseCouncilMember::getTeacher)
+                .filter(t -> isSubmittedSheet(snapshot.councilSheetByTeacherId().get(t.getId())))
+                .toList();
+        List<BigDecimal> advisors = totals(snapshot.advisorTeachers(), snapshot.advisorSheetByTeacherId());
+        List<BigDecimal> examiners = totals(examinerTeachers, snapshot.examinerSheetByTeacherId());
+        List<BigDecimal> members = totals(presentMembers, snapshot.councilSheetByTeacherId());
+        if (advisors.isEmpty() || advisors.size() != snapshot.advisorTeachers().size()
+                || examiners.size() != DefenseScoreCalculator.EXAMINER_COUNT
+                || members.size() < DefenseScoreCalculator.MIN_COUNCIL_COUNT) {
+            return null;
+        }
+
+        List<Teacher> ownGroup = switch (group) {
+            case ADVISOR -> snapshot.advisorTeachers();
+            case EXAMINER -> examinerTeachers;
+            case COUNCIL -> presentMembers;
+        };
+        return DefenseGraderSheetResponse.TrialInput.builder()
+                .advisorScores(advisors)
+                .examinerScores(examiners)
+                .councilScores(members)
+                .targetIndex(ownGroup.stream().map(Teacher::getId).toList().indexOf(grader.getId()))
+                .build();
+    }
+
+    // Tổng điểm các phiếu đã nộp, giữ thứ tự người chấm; người chưa nộp bị bỏ qua
+    private List<BigDecimal> totals(List<Teacher> teachers, Map<Long, EvaluationSheet> sheets) {
+        return teachers.stream()
+                .map(t -> sheets.get(t.getId()))
+                .filter(this::isSubmittedSheet)
+                .map(EvaluationSheet::getTotalScore)
+                .toList();
+    }
+
     // Mỗi điểm khác null và trong khoảng 0 - 10
     private boolean allInScoreRange(List<BigDecimal> scores) {
         return scores.stream().allMatch(s -> s != null
@@ -390,7 +495,12 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                 .defenseStartTime(assignment.getDefenseStartTime())
                 .defenseEndTime(assignment.getDefenseEndTime())
                 .room(assignment.getRoom())
-                .editable(editable);
+                .examinerQuestions(submittedExaminerQuestions(assignment, topic))
+                .editable(editable)
+                .reopenable(minutes != null && minutes.getStatus() == DefenseMinutesStatus.FINALIZED
+                        && council.getStatus() == CouncilStatus.PUBLISHED
+                        && isEvaluable(assignment)
+                        && councilPermissionService.hasPermission(membership, CouncilPermissionService.UPDATE_MINUTES));
         if (minutes != null) {
             builder.minutesPublicId(minutes.getPublicId())
                     .secretaryName(minutes.getSecretary() != null ? fullName(minutes.getSecretary().getAccount()) : null)
@@ -408,8 +518,9 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void saveDefenseMinutes(UUID defenseAssignmentPublicId, DefenseMinutesRequest req) {
+        defenseLockService.lockAssignment(defenseAssignmentPublicId);
         DefenseAssignment assignment = findAssignment(defenseAssignmentPublicId);
         DefenseCouncil council = assignment.getCouncil();
         Teacher me = currentTeacher();
@@ -443,8 +554,9 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void finalizeDefenseMinutes(UUID defenseAssignmentPublicId) {
+        defenseLockService.lockAssignment(defenseAssignmentPublicId);
         DefenseAssignment assignment = findAssignment(defenseAssignmentPublicId);
         DefenseCouncil council = assignment.getCouncil();
         Teacher me = currentTeacher();
@@ -477,14 +589,49 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
         minutesRepository.save(minutes);
     }
 
+    @Override
+    @PreAuthorize(TEACHER_ROLES)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public void reopenDefenseMinutes(UUID defenseAssignmentPublicId) {
+        defenseLockService.lockAssignment(defenseAssignmentPublicId);
+        DefenseAssignment assignment = findAssignment(defenseAssignmentPublicId);
+        DefenseCouncil council = assignment.getCouncil();
+
+        // Cùng quyền ghi biên bản (Thư ký); chỉ mở lại được khi chưa Hoàn tất bảo vệ
+        councilPermissionService.requirePermission(council, currentTeacher(), CouncilPermissionService.UPDATE_MINUTES);
+        requireCouncilPublished(council);
+        requireEvaluable(assignment);
+        DefenseMinutes minutes = minutesRepository.findByDefenseAssignmentId(assignment.getId())
+                .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_MINUTES_NOT_FOUND));
+        if (minutes.getStatus() != DefenseMinutesStatus.FINALIZED) {
+            throw new AppException(ErrorCode.DEFENSE_MINUTES_NOT_REOPENABLE);
+        }
+        minutes.setStatus(DefenseMinutesStatus.DRAFT);
+        minutes.setFinalizedAt(null);
+        minutesRepository.save(minutes);
+    }
+
     // =========================================================================
     // PHA 3: HOÀN TẤT BẢO VỆ
     // =========================================================================
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void completeDefense(UUID defenseAssignmentPublicId) {
+        doCompleteDefense(defenseAssignmentPublicId, false);
+    }
+
+    @Override
+    @PreAuthorize(TEACHER_ROLES)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public void completeDefense(UUID defenseAssignmentPublicId, boolean confirmAbsent) {
+        doCompleteDefense(defenseAssignmentPublicId, confirmAbsent);
+    }
+
+    // Chỉ gọi từ 2 method completeDefense ở trên (đã mở transaction)
+    private void doCompleteDefense(UUID defenseAssignmentPublicId, boolean confirmAbsent) {
+        defenseLockService.lockCouncilAndAssignment(defenseAssignmentPublicId);
         DefenseAssignment assignment = findAssignment(defenseAssignmentPublicId);
         DefenseCouncil council = assignment.getCouncil();
         ThesisTopic topic = assignment.getThesisTopic();
@@ -493,6 +640,7 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
         councilPermissionService.requirePermission(council, me, CouncilPermissionService.COMPLETE_DEFENSE);
         requireCouncilPublished(council);
         requireEvaluable(assignment);
+        requireDefenseStarted(assignment, council);
 
         // 1. Xét lại Pha 1b trên bộ điểm mới nhất
         DefenseScoreSnapshot snapshot = scoreSnapshotService.recalculate(assignment);
@@ -521,6 +669,14 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                 .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_MINUTES_NOT_FINALIZED));
         if (minutes.getStatus() != DefenseMinutesStatus.FINALIZED) {
             throw new AppException(ErrorCode.DEFENSE_MINUTES_NOT_FINALIZED);
+        }
+
+        // Còn người đang để nháp: Chủ tịch / Thư ký phải xác nhận coi họ là vắng thì mới hoàn tất
+        List<String> draftMembers = membersWithDraftSheet(snapshot);
+        if (!confirmAbsent && !draftMembers.isEmpty()) {
+            throw new AppException(ErrorCode.DEFENSE_COUNCIL_DRAFT_PENDING, String.format(
+                    "Còn thành viên đang để phiếu nháp: %s. Xác nhận coi những người này vắng để hoàn tất",
+                    String.join(", ", draftMembers)));
         }
 
         // 3. Thực thi
@@ -565,6 +721,35 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
     // HELPER
     // =========================================================================
 
+    // Không hoàn tất trước buổi bảo vệ: tính từ giờ ca của sinh viên; chưa xếp ca thì từ khi mở mốc tổ chức bảo vệ.
+    // Không chặn sau khi hết mốc để hồ sơ không bị kẹt.
+    private void requireDefenseStarted(DefenseAssignment assignment, DefenseCouncil council) {
+        LocalDateTime earliest = assignment.getDefenseStartTime();
+        if (earliest == null) {
+            earliest = deadlineCheckService.getToChucHoiDongBaoVeDeadline(council.getSemester().getId())
+                    .map(SemesterDeadline::getStartDate)
+                    .orElseThrow(() -> new AppException(ErrorCode.DEADLINE_NOT_CONFIGURED,
+                            "Chưa thiết lập mốc 'Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN' cho học kỳ của Hội đồng"));
+        }
+        if (LocalDateTime.now().isBefore(earliest)) {
+            throw new AppException(ErrorCode.DEFENSE_COMPLETE_TOO_EARLY, String.format(
+                    "Chỉ được hoàn tất bảo vệ từ %s", earliest.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"))));
+        }
+    }
+
+    private List<String> membersWithDraftSheet(DefenseScoreSnapshot snapshot) {
+        if (snapshot.members() == null || snapshot.councilSheetByTeacherId() == null) {
+            return List.of();
+        }
+        return snapshot.members().stream()
+                .filter(m -> {
+                    EvaluationSheet sheet = snapshot.councilSheetByTeacherId().get(m.getTeacher().getId());
+                    return sheet != null && sheet.getStatus() == EvaluationSheetStatus.DRAFT;
+                })
+                .map(m -> fullName(m.getTeacher().getAccount()))
+                .toList();
+    }
+
     private DefenseAssignment findAssignment(UUID publicId) {
         return assignmentRepository.findByPublicId(publicId)
                 .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_ASSIGNMENT_NOT_FOUND));
@@ -608,6 +793,25 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
         if (!isEvaluable(assignment)) {
             throw new AppException(ErrorCode.DEFENSE_EVALUATION_NOT_ALLOWED);
         }
+    }
+
+    // Chỉ lấy câu hỏi của GVPB đã NỘP phiếu: nội dung bản nháp chưa được công bố cho Hội đồng
+    private List<DefenseMinutesResponse.ExaminerQuestion> submittedExaminerQuestions(
+            DefenseAssignment assignment, ThesisTopic topic) {
+        Set<Long> submittedTeacherIds = evaluationSheetService
+                .findSubmittedSheets(topic.getId(), EvaluationType.EXAMINER).stream()
+                .map(sheet -> sheet.getEvaluator().getId())
+                .collect(Collectors.toSet());
+        return examinerAssignmentRepository.findAllByDefenseAssignmentIdWithTeacher(assignment.getId()).stream()
+                .filter(ea -> submittedTeacherIds.contains(ea.getCouncilMember().getTeacher().getId()))
+                .sorted(Comparator.comparing(ea -> ea.getExaminerOrder()))
+                .map(ea -> DefenseMinutesResponse.ExaminerQuestion.builder()
+                        .examinerOrder(ea.getExaminerOrder())
+                        .examinerName(fullName(ea.getCouncilMember().getTeacher().getAccount()))
+                        .question1(ea.getQuestion1())
+                        .question2(ea.getQuestion2())
+                        .build())
+                .toList();
     }
 
     private String fullName(Account account) {

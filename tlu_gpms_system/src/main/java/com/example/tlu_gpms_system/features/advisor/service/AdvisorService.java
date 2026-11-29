@@ -101,6 +101,11 @@ public interface AdvisorService {
     void removeAdvisor(String semesterId, String teacherOrAdvisorId);
 
     /**
+     * Loại bỏ giảng viên khỏi danh sách GVHD theo ID bản ghi phân công (semester_advisor.id hoặc publicId).
+     */
+    void removeAdvisorById(String advisorId);
+
+    /**
      * Xuất danh sách Giảng viên hướng dẫn trong học kỳ ra file Excel (.xlsx).
      *
      * @param semesterId ID học kỳ

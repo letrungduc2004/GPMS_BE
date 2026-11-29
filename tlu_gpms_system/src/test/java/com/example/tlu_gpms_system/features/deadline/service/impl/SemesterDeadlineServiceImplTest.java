@@ -696,4 +696,225 @@ class SemesterDeadlineServiceImplTest {
         verify(deadlineTemplateRepository, never()).saveAll(any());
         verifyNoInteractions(semesterDeadlineRepository);
     }
+
+    // ===== Chuỗi mốc liên tục =====
+
+    // Chuỗi 2 mốc; repository cố ý trả sai thứ tự giai đoạn (giống sắp theo tên trong DB: DANH_GIA trước GIAO_NHAN)
+    private DeadlineTemplate[] stubChain() {
+        DeadlineTemplate first = template(10L, "Đăng kí giáo viên hướng dẫn", DeadlineStage.GIAO_NHAN, 3);
+        DeadlineTemplate second = template(11L, "Thành lập hội đồng", DeadlineStage.DANH_GIA, 1);
+        given(deadlineTemplateRepository.findAllByOrderByStageAscOrderIndexAsc()).willReturn(List.of(second, first));
+        return new DeadlineTemplate[]{first, second};
+    }
+
+    private SemesterDeadline savedDeadline(Semester semester, DeadlineTemplate template, LocalDateTime start,
+                                           LocalDateTime end) {
+        return SemesterDeadline.builder().semester(semester).template(template).startDate(start).endDate(end).build();
+    }
+
+    private Semester stubSemesterForChain() {
+        Semester semester = semester(1L);
+        given(semesterService.resolveSemesterEntity(semesterPublicId.toString())).willReturn(semester);
+        return semester;
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC026", method = "batchUpdateDeadlines", type = Type.ABNORMAL,
+            precondition = "Semester Học kỳ 1 năm học 2026-2027 exists. The chain has \"Đăng kí giáo viên hướng dẫn\" (Giao nhận) followed by \"Thành lập hội đồng\" (Đánh giá). The first milestone ends in 5 days",
+            input = "update the second milestone to start 1 minute before that",
+            exception = "Thời gian bắt đầu của mốc \"Thành lập hội đồng\" is earlier than the end of the previous milestone")
+    void UTC026_batchUpdateDeadlines_startBeforePreviousEnd_throwAppException() {
+        Semester semester = stubSemesterForChain();
+        DeadlineTemplate[] chain = stubChain();
+        LocalDateTime previousEnd = LocalDateTime.now().plusDays(5);
+        SemesterDeadline first = savedDeadline(semester, chain[0], previousEnd.minusDays(1), previousEnd);
+        SemesterDeadline second = savedDeadline(semester, chain[1], previousEnd.plusDays(1), previousEnd.plusDays(2));
+        given(semesterDeadlineRepository.findAllBySemesterId(1L)).willReturn(List.of(first, second));
+        given(semesterDeadlineRepository.findByPublicId(second.getPublicId())).willReturn(Optional.of(second));
+
+        assertThatThrownBy(() -> service.batchUpdateDeadlines(batch(
+                item(second.getPublicId(), null, previousEnd.minusMinutes(1), previousEnd.plusDays(2), null))))
+                .isInstanceOf(AppException.class)
+                .hasMessageContaining("Thành lập hội đồng")
+                .extracting("errorCode").isEqualTo(ErrorCode.DEADLINE_SEQUENCE_INVALID);
+
+        verify(semesterDeadlineRepository, never()).saveAll(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC027", method = "batchUpdateDeadlines", type = Type.BOUNDARY,
+            precondition = "Semester Học kỳ 1 năm học 2026-2027 exists. The chain has \"Đăng kí giáo viên hướng dẫn\" (Giao nhận) followed by \"Thành lập hội đồng\" (Đánh giá). The first milestone ends in 5 days",
+            input = "update the second milestone to start exactly at that time",
+            returns = "Starting exactly when the previous milestone ends is accepted")
+    void UTC027_batchUpdateDeadlines_startEqualsPreviousEnd_saved() {
+        Semester semester = stubSemesterForChain();
+        DeadlineTemplate[] chain = stubChain();
+        LocalDateTime previousEnd = LocalDateTime.now().plusDays(5);
+        SemesterDeadline first = savedDeadline(semester, chain[0], previousEnd.minusDays(1), previousEnd);
+        SemesterDeadline second = savedDeadline(semester, chain[1], previousEnd.plusDays(1), previousEnd.plusDays(2));
+        given(semesterDeadlineRepository.findAllBySemesterId(1L)).willReturn(List.of(first, second));
+        given(semesterDeadlineRepository.findByPublicId(second.getPublicId())).willReturn(Optional.of(second));
+
+        service.batchUpdateDeadlines(batch(item(second.getPublicId(), null, previousEnd, previousEnd.plusDays(2), null)));
+
+        assertThat(captureSaved()).containsExactly(second);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC028", method = "batchUpdateDeadlines", type = Type.NORMAL,
+            precondition = "Semester Học kỳ 1 năm học 2026-2027 exists. The chain has \"Đăng kí giáo viên hướng dẫn\" (Giao nhận) followed by \"Thành lập hội đồng\" (Đánh giá). The second milestone currently starts when the first one ends",
+            input = "one batch: move the first end 3 days later, move the second start with it and give it a new end",
+            returns = "Both milestones are saved together; the second one has the new start and end and is \"Chưa bắt đầu\"")
+    void UTC028_batchUpdateDeadlines_cascadeWithNewEnd_saved() {
+        Semester semester = stubSemesterForChain();
+        DeadlineTemplate[] chain = stubChain();
+        LocalDateTime oldEnd = LocalDateTime.now().plusDays(5);
+        LocalDateTime newEnd = oldEnd.plusDays(3);
+        SemesterDeadline first = savedDeadline(semester, chain[0], oldEnd.minusDays(1), oldEnd);
+        SemesterDeadline second = savedDeadline(semester, chain[1], oldEnd, oldEnd.plusDays(1));
+        given(semesterDeadlineRepository.findAllBySemesterId(1L)).willReturn(List.of(first, second));
+        given(semesterDeadlineRepository.findByPublicId(first.getPublicId())).willReturn(Optional.of(first));
+        given(semesterDeadlineRepository.findByPublicId(second.getPublicId())).willReturn(Optional.of(second));
+
+        service.batchUpdateDeadlines(batch(
+                item(first.getPublicId(), null, oldEnd.minusDays(1), newEnd, null),
+                item(second.getPublicId(), null, newEnd, newEnd.plusDays(2), null)));
+
+        assertThat(captureSaved()).containsExactly(first, second);
+        assertThat(second.getStartDate()).isEqualTo(newEnd);
+        assertThat(second.getEndDate()).isEqualTo(newEnd.plusDays(2));
+        assertThat(second.getStatus()).isEqualTo(DeadlineStatus.NOT_STARTED);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC030", method = "batchUpdateDeadlines", type = Type.BOUNDARY,
+            precondition = "Old data: the second milestone already starts before the first one ends",
+            input = "extend only the end of the second milestone",
+            returns = "Saved: the old conflict is not touched by this change, so it does not block saving")
+    void UTC030_batchUpdateDeadlines_oldConflictUntouched_saved() {
+        Semester semester = stubSemesterForChain();
+        DeadlineTemplate[] chain = stubChain();
+        LocalDateTime firstEnd = LocalDateTime.now().plusDays(5);
+        LocalDateTime oldStart = firstEnd.minusDays(2);
+        SemesterDeadline first = savedDeadline(semester, chain[0], firstEnd.minusDays(4), firstEnd);
+        SemesterDeadline second = savedDeadline(semester, chain[1], oldStart, firstEnd.plusDays(2));
+        given(semesterDeadlineRepository.findAllBySemesterId(1L)).willReturn(List.of(first, second));
+        given(semesterDeadlineRepository.findByPublicId(second.getPublicId())).willReturn(Optional.of(second));
+
+        service.batchUpdateDeadlines(batch(item(second.getPublicId(), null, oldStart, firstEnd.plusDays(9), null)));
+
+        assertThat(captureSaved()).containsExactly(second);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC029", method = "batchUpdateDeadlines", type = Type.ABNORMAL,
+            precondition = "Semester Học kỳ 1 năm học 2026-2027 exists. The chain has \"Đăng kí giáo viên hướng dẫn\" (Giao nhận) followed by \"Thành lập hội đồng\" (Đánh giá). The second milestone starts when the first one ends",
+            input = "move only the first end 3 days later without updating the second milestone",
+            exception = "The second milestone would start before the previous one ends")
+    void UTC029_batchUpdateDeadlines_endMovedPastNextStart_throwAppException() {
+        Semester semester = stubSemesterForChain();
+        DeadlineTemplate[] chain = stubChain();
+        LocalDateTime oldEnd = LocalDateTime.now().plusDays(5);
+        SemesterDeadline first = savedDeadline(semester, chain[0], oldEnd.minusDays(1), oldEnd);
+        SemesterDeadline second = savedDeadline(semester, chain[1], oldEnd, oldEnd.plusDays(10));
+        given(semesterDeadlineRepository.findAllBySemesterId(1L)).willReturn(List.of(first, second));
+        given(semesterDeadlineRepository.findByPublicId(first.getPublicId())).willReturn(Optional.of(first));
+
+        assertThatThrownBy(() -> service.batchUpdateDeadlines(batch(
+                item(first.getPublicId(), null, oldEnd.minusDays(1), oldEnd.plusDays(3), null))))
+                .extracting("errorCode").isEqualTo(ErrorCode.DEADLINE_SEQUENCE_INVALID);
+
+        verify(semesterDeadlineRepository, never()).saveAll(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC031", method = "batchUpdateDeadlines", type = Type.ABNORMAL,
+            precondition = "Request validation of one milestone item",
+            input = "startDate given, endDate = null",
+            returns = "The item is rejected with END_DATE_REQUIRED, so a saved end date can never be cleared")
+    void UTC031_batchUpdateDeadlines_endDateNull_rejectedByValidation() {
+        try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            var violations = factory.getValidator()
+                    .validate(item(UUID.randomUUID(), null, LocalDateTime.now(), null, null));
+
+            assertThat(violations).extracting(jakarta.validation.ConstraintViolation::getMessage)
+                    .containsExactly("END_DATE_REQUIRED");
+        }
+    }
+
+    // ===== Mốc ở giữa chưa đặt giờ =====
+
+    private DeadlineTemplate[] stubThreeChain() {
+        DeadlineTemplate first = template(10L, "Đăng kí giáo viên hướng dẫn", DeadlineStage.GIAO_NHAN, 3);
+        DeadlineTemplate middle = template(12L, "Hạn nộp báo cáo", DeadlineStage.THUC_HIEN, 1);
+        DeadlineTemplate last = template(11L, "Thành lập hội đồng", DeadlineStage.DANH_GIA, 1);
+        given(deadlineTemplateRepository.findAllByOrderByStageAscOrderIndexAsc())
+                .willReturn(List.of(last, first, middle));
+        return new DeadlineTemplate[]{first, middle, last};
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC032", method = "batchUpdateDeadlines", type = Type.ABNORMAL,
+            precondition = "The chain has 3 milestones. The first one ends in 5 days; the middle one has never been set",
+            input = "set the third milestone to start 1 day before the first one ends",
+            exception = "The third milestone may not start before the nearest earlier end time")
+    void UTC032_batchUpdateDeadlines_gapInChain_checkNearestEarlierEnd() {
+        Semester semester = stubSemesterForChain();
+        DeadlineTemplate[] chain = stubThreeChain();
+        LocalDateTime firstEnd = LocalDateTime.now().plusDays(5);
+        SemesterDeadline first = savedDeadline(semester, chain[0], firstEnd.minusDays(2), firstEnd);
+        SemesterDeadline last = savedDeadline(semester, chain[2], firstEnd.plusDays(1), firstEnd.plusDays(2));
+        given(semesterDeadlineRepository.findAllBySemesterId(1L)).willReturn(List.of(first, last));
+        given(semesterDeadlineRepository.findByPublicId(last.getPublicId())).willReturn(Optional.of(last));
+
+        assertThatThrownBy(() -> service.batchUpdateDeadlines(batch(
+                item(last.getPublicId(), null, firstEnd.minusDays(1), firstEnd.plusDays(2), null))))
+                .hasMessageContaining("Đăng kí giáo viên hướng dẫn")
+                .extracting("errorCode").isEqualTo(ErrorCode.DEADLINE_SEQUENCE_INVALID);
+
+        verify(semesterDeadlineRepository, never()).saveAll(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC033", method = "batchUpdateDeadlines", type = Type.ABNORMAL,
+            precondition = "The chain has 3 milestones. The first one ends in 5 days; the middle one has never been set",
+            input = "extend only the first end past the start of the third milestone",
+            exception = "The third milestone would start before the first one ends, even across the empty milestone")
+    void UTC033_batchUpdateDeadlines_endMovedPastLaterStartAcrossGap_throwAppException() {
+        Semester semester = stubSemesterForChain();
+        DeadlineTemplate[] chain = stubThreeChain();
+        LocalDateTime firstEnd = LocalDateTime.now().plusDays(5);
+        SemesterDeadline first = savedDeadline(semester, chain[0], firstEnd.minusDays(2), firstEnd);
+        SemesterDeadline last = savedDeadline(semester, chain[2], firstEnd.plusDays(1), firstEnd.plusDays(9));
+        given(semesterDeadlineRepository.findAllBySemesterId(1L)).willReturn(List.of(first, last));
+        given(semesterDeadlineRepository.findByPublicId(first.getPublicId())).willReturn(Optional.of(first));
+
+        assertThatThrownBy(() -> service.batchUpdateDeadlines(batch(
+                item(first.getPublicId(), null, firstEnd.minusDays(2), firstEnd.plusDays(3), null))))
+                .extracting("errorCode").isEqualTo(ErrorCode.DEADLINE_SEQUENCE_INVALID);
+
+        verify(semesterDeadlineRepository, never()).saveAll(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC034", method = "batchUpdateDeadlines", type = Type.BOUNDARY,
+            precondition = "Semester Học kỳ 1 năm học 2026-2027 exists. The chain has \"Đăng kí giáo viên hướng dẫn\" (Giao nhận) followed by \"Thành lập hội đồng\" (Đánh giá). The saved end of the first milestone has 59 seconds",
+            input = "update the second milestone to start in the same minute, without seconds",
+            returns = "Milestones are compared by minute, so the update is accepted")
+    void UTC034_batchUpdateDeadlines_sameMinuteDifferentSeconds_saved() {
+        Semester semester = stubSemesterForChain();
+        DeadlineTemplate[] chain = stubChain();
+        LocalDateTime previousEnd = LocalDateTime.now().plusDays(5).withSecond(59).withNano(0);
+        LocalDateTime sameMinute = previousEnd.withSecond(0);
+        SemesterDeadline first = savedDeadline(semester, chain[0], previousEnd.minusDays(1), previousEnd);
+        SemesterDeadline second = savedDeadline(semester, chain[1], previousEnd.plusDays(1), previousEnd.plusDays(2));
+        given(semesterDeadlineRepository.findAllBySemesterId(1L)).willReturn(List.of(first, second));
+        given(semesterDeadlineRepository.findByPublicId(second.getPublicId())).willReturn(Optional.of(second));
+
+        service.batchUpdateDeadlines(batch(
+                item(second.getPublicId(), null, sameMinute, previousEnd.plusDays(2), null)));
+
+        verify(semesterDeadlineRepository).saveAll(any());
+        assertThat(second.getStartDate()).isEqualTo(sameMinute);
+    }
 }

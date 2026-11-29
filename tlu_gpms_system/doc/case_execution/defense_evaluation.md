@@ -21,7 +21,7 @@ Tài liệu này mô tả **những gì đã code** và các quyết định ngh
 | 9 | Không đạt khi bảo vệ (`councilScore < 5.5` hoặc `finalScore < 5.5`) | `thesisTopic.status = DISQUALIFIED`, giữ `STAGE_5_REVIEW_PASSED`, `disqualificationReason = "Điểm trung bình Hội đồng dưới trung bình"` |
 | 10 | Điểm GVHD | **Thêm API cho GVHD chấm phiếu `ADVISOR`** (trước đây chưa có). GVHD chính **và GV đồng hướng dẫn** (mỗi người 1 phiếu), trong mốc `NOP_BAO_CAO_VA_PHIEU_THEO_DOI` (cùng hạn Phiếu theo dõi tiến độ) |
 | 11 | Xem điểm realtime | CT, TK, TBM đúng ngành, ADMIN: thấy điểm mọi phiếu `SUBMITTED`. Ủy viên: điểm của mình + trạng thái người khác, thấy toàn bộ khi đủ 5/5 `SUBMITTED`. Phiếu `DRAFT` chỉ hiện trạng thái. Sinh viên KHÔNG xem |
-| 12 | Nộp lại báo cáo | Người duyệt: Thư ký, Chủ tịch. File báo cáo đã sửa bắt buộc, file giải trình tùy chọn. Quá hạn → `OVERDUE`, GIỮ điểm, đề tài giữ `IN_PROGRESS` |
+| 12 | Nộp lại báo cáo | Người duyệt: Thư ký, Chủ tịch. File báo cáo đã sửa bắt buộc, file giải trình tùy chọn. Quá hạn → `OVERDUE`, GIỮ điểm, đề tài giữ `IN_PROGRESS`. Mốc chung được gia hạn thì bản `OVERDUE` tự mở lại (từng bị trả lại → `RETURNED`, chưa → `REQUIRED`) và sinh viên nộp được ngay. Không có hạn riêng cho từng bản: bị trả lại sau hạn thì chỉ nộp lại được khi mốc chung được gia hạn |
 | 13 | Thông báo nộp lại | Hệ thống + email; nhắc hạn trước 3 ngày và 1 ngày; kỳ chưa cấu hình mốc → ghi "sẽ được thông báo sau", **job quét gửi lại** khi TBM cấu hình mốc (cờ `deadlineNotified`) |
 | 14 | Permission | Dùng lại permission có sẵn + thêm `COMPLETE_DEFENSE`, `REVIEW_DEFENSE_REVISION` (xem mục 4) |
 
@@ -66,6 +66,7 @@ flowchart TD
         E2 -- "TK/CT duyệt" --> E3["APPROVED ⇒ topic COMPLETED"]
         E2 -- "TK/CT trả lại (bắt buộc lý do)" --> E1
         E1 -- "Job: hết mốc" --> E4["OVERDUE (giữ điểm, giữ IN_PROGRESS)"]
+        E4 -- "Mốc được gia hạn: job mở lại / SV nộp" --> E1
     end
 
     D6 --> E1

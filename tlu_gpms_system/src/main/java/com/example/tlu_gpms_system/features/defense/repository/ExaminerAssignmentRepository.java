@@ -104,8 +104,53 @@ public interface ExaminerAssignmentRepository extends JpaRepository<ExaminerAssi
         JOIN FETCH da.thesisTopic tp
         JOIN FETCH tp.student st
         JOIN FETCH st.account sa
+        LEFT JOIN FETCH tp.lecturer l
+        LEFT JOIN FETCH l.account
+        LEFT JOIN FETCH tp.coLecturer cl
+        LEFT JOIN FETCH cl.account
         WHERE m.teacher.id = :teacherId
         ORDER BY c.code ASC, ea.id ASC
     """)
     List<ExaminerAssignment> findAllByTeacherIdWithDetails(@Param("teacherId") Long teacherId);
+
+    // Suất phản biện của 1 giảng viên trong 1 Hội đồng (tab "Phản biện" của Hội đồng)
+    @Query("""
+        SELECT ea FROM ExaminerAssignment ea
+        JOIN FETCH ea.councilMember m
+        JOIN FETCH ea.defenseAssignment da
+        JOIN FETCH da.council c
+        JOIN FETCH c.semester s
+        JOIN FETCH da.thesisTopic tp
+        JOIN FETCH tp.student st
+        JOIN FETCH st.account sa
+        LEFT JOIN FETCH tp.lecturer l
+        LEFT JOIN FETCH l.account
+        LEFT JOIN FETCH tp.coLecturer cl
+        LEFT JOIN FETCH cl.account
+        WHERE m.teacher.id = :teacherId AND c.publicId = :councilPublicId
+        ORDER BY ea.id ASC
+    """)
+    List<ExaminerAssignment> findAllByTeacherIdAndCouncilPublicIdWithDetails(
+            @Param("teacherId") Long teacherId, @Param("councilPublicId") UUID councilPublicId);
+
+    // Chỉ lấy id phân công của suất phản biện, dùng để khóa trước khi đọc dữ liệu
+    @Query("SELECT ea.defenseAssignment.id FROM ExaminerAssignment ea WHERE ea.publicId = :publicId")
+    Optional<Long> findDefenseAssignmentIdByPublicId(@Param("publicId") UUID publicId);
+
+    // Mọi sinh viên mà giảng viên của suất phản biện này đang phản biện (dùng để khóa khi đặt lịch)
+    @Query("SELECT other.defenseAssignment.id FROM ExaminerAssignment ea, ExaminerAssignment other " +
+           "WHERE ea.publicId = :publicId AND other.councilMember.teacher.id = ea.councilMember.teacher.id")
+    List<Long> findAssignmentIdsOfSameExaminer(@Param("publicId") UUID publicId);
+
+    // Lịch phản biện khác chồng giờ của cùng giảng viên hoặc cùng sinh viên; lịch liền kề không tính
+    @Query("SELECT ea FROM ExaminerAssignment ea " +
+           "WHERE ea.id <> :excludeId AND ea.reviewDate = :date " +
+           "AND ea.reviewStartTime < :endTime AND ea.reviewEndTime > :startTime " +
+           "AND (ea.councilMember.teacher.id = :teacherId OR ea.defenseAssignment.id = :defenseAssignmentId)")
+    List<ExaminerAssignment> findOverlappingReviews(@Param("excludeId") Long excludeId,
+                                                    @Param("date") java.time.LocalDate date,
+                                                    @Param("startTime") java.time.LocalTime startTime,
+                                                    @Param("endTime") java.time.LocalTime endTime,
+                                                    @Param("teacherId") Long teacherId,
+                                                    @Param("defenseAssignmentId") Long defenseAssignmentId);
 }

@@ -619,14 +619,18 @@ public class TeacherServiceImpl implements TeacherService {
         if (isPhoneTakenByOther(row.getPhone(), account.getId(), accountsByPhone)) {
             return RowOutcome.duplicated(List.of("Số điện thoại"));
         }
+        // Kiểm tra trùng mã GV TRƯỚC khi sửa entity: account/teacher đang được JPA quản lý, sửa rồi mới
+        // báo lỗi dòng thì khi import (không rollback) thay đổi vẫn được ghi xuống DB
+        boolean codeChanged = row.getTeacherCode() != null && !row.getTeacherCode().isBlank()
+                && !Objects.equals(teacher.getTeacherCode(), row.getTeacherCode());
+        if (codeChanged && teacherRepository.existsByTeacherCodeAndIdNot(row.getTeacherCode(), teacher.getId())) {
+            return RowOutcome.duplicated(List.of("Mã giảng viên"));
+        }
 
         account.setStatus(true);
 
         List<String> changedFields = new ArrayList<>();
-        if (row.getTeacherCode() != null && !row.getTeacherCode().isBlank() && !Objects.equals(teacher.getTeacherCode(), row.getTeacherCode())) {
-            if (teacherRepository.existsByTeacherCodeAndIdNot(row.getTeacherCode(), teacher.getId())) {
-                return RowOutcome.duplicated(List.of("Mã giảng viên"));
-            }
+        if (codeChanged) {
             teacher.setTeacherCode(row.getTeacherCode());
             changedFields.add("Mã giảng viên");
         }
@@ -797,7 +801,10 @@ public class TeacherServiceImpl implements TeacherService {
         boolean isInternal = isInternalTeacher(effectiveOrg, effectiveEmail);
         boolean isExternal = !isInternal;
 
-        if (!scope.all() && !isExternal && teacher.getMajor() != null && !scope.allows(teacher.getMajor())) {
+        // Kiểm tra phạm vi theo ngành HIỆN TẠI của giáo viên trong DB, không theo đơn vị công tác gửi lên:
+        // nếu không, gửi tên trường khác sẽ biến giáo viên ngành khác thành ngoài trường để bỏ qua kiểm tra.
+        // Giáo viên chưa có ngành (ngoài trường) dùng chung cho mọi Trưởng ngành.
+        if (!scope.all() && teacher.getMajor() != null && !scope.allows(teacher.getMajor())) {
             throw new AppException(ErrorCode.TEACHER_MANAGED_BY_OTHER_MAJOR);
         }
 

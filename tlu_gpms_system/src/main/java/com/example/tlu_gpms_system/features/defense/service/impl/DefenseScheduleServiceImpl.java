@@ -1,5 +1,11 @@
 package com.example.tlu_gpms_system.features.defense.service.impl;
 
+import com.example.tlu_gpms_system.features.account.entity.Student;
+import com.example.tlu_gpms_system.features.defense.dto.request.DefenseSessionAutoRequest;
+import com.example.tlu_gpms_system.features.defense.enums.CouncilMemberRole;
+import com.example.tlu_gpms_system.features.defense.service.DefenseScheduleGuardService;
+import com.example.tlu_gpms_system.features.defense.service.DefenseLockService;
+import org.springframework.transaction.annotation.Isolation;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -9,6 +15,7 @@ import com.example.tlu_gpms_system.features.account.service.AuthenticationServic
 import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
 import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
 import com.example.tlu_gpms_system.features.defense.dto.request.DefenseSessionRequest;
+import com.example.tlu_gpms_system.features.defense.dto.request.DefenseSessionUpdateRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.ScheduleDefenseSlotRequest;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilDefenseScheduleResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.DefenseSessionResponse;
@@ -82,6 +89,8 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
     private final NotificationService notificationService;
     private final CouncilPermissionService councilPermissionService;
     private final DefenseSessionRepository sessionRepository;
+    private final DefenseLockService defenseLockService;
+    private final DefenseScheduleGuardService scheduleGuardService;
 
     // =========================================================================
     // XEM LỊCH BẢO VỆ
@@ -111,6 +120,8 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
             blockedReason = ScheduleBlockedReason.DEADLINE_NOT_CONFIGURED;
         }
         boolean canScheduleCouncil = blockedReason == null;
+        // Ủy viên chấm độc lập: không hiện điểm phản biện
+        boolean showExaminerScore = myMembership.getRole() != CouncilMemberRole.COUNCIL_MEMBER;
 
         List<DefenseAssignment> assignments = assignmentRepository.findAllByCouncilIdWithTopicDetails(council.getId());
         List<Long> topicIds = assignments.stream().map(a -> a.getThesisTopic().getId()).toList();
@@ -120,7 +131,8 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
                         .collect(Collectors.toMap(s -> s.getThesisTopic().getId(), Function.identity()));
 
         List<DefenseSlotResponse> students = assignments.stream()
-                .map(a -> toSlotResponse(a, scoreByTopic.get(a.getThesisTopic().getId()), canScheduleCouncil))
+                .map(a -> toSlotResponse(a, showExaminerScore ? scoreByTopic.get(a.getThesisTopic().getId()) : null,
+                        canScheduleCouncil))
                 // Chưa xếp ca lên đầu (theo mã sinh viên) để dễ chọn; đã xếp ca xuống cuối, theo slotOrder
                 .sorted(Comparator.comparing((DefenseSlotResponse s) -> s.getSlotOrder() != null)
                         .thenComparing(DefenseSlotResponse::getSlotOrder, Comparator.nullsFirst(Comparator.naturalOrder()))
@@ -167,8 +179,9 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void scheduleDefenseSlot(UUID defenseAssignmentPublicId, ScheduleDefenseSlotRequest req) {
+        defenseLockService.lockSemesterForSlot(defenseAssignmentPublicId);
         DefenseAssignment assignment = assignmentRepository.findByPublicId(defenseAssignmentPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_ASSIGNMENT_NOT_FOUND));
         DefenseCouncil council = assignment.getCouncil();
@@ -187,31 +200,28 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
             throw new AppException(ErrorCode.DEFENSE_SLOT_NOT_ELIGIBLE);
         }
 
-        LocalDateTime start = req.getDefenseStartTime();
-        LocalDateTime end = req.getDefenseEndTime();
+        // 3. Sinh viên bắt buộc thuộc 1 ca của đúng Hội đồng; giờ bảo vệ lấy theo giờ của ca (không nhận từ client)
+        DefenseSession session = assignment.getDefenseSession();
+        if (req.getSessionPublicId() != null) {
+            session = sessionRepository.findByPublicId(req.getSessionPublicId())
+                    .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_SESSION_NOT_FOUND));
+            if (!session.getCouncil().getId().equals(council.getId())) {
+                throw new AppException(ErrorCode.DEFENSE_SESSION_NOT_IN_COUNCIL);
+            }
+        }
+        if (session == null) {
+            throw new AppException(ErrorCode.DEFENSE_SESSION_REQUIRED);
+        }
+        LocalDateTime start = session.getSessionDate().atTime(session.getStartTime());
+        LocalDateTime end = session.getSessionDate().atTime(session.getEndTime());
         if (!start.isBefore(end)) {
             throw new AppException(ErrorCode.DEFENSE_SLOT_TIME_INVALID);
         }
 
-        // 3. Ca nằm trong mốc TO_CHUC_HOI_DONG_BAO_VE: startDate <= start < end <= endDate
-        SemesterDeadline deadline = deadlineCheckService
-                .getToChucHoiDongBaoVeDeadline(council.getSemester().getId())
-                .orElseThrow(() -> new AppException(ErrorCode.DEADLINE_NOT_CONFIGURED,
-                        "Chưa thiết lập mốc 'Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN' cho học kỳ của Hội đồng"));
-        if (!isWithin(start, end, deadline.getStartDate(), deadline.getEndDate())) {
-            throw new AppException(ErrorCode.DEFENSE_SLOT_OUT_OF_DEADLINE, String.format(
-                    "Ca bảo vệ phải nằm trong mốc Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN: %s - %s",
-                    format(deadline.getStartDate()), format(deadline.getEndDate())));
-        }
+        // 4a. Ca nằm trong mốc TO_CHUC_HOI_DONG_BAO_VE và khung lịch tổng thể của Hội đồng
+        requireWithinDefenseWindows(council, start, end);
 
-        // 4a. Ca nằm trong khung lịch tổng thể của Hội đồng
-        if (!isWithin(start, end, council.getDefenseStartTime(), council.getDefenseEndTime())) {
-            throw new AppException(ErrorCode.DEFENSE_SLOT_OUT_OF_COUNCIL_TIME, String.format(
-                    "Ca bảo vệ phải nằm trong khung lịch của Hội đồng: %s - %s",
-                    format(council.getDefenseStartTime()), format(council.getDefenseEndTime())));
-        }
-
-        // 4b. Không trùng slotOrder, không chồng lấn ca khác trong Hội đồng (bỏ qua chính sinh viên này)
+        // 4b. Không trùng slotOrder, không chồng giờ sinh viên ở ca khác trong Hội đồng (sinh viên cùng ca chung giờ)
         List<DefenseAssignment> others = assignmentRepository.findAllByCouncilId(council.getId()).stream()
                 .filter(a -> !a.getId().equals(assignment.getId()))
                 .filter(a -> a.getDefenseStatus() == DefenseStatus.SCHEDULED || a.getDefenseStatus() == DefenseStatus.COMPLETED)
@@ -221,8 +231,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
                 throw new AppException(ErrorCode.DEFENSE_SLOT_ORDER_DUPLICATE, String.format(
                         "Ca số %d đã được xếp cho sinh viên khác trong Hội đồng", req.getSlotOrder()));
             }
-            if (other.getDefenseStartTime() != null && other.getDefenseEndTime() != null
-                    && start.isBefore(other.getDefenseEndTime()) && other.getDefenseStartTime().isBefore(end)) {
+            if (!isSameSession(session, other.getDefenseSession()) && overlaps(start, end, other)) {
                 throw new AppException(ErrorCode.DEFENSE_SLOT_OVERLAP, String.format(
                         "Ca bảo vệ bị chồng lấn với ca số %s (%s - %s)",
                         other.getSlotOrder(), format(other.getDefenseStartTime()), format(other.getDefenseEndTime())));
@@ -237,27 +246,13 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
             throw new AppException(ErrorCode.DEFENSE_ROOM_REQUIRED);
         }
 
-        // Ca bảo vệ (tùy chọn) phải thuộc đúng Hội đồng của sinh viên
-        if (req.getSessionPublicId() != null) {
-            DefenseSession session = sessionRepository.findByPublicId(req.getSessionPublicId())
-                    .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_SESSION_NOT_FOUND));
-            if (!session.getCouncil().getId().equals(council.getId())) {
-                throw new AppException(ErrorCode.DEFENSE_SESSION_NOT_IN_COUNCIL);
-            }
-            assignment.setDefenseSession(session);
-        }
+        // 4c. Không trùng phòng / thành viên Hội đồng với ca của Hội đồng khác
+        scheduleGuardService.requireNoCrossCouncilConflict(council, start, end, room);
 
         boolean isReschedule = assignment.getDefenseStatus() == DefenseStatus.SCHEDULED;
 
         // Thực thi: lưu ca, scheduledAt = now(), defenseStatus = SCHEDULED
-        assignment.setSlotOrder(req.getSlotOrder());
-        assignment.setDefenseStartTime(start);
-        assignment.setDefenseEndTime(end);
-        assignment.setRoom(room);
-        assignment.setScheduledBy(me);
-        assignment.setScheduledAt(LocalDateTime.now());
-        assignment.setDefenseStatus(DefenseStatus.SCHEDULED);
-        assignmentRepository.save(assignment);
+        applySlot(assignment, session, req.getSlotOrder(), start, end, room, me);
 
         // Thông báo sinh viên + thành viên Hội đồng
         String studentName = fullName(topic.getStudent().getAccount());
@@ -284,8 +279,9 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void unscheduleDefenseSlot(UUID defenseAssignmentPublicId) {
+        defenseLockService.lockCouncilAndAssignment(defenseAssignmentPublicId);
         DefenseAssignment assignment = assignmentRepository.findByPublicId(defenseAssignmentPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_ASSIGNMENT_NOT_FOUND));
         DefenseCouncil council = assignment.getCouncil();
@@ -311,8 +307,9 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void createDefenseSession(UUID councilPublicId, DefenseSessionRequest req) {
+        defenseLockService.lockCouncil(councilPublicId);
         DefenseCouncil council = councilRepository.findByPublicId(councilPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_FOUND));
         Teacher me = currentTeacher();
@@ -320,47 +317,255 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         if (council.getStatus() != CouncilStatus.PUBLISHED) {
             throw new AppException(ErrorCode.COUNCIL_NOT_PUBLISHED);
         }
-        if (!req.getStartTime().isBefore(req.getEndTime())) {
-            throw new AppException(ErrorCode.DEFENSE_SESSION_TIME_INVALID);
-        }
+        List<DefenseSession> existing = sessionRepository
+                .findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(council.getId());
+        String name = requireValidNewSession(council, req, existing);
 
-        String name = req.getName().trim();
-        if (sessionRepository.existsByCouncilIdAndNameIgnoreCase(council.getId(), name)) {
-            throw new AppException(ErrorCode.DEFENSE_SESSION_NAME_DUPLICATE);
-        }
-
-        // Ca nằm trong mốc TO_CHUC_HOI_DONG_BAO_VE và khung lịch của Hội đồng (như ca của từng sinh viên)
-        LocalDateTime start = req.getSessionDate().atTime(req.getStartTime());
-        LocalDateTime end = req.getSessionDate().atTime(req.getEndTime());
-        SemesterDeadline deadline = deadlineCheckService
-                .getToChucHoiDongBaoVeDeadline(council.getSemester().getId())
-                .orElseThrow(() -> new AppException(ErrorCode.DEADLINE_NOT_CONFIGURED,
-                        "Chưa thiết lập mốc 'Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN' cho học kỳ của Hội đồng"));
-        if (!isWithin(start, end, deadline.getStartDate(), deadline.getEndDate())) {
-            throw new AppException(ErrorCode.DEFENSE_SLOT_OUT_OF_DEADLINE, String.format(
-                    "Ca bảo vệ phải nằm trong mốc Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN: %s - %s",
-                    format(deadline.getStartDate()), format(deadline.getEndDate())));
-        }
-        if (!isWithin(start, end, council.getDefenseStartTime(), council.getDefenseEndTime())) {
-            throw new AppException(ErrorCode.DEFENSE_SLOT_OUT_OF_COUNCIL_TIME, String.format(
-                    "Ca bảo vệ phải nằm trong khung lịch của Hội đồng: %s - %s",
-                    format(council.getDefenseStartTime()), format(council.getDefenseEndTime())));
-        }
-
-        sessionRepository.save(DefenseSession.builder()
-                .council(council)
-                .name(name)
-                .sessionDate(req.getSessionDate())
-                .startTime(req.getStartTime())
-                .endTime(req.getEndTime())
-                .createdBy(me)
-                .build());
+        sessionRepository.save(newSession(council, req, name, me));
     }
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public int createDefenseSessionsWithStudents(UUID councilPublicId, DefenseSessionAutoRequest req) {
+        // Khóa như xếp từng sinh viên: mọi Hội đồng của học kỳ (chống trùng phòng / thành viên) rồi sinh viên
+        defenseLockService.lockSemesterForCouncilUpdate(councilPublicId);
+        DefenseCouncil council = councilRepository.findByPublicId(councilPublicId)
+                .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_FOUND));
+        Teacher me = currentTeacher();
+        councilPermissionService.requirePermission(council, me, CouncilPermissionService.CREATE_DEFENSE_SLOT);
+        if (council.getStatus() != CouncilStatus.PUBLISHED) {
+            throw new AppException(ErrorCode.COUNCIL_NOT_PUBLISHED);
+        }
+
+        List<DefenseAssignment> assignments = assignmentRepository.findAllByCouncilId(council.getId());
+        Map<UUID, DefenseAssignment> byPublicId = assignments.stream()
+                .collect(Collectors.toMap(DefenseAssignment::getPublicId, Function.identity()));
+        // Giờ cũ của sinh viên có trong request sẽ bị ghi đè nên không tính là chồng giờ
+        Set<UUID> requested = req.getSessions().stream()
+                .flatMap(item -> item.getDefenseAssignmentPublicIds().stream())
+                .collect(Collectors.toSet());
+        List<DefenseAssignment> occupied = assignments.stream()
+                .filter(x -> x.getDefenseStatus() == DefenseStatus.SCHEDULED
+                        || x.getDefenseStatus() == DefenseStatus.COMPLETED)
+                .filter(x -> !requested.contains(x.getPublicId()))
+                .toList();
+
+        // Kiểm tra HẾT mọi ca và sinh viên trước khi lưu: 1 lỗi thì không tạo ca nào
+        List<DefenseSession> checkedSessions = new ArrayList<>(sessionRepository
+                .findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(council.getId()));
+        List<PlannedSession> plan = new ArrayList<>();
+        Set<UUID> seenStudents = new HashSet<>();
+        for (DefenseSessionAutoRequest.Item item : req.getSessions()) {
+            DefenseSessionRequest sessionRequest = item.getSession();
+            String name = requireValidNewSession(council, sessionRequest, checkedSessions);
+            DefenseSession session = newSession(council, sessionRequest, name, me);
+            checkedSessions.add(session);
+
+            LocalDateTime start = sessionRequest.getSessionDate().atTime(sessionRequest.getStartTime());
+            LocalDateTime end = sessionRequest.getSessionDate().atTime(sessionRequest.getEndTime());
+            List<DefenseAssignment> students = new ArrayList<>();
+            for (UUID publicId : item.getDefenseAssignmentPublicIds()) {
+                DefenseAssignment student = byPublicId.get(publicId);
+                if (student == null) {
+                    throw new AppException(ErrorCode.DEFENSE_ASSIGNMENT_NOT_FOUND);
+                }
+                // Chỉ xếp sinh viên đủ điều kiện, chưa gắn ca (đã có giờ thì Hội đồng chưa chấm) và không lặp lại
+                if (!seenStudents.add(publicId) || !isSchedulable(student) || !canAutoAssign(student)) {
+                    throw new AppException(ErrorCode.DEFENSE_SLOT_NOT_ELIGIBLE, String.format(
+                            "Sinh viên %s không đủ điều kiện, đã được xếp ca hoặc đã có phiếu chấm Hội đồng",
+                            studentLabel(student)));
+                }
+                students.add(student);
+            }
+            if (!students.isEmpty()) {
+                for (DefenseAssignment other : occupied) {
+                    if (overlaps(start, end, other)) {
+                        throw new AppException(ErrorCode.DEFENSE_SLOT_OVERLAP, String.format(
+                                "Ca \"%s\" bị chồng giờ với sinh viên %s đã được xếp (%s - %s)", name,
+                                studentLabel(other), format(other.getDefenseStartTime()),
+                                format(other.getDefenseEndTime())));
+                    }
+                }
+            }
+            plan.add(new PlannedSession(session, start, end, students));
+        }
+
+        String councilRoom = trimToNull(council.getLocation());
+        Function<DefenseAssignment, String> roomOf = student -> {
+            String ownRoom = trimToNull(student.getRoom());
+            return ownRoom != null ? ownRoom : councilRoom;
+        };
+        if (plan.stream().flatMap(p -> p.students().stream()).anyMatch(student -> roomOf.apply(student) == null)) {
+            throw new AppException(ErrorCode.DEFENSE_ROOM_REQUIRED);
+        }
+        // Không trùng phòng / thành viên Hội đồng với ca của Hội đồng khác
+        for (PlannedSession p : plan) {
+            p.students().stream().map(roomOf).distinct().forEach(room ->
+                    scheduleGuardService.requireNoCrossCouncilConflict(council, p.start(), p.end(), room));
+        }
+
+        Set<Integer> usedOrders = assignments.stream()
+                .map(DefenseAssignment::getSlotOrder)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        int order = 1;
+        int scheduled = 0;
+        for (PlannedSession p : plan) {
+            DefenseSession session = sessionRepository.save(p.session());
+            for (DefenseAssignment student : p.students()) {
+                boolean isReschedule = student.getDefenseStartTime() != null;
+                // Sinh viên đã có số thứ tự thì giữ; chưa có thì lấy số nhỏ nhất chưa ai dùng
+                Integer slotOrder = student.getSlotOrder();
+                if (slotOrder == null) {
+                    while (usedOrders.contains(order)) {
+                        order++;
+                    }
+                    usedOrders.add(order);
+                    slotOrder = order;
+                }
+                String room = roomOf.apply(student);
+                applySlot(student, session, slotOrder, p.start(), p.end(), room, me);
+                notify(student.getThesisTopic().getStudent().getAccount(), String.format(
+                        isReschedule
+                                ? "Lịch bảo vệ đồ án của bạn đã được thay đổi: ca số %d, %s - %s, tại %s (Hội đồng %s)."
+                                : "Bạn đã được xếp lịch bảo vệ đồ án: ca số %d, %s - %s, tại %s (Hội đồng %s).",
+                        slotOrder, format(p.start()), p.end().toLocalTime(), room, council.getCode()));
+                scheduled++;
+            }
+        }
+
+        // Mỗi thành viên Hội đồng nhận 1 thông báo tổng thay vì 1 thông báo cho từng sinh viên
+        String summary = String.format("Hội đồng %s: đã tạo %d ca bảo vệ và xếp lịch cho %d sinh viên.",
+                council.getCode(), plan.size(), scheduled);
+        for (DefenseCouncilMember member : memberRepository.findAllByCouncilIdWithTeacherDetails(council.getId())) {
+            notify(member.getTeacher().getAccount(), summary);
+        }
+        return scheduled;
+    }
+
+    private record PlannedSession(DefenseSession session, LocalDateTime start, LocalDateTime end,
+                                  List<DefenseAssignment> students) {
+    }
+
+    @Override
+    @PreAuthorize(TEACHER_ROLES)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public void updateDefenseSession(UUID councilPublicId, UUID sessionPublicId, DefenseSessionUpdateRequest request) {
+        // Đổi giờ ca là đổi giờ của cả nhóm sinh viên nên khóa như xếp ca (chống trùng phòng / thành viên)
+        defenseLockService.lockSemesterForCouncilUpdate(councilPublicId);
+        DefenseCouncil council = councilRepository.findByPublicId(councilPublicId)
+                .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_FOUND));
+        councilPermissionService.requirePermission(council, currentTeacher(), CouncilPermissionService.CREATE_DEFENSE_SLOT);
+        if (council.getStatus() != CouncilStatus.PUBLISHED) {
+            throw new AppException(ErrorCode.COUNCIL_NOT_PUBLISHED);
+        }
+        DefenseSession session = sessionRepository.findByPublicId(sessionPublicId)
+                .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_SESSION_NOT_FOUND));
+        if (!session.getCouncil().getId().equals(council.getId())) {
+            throw new AppException(ErrorCode.DEFENSE_SESSION_NOT_IN_COUNCIL);
+        }
+        // Người khác đã sửa ca sau khi hộp được mở: lưu tiếp sẽ ghi đè thay đổi của họ (đọc sau khi khóa)
+        if (!isUnchanged(session, request.getOriginal())) {
+            throw new AppException(ErrorCode.DEFENSE_SESSION_CHANGED);
+        }
+        DefenseSessionRequest req = request.getSession();
+
+        boolean isTimeChanged = !session.getSessionDate().equals(req.getSessionDate())
+                || !session.getStartTime().equals(req.getStartTime())
+                || !session.getEndTime().equals(req.getEndTime());
+        String name = req.getName().trim();
+        boolean isRenamedToOtherName = !name.equalsIgnoreCase(session.getName());
+        if (isRenamedToOtherName && sessionRepository.existsByCouncilIdAndNameIgnoreCase(council.getId(), name)) {
+            throw new AppException(ErrorCode.DEFENSE_SESSION_NAME_DUPLICATE);
+        }
+        // Chỉ đổi tên thì không ảnh hưởng giờ bảo vệ của sinh viên
+        if (!isTimeChanged) {
+            session.setName(name);
+            sessionRepository.save(session);
+            return;
+        }
+
+        if (!req.getStartTime().isBefore(req.getEndTime())) {
+            throw new AppException(ErrorCode.DEFENSE_SESSION_TIME_INVALID);
+        }
+        List<DefenseAssignment> assignments = assignmentRepository.findAllByCouncilId(council.getId());
+        List<DefenseAssignment> inSession = assignments.stream()
+                .filter(a -> isSameSession(session, a.getDefenseSession()))
+                .toList();
+        for (DefenseAssignment a : inSession) {
+            if (a.getDefenseStatus() == DefenseStatus.COMPLETED
+                    || assignmentRepository.existsCouncilSheetByTopicId(a.getThesisTopic().getId())) {
+                throw new AppException(ErrorCode.DEFENSE_SESSION_CANNOT_EDIT);
+            }
+        }
+
+        LocalDateTime start = req.getSessionDate().atTime(req.getStartTime());
+        LocalDateTime end = req.getSessionDate().atTime(req.getEndTime());
+        requireWithinDefenseWindows(council, start, end);
+        List<DefenseSession> otherSessions = sessionRepository
+                .findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(council.getId()).stream()
+                .filter(other -> !isSameSession(session, other))
+                .toList();
+        requireNoSessionOverlap(req, name, otherSessions);
+
+        // Không chồng giờ sinh viên đã xếp ở ngoài ca này (kể cả sinh viên chưa gắn ca)
+        for (DefenseAssignment other : assignments) {
+            boolean isOccupied = other.getDefenseStatus() == DefenseStatus.SCHEDULED
+                    || other.getDefenseStatus() == DefenseStatus.COMPLETED;
+            if (isOccupied && !isSameSession(session, other.getDefenseSession()) && overlaps(start, end, other)) {
+                throw new AppException(ErrorCode.DEFENSE_SLOT_OVERLAP, String.format(
+                        "Ca \"%s\" bị chồng giờ với sinh viên %s đã được xếp (%s - %s)", name,
+                        studentLabel(other), format(other.getDefenseStartTime()), format(other.getDefenseEndTime())));
+            }
+        }
+
+        List<DefenseAssignment> scheduled = inSession.stream()
+                .filter(a -> a.getDefenseStatus() == DefenseStatus.SCHEDULED)
+                .toList();
+        // Không trùng phòng / thành viên Hội đồng với ca của Hội đồng khác (mỗi phòng đang dùng trong ca)
+        scheduled.stream()
+                .map(DefenseAssignment::getRoom)
+                .distinct()
+                .forEach(room -> scheduleGuardService.requireNoCrossCouncilConflict(council, start, end, room));
+
+        session.setName(name);
+        session.setSessionDate(req.getSessionDate());
+        session.setStartTime(req.getStartTime());
+        session.setEndTime(req.getEndTime());
+        sessionRepository.save(session);
+
+        if (scheduled.isEmpty()) {
+            return;
+        }
+        for (DefenseAssignment a : scheduled) {
+            a.setDefenseStartTime(start);
+            a.setDefenseEndTime(end);
+            assignmentRepository.save(a);
+            notify(a.getThesisTopic().getStudent().getAccount(), String.format(
+                    "Lịch bảo vệ đồ án của bạn đã được thay đổi: ca số %d, %s - %s, tại %s (Hội đồng %s).",
+                    a.getSlotOrder(), format(start), end.toLocalTime(), a.getRoom(), council.getCode()));
+        }
+        // Mỗi thành viên Hội đồng nhận 1 thông báo tổng thay vì 1 thông báo cho từng sinh viên
+        String summary = String.format("Hội đồng %s: ca \"%s\" đổi sang %s - %s, áp dụng cho %d sinh viên.",
+                council.getCode(), name, format(start), end.toLocalTime(), scheduled.size());
+        for (DefenseCouncilMember member : memberRepository.findAllByCouncilIdWithTeacherDetails(council.getId())) {
+            notify(member.getTeacher().getAccount(), summary);
+        }
+    }
+
+    private boolean isUnchanged(DefenseSession session, DefenseSessionRequest original) {
+        return session.getName().equals(original.getName())
+                && session.getSessionDate().equals(original.getSessionDate())
+                && session.getStartTime().equals(original.getStartTime())
+                && session.getEndTime().equals(original.getEndTime());
+    }
+
+    @Override
+    @PreAuthorize(TEACHER_ROLES)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void deleteDefenseSession(UUID sessionPublicId) {
+        defenseLockService.lockCouncilWithAssignmentsBySession(sessionPublicId);
         DefenseSession session = sessionRepository.findByPublicId(sessionPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_SESSION_NOT_FOUND));
         DefenseCouncil council = session.getCouncil();
@@ -411,6 +616,92 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
     // HELPER
     // =========================================================================
 
+    // Khung giờ phải nằm trong mốc TO_CHUC_HOI_DONG_BAO_VE và khung lịch của Hội đồng
+    private void requireWithinDefenseWindows(DefenseCouncil council, LocalDateTime start, LocalDateTime end) {
+        SemesterDeadline deadline = deadlineCheckService
+                .getToChucHoiDongBaoVeDeadline(council.getSemester().getId())
+                .orElseThrow(() -> new AppException(ErrorCode.DEADLINE_NOT_CONFIGURED,
+                        "Chưa thiết lập mốc 'Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN' cho học kỳ của Hội đồng"));
+        if (!isWithin(start, end, deadline.getStartDate(), deadline.getEndDate())) {
+            throw new AppException(ErrorCode.DEFENSE_SLOT_OUT_OF_DEADLINE, String.format(
+                    "Ca bảo vệ phải nằm trong mốc Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN: %s - %s",
+                    format(deadline.getStartDate()), format(deadline.getEndDate())));
+        }
+        if (!isWithin(start, end, council.getDefenseStartTime(), council.getDefenseEndTime())) {
+            throw new AppException(ErrorCode.DEFENSE_SLOT_OUT_OF_COUNCIL_TIME, String.format(
+                    "Ca bảo vệ phải nằm trong khung lịch của Hội đồng: %s - %s",
+                    format(council.getDefenseStartTime()), format(council.getDefenseEndTime())));
+        }
+    }
+
+    // Kiểm tra 1 ca sắp tạo so với các ca đã có (kể cả ca cùng đợt tạo); trả về tên đã chuẩn hóa
+    private String requireValidNewSession(DefenseCouncil council, DefenseSessionRequest req,
+                                          List<DefenseSession> others) {
+        if (!req.getStartTime().isBefore(req.getEndTime())) {
+            throw new AppException(ErrorCode.DEFENSE_SESSION_TIME_INVALID);
+        }
+        String name = req.getName().trim();
+        if (sessionRepository.existsByCouncilIdAndNameIgnoreCase(council.getId(), name)
+                || others.stream().anyMatch(o -> o.getName().equalsIgnoreCase(name))) {
+            throw new AppException(ErrorCode.DEFENSE_SESSION_NAME_DUPLICATE);
+        }
+        requireWithinDefenseWindows(council, req.getSessionDate().atTime(req.getStartTime()),
+                req.getSessionDate().atTime(req.getEndTime()));
+        requireNoSessionOverlap(req, name, others);
+        return name;
+    }
+
+    // Ca này kết thúc đúng lúc ca kia bắt đầu thì được
+    private void requireNoSessionOverlap(DefenseSessionRequest req, String name, List<DefenseSession> others) {
+        for (DefenseSession other : others) {
+            if (other.getSessionDate().equals(req.getSessionDate())
+                    && req.getStartTime().isBefore(other.getEndTime())
+                    && other.getStartTime().isBefore(req.getEndTime())) {
+                throw new AppException(ErrorCode.DEFENSE_SESSION_OVERLAP, String.format(
+                        "Ca \"%s\" bị chồng giờ với ca \"%s\" (%s - %s)",
+                        name, other.getName(), other.getStartTime(), other.getEndTime()));
+            }
+        }
+    }
+
+    private DefenseSession newSession(DefenseCouncil council, DefenseSessionRequest req, String name, Teacher creator) {
+        return DefenseSession.builder()
+                .council(council)
+                .name(name)
+                .sessionDate(req.getSessionDate())
+                .startTime(req.getStartTime())
+                .endTime(req.getEndTime())
+                .createdBy(creator)
+                .build();
+    }
+
+    private void applySlot(DefenseAssignment assignment, DefenseSession session, Integer slotOrder,
+                           LocalDateTime start, LocalDateTime end, String room, Teacher scheduledBy) {
+        assignment.setDefenseSession(session);
+        assignment.setSlotOrder(slotOrder);
+        assignment.setDefenseStartTime(start);
+        assignment.setDefenseEndTime(end);
+        assignment.setRoom(room);
+        assignment.setScheduledBy(scheduledBy);
+        assignment.setScheduledAt(LocalDateTime.now());
+        assignment.setDefenseStatus(DefenseStatus.SCHEDULED);
+        assignmentRepository.save(assignment);
+    }
+
+    private boolean isSameSession(DefenseSession session, DefenseSession other) {
+        return other != null && session.getId() != null && session.getId().equals(other.getId());
+    }
+
+    private boolean overlaps(LocalDateTime start, LocalDateTime end, DefenseAssignment other) {
+        return other.getDefenseStartTime() != null && other.getDefenseEndTime() != null
+                && start.isBefore(other.getDefenseEndTime()) && other.getDefenseStartTime().isBefore(end);
+    }
+
+    private String studentLabel(DefenseAssignment assignment) {
+        Student student = assignment.getThesisTopic().getStudent();
+        return fullName(student.getAccount()) + " (" + student.getStudentCode() + ")";
+    }
+
     private Teacher currentTeacher() {
         Account account = authenticationService.getAccountInfo();
         return accountQueryService.findTeacherByAccountId(account.getId())
@@ -433,6 +724,13 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
     // from <= start < end <= to
     private boolean isWithin(LocalDateTime start, LocalDateTime end, LocalDateTime from, LocalDateTime to) {
         return from != null && to != null && !start.isBefore(from) && !end.isAfter(to);
+    }
+
+    // Chưa gắn ca; sinh viên đã có giờ chỉ được ghi đè khi Hội đồng chưa chấm
+    private boolean canAutoAssign(DefenseAssignment assignment) {
+        return assignment.getDefenseSession() == null
+                && (assignment.getDefenseStartTime() == null
+                || !assignmentRepository.existsCouncilSheetByTopicId(assignment.getThesisTopic().getId()));
     }
 
     private DefenseSlotResponse toSlotResponse(DefenseAssignment a, ThesisScore score, boolean canScheduleCouncil) {
@@ -459,6 +757,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
                 .scheduledByName(a.getScheduledBy() != null ? fullName(a.getScheduledBy().getAccount()) : null)
                 .canSchedule(schedulable)
                 .canUnschedule(schedulable && a.getDefenseStatus() == DefenseStatus.SCHEDULED)
+                .canAutoAssign(schedulable && canAutoAssign(a))
                 .build();
     }
 

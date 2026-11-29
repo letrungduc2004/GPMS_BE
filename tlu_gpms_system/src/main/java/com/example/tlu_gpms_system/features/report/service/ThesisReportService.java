@@ -63,5 +63,11 @@ public interface ThesisReportService {
      * (Hội đồng xem "Báo cáo sinh viên" khi chấm). Gọi nội bộ, không đặt @PreAuthorize.
      */
     Map<Long, String> findFinalReportFiles(Collection<Long> topicIds);
+
+    /**
+     * Tỷ lệ trùng lặp (%) GVHD ghi nhận trên Báo cáo Final theo từng đề tài (topicId -> tỷ lệ); đề tài chưa có tỷ lệ thì
+     * không có trong map. Gọi nội bộ, không đặt @PreAuthorize.
+     */
+    Map<Long, Double> findPlagiarismRates(Collection<Long> topicIds);
 }
 

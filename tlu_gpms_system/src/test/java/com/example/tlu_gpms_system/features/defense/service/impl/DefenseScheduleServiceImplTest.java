@@ -18,6 +18,10 @@ import com.example.tlu_gpms_system.features.defense.dto.response.DefenseSlotResp
 import com.example.tlu_gpms_system.features.defense.entity.DefenseAssignment;
 import com.example.tlu_gpms_system.features.defense.entity.DefenseCouncil;
 import com.example.tlu_gpms_system.features.defense.entity.DefenseCouncilMember;
+import com.example.tlu_gpms_system.features.defense.dto.request.DefenseSessionAutoRequest;
+import com.example.tlu_gpms_system.features.defense.dto.request.DefenseSessionRequest;
+import com.example.tlu_gpms_system.features.defense.dto.request.DefenseSessionUpdateRequest;
+import com.example.tlu_gpms_system.features.defense.entity.DefenseSession;
 import com.example.tlu_gpms_system.features.defense.enums.CouncilMemberRole;
 import com.example.tlu_gpms_system.features.defense.enums.CouncilStatus;
 import com.example.tlu_gpms_system.features.defense.enums.DefenseStatus;
@@ -51,6 +55,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.mockito.Mockito.lenient;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -145,9 +150,13 @@ class DefenseScheduleServiceImplTest {
         return DefenseAssignment.builder().id(id).council(council).thesisTopic(t).defenseStatus(defenseStatus).build();
     }
 
+    /** Yêu cầu xếp vào 1 ca có đúng khung giờ này (giờ bảo vệ của sinh viên lấy theo ca). */
     private ScheduleDefenseSlotRequest request(int slotOrder, LocalDateTime start, LocalDateTime end, String room) {
+        DefenseSession session = DefenseSession.builder().id(900L + slotOrder).council(council).name("Ca " + slotOrder)
+                .sessionDate(start.toLocalDate()).startTime(start.toLocalTime()).endTime(end.toLocalTime()).build();
+        lenient().when(sessionRepository.findByPublicId(session.getPublicId())).thenReturn(Optional.of(session));
         return ScheduleDefenseSlotRequest.builder()
-                .slotOrder(slotOrder).defenseStartTime(start).defenseEndTime(end).room(room).build();
+                .slotOrder(slotOrder).room(room).sessionPublicId(session.getPublicId()).build();
     }
 
     /** Giảng viên đang đăng nhập là giảng viên `me`. */
@@ -987,5 +996,507 @@ class DefenseScheduleServiceImplTest {
         assertThat(assignment.getSlotOrder()).isEqualTo(1);
         assertThat(assignment.getDefenseStatus()).isEqualTo(DefenseStatus.SCHEDULED);
         verify(notificationService, never()).pushNotification(anyString(), any());
+    }
+
+    // ===== Sinh viên cùng ca dùng chung giờ =====
+
+    private DefenseSession sessionOf(long id, String name, int startHour, int endHour) {
+        return DefenseSession.builder().id(id).council(council).name(name)
+                .sessionDate(at(startHour, 0).toLocalDate())
+                .startTime(at(startHour, 0).toLocalTime()).endTime(at(endHour, 0).toLocalTime()).build();
+    }
+
+    private DefenseAssignment otherStudent(String code, String first, String last) {
+        Account account = Account.builder().id(90L).firstName(first).lastName(last).build();
+        return assignmentOf(101L, 201L, code, account, DefenseStatus.READY_FOR_DEFENSE,
+                ThesisStage.STAGE_5_REVIEW_PASSED, TopicStatus.IN_PROGRESS);
+    }
+
+    private void scheduleInto(DefenseAssignment a, DefenseSession session, int slotOrder) {
+        a.setDefenseStatus(DefenseStatus.SCHEDULED);
+        a.setDefenseSession(session);
+        a.setSlotOrder(slotOrder);
+        a.setDefenseStartTime(session.getSessionDate().atTime(session.getStartTime()));
+        a.setDefenseEndTime(session.getSessionDate().atTime(session.getEndTime()));
+        a.setRoom("Phòng 301");
+    }
+
+    private void stubSession(DefenseSession session) {
+        given(sessionRepository.findByPublicId(session.getPublicId())).willReturn(Optional.of(session));
+    }
+
+    private ScheduleDefenseSlotRequest intoSession(int slotOrder, DefenseSession session) {
+        return ScheduleDefenseSlotRequest.builder().slotOrder(slotOrder).sessionPublicId(session.getPublicId())
+                // giờ client gửi phải bị bỏ qua
+                .defenseStartTime(at(15, 0)).defenseEndTime(at(16, 0)).build();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC038", method = "scheduleDefenseSlot", type = Type.NORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. Trần Thị Mai is already in session Ca 1 (08:00 - 10:00)",
+            input = "schedule Lê Trung Đức into Ca 1, the client also sends 15:00 - 16:00",
+            returns = "Both students share 08:00 - 10:00; the time sent by the client is ignored")
+    void UTC038_scheduleDefenseSlot_sameSession_shareSessionTime() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        DefenseAssignment mai = otherStudent("2251172500", "Trần Thị", "Mai");
+        scheduleInto(mai, ca1, 1);
+        stubScheduleUpToDeadline();
+        stubSession(ca1);
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment, mai));
+
+        service.scheduleDefenseSlot(assignment.getPublicId(), intoSession(2, ca1));
+
+        assertThat(assignment.getDefenseStartTime()).isEqualTo(at(8, 0));
+        assertThat(assignment.getDefenseEndTime()).isEqualTo(at(10, 0));
+        assertThat(assignment.getDefenseSession()).isSameAs(ca1);
+        verify(assignmentRepository).save(assignment);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC039", method = "scheduleDefenseSlot", type = Type.ABNORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. Student Lê Trung Đức is not in any session",
+            input = "request without a session",
+            exception = "Vui lòng chọn ca bảo vệ cho sinh viên")
+    void UTC039_scheduleDefenseSlot_noSession_throwAppException() {
+        given(assignmentRepository.findByPublicId(assignment.getPublicId())).willReturn(Optional.of(assignment));
+        stubCurrentTeacher();
+        stubCanCreateSlot();
+
+        assertAppError(() -> service.scheduleDefenseSlot(assignment.getPublicId(),
+                ScheduleDefenseSlotRequest.builder().slotOrder(1).defenseStartTime(at(8, 0))
+                        .defenseEndTime(at(9, 0)).build()), ErrorCode.DEFENSE_SESSION_REQUIRED);
+
+        verify(assignmentRepository, never()).save(any());
+    }
+
+    // ===== createDefenseSession: các ca không chồng giờ =====
+
+    private void stubCouncilForSessions(DefenseSession... existing) {
+        given(councilRepository.findByPublicId(council.getPublicId())).willReturn(Optional.of(council));
+        stubCurrentTeacher();
+        stubCanCreateSlot();
+        given(sessionRepository.findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(1L))
+                .willReturn(List.of(existing));
+    }
+
+    private DefenseSessionRequest newSessionRequest(String name, int startHour, int endHour) {
+        return DefenseSessionRequest.builder().name(name).sessionDate(at(startHour, 0).toLocalDate())
+                .startTime(at(startHour, 0).toLocalTime()).endTime(at(endHour, 0).toLocalTime()).build();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC040", method = "createDefenseSession", type = Type.ABNORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. Session Ca 1 is 08:00 - 10:00",
+            input = "new session 09:00 - 11:00",
+            exception = "Ca \"Ca 2\" overlaps Ca \"Ca 1\"")
+    void UTC040_createDefenseSession_overlap_throwAppException() {
+        stubCouncilForSessions(sessionOf(1L, "Ca 1", 8, 10));
+        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
+
+        assertAppError(() -> service.createDefenseSession(council.getPublicId(), newSessionRequest("Ca 2", 9, 11)),
+                ErrorCode.DEFENSE_SESSION_OVERLAP);
+
+        verify(sessionRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC041", method = "createDefenseSession", type = Type.BOUNDARY,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. Session Ca 1 is 08:00 - 10:00",
+            input = "new session 10:00 - 12:00",
+            returns = "A session starting when the previous one ends is created")
+    void UTC041_createDefenseSession_backToBack_saved() {
+        stubCouncilForSessions(sessionOf(1L, "Ca 1", 8, 10));
+        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
+
+        service.createDefenseSession(council.getPublicId(), newSessionRequest("Ca 2", 10, 12));
+
+        verify(sessionRepository).save(any(DefenseSession.class));
+    }
+
+    // ===== createDefenseSessionsWithStudents =====
+
+    private DefenseSessionAutoRequest.Item item(DefenseSessionRequest session, DefenseAssignment... students) {
+        return DefenseSessionAutoRequest.Item.builder().session(session)
+                .defenseAssignmentPublicIds(java.util.Arrays.stream(students)
+                        .map(DefenseAssignment::getPublicId).toList())
+                .build();
+    }
+
+    private DefenseSessionAutoRequest autoRequest(DefenseSessionAutoRequest.Item... items) {
+        return DefenseSessionAutoRequest.builder().sessions(List.of(items)).build();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC042", method = "createDefenseSessionsWithStudents", type = Type.NORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. Two eligible students without a session; the council has one member",
+            input = "Ca 1 (08:00 - 10:00) with Lê Trung Đức, Ca 2 (10:00 - 12:00) with Trần Thị Mai",
+            returns = "Both sessions are created, students get the session time and slot orders 1 and 2; the member gets one summary notification")
+    void UTC042_createDefenseSessionsWithStudents_twoSessions_saveAll() {
+        DefenseAssignment mai = otherStudent("2251172500", "Trần Thị", "Mai");
+        stubCouncilForSessions();
+        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment, mai));
+        given(sessionRepository.save(any(DefenseSession.class))).willAnswer(i -> i.getArgument(0));
+        given(memberRepository.findAllByCouncilIdWithTeacherDetails(1L)).willReturn(List.of(myMembership));
+
+        int count = service.createDefenseSessionsWithStudents(council.getPublicId(), autoRequest(
+                item(newSessionRequest("Ca 1", 8, 10), assignment), item(newSessionRequest("Ca 2", 10, 12), mai)));
+
+        assertThat(count).isEqualTo(2);
+        assertThat(assignment.getDefenseStartTime()).isEqualTo(at(8, 0));
+        assertThat(assignment.getSlotOrder()).isEqualTo(1);
+        assertThat(mai.getDefenseStartTime()).isEqualTo(at(10, 0));
+        assertThat(mai.getSlotOrder()).isEqualTo(2);
+        assertThat(mai.getRoom()).isEqualTo("Phòng 301");
+        verify(defenseLockService).lockSemesterForCouncilUpdate(council.getPublicId());
+        verify(notificationService).pushNotification(
+                "Hội đồng HD01: đã tạo 2 ca bảo vệ và xếp lịch cho 2 sinh viên.", myAccount);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC043", method = "createDefenseSessionsWithStudents", type = Type.ABNORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. The second student in the request already has a defense slot",
+            input = "Ca 1 with Lê Trung Đức, Ca 2 with the scheduled student",
+            exception = "The student is not eligible; no session and no slot is saved")
+    void UTC043_createDefenseSessionsWithStudents_oneInvalid_saveNothing() {
+        DefenseAssignment mai = otherStudent("2251172500", "Trần Thị", "Mai");
+        scheduleInto(mai, sessionOf(1L, "Ca cũ", 13, 14), 1);
+        stubCouncilForSessions();
+        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment, mai));
+
+        assertAppError(() -> service.createDefenseSessionsWithStudents(council.getPublicId(), autoRequest(
+                        item(newSessionRequest("Ca 1", 8, 10), assignment), item(newSessionRequest("Ca 2", 10, 12), mai))),
+                ErrorCode.DEFENSE_SLOT_NOT_ELIGIBLE);
+
+        assertThat(assignment.getDefenseStartTime()).isNull();
+        verify(sessionRepository, never()).save(any());
+        verify(assignmentRepository, never()).save(any());
+        verify(notificationService, never()).pushNotification(any(), any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC044", method = "createDefenseSessionsWithStudents", type = Type.ABNORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. The two requested sessions overlap",
+            input = "Ca 1 08:00 - 10:00 and Ca 2 09:00 - 11:00",
+            exception = "The sessions overlap; nothing is saved")
+    void UTC044_createDefenseSessionsWithStudents_sessionsOverlap_saveNothing() {
+        stubCouncilForSessions();
+        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment));
+
+        assertAppError(() -> service.createDefenseSessionsWithStudents(council.getPublicId(), autoRequest(
+                        item(newSessionRequest("Ca 1", 8, 10), assignment), item(newSessionRequest("Ca 2", 9, 11)))),
+                ErrorCode.DEFENSE_SESSION_OVERLAP);
+
+        verify(sessionRepository, never()).save(any());
+        verify(assignmentRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC045", method = "createDefenseSessionsWithStudents", type = Type.ABNORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. The room is already used by another council at that time",
+            input = "Ca 1 with Lê Trung Đức",
+            exception = "Room conflict; nothing is saved")
+    void UTC045_createDefenseSessionsWithStudents_roomConflict_saveNothing() {
+        stubCouncilForSessions();
+        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment));
+        org.mockito.Mockito.doThrow(new AppException(ErrorCode.DEFENSE_SLOT_ROOM_CONFLICT))
+                .when(scheduleGuardService).requireNoCrossCouncilConflict(council, at(8, 0), at(10, 0), "Phòng 301");
+
+        assertAppError(() -> service.createDefenseSessionsWithStudents(council.getPublicId(),
+                autoRequest(item(newSessionRequest("Ca 1", 8, 10), assignment))), ErrorCode.DEFENSE_SLOT_ROOM_CONFLICT);
+
+        verify(sessionRepository, never()).save(any());
+        verify(assignmentRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC056", method = "createDefenseSessionsWithStudents", type = Type.NORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. Trần Thị Mai is scheduled 08:00 - 10:00 in room 402 with slot order 5 but belongs to no session, and the council has no grading sheet for her",
+            input = "create Ca 1 (09:00 - 11:00) with Trần Thị Mai (overlaps her own old time)",
+            returns = "Her old time is overwritten with the session time; her slot order and room are kept")
+    void UTC056_createDefenseSessionsWithStudents_studentWithoutSession_overwriteTime() {
+        DefenseAssignment mai = otherStudent("2251172500", "Trần Thị", "Mai");
+        scheduleInto(mai, sessionOf(9L, "Ca cũ", 8, 10), 5);
+        mai.setDefenseSession(null);
+        mai.setRoom("402");
+        stubCouncilForSessions();
+        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(mai));
+        given(sessionRepository.save(any(DefenseSession.class))).willAnswer(call -> call.getArgument(0));
+
+        int count = service.createDefenseSessionsWithStudents(council.getPublicId(),
+                autoRequest(item(newSessionRequest("Ca 1", 9, 11), mai)));
+
+        assertThat(count).isEqualTo(1);
+        assertThat(mai.getDefenseStartTime()).isEqualTo(at(9, 0));
+        assertThat(mai.getDefenseEndTime()).isEqualTo(at(11, 0));
+        assertThat(mai.getDefenseSession().getName()).isEqualTo("Ca 1");
+        assertThat(mai.getSlotOrder()).isEqualTo(5);
+        assertThat(mai.getRoom()).isEqualTo("402");
+        verify(scheduleGuardService).requireNoCrossCouncilConflict(council, at(9, 0), at(11, 0), "402");
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC057", method = "createDefenseSessionsWithStudents", type = Type.ABNORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. Trần Thị Mai has a time but no session, and the council already has a grading sheet for her",
+            input = "create a session with Trần Thị Mai",
+            exception = "A graded student keeps the old time")
+    void UTC057_createDefenseSessionsWithStudents_gradedStudentWithoutSession_saveNothing() {
+        DefenseAssignment mai = otherStudent("2251172500", "Trần Thị", "Mai");
+        scheduleInto(mai, sessionOf(9L, "Ca cũ", 8, 10), 5);
+        mai.setDefenseSession(null);
+        stubCouncilForSessions();
+        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(mai));
+        given(assignmentRepository.existsCouncilSheetByTopicId(201L)).willReturn(true);
+
+        assertAppError(() -> service.createDefenseSessionsWithStudents(council.getPublicId(),
+                autoRequest(item(newSessionRequest("Ca 1", 13, 15), mai))), ErrorCode.DEFENSE_SLOT_NOT_ELIGIBLE);
+
+        verify(sessionRepository, never()).save(any());
+        verify(assignmentRepository, never()).save(any());
+        assertThat(mai.getDefenseStartTime()).isEqualTo(at(8, 0));
+    }
+
+    // ===== updateDefenseSession =====
+
+    /** Dựng đến bước đọc ca cần sửa (khóa, quyền, Hội đồng đã công bố). */
+    private void stubEditSession(DefenseSession session) {
+        given(councilRepository.findByPublicId(council.getPublicId())).willReturn(Optional.of(council));
+        stubCurrentTeacher();
+        stubCanCreateSlot();
+        stubSession(session);
+    }
+
+    private void updateSession(DefenseSession session, DefenseSessionRequest request) {
+        updateSession(session, request, snapshotOf(session));
+    }
+
+    private void updateSession(DefenseSession session, DefenseSessionRequest request, DefenseSessionRequest original) {
+        service.updateDefenseSession(council.getPublicId(), session.getPublicId(),
+                DefenseSessionUpdateRequest.builder().session(request).original(original).build());
+    }
+
+    private DefenseSessionRequest snapshotOf(DefenseSession session) {
+        return DefenseSessionRequest.builder().name(session.getName()).sessionDate(session.getSessionDate())
+                .startTime(session.getStartTime()).endTime(session.getEndTime()).build();
+    }
+
+    private void assertNothingSaved() {
+        verify(sessionRepository, never()).save(any());
+        verify(assignmentRepository, never()).save(any());
+        verify(notificationService, never()).pushNotification(anyString(), any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC046", method = "updateDefenseSession", type = Type.NORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. Lê Trung Đức and Trần Thị Mai are in session Ca 1 (08:00 - 10:00); the council has one member",
+            input = "change Ca 1 to 09:00 - 11:00 (overlaps its own old time)",
+            returns = "The session and both students move to 09:00 - 11:00; each student and the council member are notified")
+    void UTC046_updateDefenseSession_newTime_moveAllStudents() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        DefenseAssignment mai = otherStudent("2251172500", "Trần Thị", "Mai");
+        scheduleInto(assignment, ca1, 1);
+        scheduleInto(mai, ca1, 2);
+        stubEditSession(ca1);
+        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment, mai));
+        given(sessionRepository.findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(1L)).willReturn(List.of(ca1));
+        given(memberRepository.findAllByCouncilIdWithTeacherDetails(1L)).willReturn(List.of(myMembership));
+
+        updateSession(ca1, newSessionRequest("Ca 1", 9, 11));
+
+        assertThat(ca1.getStartTime()).isEqualTo(at(9, 0).toLocalTime());
+        assertThat(ca1.getEndTime()).isEqualTo(at(11, 0).toLocalTime());
+        assertThat(List.of(assignment, mai)).allSatisfy(a -> {
+            assertThat(a.getDefenseStartTime()).isEqualTo(at(9, 0));
+            assertThat(a.getDefenseEndTime()).isEqualTo(at(11, 0));
+        });
+        assertThat(mai.getSlotOrder()).isEqualTo(2);
+        verify(sessionRepository).save(ca1);
+        verify(scheduleGuardService).requireNoCrossCouncilConflict(council, at(9, 0), at(11, 0), "Phòng 301");
+        verify(notificationService, times(3)).pushNotification(anyString(), any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC047", method = "updateDefenseSession", type = Type.BOUNDARY,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. Session Ca 1 (08:00 - 10:00) has a student who has already defended",
+            input = "rename Ca 1 to Ca sáng, same date and time",
+            returns = "Only the name changes; students are not touched and nobody is notified")
+    void UTC047_updateDefenseSession_renameOnly_keepStudents() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        stubEditSession(ca1);
+
+        updateSession(ca1, newSessionRequest("  Ca sáng ", 8, 10));
+
+        assertThat(ca1.getName()).isEqualTo("Ca sáng");
+        verify(sessionRepository).save(ca1);
+        verify(assignmentRepository, never()).save(any());
+        verify(notificationService, never()).pushNotification(anyString(), any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC048", method = "updateDefenseSession", type = Type.ABNORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. Lê Trung Đức in session Ca 1 has completed the defense",
+            input = "change Ca 1 to 09:00 - 11:00",
+            exception = "A session with a defended student cannot change its time")
+    void UTC048_updateDefenseSession_completedStudent_throwAppException() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        scheduleInto(assignment, ca1, 1);
+        assignment.setDefenseStatus(DefenseStatus.COMPLETED);
+        stubEditSession(ca1);
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment));
+
+        assertAppError(() -> updateSession(ca1, newSessionRequest("Ca 1", 9, 11)),
+                ErrorCode.DEFENSE_SESSION_CANNOT_EDIT);
+
+        assertNothingSaved();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC049", method = "updateDefenseSession", type = Type.ABNORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. The council already has a grading sheet for Lê Trung Đức in session Ca 1",
+            input = "change Ca 1 to 09:00 - 11:00",
+            exception = "A session with a graded student cannot change its time")
+    void UTC049_updateDefenseSession_councilSheetExists_throwAppException() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        scheduleInto(assignment, ca1, 1);
+        stubEditSession(ca1);
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment));
+        given(assignmentRepository.existsCouncilSheetByTopicId(200L)).willReturn(true);
+
+        assertAppError(() -> updateSession(ca1, newSessionRequest("Ca 1", 9, 11)),
+                ErrorCode.DEFENSE_SESSION_CANNOT_EDIT);
+
+        assertNothingSaved();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC050", method = "updateDefenseSession", type = Type.ABNORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. Sessions Ca 1 (08:00 - 10:00) and Ca 2 (10:00 - 12:00)",
+            input = "change Ca 1 to 09:00 - 11:00",
+            exception = "Ca \"Ca 1\" overlaps Ca \"Ca 2\"")
+    void UTC050_updateDefenseSession_overlapOtherSession_throwAppException() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        DefenseSession ca2 = sessionOf(2L, "Ca 2", 10, 12);
+        stubEditSession(ca1);
+        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
+        given(sessionRepository.findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(1L))
+                .willReturn(List.of(ca1, ca2));
+
+        assertAppError(() -> updateSession(ca1, newSessionRequest("Ca 1", 9, 11)),
+                ErrorCode.DEFENSE_SESSION_OVERLAP);
+
+        assertNothingSaved();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC051", method = "updateDefenseSession", type = Type.ABNORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. Trần Thị Mai is scheduled 10:00 - 12:00 without a session",
+            input = "change Ca 1 to 09:00 - 11:00",
+            exception = "The session overlaps a student scheduled outside it")
+    void UTC051_updateDefenseSession_overlapStudentOutsideSession_throwAppException() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        DefenseAssignment mai = otherStudent("2251172500", "Trần Thị", "Mai");
+        scheduleInto(mai, sessionOf(9L, "Ca cũ", 10, 12), 2);
+        mai.setDefenseSession(null);
+        stubEditSession(ca1);
+        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(mai));
+        given(sessionRepository.findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(1L)).willReturn(List.of(ca1));
+
+        assertAppError(() -> updateSession(ca1, newSessionRequest("Ca 1", 9, 11)), ErrorCode.DEFENSE_SLOT_OVERLAP);
+
+        assertNothingSaved();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC052", method = "updateDefenseSession", type = Type.ABNORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. Lê Trung Đức is in session Ca 1; another council uses Phòng 301 at the new time",
+            input = "change Ca 1 to 09:00 - 11:00",
+            exception = "The room is used by another council")
+    void UTC052_updateDefenseSession_roomConflict_saveNothing() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        scheduleInto(assignment, ca1, 1);
+        stubEditSession(ca1);
+        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment));
+        given(sessionRepository.findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(1L)).willReturn(List.of(ca1));
+        org.mockito.Mockito.doThrow(new AppException(ErrorCode.DEFENSE_SLOT_ROOM_CONFLICT))
+                .when(scheduleGuardService).requireNoCrossCouncilConflict(council, at(9, 0), at(11, 0), "Phòng 301");
+
+        assertAppError(() -> updateSession(ca1, newSessionRequest("Ca 1", 9, 11)),
+                ErrorCode.DEFENSE_SLOT_ROOM_CONFLICT);
+
+        assertNothingSaved();
+        assertThat(assignment.getDefenseStartTime()).isEqualTo(at(8, 0));
+        assertThat(ca1.getStartTime()).isEqualTo(at(8, 0).toLocalTime());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC053", method = "updateDefenseSession", type = Type.ABNORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. Sessions Ca 1 and Ca 2",
+            input = "rename Ca 1 to Ca 2",
+            exception = "The session name already exists")
+    void UTC053_updateDefenseSession_duplicateName_throwAppException() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        stubEditSession(ca1);
+        given(sessionRepository.existsByCouncilIdAndNameIgnoreCase(1L, "Ca 2")).willReturn(true);
+
+        assertAppError(() -> updateSession(ca1, newSessionRequest("Ca 2", 8, 10)),
+                ErrorCode.DEFENSE_SESSION_NAME_DUPLICATE);
+
+        assertNothingSaved();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC054", method = "updateDefenseSession", type = Type.ABNORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. Session Ca X belongs to another council",
+            input = "edit Ca X through council HD01",
+            exception = "The session does not belong to the council")
+    void UTC054_updateDefenseSession_sessionOfOtherCouncil_throwAppException() {
+        DefenseSession other = sessionOf(3L, "Ca X", 8, 10);
+        other.setCouncil(DefenseCouncil.builder().id(2L).code("HD02").build());
+        stubEditSession(other);
+
+        assertAppError(() -> updateSession(other, newSessionRequest("Ca X", 9, 11)),
+                ErrorCode.DEFENSE_SESSION_NOT_IN_COUNCIL);
+
+        assertNothingSaved();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC055", method = "updateDefenseSession", type = Type.BOUNDARY,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The defense milestone is 01/12 - 31/12/2026. Session Ca 1 (08:00 - 10:00)",
+            input = "change Ca 1 to 11:00 - 11:00",
+            exception = "The start time must be before the end time")
+    void UTC055_updateDefenseSession_startNotBeforeEnd_throwAppException() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        stubEditSession(ca1);
+
+        assertAppError(() -> updateSession(ca1, newSessionRequest("Ca 1", 11, 11)),
+                ErrorCode.DEFENSE_SESSION_TIME_INVALID);
+
+        assertNothingSaved();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC058", method = "updateDefenseSession", type = Type.ABNORMAL,
+            precondition = "Council HD01 is published. Ca 1 was 08:00 - 10:00 when the viewer opened the form; another user has since moved it to 13:00 - 15:00",
+            input = "rename to Ca sáng, still sending 08:00 - 10:00",
+            exception = "The session was changed by someone else, nothing is overwritten")
+    void UTC058_updateDefenseSession_changedByOtherUser_throwAppException() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 13, 15);
+        stubEditSession(ca1);
+
+        assertAppError(() -> updateSession(ca1, newSessionRequest("Ca sáng", 8, 10), newSessionRequest("Ca 1", 8, 10)),
+                ErrorCode.DEFENSE_SESSION_CHANGED);
+
+        assertNothingSaved();
+        assertThat(ca1.getName()).isEqualTo("Ca 1");
+        assertThat(ca1.getStartTime()).isEqualTo(at(13, 0).toLocalTime());
     }
 }

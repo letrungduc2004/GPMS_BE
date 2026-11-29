@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.defense.controller;
 
+import com.example.tlu_gpms_system.features.defense.dto.request.TransferAssignmentsRequest;
 import com.example.tlu_gpms_system.common.dto.APIResponse;
 import com.example.tlu_gpms_system.features.defense.dto.request.AssignCouncilMembersRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.AssignStudentsRequest;
@@ -59,7 +60,7 @@ public class DefenseCouncilController {
     @PatchMapping("/defense-council/{councilPublicId}")
     public APIResponse<DefenseCouncilResponse> updateCouncil(
             @PathVariable UUID councilPublicId,
-            @RequestBody UpdateCouncilRequest request) {
+            @Valid @RequestBody UpdateCouncilRequest request) {
         return APIResponse.<DefenseCouncilResponse>builder()
                 .code(1000)
                 .message("Cập nhật hội đồng bảo vệ thành công")
@@ -125,6 +126,20 @@ public class DefenseCouncilController {
                 .code(1000)
                 .message("Gán đề tài sinh viên vào hội đồng thành công")
                 .data(councilService.assignStudentsToCouncil(councilPublicId, request))
+                .build();
+    }
+
+    /**
+     * 8b. Tab 3: Chuyển sinh viên sang hội đồng khác
+     */
+    @PutMapping("/defense-council/{councilPublicId}/assignment/transfer")
+    public APIResponse<DefenseCouncilResponse> transferAssignments(
+            @PathVariable UUID councilPublicId,
+            @Valid @RequestBody TransferAssignmentsRequest request) {
+        return APIResponse.<DefenseCouncilResponse>builder()
+                .code(1000)
+                .message("Chuyển sinh viên sang hội đồng khác thành công")
+                .data(councilService.transferAssignments(councilPublicId, request))
                 .build();
     }
 

@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.defense.service.impl;
 
+import com.example.tlu_gpms_system.features.defense.enums.DefenseScoreGroup;
 import com.example.tlu_gpms_system.features.defense.service.RubricSheetFileService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseLockService;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
@@ -32,6 +33,8 @@ import com.example.tlu_gpms_system.features.defense.event.DefenseCompletedEvent;
 import com.example.tlu_gpms_system.features.defense.repository.DefenseAssignmentRepository;
 import com.example.tlu_gpms_system.features.defense.repository.DefenseCouncilRepository;
 import com.example.tlu_gpms_system.features.defense.repository.DefenseMinutesRepository;
+import com.example.tlu_gpms_system.features.defense.repository.ExaminerAssignmentRepository;
+import com.example.tlu_gpms_system.features.defense.entity.ExaminerAssignment;
 import com.example.tlu_gpms_system.features.defense.service.CouncilPermissionService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseRevisionService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseScoreSnapshotService;
@@ -101,6 +104,7 @@ class DefenseEvaluationServiceImplTest {
     @Mock DefenseAssignmentRepository assignmentRepository;
     @Mock DefenseCouncilRepository councilRepository;
     @Mock DefenseMinutesRepository minutesRepository;
+    @Mock ExaminerAssignmentRepository examinerAssignmentRepository;
     @Mock AccountQueryService accountQueryService;
     @Mock AuthenticationService authenticationService;
     @Mock EvaluationSheetManageService evaluationSheetService;
@@ -1400,5 +1404,192 @@ class DefenseEvaluationServiceImplTest {
         verify(defenseRevisionService, never()).createRevision(any(), any());
         verify(thesisTopicService).save(topic);
         verify(eventPublisher).publishEvent(new DefenseCompletedEvent(21L, false));
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC067", method = "getDefenseMinutes", type = Type.NORMAL,
+            precondition = PRE_OK + ". Examiner Lê Minh Cường has submitted the review sheet. Examiner TS. Nguyễn Văn An has questions in a draft sheet only",
+            input = IN_ASSIGN,
+            returns = "Only the 2 questions of the examiner Lê Minh Cường (PB 2) are returned; the draft questions of the other examiner are not shown")
+    void UTC067_getDefenseMinutes_onlySubmittedExaminerQuestions() {
+        stubAssignment();
+        stubMe();
+        stubPermission(CouncilPermissionService.VIEW_MINUTES);
+        given(minutesRepository.findByDefenseAssignmentId(21L)).willReturn(Optional.empty());
+        given(evaluationSheetService.findSubmittedSheets(11L, EvaluationType.EXAMINER))
+                .willReturn(List.of(EvaluationSheet.builder().evaluator(coAdvisor).build()));
+        given(examinerAssignmentRepository.findAllByDefenseAssignmentIdWithTeacher(21L)).willReturn(List.of(
+                examinerAssignment(1, advisor, "Câu hỏi nháp 1", "Câu hỏi nháp 2"),
+                examinerAssignment(2, coAdvisor, "Kiến trúc hệ thống?", "Cách kiểm thử?")));
+
+        DefenseMinutesResponse result = service.getDefenseMinutes(assignment.getPublicId());
+
+        assertThat(result.getExaminerQuestions()).singleElement().satisfies(q -> {
+            assertThat(q.getExaminerOrder()).isEqualTo(2);
+            assertThat(q.getExaminerName()).isEqualTo("Lê Minh Cường");
+            assertThat(q.getQuestion1()).isEqualTo("Kiến trúc hệ thống?");
+            assertThat(q.getQuestion2()).isEqualTo("Cách kiểm thử?");
+        });
+    }
+
+    private ExaminerAssignment examinerAssignment(int order, Teacher examiner, String question1, String question2) {
+        return ExaminerAssignment.builder()
+                .defenseAssignment(assignment)
+                .councilMember(DefenseCouncilMember.builder().council(council).teacher(examiner).build())
+                .examinerOrder(order)
+                .question1(question1)
+                .question2(question2)
+                .build();
+    }
+
+    // ===================== getGraderSheet (xem thử phiếu điểm lệch) =====================
+
+    private DefenseCouncilMember graderMember(Long teacherId, String name) {
+        Teacher teacher = Teacher.builder().id(teacherId)
+                .account(Account.builder().id(300 + teacherId).firstName("Giảng viên").lastName(name).build()).build();
+        return DefenseCouncilMember.builder().council(council).teacher(teacher).role(CouncilMemberRole.COUNCIL_MEMBER).build();
+    }
+
+    private EvaluationSheet graderSheet(Teacher teacher, String total) {
+        return EvaluationSheet.builder().evaluator(teacher).status(EvaluationSheetStatus.SUBMITTED)
+                .totalScore(new BigDecimal(total)).template(template).build();
+    }
+
+    // 4 thành viên: người thứ 2 chưa nộp; GVHD và 2 GVPB đã nộp
+    private DefenseScoreSnapshot graderSnapshot(boolean allExaminersSubmitted) {
+        List<DefenseCouncilMember> members = List.of(graderMember(31L, "A"), graderMember(32L, "B"),
+                graderMember(33L, "C"), graderMember(34L, "D"));
+        Map<Long, EvaluationSheet> memberSheets = Map.of(
+                31L, graderSheet(members.get(0).getTeacher(), "8.45000"),
+                33L, graderSheet(members.get(2).getTeacher(), "6.50000"),
+                34L, graderSheet(members.get(3).getTeacher(), "8.20000"));
+        DefenseCouncilMember pb1 = graderMember(41L, "PB1");
+        DefenseCouncilMember pb2 = graderMember(42L, "PB2");
+        List<ExaminerAssignment> examiners = List.of(
+                ExaminerAssignment.builder().councilMember(pb1).examinerOrder(1).build(),
+                ExaminerAssignment.builder().councilMember(pb2).examinerOrder(2).build());
+        Map<Long, EvaluationSheet> examinerSheets = allExaminersSubmitted
+                ? Map.of(41L, graderSheet(pb1.getTeacher(), "7.00000"), 42L, graderSheet(pb2.getTeacher(), "9.00000"))
+                : Map.of(41L, graderSheet(pb1.getTeacher(), "7.00000"));
+        return new DefenseScoreSnapshot(assignment, List.of(advisor), Map.of(advisor.getId(), graderSheet(advisor, "8.00000")),
+                examiners, examinerSheets, members, memberSheets, 3, passedOutcome(), Map.of(), Map.of());
+    }
+
+    private UUID memberId(DefenseScoreSnapshot snapshot, int index) {
+        return snapshot.members().get(index).getTeacher().getPublicId();
+    }
+
+    private void stubGraderSheet(DefenseScoreSnapshot snapshot) {
+        stubAssignment();
+        stubMe();
+        stubPermission(CouncilPermissionService.VIEW_COUNCIL_FINAL_SCORES);
+        given(scoreSnapshotService.load(assignment)).willReturn(snapshot);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC068", method = "getGraderSheet", type = Type.NORMAL,
+            precondition = PRE_OK + ". The third council member scored 6.5; the second member has not submitted",
+            input = "group = COUNCIL, graderPublicId = third member",
+            returns = "The third member\'s sheet is shown with unrounded scores; the absent member is left out so the grader is the 2nd of 3 council scores. Nothing is saved")
+    void UTC068_getGraderSheet_councilMember_returnSheetAndTrialInput() {
+        DefenseScoreSnapshot snapshot = graderSnapshot(true);
+        stubGraderSheet(snapshot);
+        given(evaluationSheetService.getSheetDetail(eq(template), any()))
+                .willReturn(com.example.tlu_gpms_system.features.score_config.dto.response.EvaluationSheetDetailResponse
+                        .builder().groups(List.of()).build());
+
+        var result = service.getGraderSheet(assignment.getPublicId(), DefenseScoreGroup.COUNCIL,
+                memberId(snapshot, 2));
+
+        assertThat(result.getTeacherName()).isEqualTo("Giảng viên C");
+        assertThat(result.getTotalScore()).isEqualByComparingTo("6.5");
+        assertThat(result.getTrialInput().getCouncilScores())
+                .containsExactly(new BigDecimal("8.45000"), new BigDecimal("6.50000"), new BigDecimal("8.20000"));
+        assertThat(result.getTrialInput().getTargetIndex()).isEqualTo(1);
+        verify(scoreSnapshotService, never()).recalculate(any());
+        verify(assignmentRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC069", method = "getGraderSheet", type = Type.BOUNDARY,
+            precondition = PRE_OK + ". The second examiner has not submitted",
+            input = "group = EXAMINER, graderPublicId = first examiner",
+            returns = "The first examiner\'s sheet is shown but there is not enough data to try scores")
+    void UTC069_getGraderSheet_notEnoughScores_noTrialInput() {
+        DefenseScoreSnapshot snapshot = graderSnapshot(false);
+        stubGraderSheet(snapshot);
+        given(evaluationSheetService.getSheetDetail(eq(template), any()))
+                .willReturn(com.example.tlu_gpms_system.features.score_config.dto.response.EvaluationSheetDetailResponse
+                        .builder().groups(List.of()).build());
+
+        var result = service.getGraderSheet(assignment.getPublicId(), DefenseScoreGroup.EXAMINER,
+                snapshot.examiners().get(0).getCouncilMember().getTeacher().getPublicId());
+
+        assertThat(result.getTeacherName()).isEqualTo("Giảng viên PB1");
+        assertThat(result.getTrialInput()).isNull();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC070", method = "getGraderSheet", type = Type.ABNORMAL,
+            precondition = PRE_OK + ". The second council member has not submitted",
+            input = "group = COUNCIL, graderPublicId = second member",
+            exception = "Người chấm này chưa nộp phiếu hoặc không có trong bảng điểm của sinh viên")
+    void UTC070_getGraderSheet_notSubmitted_throwAppException() {
+        DefenseScoreSnapshot snapshot = graderSnapshot(true);
+        stubGraderSheet(snapshot);
+
+        assertThatThrownBy(() -> service.getGraderSheet(assignment.getPublicId(), DefenseScoreGroup.COUNCIL, memberId(snapshot, 1)))
+                .extracting("errorCode").isEqualTo(ErrorCode.DEFENSE_GRADER_SHEET_NOT_FOUND);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC071", method = "getGraderSheet", type = Type.ABNORMAL,
+            precondition = PRE_OK + ". The requested lecturer is a council member, not a supervisor",
+            input = "group = ADVISOR, graderPublicId = a lecturer who is not (or no longer) in that group",
+            exception = "Người chấm này chưa nộp phiếu hoặc không có trong bảng điểm của sinh viên")
+    void UTC071_getGraderSheet_graderNotInGroup_throwAppException() {
+        DefenseScoreSnapshot snapshot = graderSnapshot(true);
+        stubGraderSheet(snapshot);
+
+        assertThatThrownBy(() -> service.getGraderSheet(assignment.getPublicId(), DefenseScoreGroup.ADVISOR, memberId(snapshot, 0)))
+                .extracting("errorCode").isEqualTo(ErrorCode.DEFENSE_GRADER_SHEET_NOT_FOUND);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC072", method = "getGraderSheet", type = Type.ABNORMAL,
+            precondition = PRE_OK + ". The current lecturer is not allowed to see the council\'s final scores",
+            input = "group = COUNCIL, graderPublicId = first member",
+            exception = "The permission error is returned and no score is loaded")
+    void UTC072_getGraderSheet_noPermission_throwAppException() {
+        stubAssignment();
+        stubMe();
+        doThrow(new AppException(ErrorCode.FORBIDDEN)).when(councilPermissionService)
+                .requirePermission(council, me, CouncilPermissionService.VIEW_COUNCIL_FINAL_SCORES);
+
+        assertThatThrownBy(() -> service.getGraderSheet(assignment.getPublicId(), DefenseScoreGroup.COUNCIL, UUID.randomUUID()))
+                .extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
+
+        verify(scoreSnapshotService, never()).load(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC073", method = "getGraderSheet", type = Type.ABNORMAL,
+            precondition = PRE_OK + ". The current lecturer may see final scores but is a reviewer of this student and has not submitted the review sheet",
+            input = "group = ADVISOR, graderPublicId = the supervisor",
+            exception = "The reviewer must submit before seeing other sheets")
+    void UTC073_getGraderSheet_pendingReviewer_throwAppException() {
+        DefenseCouncilMember mine = DefenseCouncilMember.builder().council(council).teacher(me)
+                .role(CouncilMemberRole.CHAIRPERSON).build();
+        DefenseScoreSnapshot snapshot = new DefenseScoreSnapshot(assignment, List.of(advisor),
+                Map.of(advisor.getId(), graderSheet(advisor, "8.00000")),
+                List.of(ExaminerAssignment.builder().councilMember(mine).examinerOrder(1).build()), Map.of(),
+                List.of(), Map.of(), 0, passedOutcome(), Map.of(), Map.of());
+        stubGraderSheet(snapshot);
+
+        assertThatThrownBy(() -> service.getGraderSheet(assignment.getPublicId(), DefenseScoreGroup.ADVISOR,
+                advisor.getPublicId()))
+                .extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
+
+        verify(evaluationSheetService, never()).getSheetDetail(any(), any());
     }
 }

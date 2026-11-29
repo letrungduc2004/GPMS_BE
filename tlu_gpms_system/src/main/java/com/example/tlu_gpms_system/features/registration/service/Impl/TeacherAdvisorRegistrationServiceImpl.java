@@ -22,6 +22,7 @@ import com.example.tlu_gpms_system.features.registration.entity.AdvisorRegistrat
 import com.example.tlu_gpms_system.features.registration.entity.RegistrationStatus;
 import com.example.tlu_gpms_system.features.registration.mapper.AdvisorRegistrationMapper;
 import com.example.tlu_gpms_system.features.registration.repository.AdvisorRegistrationRepository;
+import com.example.tlu_gpms_system.features.registration.service.AdvisorAssignmentLockService;
 import com.example.tlu_gpms_system.features.registration.service.TeacherAdvisorRegistrationService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.service.SemesterService;
@@ -53,6 +54,7 @@ public class TeacherAdvisorRegistrationServiceImpl
     private final DeadlineCheckService deadlineCheckService;
     private final SemesterService semesterService;
     private final ThesisTopicService thesisTopicService;
+    private final AdvisorAssignmentLockService advisorAssignmentLockService;
 
     // Các trạng thái đang chiếm quota.
     private static final List<RegistrationStatus> OCCUPYING_STATUSES =
@@ -422,7 +424,11 @@ public class TeacherAdvisorRegistrationServiceImpl
             );
         }
 
-        if (Boolean.TRUE.equals(registration.getSemester().getIsAdvisorAssignmentLocked())) {
+        // Khóa phân công tính theo ngành của sinh viên nộp đơn
+        Long studentMajorId = registration.getStudent() != null && registration.getStudent().getMajor() != null
+                ? registration.getStudent().getMajor().getId()
+                : null;
+        if (advisorAssignmentLockService.isLocked(registration.getSemester().getId(), studentMajorId)) {
             throw new AppException(ErrorCode.ASSIGNMENT_ALREADY_LOCKED);
         }
 

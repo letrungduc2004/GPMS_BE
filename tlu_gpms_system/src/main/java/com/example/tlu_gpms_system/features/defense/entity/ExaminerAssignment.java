@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.defense.entity;
 
+import org.hibernate.annotations.DynamicUpdate;
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
 import com.example.tlu_gpms_system.features.defense.enums.ExaminerDecision;
 import com.github.f4b6a3.uuid.UuidCreator;
@@ -26,6 +27,7 @@ import java.util.UUID;
     }
 )
 @Entity
+@DynamicUpdate
 @Getter
 @Setter
 @NoArgsConstructor

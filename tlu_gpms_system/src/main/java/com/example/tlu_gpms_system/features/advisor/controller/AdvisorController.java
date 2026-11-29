@@ -15,7 +15,6 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -126,7 +125,6 @@ public class AdvisorController {
      * teacher_id, student_id, semester_id và topic_name (tên đề tài dự kiến lúc đăng ký) vào bảng thesis_topic.
      */
     @PostMapping({"/api/advisors/finalize", "/semesters/{semesterId}/advisors/finalize"})
-    @PreAuthorize("hasAuthority('ASSIGN_ADVISOR') or hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
     public APIResponse<Void> finalizeAdvisors(
             @PathVariable(name = "semesterId", required = false) String pathSemesterId,
             @RequestParam(name = "semesterId", required = false) String paramSemesterId,
@@ -243,7 +241,7 @@ public class AdvisorController {
     public APIResponse<Void> removeAdvisorById(
             @PathVariable("advisorId") String advisorId
     ) {
-        advisorService.removeAdvisor(null, advisorId);
+        advisorService.removeAdvisorById(advisorId);
         return APIResponse.<Void>builder()
                 .code(1000)
                 .message("Loại bỏ giảng viên hướng dẫn khỏi học kỳ thành công")

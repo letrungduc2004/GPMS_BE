@@ -14,7 +14,8 @@
 | 3 | **Bố cục giao diện** | - **Cột trái (Sinh viên):** Gồm 3 tab lọc:<br>&nbsp;&nbsp;+ `received` (Đã nhận GV: GV duyệt nhận sơ bộ, chờ TBM duyệt lại).<br>&nbsp;&nbsp;+ `unassigned` (Chưa nhận GV: SV chưa đăng ký, đơn pending hoặc bị reject).<br>&nbsp;&nbsp;+ `approved` (Đã phân công: Đã chốt GVHD chính thức).<br>- **Cột phải (Giảng viên):** Danh sách GV được active trong học kỳ (`semester_advisor`), phân theo 3 nhóm: Trong bộ môn, Ngoài bộ môn, Ngoài trường. |
 | 4 | **Nguồn chân lý Quota GVHD** | Cột `semester_advisor.max_students` trong học kỳ. Số lượng đang nhận được tính bằng tổng số sinh viên có đơn hợp lệ (`TEACHER_APPROVED`, `HOD_APPROVED`, `ASSIGNED_BY_HOD`). Khi gán mới hoặc đổi GV, hệ thống chặn nếu `assignedCount + số SV gán > quota` (ném mã lỗi `ADVISOR_QUOTA_EXCEEDED`). |
 | 5 | **Đồng hướng dẫn (GVHD 2)** | Cho phép gán GVHD 2 từ tab "Đã phân công". GVHD 2 phải khác GVHD 1 (`CO_SUPERVISOR_SAME_AS_MAIN`). Có thể gỡ bỏ GVHD 2 bằng cách truyền `coTeacherPublicId = null`. |
-| 6 | **Khóa/Mở khóa đợt phân công** | TBM có nút khóa/mở khóa đợt phân công (`Semester.isAdvisorAssignmentLocked`). Khi đã khóa, mọi hành động duyệt, từ chối, gán, đổi GVHD đều bị chặn với mã lỗi `ASSIGNMENT_ALREADY_LOCKED`. Khi khóa, đề tài được chuyển sang giai đoạn `STAGE_1_ADVISOR_ASSIGNED`. |
+| 6 | **Khóa/Mở khóa đợt phân công** | *(Đổi 2026-11-29)* Khóa **theo từng ngành** trong học kỳ, lưu ở bảng `advisor_assignment_lock` (1 dòng / học kỳ + ngành, kèm `locked_at`, `locked_by`). Cờ cũ `Semester.isAdvisorAssignmentLocked` không còn dùng (dữ liệu cũ chuyển bằng `db_update/advisor_assignment_lock.sql`). TBM chỉ khóa / mở khóa ngành mình phụ trách; Admin khóa mọi ngành có sinh viên trong kỳ, mở khóa toàn bộ. Khi ngành của sinh viên đã khóa, mọi hành động duyệt, từ chối, gán, đổi GVHD 1/2 trên sinh viên đó, sinh viên nộp/sửa đơn và GV duyệt/từ chối đơn đều bị chặn với mã lỗi `ASSIGNMENT_ALREADY_LOCKED`. Ngành của TBM đã khóa thì TBM không thêm (chọn tay / import) hoặc gỡ GVHD khỏi kỳ được. Khi khóa, đề tài được chuyển sang giai đoạn tiếp theo. |
+| 8 | **Quy tắc bổ sung** | *(2026-11-29)* TBM chỉ từ chối đơn `TEACHER_APPROVED` hoặc `HOD_APPROVED` (đơn khác → `REGISTRATION_STATUS_INVALID`); khi gỡ GVHD khỏi đề tài thì gỡ luôn GVHD 2. Gán / đổi GVHD 1 không được trùng GVHD 2 hiện tại (`CO_SUPERVISOR_SAME_AS_MAIN`). Chỉ phân công cho sinh viên đã có đề tài trong kỳ (`STUDENT_NOT_IN_SEMESTER`); UUID sinh viên trùng trong request chỉ tính 1 lần. Giảng viên được tự thêm vào danh sách GVHD khi phân công phải có tài khoản đang hoạt động, role giáo viên, và được đổi role `LECTURER` → `SUPERVISOR`. |
 | 7 | **Mapper** | Sử dụng MapStruct `AdvisorAssignmentMapping` cho việc chuyển đổi giữa Entity và DTO. |
 
 ---
@@ -75,8 +76,9 @@ Base URL: `/semesters/{semesterId}/advisor-assignments`
   }
   ```
 - **Xử lý**:
-  - Kiểm tra đợt chưa bị khóa.
-  - Chuyển `AdvisorRegistration.status = REJECTED`, lưu lý do từ chối. Sinh viên sẽ quay lại tab `unassigned`.
+  - Kiểm tra ngành của sinh viên chưa bị khóa.
+  - Chỉ nhận đơn `TEACHER_APPROVED` hoặc `HOD_APPROVED` (`REGISTRATION_STATUS_INVALID`).
+  - Chuyển `AdvisorRegistration.status = HOD_REJECTED` (không lưu lý do). Nếu GVHD trên đề tài trùng GV của đơn: gỡ GVHD, đơn liên kết và GVHD 2 khỏi đề tài. Sinh viên sẽ quay lại tab `unassigned`.
 
 ### 2.4. TBM Gán GVHD cho sinh viên chưa nhận GV (Assign)
 - **Method / URL**: `POST /semesters/{semesterId}/advisor-assignments/assign`
@@ -125,8 +127,10 @@ Base URL: `/semesters/{semesterId}/advisor-assignments`
   }
   ```
 - **Xử lý**:
-  - Cập nhật cờ `isAdvisorAssignmentLocked`, `advisorAssignmentLockedAt`, `advisorAssignmentLockedBy`.
-  - Khi khóa: Chuyển toàn bộ đề tài đủ điều kiện sang stage `STAGE_1_ADVISOR_ASSIGNED`.
+  - Khóa: tạo dòng `advisor_assignment_lock` cho các ngành trong phạm vi chưa khóa (mọi ngành đã khóa → `ASSIGNMENT_ALREADY_LOCKED`). Điều kiện (không còn đơn `PENDING`, 100% sinh viên có GVHD) chỉ xét sinh viên của các ngành sắp khóa.
+  - Mở khóa: xóa dòng khóa của các ngành trong phạm vi (Admin: mọi ngành của kỳ).
+  - Khi khóa: Chuyển các đề tài của ngành vừa khóa sang giai đoạn tiếp theo.
+  - `POST /semesters/{semesterId}/advisors/finalize`: khóa các ngành trong phạm vi còn chưa khóa, rồi đồng bộ đề tài **chỉ cho sinh viên thuộc ngành trong phạm vi đã khóa**.
 
 ---
 

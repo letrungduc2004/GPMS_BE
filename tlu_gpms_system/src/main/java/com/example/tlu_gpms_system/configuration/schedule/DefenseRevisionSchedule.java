@@ -14,10 +14,11 @@ public class DefenseRevisionSchedule {
     private final DefenseRevisionService defenseRevisionService;
 
     /**
-     * Bước 14 – Pha 3b: quét yêu cầu nộp lại báo cáo sau bảo vệ (REQUIRED / RETURNED) theo mốc HOAN_THIEN_HO_SO_SAU_BAO_VE:
+     * Bước 14 – Pha 3b: quét yêu cầu nộp lại báo cáo sau bảo vệ (REQUIRED / RETURNED / OVERDUE) theo mốc HOAN_THIEN_HO_SO_SAU_BAO_VE:
      *   - TBM mới cấu hình mốc -> gửi lại thông báo có hạn nộp cụ thể;
      *   - còn <= 3 ngày / <= 1 ngày -> nhắc hạn D3 / D1 (mỗi mốc 1 lần, nhờ lastReminderType);
-     *   - hết mốc -> OVERDUE (giữ điểm, đề tài giữ IN_PROGRESS).
+     *   - hết mốc -> OVERDUE (giữ điểm, đề tài giữ IN_PROGRESS);
+     *   - OVERDUE mà mốc được gia hạn -> mở lại và gửi thông báo hạn mới.
      * Chạy định kỳ mỗi 30 phút.
      */
     @Scheduled(cron = "0 */30 * * * ?")

@@ -533,6 +533,21 @@ public class ThesisReportServiceImpl implements ThesisReportService {
 
     @Override
     @Transactional(readOnly = true)
+    public Map<Long, Double> findPlagiarismRates(Collection<Long> topicIds) {
+        if (topicIds == null || topicIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Double> result = new HashMap<>();
+        for (ThesisFinalReport r : thesisFinalReportRepository.findAllByThesisTopicIdIn(topicIds)) {
+            if (r.getPlagiarismRate() != null) {
+                result.put(r.getThesisTopic().getId(), r.getPlagiarismRate());
+            }
+        }
+        return result;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Map<Long, String> findFinalReportFiles(Collection<Long> topicIds) {
         if (topicIds == null || topicIds.isEmpty()) {
             return Map.of();

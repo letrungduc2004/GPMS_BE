@@ -6,6 +6,7 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -50,4 +51,23 @@ public class DefenseMinutesResponse {
 
     // Người đang xem được lưu nháp / chốt biên bản không
     boolean editable;
+
+    // Người đang xem được mở lại biên bản đã chốt không (trước khi Hoàn tất bảo vệ)
+    boolean reopenable;
+
+    // Câu hỏi của các GVPB đã nộp phiếu (sắp theo thứ tự PB), dùng điền sẵn phần câu hỏi của biên bản
+    List<ExaminerQuestion> examinerQuestions;
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    @FieldDefaults(level = AccessLevel.PRIVATE)
+    public static class ExaminerQuestion {
+        Integer examinerOrder;
+        String examinerName;
+        String question1;
+        String question2;
+    }
 }

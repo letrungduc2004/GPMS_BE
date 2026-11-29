@@ -39,6 +39,15 @@ public class MyExaminerAssignmentResponse {
     String className;
     String topicName;
 
+    // Đơn vị công tác của chính GVPB đang đăng nhập (cùng nguồn với phiếu chấm .docx)
+    String examinerOrganization;
+
+    // Thông tin hướng dẫn của đề tài; null = chưa có dữ liệu
+    String supervisorName;
+    String coSupervisorName;
+    BigDecimal advisorScore; // null khi GVPB chưa nộp phiếu của mình
+    Double plagiarismRate; // % trùng lặp GVHD ghi nhận trên Báo cáo Final
+
     DefenseStatus defenseStatus;
 
     // Kết quả của chính GVPB đang đăng nhập
@@ -72,7 +81,7 @@ public class MyExaminerAssignmentResponse {
     LocalDateTime scheduleEndAt;
     boolean scheduleOpen;
 
-    // Khung chấm / quyết định = [đầu mốc GVPB, 00:00 của (ngày bảo vệ - 2 ngày))
+    // Khung chấm / quyết định = [startDate, endDate] của mốc GVPB
     LocalDateTime gradingStartAt;
     LocalDateTime gradingCloseAt;
     boolean gradingOpen;
