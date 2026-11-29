@@ -10,6 +10,7 @@ import com.example.tlu_gpms_system.features.account.dto.response.StudentImportRe
 import com.example.tlu_gpms_system.features.account.dto.response.StudentDetailResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentMyInfoResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentResponse;
+import com.example.tlu_gpms_system.features.faculty.dto.response.MajorResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -39,8 +40,12 @@ public interface StudentService {
 
     // Cách 1: import danh sách sinh viên từ file Excel vào học kỳ hiện tại (lưu một phần: dòng hợp lệ vẫn được lưu)
     StudentImportResponse importStudents(MultipartFile file);
-    // Cách 2: nhập thủ công 1 sinh viên vào học kỳ hiện tại. Trả về code + message cho FE (xanh/vàng), lỗi thì ném AppException
-    StudentCreationResult createStudent(StudentCreationRequest request);
+    // Cách 2: nhập thủ công danh sách sinh viên vào học kỳ hiện tại. Cùng quy tắc kiểm tra và cùng kiểu kết quả với import
+    // (lưu một phần: dòng hợp lệ vẫn được lưu). Danh sách rỗng -> STUDENT_LIST_EMPTY
+    // Ngành của TBM tự điền vào mọi dòng, ngành trong request bị bỏ qua
+    StudentImportResponse createStudents(List<StudentCreationRequest> requests);
+    // Ngành TBM đang phụ trách (popup Thêm sinh viên hiển thị chỉ đọc). Không phụ trách ngành nào -> MAJOR_NOT_IN_SCOPE
+    MajorResponse getMyMajor();
 
     // Các khóa đang có sinh viên trong học kỳ (dropdown "Tất cả khóa"), lọc thêm theo ngành nếu có majorId.
     // semesterId null -> học kỳ hiện tại; không có kỳ hiện tại -> danh sách rỗng

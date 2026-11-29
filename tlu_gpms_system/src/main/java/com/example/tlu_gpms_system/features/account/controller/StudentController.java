@@ -13,6 +13,7 @@ import com.example.tlu_gpms_system.features.account.dto.response.StudentDetailRe
 import com.example.tlu_gpms_system.features.account.dto.response.StudentMyInfoResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.StudentResponse;
 import com.example.tlu_gpms_system.features.account.service.StudentService;
+import com.example.tlu_gpms_system.features.faculty.dto.response.MajorResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -142,14 +143,23 @@ public class StudentController {
                 .build();
     }
 
-    // Cách 2: nhập thủ công 1 sinh viên vào học kỳ hiện tại. Message tùy kết quả (thêm mới / thêm vào kỳ / khôi phục / cập nhật field nào),
-    // nhập lại y hệt sinh viên đã có trong kỳ (1101) hoặc đã hoàn thành đồ án trong kỳ (1102) trả 200 để FE báo vàng
+    // Cách 2: nhập thủ công danh sách sinh viên vào học kỳ hiện tại. Giống import: luôn trả 200 kèm kết quả từng dòng
+    // (message tùy kết quả, 1101 / 1102 thành WARNING, lỗi validate / trùng thành ERROR). Danh sách rỗng -> 4000
     @PostMapping({"/student", "/api/students"})
-    public APIResponse<Void> createStudent(@RequestBody StudentCreationRequest request) {
-        StudentCreationResult result = studentService.createStudent(request);
-        return APIResponse.<Void>builder()
-                .code(result.getCode())
-                .message(result.getMessage())
+    public APIResponse<StudentImportResponse> createStudents(@RequestBody List<StudentCreationRequest> requests) {
+        return APIResponse.<StudentImportResponse>builder()
+                .code(1000)
+                .message("Xử lý danh sách sinh viên hoàn tất")
+                .data(studentService.createStudents(requests))
+                .build();
+    }
+
+    // Ngành TBM đang phụ trách: popup Thêm sinh viên hiển thị chỉ đọc, BE tự điền ngành này khi thêm
+    @GetMapping("/student/my-major")
+    public APIResponse<MajorResponse> getMyMajor() {
+        return APIResponse.<MajorResponse>builder()
+                .code(1000)
+                .data(studentService.getMyMajor())
                 .build();
     }
 

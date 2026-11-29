@@ -37,6 +37,7 @@ import com.example.tlu_gpms_system.features.account.service.helper.student.Stude
 import com.example.tlu_gpms_system.features.account.service.helper.student.StudentRowOutcome;
 import com.example.tlu_gpms_system.features.account.service.helper.student.StudentTopicRules;
 import com.example.tlu_gpms_system.features.account.service.helper.student.StudentTopicRules.TopicAction;
+import com.example.tlu_gpms_system.features.faculty.dto.response.MajorResponse;
 import com.example.tlu_gpms_system.features.faculty.entity.Major;
 import com.example.tlu_gpms_system.features.faculty.service.MajorService;
 import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScope;
@@ -61,6 +62,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -232,15 +234,42 @@ public class StudentServiceImpl implements StudentService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @PreAuthorize("hasAuthority('IMPORT_STUDENT')")
-    public StudentCreationResult createStudent(StudentCreationRequest request) {
-        StudentRowOutcome outcome = processStudentRows(List.of(StudentRowData.fromRequest(request))).get(0);
-        if (outcome.status() == RowImportStatus.ERROR) {
-            throw new AppException(outcome.error(), outcome.errorMessage());
+    public StudentImportResponse createStudents(List<StudentCreationRequest> requests) {
+        if (requests == null || requests.isEmpty()) {
+            throw new AppException(ErrorCode.STUDENT_LIST_EMPTY);
         }
-        if (outcome.status() == RowImportStatus.WARNING) {
-            return new StudentCreationResult(outcome.error().getCode(), outcome.error().getMessage());
+        // TBM chỉ phụ trách 1 ngành (major.head_account_id unique) -> BE tự điền ngành đó, bỏ qua ngành FE gửi lên.
+        // Người có quyền mọi ngành (ACCESS_ALL_MAJORS) không có ngành phụ trách -> vẫn dùng ngành trong request
+        String headMajorName = findHeadMajor().map(Major::getName).orElse(null);
+        // Mỗi phần tử coi như 1 dòng Excel, số dòng = vị trí trong danh sách (bắt đầu từ 1)
+        List<StudentRowData> rows = new ArrayList<>(requests.size());
+        for (int i = 0; i < requests.size(); i++) {
+            StudentCreationRequest request = requests.get(i);
+            if (request != null && headMajorName != null) {
+                request.setMajor(headMajorName);
+            }
+            rows.add(StudentRowData.fromRequest(request, i + 1));
         }
-        return new StudentCreationResult(1000, outcome.message());
+        return toImportResponse(rows, processStudentRows(rows));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('IMPORT_STUDENT')")
+    public MajorResponse getMyMajor() {
+        Major major = findHeadMajor().orElseThrow(() -> new AppException(ErrorCode.MAJOR_NOT_IN_SCOPE));
+        return new MajorResponse(major.getPublicId(), major.getCode(), major.getName());
+    }
+
+    // Ngành người dùng hiện tại làm trưởng. Scope rỗng -> MAJOR_NOT_IN_SCOPE; quyền mọi ngành -> rỗng
+    private Optional<Major> findHeadMajor() {
+        MajorScope scope = currentWriteScope();
+        if (scope.all()) {
+            return Optional.empty();
+        }
+        return majorService.getAllMajorEntities().stream()
+                .filter(scope::allows)
+                .findFirst();
     }
 
     @Override

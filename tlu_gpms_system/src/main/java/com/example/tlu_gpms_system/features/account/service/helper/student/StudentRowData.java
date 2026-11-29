@@ -42,25 +42,32 @@ public class StudentRowData {
     }
 
     public static StudentRowData fromRequest(StudentCreationRequest request) {
-        return fromFields(request.getStudentCode(), request.getFirstName(), request.getLastName(), request.getEmail(),
-                request.getPhone(), request.getBatch(), request.getClassName(), request.getMajor());
+        return fromRequest(request, 0);
+    }
+
+    // Thêm thủ công nhiều sinh viên: rowNumber = vị trí trong danh sách (bắt đầu từ 1) để FE biết dòng nào lỗi.
+    // Phần tử null coi như dòng trống -> StudentRowValidator báo thiếu mọi trường
+    public static StudentRowData fromRequest(StudentCreationRequest request, int rowNumber) {
+        StudentCreationRequest source = request != null ? request : new StudentCreationRequest();
+        return fromFields(rowNumber, source.getStudentCode(), source.getFirstName(), source.getLastName(),
+                source.getEmail(), source.getPhone(), source.getBatch(), source.getClassName(), source.getMajor());
     }
 
     // Form sửa không có Ngành: truyền ngành hiện tại của sinh viên để vẫn dùng chung StudentRowValidator
     public static StudentRowData fromRequest(StudentUpdateRequest request, String currentMajor) {
-        return fromFields(request.getStudentCode(), request.getFirstName(), request.getLastName(), request.getEmail(),
+        return fromFields(0, request.getStudentCode(), request.getFirstName(), request.getLastName(), request.getEmail(),
                 request.getPhone(), request.getBatch(), request.getClassName(), currentMajor);
     }
 
     // Form sửa của Admin có Ngành nên kiểm tra luôn ngành mới
     public static StudentRowData fromRequest(StudentAccountUpdateRequest request) {
-        return fromFields(request.getStudentCode(), request.getFirstName(), request.getLastName(), request.getEmail(),
+        return fromFields(0, request.getStudentCode(), request.getFirstName(), request.getLastName(), request.getEmail(),
                 request.getPhone(), request.getBatch(), request.getClassName(), request.getMajor());
     }
 
-    private static StudentRowData fromFields(String studentCode, String firstName, String lastName, String email,
-                                             String phone, String batch, String className, String major) {
-        return fromCells(0, List.of(
+    private static StudentRowData fromFields(int rowNumber, String studentCode, String firstName, String lastName,
+                                             String email, String phone, String batch, String className, String major) {
+        return fromCells(rowNumber, List.of(
                 nullToEmpty(studentCode),
                 nullToEmpty(firstName),
                 nullToEmpty(lastName),
