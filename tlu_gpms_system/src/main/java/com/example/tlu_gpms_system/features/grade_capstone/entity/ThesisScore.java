@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.grade_capstone.entity;
 
+import org.hibernate.annotations.DynamicUpdate;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
@@ -22,6 +23,7 @@ import java.util.UUID;
  */
 @Table(name = "thesis_score")
 @Entity
+@DynamicUpdate
 @Getter
 @Setter
 @NoArgsConstructor

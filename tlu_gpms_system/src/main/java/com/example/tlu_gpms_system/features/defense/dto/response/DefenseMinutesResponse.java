@@ -50,4 +50,7 @@ public class DefenseMinutesResponse {
 
     // Người đang xem được lưu nháp / chốt biên bản không
     boolean editable;
+
+    // Người đang xem được mở lại biên bản đã chốt không (trước khi Hoàn tất bảo vệ)
+    boolean reopenable;
 }

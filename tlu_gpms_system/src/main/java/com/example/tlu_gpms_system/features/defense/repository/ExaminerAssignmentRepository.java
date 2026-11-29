@@ -108,4 +108,25 @@ public interface ExaminerAssignmentRepository extends JpaRepository<ExaminerAssi
         ORDER BY c.code ASC, ea.id ASC
     """)
     List<ExaminerAssignment> findAllByTeacherIdWithDetails(@Param("teacherId") Long teacherId);
+
+    // Chỉ lấy id phân công của suất phản biện, dùng để khóa trước khi đọc dữ liệu
+    @Query("SELECT ea.defenseAssignment.id FROM ExaminerAssignment ea WHERE ea.publicId = :publicId")
+    Optional<Long> findDefenseAssignmentIdByPublicId(@Param("publicId") UUID publicId);
+
+    // Mọi sinh viên mà giảng viên của suất phản biện này đang phản biện (dùng để khóa khi đặt lịch)
+    @Query("SELECT other.defenseAssignment.id FROM ExaminerAssignment ea, ExaminerAssignment other " +
+           "WHERE ea.publicId = :publicId AND other.councilMember.teacher.id = ea.councilMember.teacher.id")
+    List<Long> findAssignmentIdsOfSameExaminer(@Param("publicId") UUID publicId);
+
+    // Lịch phản biện khác chồng giờ của cùng giảng viên hoặc cùng sinh viên; lịch liền kề không tính
+    @Query("SELECT ea FROM ExaminerAssignment ea " +
+           "WHERE ea.id <> :excludeId AND ea.reviewDate = :date " +
+           "AND ea.reviewStartTime < :endTime AND ea.reviewEndTime > :startTime " +
+           "AND (ea.councilMember.teacher.id = :teacherId OR ea.defenseAssignment.id = :defenseAssignmentId)")
+    List<ExaminerAssignment> findOverlappingReviews(@Param("excludeId") Long excludeId,
+                                                    @Param("date") java.time.LocalDate date,
+                                                    @Param("startTime") java.time.LocalTime startTime,
+                                                    @Param("endTime") java.time.LocalTime endTime,
+                                                    @Param("teacherId") Long teacherId,
+                                                    @Param("defenseAssignmentId") Long defenseAssignmentId);
 }

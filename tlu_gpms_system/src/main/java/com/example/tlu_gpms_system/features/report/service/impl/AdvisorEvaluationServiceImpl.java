@@ -1,5 +1,7 @@
 package com.example.tlu_gpms_system.features.report.service.impl;
 
+import com.example.tlu_gpms_system.features.defense.service.DefenseLockService;
+import org.springframework.transaction.annotation.Isolation;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -45,7 +47,7 @@ import java.util.stream.Collectors;
  * - Chấm / sửa / nộp lại trong mốc NOP_BAO_CAO_VA_PHIEU_THEO_DOI (cùng hạn nộp Phiếu theo dõi tiến độ):
  *   startDate <= now <= endDate và mốc chưa COMPLETED.
  * - Đề tài đang thực hiện, từ STAGE_3_OUTLINE_APPROVED đến trước khi hoàn tất bảo vệ.
- * - Nộp: advisorScore = round1(tổng phiếu); lưu nháp đè phiếu đã nộp: advisorScore = null.
+ * - Nộp: advisorScore = round1(tổng phiếu). Phiếu đã nộp chỉ được nộp lại, không lưu nháp đè.
  *   Sau mỗi lần lưu xét lại điểm bảo vệ (Pha 1b) nếu sinh viên đã được gán Hội đồng.
  */
 @Service
@@ -62,6 +64,7 @@ public class AdvisorEvaluationServiceImpl implements AdvisorEvaluationService {
     private final AccountQueryService accountQueryService;
     private final AuthenticationService authenticationService;
     private final DefenseEvaluationService defenseEvaluationService;
+    private final DefenseLockService defenseLockService;
     private final ThesisProgressReportRepository progressReportRepository;
 
     @Override
@@ -115,8 +118,9 @@ public class AdvisorEvaluationServiceImpl implements AdvisorEvaluationService {
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void saveAdvisorEvaluation(UUID topicPublicId, AdvisorEvaluationRequest req) {
+        defenseLockService.lockAssignmentByTopic(topicPublicId);
         ThesisTopic topic = findTopic(topicPublicId);
         Teacher me = currentTeacher();
         requireAdvisor(topic, me);
