@@ -44,7 +44,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * Integration test (MockMvc) màn hình GVHD của kỳ của Trưởng bộ môn (/department/supervisors).
  * Cùng danh sách case với bộ Playwright FE/Frontend/e2e/tests/integration/advisor/QuanLyGVHDKy.lecturer.spec.ts.
- * ITC159–ITC161 (Import thành công, Loại bỏ GVHD, Lưu thiết lập hạn mức) CHỈ chạy ở đây: dữ liệu tạo ra
+ * ITC159–ITC161 (Import giáo viên chưa có trong hệ thống, Loại bỏ GVHD, Lưu thiết lập hạn mức) CHỈ chạy ở đây: dữ liệu tạo ra
  * (thông báo cho giảng viên, hạn mức của mọi GVHD) không dọn được bằng API, còn MockMvc tự rollback.
  * Chạy trên DB local thật; mỗi test nằm trong 1 transaction và tự rollback.
  */
@@ -323,26 +323,31 @@ class QuanLyGVHDKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC159", function = FN_IMPORT,
-            description = "Verify importing a new supervisor who does not exist in the system yet (MockMvc only)",
+            description = "Verify that importing a lecturer who does not exist in the system yet is rejected for that row (MockMvc only)",
             procedure = "1. Log in as the Head of Major.\n"
                     + "2. Call POST /semesters/{semester id}/advisors/import-excel with file gvhd_moi.xlsx containing 1 row: ITCGV9061, \"Đinh Văn Quang\", itc.gv9061@tlu.edu.vn, 0999000061, \"Trường Đại học Thủy lợi\", \"Kỹ thuật phần mềm\", \"ThS.\", quota 5.",
-            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Nhập danh sách giáo viên hướng dẫn từ Excel hoàn tất\"; 1 succeeded, 0 skipped, 0 failed.\n"
-                    + "2. Lecturer ITCGV9061 exists and is an active supervisor of the semester; the semester has 18 supervisors.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Nhập danh sách giáo viên hướng dẫn từ Excel hoàn tất\"; 0 succeeded, 0 skipped, 1 failed.\n"
+                    + "2. Row 2 has the reason \"Giáo viên chưa có trong hệ thống, vui lòng thêm giáo viên ở trang Giảng viên trước\".\n"
+                    + "3. No account or lecturer ITCGV9061 is created; the semester still has 17 supervisors.",
             precondition = PRE_BASE + "; code ITCGV9061 and email itc.gv9061@tlu.edu.vn do not exist in the system yet")
-    void ITC159_importNewAdvisor() throws Exception {
+    void ITC159_importNewAdvisor_rowRejected() throws Exception {
         MockMultipartFile file = xlsxFile("gvhd_moi.xlsx", List.of(header(),
                 List.of("ITCGV9061", "Đinh Văn", "Quang", "itc.gv9061@tlu.edu.vn", "0999000061", "Trường Đại học Thủy lợi",
                         "Kỹ thuật phần mềm", "ThS.", "5")));
         JsonNode res = expect(importFile(file), 200, 1000);
         assertThat(res.path("message").asText()).isEqualTo("Nhập danh sách giáo viên hướng dẫn từ Excel hoàn tất");
         JsonNode d = res.path("data");
-        assertThat(d.path("successCount").asInt()).as("data = %s", d).isEqualTo(1);
+        assertThat(d.path("successCount").asInt()).as("data = %s", d).isZero();
         assertThat(d.path("skippedCount").asInt()).isZero();
-        assertThat(d.path("failedCount").asInt()).isZero();
-        List<Long> ids = jdbcTemplate.queryForList("SELECT id FROM teacher WHERE teacher_code = 'ITCGV9061'", Long.class);
-        assertThat(ids).hasSize(1);
-        assertThat(advisorStatus(ids.get(0))).isEqualTo("ACTIVE");
-        assertThat(activeAdvisorCount()).isEqualTo(18);
+        assertThat(d.path("failedCount").asInt()).isEqualTo(1);
+        assertThat(d.path("errors").get(0).path("rowNumber").asInt()).isEqualTo(2);
+        assertThat(d.path("errors").get(0).path("reason").asText())
+                .isEqualTo("Giáo viên chưa có trong hệ thống, vui lòng thêm giáo viên ở trang Giảng viên trước");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM teacher WHERE teacher_code = 'ITCGV9061'", Integer.class)).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM account WHERE email = 'itc.gv9061@tlu.edu.vn'", Integer.class)).isZero();
+        assertThat(activeAdvisorCount()).isEqualTo(17);
     }
 
     // ================================================================ Export

@@ -33,6 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import com.example.tlu_gpms_system.features.registration.service.AdvisorAssignmentLockService;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -78,6 +79,7 @@ class TeacherAdvisorRegistrationServiceImplTest {
     @Mock
     ThesisTopicService thesisTopicService;
 
+    @Mock AdvisorAssignmentLockService advisorAssignmentLockService;
     @InjectMocks
     TeacherAdvisorRegistrationServiceImpl service;
 
@@ -832,7 +834,7 @@ class TeacherAdvisorRegistrationServiceImplTest {
             exception = "Danh sách phân công GVHD đã bị khóa, không thể chỉnh sửa")
     void UTC019_approveRegistration_assignmentLocked_throwAppException() {
         stubAuthenticatedTeacher();
-        ongoingSemester.setIsAdvisorAssignmentLocked(true);
+        given(advisorAssignmentLockService.isLocked(eq(ongoingSemester.getId()), any())).willReturn(true);
         given(registrationRepository.findByPublicIdAndLecturerId(eq(registrationPublicId), eq(teacher.getId())))
                 .willReturn(Optional.of(pendingRegistration));
 
@@ -1080,7 +1082,7 @@ class TeacherAdvisorRegistrationServiceImplTest {
             exception = "Danh sách phân công GVHD đã bị khóa, không thể chỉnh sửa")
     void UTC029_rejectRegistration_assignmentLocked_throwAppException() {
         stubAuthenticatedTeacher();
-        ongoingSemester.setIsAdvisorAssignmentLocked(true);
+        given(advisorAssignmentLockService.isLocked(eq(ongoingSemester.getId()), any())).willReturn(true);
         given(registrationRepository.findByPublicIdAndLecturerId(eq(registrationPublicId), eq(teacher.getId())))
                 .willReturn(Optional.of(pendingRegistration));
 

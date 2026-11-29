@@ -2494,4 +2494,54 @@ class TeacherServiceImplTest {
             row.createCell(i).setCellValue(values.get(i));
         }
     }
+
+    // importTeachers(MultipartFile file)
+    @Test
+    @UnitTestCase(id = "UTC108", method = "importTeachers", type = Type.ABNORMAL,
+            precondition = "Lecturer Nguyễn Văn An (GV001, major Kỹ thuật phần mềm) exists with a locked account; the code GV009 already belongs to another lecturer",
+            input = "file = .xlsx file with 1 row re-importing Nguyễn Văn An (email \"an.nv@tlu.edu.vn\") with the new code \"GV009\"",
+            returns = "The row is reported as an error. The account of Nguyễn Văn An stays locked and nothing is saved",
+            log = "Mã giảng viên trùng với tài khoản đã tồn tại trong hệ thống")
+    void UTC108_importTeachers_lockedTeacherCodeUsedByOther_stayLocked() throws IOException {
+        accAn.setStatus(false);
+        accAn.setPhone("0911111111");
+        MultipartFile file = buildTeacherExcel(List.of(
+                List.of("GV009", "Nguyễn Văn", "An", "an.nv@tlu.edu.vn", "0911111111", TLU, "KTPM", "TS.")));
+        stubImportBase(adminScope);
+        stubExistingIdentity(accAn, teacherAn, "0911111111", List.of(accAn));
+        given(teacherRepository.existsByTeacherCodeAndIdNot(eq("GV009"), eq(200L))).willReturn(true);
+
+        TeacherImportResponse response = teacherService.importTeachers(file);
+
+        assertThat(response.getErrorCount()).isEqualTo(1);
+        assertThat(response.getRowResults().get(0).getStatus()).isEqualTo(RowImportStatus.ERROR);
+        assertThat(response.getRowResults().get(0).getMessage())
+                .isEqualTo("Mã giảng viên trùng với tài khoản đã tồn tại trong hệ thống");
+        assertThat(accAn.getStatus()).isFalse();
+        assertThat(teacherAn.getTeacherCode()).isEqualTo("GV001");
+        verify(accountRepository, never()).saveAll(any());
+        verify(teacherRepository, never()).saveAll(any());
+    }
+
+    // updateTeacher(String id, TeacherUpdateRequest request)
+    @Test
+    @UnitTestCase(id = "UTC109", method = "updateTeacher", type = Type.ABNORMAL,
+            precondition = "The logged-in user is the Head of the major Kỹ thuật phần mềm; lecturer Lê Minh Cường belongs to the major Công nghệ thông tin",
+            input = "id = lecturer Lê Minh Cường\n" +
+                    "request = {organization: \"Công ty ABC\"} (an organization outside the university)",
+            exception = "Giáo viên thuộc ngành khác, bạn không có quyền cập nhật")
+    void UTC109_updateTeacher_otherMajorSentAsExternal_throwAppException() {
+        TeacherUpdateRequest request = TeacherUpdateRequest.builder().organization("Công ty ABC").build();
+        given(teacherRepository.findByPublicId(eq(teacherCuong.getPublicId()))).willReturn(Optional.of(teacherCuong));
+        given(majorScopeResolver.current()).willReturn(ktpmHeadScope);
+        Major oldMajor = teacherCuong.getMajor();
+
+        assertThatThrownBy(() -> teacherService.updateTeacher(teacherCuong.getPublicId().toString(), request))
+                .isInstanceOf(AppException.class)
+                .hasMessage("Giáo viên thuộc ngành khác, bạn không có quyền cập nhật")
+                .extracting("errorCode").isEqualTo(ErrorCode.TEACHER_MANAGED_BY_OTHER_MAJOR);
+        assertThat(teacherCuong.getMajor()).isSameAs(oldMajor);
+        assertThat(teacherCuong.getOrganization()).isEqualTo(TLU);
+        verify(teacherRepository, never()).save(any());
+    }
 }
