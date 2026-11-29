@@ -527,7 +527,7 @@ public enum ErrorCode {
         NOT_ASSIGNED_EXAMINER(3128, "Bạn không phải là Giảng viên phản biện được phân công cho sinh viên này", HttpStatus.FORBIDDEN),
         EXAMINER_REVIEW_TIME_INVALID(3129, "Giờ bắt đầu phản biện phải trước giờ kết thúc", HttpStatus.BAD_REQUEST),
         EXAMINER_REVIEW_DATE_OUT_OF_RANGE(3130, "Ngày phản biện phải nằm trong mốc Hạn nộp phiếu chấm phản biện", HttpStatus.BAD_REQUEST),
-        EXAMINER_GRADING_CLOSED(3131, "Ngoài thời gian chấm phản biện (từ đầu mốc Hạn nộp phiếu chấm phản biện đến trước ngày bảo vệ 2 ngày)", HttpStatus.CONFLICT),
+        EXAMINER_GRADING_CLOSED(3131, "Ngoài thời gian chấm phản biện (chỉ trong mốc Hạn nộp phiếu chấm phản biện)", HttpStatus.CONFLICT),
         EXAMINER_DEFENSE_EDIT_INVALID(3180, "Trong buổi bảo vệ, Giảng viên phản biện chỉ được sửa điểm và nộp lại phiếu, không đổi quyết định phản biện", HttpStatus.BAD_REQUEST),
         DEFENSE_TRIAL_SCORE_INVALID(3181, "Bảng thử điểm phải đủ điểm từng GVHD, 2 GVPB, từ 3 đến 5 thành viên Hội đồng và mỗi điểm trong khoảng 0 - 10", HttpStatus.BAD_REQUEST),
         DEFENSE_TRIAL_SCORES_REQUIRED(4000, "Vui lòng nhập đủ điểm trong bảng thử điểm", HttpStatus.BAD_REQUEST),

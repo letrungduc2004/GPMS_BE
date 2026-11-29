@@ -78,7 +78,7 @@ import java.util.stream.Collectors;
  *   @PreAuthorize chỉ chặn ở mức "là giảng viên", phần còn lại kiểm tra trong service.
  * - Không ràng buộc mốc PHAN_CONG_GVPB khi phân công (inter_3.md không yêu cầu).
  * - Lịch phản biện độc lập: mỗi GVPB tự tạo / sửa lịch cho suất phản biện của mình.
- * - Khung chấm / quyết định: [startDate mốc GVPB_NOP_BAN_MEM_NHAN_XET, 00:00 của (startDate mốc TO_CHUC_HOI_DONG_BAO_VE - 2 ngày)).
+ * - Khung chấm / quyết định: [startDate, endDate] của mốc GVPB_NOP_BAN_MEM_NHAN_XET.
  * - Phiếu EXAMINER đã nộp vẫn được sửa / nộp lại trong khung chấm.
  * - Không đạt phản biện chỉ đặt FAILED_REVIEW (đảo lại được), KHÔNG tự đặt DISQUALIFIED.
  * - Sinh viên đã xếp ca bảo vệ (SCHEDULED) / đã hoàn tất thì khóa mọi thay đổi phản biện.
@@ -96,8 +96,6 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
 
     // Điểm đạt phản biện dùng chung (ScoreConstants.PASS_SCORE = 5.5, QĐ1305 – Điều 2.3)
     private static final BigDecimal PASS_SCORE = ScoreConstants.PASS_SCORE;
-    // Dùng chung với job đóng Hội đồng
-    static final int GRADING_CLOSE_DAYS_BEFORE_DEFENSE = 2;
     private static final String REVIEW_FILE_FOLDER = "gpms/examiner-review";
     private static final Set<String> REVIEW_FILE_EXTENSIONS = Set.of("pdf", "doc", "docx");
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
@@ -1104,11 +1102,11 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
         ReviewWindow window = resolveWindow(council);
         if (window.gradingStart() == null || window.gradingClose() == null) {
             throw new AppException(ErrorCode.DEADLINE_NOT_CONFIGURED,
-                    "Chưa thiết lập mốc 'Hạn nộp phiếu chấm phản biện' hoặc 'Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN' cho học kỳ của Hội đồng");
+                    "Chưa thiết lập mốc 'Hạn nộp phiếu chấm phản biện' cho học kỳ của Hội đồng");
         }
         if (!window.isGradingOpen(LocalDateTime.now())) {
             throw new AppException(ErrorCode.EXAMINER_GRADING_CLOSED, String.format(
-                    "Chỉ được chấm / quyết định phản biện từ %s đến trước %s",
+                    "Chỉ được chấm / quyết định phản biện từ %s đến %s",
                     window.gradingStart().format(DATE_TIME_FORMATTER), window.gradingClose().format(DATE_TIME_FORMATTER)));
         }
     }
@@ -1116,14 +1114,11 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
     private ReviewWindow resolveWindow(DefenseCouncil council) {
         Long semesterId = council.getSemester().getId();
         SemesterDeadline gvpb = deadlineCheckService.getGvpbNopNhanXetDeadline(semesterId).orElse(null);
-        SemesterDeadline defense = deadlineCheckService.getToChucHoiDongBaoVeDeadline(semesterId).orElse(null);
 
         LocalDateTime scheduleStart = gvpb != null ? gvpb.getStartDate() : null;
         LocalDateTime scheduleEnd = gvpb != null ? gvpb.getEndDate() : null;
-        LocalDateTime gradingClose = (defense != null && defense.getStartDate() != null)
-                ? defense.getStartDate().toLocalDate().minusDays(GRADING_CLOSE_DAYS_BEFORE_DEFENSE).atStartOfDay()
-                : null;
-        return new ReviewWindow(scheduleStart, scheduleEnd, scheduleStart, gradingClose);
+        // Khung chấm trùng với mốc phản biện
+        return new ReviewWindow(scheduleStart, scheduleEnd, scheduleStart, scheduleEnd);
     }
 
     private List<Teacher> supervisorsOf(ThesisTopic topic) {
@@ -1230,7 +1225,7 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
 
         boolean isGradingOpen(LocalDateTime now) {
             return gradingStart != null && gradingClose != null
-                    && !now.isBefore(gradingStart) && now.isBefore(gradingClose);
+                    && !now.isBefore(gradingStart) && !now.isAfter(gradingClose);
         }
     }
 }

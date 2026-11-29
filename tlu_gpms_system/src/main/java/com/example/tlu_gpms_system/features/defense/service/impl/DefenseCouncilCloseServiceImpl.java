@@ -60,17 +60,14 @@ public class DefenseCouncilCloseServiceImpl implements DefenseCouncilCloseServic
         if (council == null || council.getStatus() != CouncilStatus.PUBLISHED) {
             return false;
         }
-        SemesterDeadline defense = deadlineCheckService
-                .getToChucHoiDongBaoVeDeadline(council.getSemester().getId())
+        SemesterDeadline gvpb = deadlineCheckService
+                .getGvpbNopNhanXetDeadline(council.getSemester().getId())
                 .orElse(null);
-        if (defense == null || defense.getStartDate() == null) {
+        if (gvpb == null || gvpb.getEndDate() == null) {
             return false;
         }
-        // Cùng mốc đóng khung chấm phản biện: trước thời điểm này GVPB còn đảo được kết quả FAILED_REVIEW
-        LocalDateTime reviewClose = defense.getStartDate().toLocalDate()
-                .minusDays(ExaminerReviewServiceImpl.GRADING_CLOSE_DAYS_BEFORE_DEFENSE)
-                .atStartOfDay();
-        if (LocalDateTime.now().isBefore(reviewClose)) {
+        // Cùng mốc đóng khung chấm phản biện: chưa qua mốc này GVPB còn đảo được kết quả FAILED_REVIEW
+        if (!LocalDateTime.now().isAfter(gvpb.getEndDate())) {
             return false;
         }
         List<DefenseAssignment> assignments = assignmentRepository.findAllByCouncilId(councilId);
