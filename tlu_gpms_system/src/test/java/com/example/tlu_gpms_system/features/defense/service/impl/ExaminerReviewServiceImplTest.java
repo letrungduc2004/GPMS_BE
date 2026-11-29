@@ -1,5 +1,7 @@
 package com.example.tlu_gpms_system.features.defense.service.impl;
 
+import com.example.tlu_gpms_system.features.defense.service.RubricSheetFileService;
+import com.example.tlu_gpms_system.features.defense.service.DefenseLockService;
 import com.example.tlu_gpms_system.common.enums.Role;
 import com.example.tlu_gpms_system.common.utils.cloudinary.CloudinaryFunction;
 import com.example.tlu_gpms_system.common.utils.cloudinary.CloudinaryUploadResult;
@@ -112,6 +114,10 @@ class ExaminerReviewServiceImplTest {
     @Mock CloudinaryFunction cloudinaryFunction;
     @Mock DefenseCouncilMapping defenseCouncilMapping;
     @Mock DefenseScoreSnapshotService scoreSnapshotService;
+    @Mock
+    DefenseLockService defenseLockService;
+    @Mock
+    RubricSheetFileService rubricSheetFileService;
     @InjectMocks ExaminerReviewServiceImpl service;
 
     private LocalDateTime now;
@@ -877,7 +883,7 @@ class ExaminerReviewServiceImplTest {
     @UnitTestCase(id = "UTC031", method = "getMyExaminerAssignments", type = Type.NORMAL,
             precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức (council HD01, \"Đã gán vào hội đồng\"); Giảng viên Phạm An is the other examiner and has submitted a sheet of 8.0. The review marking period is open now",
             input = "semesterId = null",
-            returns = "One review slot is listed for student Lê Trung Đức as examiner 1; the other examiner Phạm An is shown with the sheet score 8.0; scheduling and grading are open and the slot can be edited")
+            returns = "One review slot is listed for student Lê Trung Đức as examiner 1; the other examiner Phạm An is shown as submitted but without the sheet score, because the viewer has not submitted their own sheet yet; scheduling and grading are open and the slot can be edited")
     void UTC031_getMyExaminerAssignments_oneSlot_returnWithCoExaminer() {
         stubCurrentTeacher();
         given(examinerAssignmentRepository.findAllByTeacherIdWithDetails(7L)).willReturn(List.of(myEa));
@@ -896,7 +902,9 @@ class ExaminerReviewServiceImplTest {
         assertThat(r.getExaminerOrder()).isEqualTo(1);
         assertThat(r.getCouncilCode()).isEqualTo(CODE);
         assertThat(r.getCoExaminer().getFullName()).isEqualTo("Phạm An");
-        assertThat(r.getCoExaminer().getSheetScore()).isEqualByComparingTo("8.0");
+        assertThat(r.getCoExaminer().getSheetStatus()).isEqualTo(EvaluationSheetStatus.SUBMITTED);
+        assertThat(r.getCoExaminer().getSheetScore()).isNull();
+        assertThat(r.getCoExaminer().isRestricted()).isTrue();
         assertThat(r.getSheetStatus()).isNull();
         assertThat(r.isScheduleOpen()).isTrue();
         assertThat(r.isGradingOpen()).isTrue();

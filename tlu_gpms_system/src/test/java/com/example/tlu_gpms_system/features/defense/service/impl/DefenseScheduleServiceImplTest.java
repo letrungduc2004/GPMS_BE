@@ -1,5 +1,8 @@
 package com.example.tlu_gpms_system.features.defense.service.impl;
 
+import com.example.tlu_gpms_system.features.defense.repository.DefenseSessionRepository;
+import com.example.tlu_gpms_system.features.defense.service.DefenseScheduleGuardService;
+import com.example.tlu_gpms_system.features.defense.service.DefenseLockService;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -74,6 +77,12 @@ class DefenseScheduleServiceImplTest {
     @Mock DeadlineCheckService deadlineCheckService;
     @Mock NotificationService notificationService;
     @Mock CouncilPermissionService councilPermissionService;
+    @Mock
+    DefenseLockService defenseLockService;
+    @Mock
+    DefenseScheduleGuardService scheduleGuardService;
+    @Mock
+    DefenseSessionRepository sessionRepository;
     @InjectMocks DefenseScheduleServiceImpl service;
 
     private Account myAccount;
@@ -184,7 +193,7 @@ class DefenseScheduleServiceImplTest {
     @UnitTestCase(id = "UTC001", method = "getCouncilDefenseSchedule", type = Type.NORMAL,
             precondition = "Council HD01 is published. Giảng viên Nguyễn Văn Hùng is the chairperson with the right to arrange defense slots. The semester has the defense organization milestone set. Student Lê Trung Đức (2251172489) is not scheduled yet; student Trần Thị Mai (2251172500) is scheduled as slot 1 and has examiner score 8.5",
             input = "councilPublicId = council HD01",
-            returns = "The schedule shows council HD01 of Kỹ thuật phần mềm with the milestone dates and the viewer's role Chủ tịch, and scheduling is allowed. Student Trần Thị Mai (slot 1, examiner score 8.5, can be re-scheduled or removed) is listed first, student Lê Trung Đức (not scheduled, can be scheduled but not removed) is listed last")
+            returns = "The schedule shows council HD01 of Kỹ thuật phần mềm with the milestone dates and the viewer's role Chủ tịch, and scheduling is allowed. Student Lê Trung Đức (not scheduled, can be scheduled but not removed) is listed first so that he is easy to pick, student Trần Thị Mai (slot 1, examiner score 8.5, can be re-scheduled or removed) is listed last")
     void UTC001_getCouncilDefenseSchedule_publishedAndPermitted_returnScheduleSortedBySlot() {
         Account maiAccount = Account.builder().id(81L).firstName("Trần Thị").lastName("Mai").build();
         DefenseAssignment unscheduled = assignment;
@@ -217,13 +226,13 @@ class DefenseScheduleServiceImplTest {
         assertThat(result.isCanSchedule()).isTrue();
         assertThat(result.getScheduleBlockedReason()).isNull();
         assertThat(result.getStudents()).extracting(DefenseSlotResponse::getStudentName)
-                .containsExactly("Trần Thị Mai", "Lê Trung Đức");
-        DefenseSlotResponse first = result.getStudents().get(0);
+                .containsExactly("Lê Trung Đức", "Trần Thị Mai");
+        DefenseSlotResponse first = result.getStudents().get(1);
         assertThat(first.getSlotOrder()).isEqualTo(1);
         assertThat(first.getExaminerScore()).isEqualByComparingTo("8.5");
         assertThat(first.isCanSchedule()).isTrue();
         assertThat(first.isCanUnschedule()).isTrue();
-        DefenseSlotResponse last = result.getStudents().get(1);
+        DefenseSlotResponse last = result.getStudents().get(0);
         assertThat(last.getSlotOrder()).isNull();
         assertThat(last.getExaminerScore()).isNull();
         assertThat(last.isCanSchedule()).isTrue();

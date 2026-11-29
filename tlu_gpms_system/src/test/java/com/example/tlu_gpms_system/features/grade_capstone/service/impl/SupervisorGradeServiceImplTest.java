@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.grade_capstone.service.impl;
 
+import com.example.tlu_gpms_system.features.defense.service.DefenseLockService;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -106,6 +107,8 @@ class SupervisorGradeServiceImplTest {
     @Mock DefenseEvaluationService defenseEvaluationService;
     @Mock ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    DefenseLockService defenseLockService;
     @InjectMocks SupervisorGradeServiceImpl supervisorGradeService;
 
     // Dữ liệu dùng chung: GVHD chính, GV đồng hướng dẫn, GV khác, rubric hướng dẫn 2 tiêu chí (60% + 40%)

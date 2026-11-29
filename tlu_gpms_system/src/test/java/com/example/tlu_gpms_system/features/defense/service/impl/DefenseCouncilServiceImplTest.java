@@ -1,5 +1,9 @@
 package com.example.tlu_gpms_system.features.defense.service.impl;
 
+import com.example.tlu_gpms_system.features.defense.repository.DefenseSessionRepository;
+import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
+import com.example.tlu_gpms_system.features.defense.service.DefenseScheduleGuardService;
+import com.example.tlu_gpms_system.features.defense.service.DefenseLockService;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.AcademicTitle;
@@ -96,6 +100,14 @@ class DefenseCouncilServiceImplTest {
     @Mock AuthenticationService authenticationService;
     @Mock DefenseCouncilMapping defenseCouncilMapping;
 
+    @Mock
+    DefenseLockService defenseLockService;
+    @Mock
+    DefenseScheduleGuardService scheduleGuardService;
+    @Mock
+    DeadlineCheckService deadlineCheckService;
+    @Mock
+    DefenseSessionRepository sessionRepository;
     @InjectMocks DefenseCouncilServiceImpl councilService;
 
     @Captor ArgumentCaptor<DefenseCouncil> councilCaptor;

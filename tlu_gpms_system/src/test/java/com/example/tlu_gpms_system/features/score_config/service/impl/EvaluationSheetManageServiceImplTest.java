@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.score_config.service.impl;
 
+import com.example.tlu_gpms_system.features.grade_capstone.service.evaluation_sheet.ThesisScoreService;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
@@ -71,6 +72,8 @@ class EvaluationSheetManageServiceImplTest {
     @Mock
     ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    ThesisScoreService thesisScoreService;
     @InjectMocks
     EvaluationSheetManageServiceImpl service;
 
