@@ -44,7 +44,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * Integration test (MockMvc) màn hình GVHD của kỳ của Trưởng bộ môn (/department/supervisors).
  * Cùng danh sách case với bộ Playwright FE/Frontend/e2e/tests/integration/advisor/QuanLyGVHDKy.lecturer.spec.ts.
- * ITC159–ITC161 (Import thành công, Loại bỏ GVHD, Lưu thiết lập hạn mức) CHỈ chạy ở đây: dữ liệu tạo ra
+ * ITC159–ITC161 (Import giáo viên chưa có trong hệ thống, Loại bỏ GVHD, Lưu thiết lập hạn mức) CHỈ chạy ở đây: dữ liệu tạo ra
  * (thông báo cho giảng viên, hạn mức của mọi GVHD) không dọn được bằng API, còn MockMvc tự rollback.
  * Chạy trên DB local thật; mỗi test nằm trong 1 transaction và tự rollback.
  */
@@ -53,25 +53,23 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 @ExtendWith(ItcReportExtension.class)
 @IntegrationTestFeature(
-        name = "Quản lý giáo viên hướng dẫn của kỳ",
+        name = "Semester Supervisor Management",
         sheet = "QuanLyGVHDKy",
-        requirement = "Trưởng bộ môn xem, lọc, sửa hạn mức, loại bỏ, import, export GVHD của học kỳ và thiết lập hạn mức theo chức danh",
-        description = "Màn hình Hướng dẫn (/department/supervisors)",
-        precondition = "Học kỳ 1 năm học 2026-2027 đang diễn ra có 17 GVHD, danh sách chưa chốt")
+        requirement = "Verify that a Head of Major views, filters, updates quotas, removes, imports and exports semester supervisors and configures quotas by academic title",
+        description = "\"Hướng dẫn\" screen (/department/supervisors)",
+        precondition = "The ongoing \"Học kỳ 1 năm học 2026-2027\" has 17 supervisors and the list is not finalized")
 class QuanLyGVHDKyIntegrationTest {
 
-    private static final String FN_LIST = "Xem danh sách GVHD của kỳ";
-    private static final String FN_QUOTA = "Sửa hạn mức GVHD";
-    private static final String FN_REMOVE = "Loại bỏ GVHD khỏi kỳ";
-    private static final String FN_TITLE_QUOTA = "Thiết lập hạn mức theo chức danh";
+    private static final String FN_LIST = "View Semester Supervisor List";
+    private static final String FN_QUOTA = "Update Supervisor Quota";
+    private static final String FN_REMOVE = "Remove Supervisor From Semester";
+    private static final String FN_TITLE_QUOTA = "Configure Quota By Academic Title";
     private static final String FN_IMPORT = "Import GVHD";
-    private static final String FN_EXPORT = "Export danh sách GVHD";
+    private static final String FN_EXPORT = "Export Supervisor List";
 
-    private static final String PRE_BASE = "Trưởng bộ môn ngành Kỹ thuật phần mềm đã đăng nhập; học kỳ đang diễn ra "
-            + "\"Học kỳ 1 năm học 2026-2027\" có 17 GVHD, danh sách chưa chốt";
-    private static final String PRE_TRANG = PRE_BASE + "; GVHD \"Phạm Thu Trang\" (TS., Kỹ thuật phần mềm) có hạn mức 2 SV, "
-            + "đang hướng dẫn 0 SV, không có đơn chờ duyệt";
-    private static final String PRE_HAI = PRE_BASE + "; GVHD \"Nguyễn Văn Hải\" (ThS., Kỹ thuật phần mềm) có hạn mức 11 SV, đang hướng dẫn 2 SV";
+    private static final String PRE_BASE = "The Head of Major of \"Kỹ thuật phần mềm\" is logged in; the ongoing semester \"Học kỳ 1 năm học 2026-2027\" has 17 supervisors and the list is not finalized";
+    private static final String PRE_TRANG = PRE_BASE + "; supervisor \"Phạm Thu Trang\" (\"TS.\", \"Kỹ thuật phần mềm\") has a quota of 2 students, supervises 0 students and has no pending registration";
+    private static final String PRE_HAI = PRE_BASE + "; supervisor \"Nguyễn Văn Hải\" (\"ThS.\", \"Kỹ thuật phần mềm\") has a quota of 11 students and supervises 2 students";
 
     private static final long TRANG_ID = 25L;
     private static final long HAI_ID = 8L;
@@ -103,10 +101,11 @@ class QuanLyGVHDKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC147", function = FN_LIST,
-            description = "Kiểm tra lấy danh sách GVHD của học kỳ đang diễn ra",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /semesters/{mã học kỳ đang diễn ra}/advisors.",
-            expected = "1. HTTP 200, code = 1000, message \"Lấy danh sách giáo viên hướng dẫn trong kỳ thành công\", trả về 17 GVHD.\n"
-                    + "2. \"Phạm Thu Trang\": học vị TS., ngành Kỹ thuật phần mềm, trong trường, hạn mức 2, đang hướng dẫn 0 SV.",
+            description = "Verify that the supervisor list of the ongoing semester can be loaded",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /semesters/{ongoing semester id}/advisors.",
+            expected = "1. The API returns HTTP 200 with code = 1000, message \"Lấy danh sách giáo viên hướng dẫn trong kỳ thành công\" and 17 supervisors.\n"
+                    + "2. \"Phạm Thu Trang\": degree \"TS.\", major \"Kỹ thuật phần mềm\", internal, quota 2, supervising 0 students.",
             precondition = PRE_TRANG)
     void ITC147_listAdvisors() throws Exception {
         JsonNode res = expect(listAdvisors(null), 200, 1000);
@@ -122,9 +121,11 @@ class QuanLyGVHDKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC148", function = FN_LIST,
-            description = "Kiểm tra tìm kiếm GVHD theo tên giảng viên",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /semesters/{mã học kỳ}/advisors với keyword = \"Phạm Thu Trang\".",
-            expected = "1. HTTP 200, code = 1000.\n2. Trả về đúng 1 GVHD \"Phạm Thu Trang\".",
+            description = "Verify that supervisors can be searched by lecturer name",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /semesters/{semester id}/advisors with keyword = \"Phạm Thu Trang\".",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. Exactly 1 supervisor \"Phạm Thu Trang\" is returned.",
             precondition = PRE_TRANG)
     void ITC148_searchByName() throws Exception {
         JsonNode data = expect(listAdvisors("Phạm Thu Trang"), 200, 1000).path("data");
@@ -133,11 +134,12 @@ class QuanLyGVHDKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC149", function = FN_LIST,
-            description = "Kiểm tra dữ liệu GVHD ngoài trường trong danh sách của kỳ",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /semesters/{mã học kỳ}/advisors, xét các GVHD ngoài trường.",
-            expected = "1. HTTP 200, code = 1000.\n"
-                    + "2. Có đúng 4 GVHD ngoài trường: \"Nguyễn Văn Bình\", \"Lý Thị Thanh Thảo\", \"Vũ Hải Yến\", \"Trịnh Quốc Bảo\", không thuộc ngành nào.",
-            precondition = PRE_BASE + "; trong đó 4 GVHD ngoài trường")
+            description = "Verify the data of external supervisors in the semester list",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /semesters/{semester id}/advisors and inspect the external supervisors.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. There are exactly 4 external supervisors: \"Nguyễn Văn Bình\", \"Lý Thị Thanh Thảo\", \"Vũ Hải Yến\", \"Trịnh Quốc Bảo\", none of whom belongs to a major.",
+            precondition = PRE_BASE + "; 4 of them are external supervisors")
     void ITC149_externalAdvisors() throws Exception {
         JsonNode data = expect(listAdvisors(null), 200, 1000).path("data");
         List<String> externals = new ArrayList<>();
@@ -152,11 +154,12 @@ class QuanLyGVHDKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC150", function = FN_LIST,
-            description = "Kiểm tra số sinh viên đang hướng dẫn của các GVHD trong kỳ",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /semesters/{mã học kỳ}/advisors, xét các GVHD đang hướng dẫn sinh viên.",
-            expected = "1. HTTP 200, code = 1000.\n"
-                    + "2. Có đúng 4 GVHD đang hướng dẫn: \"Nguyễn Kỹ thuật phần mềm\" (1 SV), \"Nguyễn Văn Hải\" (2 SV), \"Trần Quốc Bảo\" (4 SV), \"Nguyễn Văn Minh\" (3 SV); \"Phạm Thu Trang\" 0 SV.",
-            precondition = PRE_BASE + "; 4 GVHD đang hướng dẫn ít nhất 1 sinh viên")
+            description = "Verify the number of students supervised by the semester supervisors",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /semesters/{semester id}/advisors and inspect the supervisors who are supervising students.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. Exactly 4 supervisors are supervising: \"Nguyễn Kỹ thuật phần mềm\" (1 student), \"Nguyễn Văn Hải\" (2 students), \"Trần Quốc Bảo\" (4 students), \"Nguyễn Văn Minh\" (3 students); \"Phạm Thu Trang\" has 0 students.",
+            precondition = PRE_BASE + "; 4 supervisors are supervising at least 1 student")
     void ITC150_activeAdvisors() throws Exception {
         JsonNode data = expect(listAdvisors(null), 200, 1000).path("data");
         Map<String, Integer> active = new LinkedHashMap<>();
@@ -169,10 +172,12 @@ class QuanLyGVHDKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC151", function = FN_LIST,
-            description = "Kiểm tra GVHD thuộc bộ môn \"Hệ thống thông tin\" trong danh sách của kỳ",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /semesters/{mã học kỳ}/advisors, xét các GVHD ngành Hệ thống thông tin.",
-            expected = "1. HTTP 200, code = 1000.\n2. Chỉ có 1 GVHD \"Trần Thị Hoa\" thuộc ngành Hệ thống thông tin.",
-            precondition = PRE_BASE + "; GVHD \"Trần Thị Hoa\" là GVHD duy nhất thuộc bộ môn Hệ thống thông tin")
+            description = "Verify the supervisors of the major \"Hệ thống thông tin\" in the semester list",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /semesters/{semester id}/advisors and inspect the supervisors of the major \"Hệ thống thông tin\".",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. Only 1 supervisor \"Trần Thị Hoa\" belongs to the major \"Hệ thống thông tin\".",
+            precondition = PRE_BASE + "; \"Trần Thị Hoa\" is the only supervisor of the major \"Hệ thống thông tin\"")
     void ITC151_advisorsOfMajor() throws Exception {
         JsonNode data = expect(listAdvisors(null), 200, 1000).path("data");
         List<String> htt = new ArrayList<>();
@@ -184,10 +189,11 @@ class QuanLyGVHDKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC152", function = FN_QUOTA,
-            description = "Kiểm tra tăng hạn mức sinh viên của một GVHD",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi PUT /semesters/{mã học kỳ}/advisors/{mã giảng viên \"Phạm Thu Trang\"}/quota với hạn mức 3.",
-            expected = "1. HTTP 200, code = 1000, message \"Cập nhật hạn mức hướng dẫn cho giáo viên thành công\", dữ liệu trả về hạn mức 3.\n"
-                    + "2. Hạn mức của \"Phạm Thu Trang\" trong học kỳ là 3.",
+            description = "Verify that the student quota of a supervisor can be increased",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call PUT /semesters/{semester id}/advisors/{lecturer id of \"Phạm Thu Trang\"}/quota with quota 3.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Cập nhật hạn mức hướng dẫn cho giáo viên thành công\", and the returned quota is 3.\n"
+                    + "2. The quota of \"Phạm Thu Trang\" in the semester is 3.",
             precondition = PRE_TRANG)
     void ITC152_increaseQuota() throws Exception {
         JsonNode res = expect(putQuota(tbm, TRANG_ID, 3), 200, 1000);
@@ -198,10 +204,11 @@ class QuanLyGVHDKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC153", function = FN_QUOTA,
-            description = "Kiểm tra giảm hạn mức xuống thấp hơn số sinh viên đang hướng dẫn",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi PUT /semesters/{mã học kỳ}/advisors/{mã giảng viên \"Nguyễn Văn Hải\"}/quota với hạn mức 1.",
-            expected = "1. HTTP 400, code = 4000, message \"Không thể giảm hạn mức xuống 1 vì giảng viên ... hiện đang hướng dẫn 2 sinh viên\".\n"
-                    + "2. Hạn mức vẫn là 11.",
+            description = "Verify that the quota cannot be reduced below the number of supervised students",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call PUT /semesters/{semester id}/advisors/{lecturer id of \"Nguyễn Văn Hải\"}/quota with quota 1.",
+            expected = "1. The API returns HTTP 400 with code = 4000 and message \"Không thể giảm hạn mức xuống 1 vì giảng viên ... hiện đang hướng dẫn 2 sinh viên\".\n"
+                    + "2. The quota is still 11.",
             precondition = PRE_HAI)
     void ITC153_decreaseQuotaBelowCurrent() throws Exception {
         JsonNode res = expect(putQuota(tbm, HAI_ID, 1), 400, 4000);
@@ -215,9 +222,11 @@ class QuanLyGVHDKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC154", function = FN_REMOVE,
-            description = "Kiểm tra không cho loại bỏ GVHD đang có sinh viên hướng dẫn",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi DELETE /semesters/{mã học kỳ}/advisors/{mã giảng viên \"Nguyễn Văn Hải\"}.",
-            expected = "1. HTTP 400, code = 4007, message bắt đầu bằng \"Không thể loại bỏ giảng viên\".\n2. \"Nguyễn Văn Hải\" vẫn là GVHD của kỳ.",
+            description = "Verify that a supervisor who is supervising students cannot be removed",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call DELETE /semesters/{semester id}/advisors/{lecturer id of \"Nguyễn Văn Hải\"}.",
+            expected = "1. The API returns HTTP 400 with code = 4007 and a message starting with \"Không thể loại bỏ giảng viên\".\n"
+                    + "2. \"Nguyễn Văn Hải\" is still a supervisor of the semester.",
             precondition = PRE_HAI)
     void ITC154_removeAdvisorWithStudents() throws Exception {
         JsonNode res = expect(mockMvc.perform(delete("/semesters/" + semesterId + "/advisors/" + HAI_ID).cookie(tbm)).andReturn(), 400, 4007);
@@ -227,10 +236,11 @@ class QuanLyGVHDKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC160", function = FN_REMOVE,
-            description = "Kiểm tra loại bỏ GVHD chưa có sinh viên khỏi học kỳ (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi DELETE /semesters/{mã học kỳ}/advisors/{mã giảng viên \"Phạm Thu Trang\"}.",
-            expected = "1. HTTP 200, code = 1000, message \"Loại bỏ giảng viên hướng dẫn khỏi học kỳ thành công\".\n"
-                    + "2. \"Phạm Thu Trang\" không còn trong danh sách GVHD của kỳ; số GVHD của kỳ còn 16.",
+            description = "Verify that a supervisor without students can be removed from the semester (MockMvc only)",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call DELETE /semesters/{semester id}/advisors/{lecturer id of \"Phạm Thu Trang\"}.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Loại bỏ giảng viên hướng dẫn khỏi học kỳ thành công\".\n"
+                    + "2. \"Phạm Thu Trang\" is no longer in the semester supervisor list; the semester has 16 supervisors.",
             precondition = PRE_TRANG)
     void ITC160_removeAdvisor() throws Exception {
         JsonNode res = expect(mockMvc.perform(delete("/semesters/" + semesterId + "/advisors/" + TRANG_ID).cookie(tbm)).andReturn(), 200, 1000);
@@ -243,11 +253,12 @@ class QuanLyGVHDKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC155", function = FN_TITLE_QUOTA,
-            description = "Kiểm tra xem thiết lập hạn mức mặc định theo chức danh của kỳ",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /semesters/{mã học kỳ}/advisor-quotas.",
-            expected = "1. HTTP 200, code = 1000.\n"
-                    + "2. Hạn mức (Trong trường / Ngoài trường): Thạc sĩ 11 / 7, Tiến sĩ 14 / 10, Phó Giáo sư 19 / 16, Giáo sư 22 / 14.",
-            precondition = PRE_BASE + "; hạn mức chức danh của ngành Kỹ thuật phần mềm: ThS. 11/7, TS. 14/10, PGS.TS. 19/16, GS.TS. 22/14")
+            description = "Verify that the default quotas by academic title of the semester can be viewed",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /semesters/{semester id}/advisor-quotas.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. Quotas (internal / external): \"Thạc sĩ\" 11 / 7, \"Tiến sĩ\" 14 / 10, \"Phó Giáo sư\" 19 / 16, \"Giáo sư\" 22 / 14.",
+            precondition = PRE_BASE + "; the title quotas of the major \"Kỹ thuật phần mềm\" are \"ThS.\" 11/7, \"TS.\" 14/10, \"PGS.TS.\" 19/16, \"GS.TS.\" 22/14")
     void ITC155_getTitleQuotas() throws Exception {
         JsonNode data = expect(mockMvc.perform(get("/semesters/" + semesterId + "/advisor-quotas").cookie(tbm)).andReturn(), 200, 1000).path("data");
         Map<String, int[]> got = new LinkedHashMap<>();
@@ -260,12 +271,12 @@ class QuanLyGVHDKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC161", function = FN_TITLE_QUOTA,
-            description = "Kiểm tra lưu thiết lập hạn mức theo chức danh (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi PUT /semesters/{mã học kỳ}/advisor-quotas với Thạc sĩ 12 / 7, Tiến sĩ 14 / 10, Phó Giáo sư 19 / 16, Giáo sư 22 / 14.",
-            expected = "1. HTTP 200, code = 1000, message \"Lưu thiết lập hạn mức theo chức danh thành công\".\n"
-                    + "2. Dữ liệu trả về hạn mức Thạc sĩ trong trường = 12; gọi lại GET /semesters/{mã học kỳ}/advisor-quotas cũng trả 12.",
-            precondition = PRE_BASE + "; hạn mức Thạc sĩ trong trường đang là 11")
+            description = "Verify that the quotas by academic title can be saved (MockMvc only)",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call PUT /semesters/{semester id}/advisor-quotas with \"Thạc sĩ\" 12 / 7, \"Tiến sĩ\" 14 / 10, \"Phó Giáo sư\" 19 / 16, \"Giáo sư\" 22 / 14.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Lưu thiết lập hạn mức theo chức danh thành công\".\n"
+                    + "2. The returned internal quota of \"Thạc sĩ\" is 12; calling GET /semesters/{semester id}/advisor-quotas again also returns 12.",
+            precondition = PRE_BASE + "; the internal quota of \"Thạc sĩ\" is 11")
     void ITC161_saveTitleQuotas() throws Exception {
         List<Map<String, Object>> payload = List.of(
                 quota(1, "MASTER", 12, 7), quota(2, "DOCTOR", 14, 10),
@@ -282,9 +293,11 @@ class QuanLyGVHDKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC156", function = FN_IMPORT,
-            description = "Kiểm tra import GVHD bằng file không phải .xlsx",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi POST /semesters/{mã học kỳ}/advisors/import-excel với file gvhd.docx.",
-            expected = "1. HTTP 400, code = 4005, message \"Định dạng file tải lên không hợp lệ, yêu cầu file .xlsx\".\n2. Số GVHD của kỳ vẫn là 17.",
+            description = "Verify that importing supervisors from a non-.xlsx file is rejected",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call POST /semesters/{semester id}/advisors/import-excel with file gvhd.docx.",
+            expected = "1. The API returns HTTP 400 with code = 4005 and message \"Định dạng file tải lên không hợp lệ, yêu cầu file .xlsx\".\n"
+                    + "2. The semester still has 17 supervisors.",
             precondition = PRE_BASE)
     void ITC156_importWrongFormat() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "gvhd.docx",
@@ -296,9 +309,11 @@ class QuanLyGVHDKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC157", function = FN_IMPORT,
-            description = "Kiểm tra import GVHD bằng file Excel chỉ có dòng tiêu đề",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi POST /semesters/{mã học kỳ}/advisors/import-excel với file gvhd_rong.xlsx chỉ có dòng tiêu đề.",
-            expected = "1. HTTP 400, code = 4002, message \"File Excel tải lên không có dữ liệu\".\n2. Số GVHD của kỳ vẫn là 17.",
+            description = "Verify that importing an Excel file that only has a header row is rejected",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call POST /semesters/{semester id}/advisors/import-excel with file gvhd_rong.xlsx that only has a header row.",
+            expected = "1. The API returns HTTP 400 with code = 4002 and message \"File Excel tải lên không có dữ liệu\".\n"
+                    + "2. The semester still has 17 supervisors.",
             precondition = PRE_BASE)
     void ITC157_importHeaderOnly() throws Exception {
         JsonNode res = expect(importFile(xlsxFile("gvhd_rong.xlsx", List.of(header()))), 400, 4002);
@@ -308,35 +323,42 @@ class QuanLyGVHDKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC159", function = FN_IMPORT,
-            description = "Kiểm tra import GVHD mới chưa có trong hệ thống (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n"
-                    + "2. Gọi POST /semesters/{mã học kỳ}/advisors/import-excel với file gvhd_moi.xlsx gồm 1 dòng: ITCGV9061, \"Đinh Văn Quang\", itc.gv9061@tlu.edu.vn, 0999000061, Trường Đại học Thủy lợi, Kỹ thuật phần mềm, ThS., hạn mức 5.",
-            expected = "1. HTTP 200, code = 1000, message \"Nhập danh sách giáo viên hướng dẫn từ Excel hoàn tất\"; 1 thành công, 0 bỏ qua, 0 lỗi.\n"
-                    + "2. Có giảng viên ITCGV9061 và là GVHD đang hoạt động của kỳ; số GVHD của kỳ là 18.",
-            precondition = PRE_BASE + "; mã ITCGV9061, email itc.gv9061@tlu.edu.vn chưa có trong hệ thống")
-    void ITC159_importNewAdvisor() throws Exception {
+            description = "Verify that importing a lecturer who does not exist in the system yet is rejected for that row (MockMvc only)",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call POST /semesters/{semester id}/advisors/import-excel with file gvhd_moi.xlsx containing 1 row: ITCGV9061, \"Đinh Văn Quang\", itc.gv9061@tlu.edu.vn, 0999000061, \"Trường Đại học Thủy lợi\", \"Kỹ thuật phần mềm\", \"ThS.\", quota 5.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Nhập danh sách giáo viên hướng dẫn từ Excel hoàn tất\"; 0 succeeded, 0 skipped, 1 failed.\n"
+                    + "2. Row 2 has the reason \"Giáo viên chưa có trong hệ thống, vui lòng thêm giáo viên ở trang Giảng viên trước\".\n"
+                    + "3. No account or lecturer ITCGV9061 is created; the semester still has 17 supervisors.",
+            precondition = PRE_BASE + "; code ITCGV9061 and email itc.gv9061@tlu.edu.vn do not exist in the system yet")
+    void ITC159_importNewAdvisor_rowRejected() throws Exception {
         MockMultipartFile file = xlsxFile("gvhd_moi.xlsx", List.of(header(),
                 List.of("ITCGV9061", "Đinh Văn", "Quang", "itc.gv9061@tlu.edu.vn", "0999000061", "Trường Đại học Thủy lợi",
                         "Kỹ thuật phần mềm", "ThS.", "5")));
         JsonNode res = expect(importFile(file), 200, 1000);
         assertThat(res.path("message").asText()).isEqualTo("Nhập danh sách giáo viên hướng dẫn từ Excel hoàn tất");
         JsonNode d = res.path("data");
-        assertThat(d.path("successCount").asInt()).as("data = %s", d).isEqualTo(1);
+        assertThat(d.path("successCount").asInt()).as("data = %s", d).isZero();
         assertThat(d.path("skippedCount").asInt()).isZero();
-        assertThat(d.path("failedCount").asInt()).isZero();
-        List<Long> ids = jdbcTemplate.queryForList("SELECT id FROM teacher WHERE teacher_code = 'ITCGV9061'", Long.class);
-        assertThat(ids).hasSize(1);
-        assertThat(advisorStatus(ids.get(0))).isEqualTo("ACTIVE");
-        assertThat(activeAdvisorCount()).isEqualTo(18);
+        assertThat(d.path("failedCount").asInt()).isEqualTo(1);
+        assertThat(d.path("errors").get(0).path("rowNumber").asInt()).isEqualTo(2);
+        assertThat(d.path("errors").get(0).path("reason").asText())
+                .isEqualTo("Giáo viên chưa có trong hệ thống, vui lòng thêm giáo viên ở trang Giảng viên trước");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM teacher WHERE teacher_code = 'ITCGV9061'", Integer.class)).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM account WHERE email = 'itc.gv9061@tlu.edu.vn'", Integer.class)).isZero();
+        assertThat(activeAdvisorCount()).isEqualTo(17);
     }
 
     // ================================================================ Export
 
     @Test
     @IntegrationTestCase(id = "ITC158", function = FN_EXPORT,
-            description = "Kiểm tra xuất danh sách GVHD của kỳ ra file Excel",
-            procedure = "1. Đăng nhập vai trò Trưởng bộ môn.\n2. Gọi GET /api/advisors/export với mã học kỳ đang diễn ra.",
-            expected = "1. HTTP 200, trả file Excel (.xlsx) dạng tải xuống.\n2. Nội dung là file .xlsx hợp lệ.",
+            description = "Verify that the semester supervisor list can be exported to an Excel file",
+            procedure = "1. Log in as the Head of Major.\n"
+                    + "2. Call GET /api/advisors/export with the ongoing semester id.",
+            expected = "1. The API returns HTTP 200 with a downloadable Excel (.xlsx) file.\n"
+                    + "2. The content is a valid .xlsx file.",
             precondition = PRE_BASE)
     void ITC158_export() throws Exception {
         MvcResult result = mockMvc.perform(get("/api/advisors/export").param("semesterId", semesterId).cookie(tbm)).andReturn();
@@ -350,11 +372,11 @@ class QuanLyGVHDKyIntegrationTest {
     // ================================================================ SecurityTest
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-066", scenario = "Sinh viên gọi API sửa hạn mức GVHD",
-            roleSession = "Sinh viên (STUDENT), đã đăng nhập", technique = Technique.EP,
-            given = "Đăng nhập bằng tài khoản Sinh viên; GVHD \"Phạm Thu Trang\" có hạn mức 2",
-            when = "PUT /semesters/{mã học kỳ}/advisors/{mã giảng viên}/quota (hạn mức 3) bằng phiên Sinh viên",
-            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; hạn mức vẫn là 2")
+    @SecurityTestCase(id = "TC-SEC-066", scenario = "A student calls the update supervisor quota API",
+            roleSession = "Student (STUDENT), logged in", technique = Technique.EP,
+            given = "Logged in with a Student account; the quota of supervisor \"Phạm Thu Trang\" is 2",
+            when = "PUT /semesters/{semester id}/advisors/{lecturer id}/quota (quota 3) with the Student session",
+            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; the quota is still 2")
     void TC_SEC_066_student_updateQuota() throws Exception {
         Cookie student = cookieOf(firstAccountId("SELECT a.id FROM account a JOIN user_role ur ON ur.user_id = a.id "
                 + "WHERE ur.role_name = 'STUDENT' AND a.status = 1 ORDER BY a.id LIMIT 1"));
@@ -364,11 +386,11 @@ class QuanLyGVHDKyIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-067", scenario = "Chưa đăng nhập gọi API loại bỏ GVHD",
-            roleSession = "Chưa đăng nhập (không có cookie phiên)", technique = Technique.EP,
-            given = "Không gửi cookie đăng nhập; \"Phạm Thu Trang\" là GVHD của kỳ",
-            when = "DELETE /semesters/{mã học kỳ}/advisors/{mã giảng viên}",
-            then = "HTTP 401, code = 2000; \"Phạm Thu Trang\" vẫn là GVHD của kỳ")
+    @SecurityTestCase(id = "TC-SEC-067", scenario = "An unauthenticated user calls the remove supervisor API",
+            roleSession = "Not logged in (no session cookie)", technique = Technique.EP,
+            given = "No login cookie is sent; \"Phạm Thu Trang\" is a supervisor of the semester",
+            when = "DELETE /semesters/{semester id}/advisors/{lecturer id}",
+            then = "HTTP 401, code = 2000; \"Phạm Thu Trang\" is still a supervisor of the semester")
     void TC_SEC_067_anonymous_removeAdvisor() throws Exception {
         expect(mockMvc.perform(delete("/semesters/" + semesterId + "/advisors/" + TRANG_ID)).andReturn(), 401, 2000);
         assertThat(advisorStatus(TRANG_ID)).isEqualTo("ACTIVE");

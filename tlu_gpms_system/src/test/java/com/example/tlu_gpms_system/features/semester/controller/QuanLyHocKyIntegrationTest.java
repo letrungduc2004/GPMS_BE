@@ -49,23 +49,22 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 @ExtendWith(ItcReportExtension.class)
 @IntegrationTestFeature(
-        name = "Quản lý học kỳ",
+        name = "Semester Management",
         sheet = "QuanLyHocKy",
-        requirement = "Quản trị viên xem, tìm kiếm, lọc học kỳ, sửa thời gian học kỳ và cấu hình khung thời gian chuẩn",
-        description = "Màn hình Quản lý học kỳ (/admin/semesters)",
-        precondition = "Hệ thống có Học kỳ 1 năm học 2026-2027 (đang diễn ra) và Học kỳ 2 năm học 2026-2027 (chưa bắt đầu)")
+        requirement = "Verify that an Admin views, searches and filters semesters, updates semester periods and configures the standard semester period",
+        description = "\"Quản lý học kỳ\" screen (/admin/semesters)",
+        precondition = "The system has \"Học kỳ 1 năm học 2026-2027\" (ongoing) and \"Học kỳ 2 năm học 2026-2027\" (not started)")
 class QuanLyHocKyIntegrationTest {
 
-    private static final String FN_LIST = "Xem danh sách học kỳ";
-    private static final String FN_UPDATE = "Sửa thời gian học kỳ";
-    private static final String FN_CONFIG = "Cấu hình khung thời gian chuẩn";
+    private static final String FN_LIST = "View Semester List";
+    private static final String FN_UPDATE = "Update Semester Period";
+    private static final String FN_CONFIG = "Configure Standard Semester Period";
 
     private static final String HK1 = "Học kỳ 1 năm học 2026-2027";
     private static final String HK2 = "Học kỳ 2 năm học 2026-2027";
 
-    private static final String PRE_BASE = "Quản trị viên (ADMIN) đã đăng nhập. Hệ thống có 2 học kỳ: \"Học kỳ 1 năm học 2026-2027\" "
-            + "(01/08/2026 – 31/01/2027, Đang diễn ra) và \"Học kỳ 2 năm học 2026-2027\" (01/02/2027 – 31/07/2027, Chưa bắt đầu)";
-    private static final String PRE_CONFIG = PRE_BASE + "; khung thời gian chuẩn: Học kỳ 1 từ 01/08 đến 31/01, Học kỳ 2 từ 01/02 đến 31/07";
+    private static final String PRE_BASE = "The Admin (ADMIN) is logged in. The system has 2 semesters: \"Học kỳ 1 năm học 2026-2027\" (01/08/2026 – 31/01/2027, \"Đang diễn ra\") and \"Học kỳ 2 năm học 2026-2027\" (01/02/2027 – 31/07/2027, \"Chưa bắt đầu\")";
+    private static final String PRE_CONFIG = PRE_BASE + "; standard period: \"Học kỳ 1\" from 01/08 to 31/01, \"Học kỳ 2\" from 01/02 to 31/07";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -96,10 +95,11 @@ class QuanLyHocKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC162", function = FN_LIST,
-            description = "Kiểm tra lấy danh sách học kỳ",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi GET /semester.",
-            expected = "1. HTTP 200, code = 1000, tổng số học kỳ = 2.\n"
-                    + "2. Dữ liệu có \"Học kỳ 2 năm học 2026-2027\" (01-02-2027 – 31-07-2027, Chưa bắt đầu) và \"Học kỳ 1 năm học 2026-2027\" (01-08-2026 – 31-01-2027, Đang diễn ra).",
+            description = "Verify that the semester list can be loaded",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call GET /semester.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and a total of 2 semesters.\n"
+                    + "2. The data has \"Học kỳ 2 năm học 2026-2027\" (01-02-2027 – 31-07-2027, \"Chưa bắt đầu\") and \"Học kỳ 1 năm học 2026-2027\" (01-08-2026 – 31-01-2027, \"Đang diễn ra\").",
             precondition = PRE_BASE)
     void ITC162_listSemesters() throws Exception {
         JsonNode data = expect(mockMvc.perform(get("/semester").cookie(admin)).andReturn(), 200, 1000).path("data");
@@ -115,9 +115,11 @@ class QuanLyHocKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC163", function = FN_LIST,
-            description = "Kiểm tra tìm kiếm học kỳ theo tên",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi GET /semester với keyword = \"Học kỳ 2\".",
-            expected = "1. HTTP 200, code = 1000.\n2. Trả về đúng 1 học kỳ \"Học kỳ 2 năm học 2026-2027\".",
+            description = "Verify that semesters can be searched by name",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call GET /semester with keyword = \"Học kỳ 2\".",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. Exactly 1 semester \"Học kỳ 2 năm học 2026-2027\" is returned.",
             precondition = PRE_BASE)
     void ITC163_searchByName() throws Exception {
         JsonNode content = expect(mockMvc.perform(get("/semester").param("keyword", "Học kỳ 2").cookie(admin)).andReturn(), 200, 1000)
@@ -127,9 +129,11 @@ class QuanLyHocKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC164", function = FN_LIST,
-            description = "Kiểm tra lọc học kỳ theo trạng thái \"Đang diễn ra\"",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi GET /semester với status = ONGOING.",
-            expected = "1. HTTP 200, code = 1000.\n2. Chỉ trả về \"Học kỳ 1 năm học 2026-2027\" với trạng thái Đang diễn ra.",
+            description = "Verify that semesters can be filtered by status \"Đang diễn ra\"",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call GET /semester with status = ONGOING.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. Only \"Học kỳ 1 năm học 2026-2027\" with status \"Đang diễn ra\" is returned.",
             precondition = PRE_BASE)
     void ITC164_filterOngoing() throws Exception {
         JsonNode content = expect(mockMvc.perform(get("/semester").param("status", "ONGOING").cookie(admin)).andReturn(), 200, 1000)
@@ -140,9 +144,11 @@ class QuanLyHocKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC165", function = FN_LIST,
-            description = "Kiểm tra tìm kiếm với từ khóa không khớp học kỳ nào",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi GET /semester với keyword = \"Học kỳ 9\".",
-            expected = "1. HTTP 200, code = 1000.\n2. Danh sách rỗng, tổng số học kỳ = 0.",
+            description = "Verify searching with a keyword that matches no semester",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call GET /semester with keyword = \"Học kỳ 9\".",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. The list is empty and the total number of semesters is 0.",
             precondition = PRE_BASE)
     void ITC165_searchNoMatch() throws Exception {
         JsonNode data = expect(mockMvc.perform(get("/semester").param("keyword", "Học kỳ 9").cookie(admin)).andReturn(), 200, 1000).path("data");
@@ -154,11 +160,11 @@ class QuanLyHocKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC166", function = FN_UPDATE,
-            description = "Kiểm tra sửa ngày kết thúc học kỳ chưa bắt đầu, không áp dụng cho các năm sau",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi PUT /semester/{mã định danh \"Học kỳ 2 năm học 2026-2027\"} với ngày bắt đầu 2027-02-01, ngày kết thúc 2027-07-30, không áp dụng cho các năm sau.",
-            expected = "1. HTTP 200, code = 1000, message \"Cập nhật thời gian học kỳ thành công\".\n"
-                    + "2. Học kỳ có ngày kết thúc 2027-07-30, vẫn ở trạng thái Chưa bắt đầu; khung thời gian chuẩn không đổi (Học kỳ 2 kết thúc 31/07).",
+            description = "Verify changing the end date of a semester that has not started without applying it to later years",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call PUT /semester/{public id of \"Học kỳ 2 năm học 2026-2027\"} with start date 2027-02-01 and end date 2027-07-30, without applying to later years.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Cập nhật thời gian học kỳ thành công\".\n"
+                    + "2. The semester ends on 2027-07-30 and is still not started; the standard period is unchanged (\"Học kỳ 2\" ends on 31/07).",
             precondition = PRE_CONFIG)
     void ITC166_updateEndDate_notApplyFuture() throws Exception {
         JsonNode res = expect(putSemester(admin, "2027-02-01", "2027-07-30", false), 200, 1000);
@@ -171,11 +177,11 @@ class QuanLyHocKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC167", function = FN_UPDATE,
-            description = "Kiểm tra sửa ngày kết thúc học kỳ và áp dụng làm khung chuẩn cho các năm sau",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi PUT /semester/{mã định danh \"Học kỳ 2 năm học 2026-2027\"} với ngày bắt đầu 2027-02-01, ngày kết thúc 2027-07-30, áp dụng cho các năm sau.",
-            expected = "1. HTTP 200, code = 1000, message \"Cập nhật thời gian học kỳ thành công\".\n"
-                    + "2. Học kỳ có ngày kết thúc 2027-07-30; khung thời gian chuẩn của Học kỳ 2 đổi thành 01/02 đến 30/07.",
+            description = "Verify changing the semester end date and applying it as the standard period for later years",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call PUT /semester/{public id of \"Học kỳ 2 năm học 2026-2027\"} with start date 2027-02-01 and end date 2027-07-30, applying to later years.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Cập nhật thời gian học kỳ thành công\".\n"
+                    + "2. The semester ends on 2027-07-30; the standard period of \"Học kỳ 2\" changes to 01/02 – 30/07.",
             precondition = PRE_CONFIG)
     void ITC167_updateEndDate_applyFuture() throws Exception {
         JsonNode res = expect(putSemester(admin, "2027-02-01", "2027-07-30", true), 200, 1000);
@@ -188,11 +194,11 @@ class QuanLyHocKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC168", function = FN_UPDATE,
-            description = "Kiểm tra sửa học kỳ có thời gian kết thúc trước thời gian bắt đầu",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi PUT /semester/{mã định danh \"Học kỳ 2 năm học 2026-2027\"} với ngày bắt đầu 2027-02-01, ngày kết thúc 2027-01-15.",
-            expected = "1. HTTP 400, code = 3006, message \"Ngày bắt đầu phải đứng trước ngày kết thúc\".\n"
-                    + "2. Học kỳ vẫn là 01/02/2027 – 31/07/2027.",
+            description = "Verify that a semester whose end date is before its start date is rejected",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call PUT /semester/{public id of \"Học kỳ 2 năm học 2026-2027\"} with start date 2027-02-01 and end date 2027-01-15.",
+            expected = "1. The API returns HTTP 400 with code = 3006 and message \"Ngày bắt đầu phải đứng trước ngày kết thúc\".\n"
+                    + "2. The semester period is still 01/02/2027 – 31/07/2027.",
             precondition = PRE_BASE)
     void ITC168_updateEndBeforeStart() throws Exception {
         JsonNode res = expect(putSemester(admin, "2027-02-01", "2027-01-15", false), 400, 3006);
@@ -202,11 +208,11 @@ class QuanLyHocKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC169", function = FN_UPDATE,
-            description = "Kiểm tra sửa học kỳ có ngày kết thúc trùng ngày bắt đầu (giá trị biên)",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi PUT /semester/{mã định danh \"Học kỳ 2 năm học 2026-2027\"} với ngày bắt đầu 2027-02-01, ngày kết thúc 2027-02-01.",
-            expected = "1. HTTP 400, code = 3006, message \"Ngày bắt đầu phải đứng trước ngày kết thúc\".\n"
-                    + "2. Học kỳ vẫn là 01/02/2027 – 31/07/2027.",
+            description = "Verify that a semester whose end date equals its start date is rejected (boundary value)",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call PUT /semester/{public id of \"Học kỳ 2 năm học 2026-2027\"} with start date 2027-02-01 and end date 2027-02-01.",
+            expected = "1. The API returns HTTP 400 with code = 3006 and message \"Ngày bắt đầu phải đứng trước ngày kết thúc\".\n"
+                    + "2. The semester period is still 01/02/2027 – 31/07/2027.",
             precondition = PRE_BASE)
     void ITC169_updateEndEqualsStart() throws Exception {
         JsonNode res = expect(putSemester(admin, "2027-02-01", "2027-02-01", false), 400, 3006);
@@ -216,11 +222,11 @@ class QuanLyHocKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC170", function = FN_UPDATE,
-            description = "Kiểm tra sửa học kỳ có khoảng thời gian trùng với học kỳ khác",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi PUT /semester/{mã định danh \"Học kỳ 2 năm học 2026-2027\"} với ngày bắt đầu 2027-01-15 (trùng Học kỳ 1 kết thúc 31/01/2027), ngày kết thúc 2027-07-31.",
-            expected = "1. HTTP 409, code = 3020, message \"Khoảng thời gian học kỳ bị trùng lặp với học kỳ khác\".\n"
-                    + "2. Học kỳ vẫn là 01/02/2027 – 31/07/2027.",
+            description = "Verify that a semester period overlapping another semester is rejected",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call PUT /semester/{public id of \"Học kỳ 2 năm học 2026-2027\"} with start date 2027-01-15 (overlaps \"Học kỳ 1\", which ends on 31/01/2027) and end date 2027-07-31.",
+            expected = "1. The API returns HTTP 409 with code = 3020 and message \"Khoảng thời gian học kỳ bị trùng lặp với học kỳ khác\".\n"
+                    + "2. The semester period is still 01/02/2027 – 31/07/2027.",
             precondition = PRE_BASE)
     void ITC170_updateOverlap() throws Exception {
         JsonNode res = expect(putSemester(admin, "2027-01-15", "2027-07-31", false), 409, 3020);
@@ -230,10 +236,11 @@ class QuanLyHocKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC171", function = FN_UPDATE,
-            description = "Kiểm tra sửa học kỳ khi để trống thời gian bắt đầu",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n"
-                    + "2. Gọi PUT /semester/{mã định danh \"Học kỳ 2 năm học 2026-2027\"} không có ngày bắt đầu, ngày kết thúc 2027-07-31.",
-            expected = "1. HTTP 400, code = 4000, message \"Ngày bắt đầu không được để trống\".\n2. Học kỳ không đổi.",
+            description = "Verify that updating a semester with an empty start date is rejected",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call PUT /semester/{public id of \"Học kỳ 2 năm học 2026-2027\"} without a start date, with end date 2027-07-31.",
+            expected = "1. The API returns HTTP 400 with code = 4000 and message \"Ngày bắt đầu không được để trống\".\n"
+                    + "2. The semester is unchanged.",
             precondition = PRE_BASE)
     void ITC171_updateMissingStartDate() throws Exception {
         JsonNode res = expect(putSemester(admin, null, "2027-07-31", false), 400, 4000);
@@ -245,9 +252,11 @@ class QuanLyHocKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC172", function = FN_CONFIG,
-            description = "Kiểm tra xem khung thời gian chuẩn hiện tại",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi GET /semester/config.",
-            expected = "1. HTTP 200, code = 1000.\n2. Dữ liệu: Học kỳ 1 từ 01/08 đến 31/01, Học kỳ 2 từ 01/02 đến 31/07.",
+            description = "Verify that the current standard period can be viewed",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call GET /semester/config.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. Data: \"Học kỳ 1\" from 01/08 to 31/01 and \"Học kỳ 2\" from 01/02 to 31/07.",
             precondition = PRE_CONFIG)
     void ITC172_getConfig() throws Exception {
         JsonNode d = expect(mockMvc.perform(get("/semester/config").cookie(admin)).andReturn(), 200, 1000).path("data");
@@ -257,10 +266,11 @@ class QuanLyHocKyIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC173", function = FN_CONFIG,
-            description = "Kiểm tra cập nhật khung thời gian chuẩn của Học kỳ 2",
-            procedure = "1. Đăng nhập vai trò Quản trị viên.\n2. Gọi PUT /semester/config với Học kỳ 2 kết thúc ngày 30 tháng 7, các mốc khác giữ nguyên.",
-            expected = "1. HTTP 200, code = 1000, message \"Cập nhật khung thời gian học kỳ thành công, các năm học tiếp theo sẽ tự động áp dụng\".\n"
-                    + "2. Khung chuẩn Học kỳ 2 kết thúc 30/07; số học kỳ trong hệ thống không đổi (2); ngày của các học kỳ hiện có không đổi.",
+            description = "Verify that the standard period of \"Học kỳ 2\" can be updated",
+            procedure = "1. Log in as the Admin.\n"
+                    + "2. Call PUT /semester/config with \"Học kỳ 2\" ending on 30 July, keeping the other dates.",
+            expected = "1. The API returns HTTP 200 with code = 1000 and message \"Cập nhật khung thời gian học kỳ thành công, các năm học tiếp theo sẽ tự động áp dụng\".\n"
+                    + "2. The standard period of \"Học kỳ 2\" ends on 30/07; the number of semesters is unchanged (2) and the dates of existing semesters are unchanged.",
             precondition = PRE_CONFIG)
     void ITC173_updateConfig() throws Exception {
         Map<String, Object> body = defaultConfig();
@@ -278,11 +288,11 @@ class QuanLyHocKyIntegrationTest {
     // ================================================================ SecurityTest
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-068", scenario = "Trưởng bộ môn gọi API sửa học kỳ",
-            roleSession = "Trưởng bộ môn (HEAD_OF_MAJOR), đã đăng nhập", technique = Technique.EP,
-            given = "Đăng nhập bằng tài khoản Trưởng bộ môn (không có vai trò ADMIN)",
-            when = "PUT /semester/{mã định danh \"Học kỳ 2 năm học 2026-2027\"} với 01/02/2027 – 30/07/2027",
-            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; học kỳ vẫn kết thúc 31/07/2027")
+    @SecurityTestCase(id = "TC-SEC-068", scenario = "A Head of Major calls the update semester API",
+            roleSession = "Head of Major (HEAD_OF_MAJOR), logged in", technique = Technique.EP,
+            given = "Logged in with a Head of Major account (without the ADMIN role)",
+            when = "PUT /semester/{public id of \"Học kỳ 2 năm học 2026-2027\"} with 01/02/2027 – 30/07/2027",
+            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; the semester still ends on 31/07/2027")
     void TC_SEC_068_headOfMajor_updateSemester() throws Exception {
         JsonNode res = expect(putSemester(cookieOf("HEAD_OF_MAJOR"), "2027-02-01", "2027-07-30", false), 403, 2001);
         assertThat(res.path("message").asText()).isEqualTo("Bạn không có quyền truy cập (access denied)");
@@ -290,11 +300,11 @@ class QuanLyHocKyIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-069", scenario = "Sinh viên gọi API đổi khung thời gian chuẩn",
-            roleSession = "Sinh viên (STUDENT), đã đăng nhập", technique = Technique.EP,
-            given = "Đăng nhập bằng tài khoản Sinh viên",
-            when = "PUT /semester/config với Học kỳ 2 kết thúc 30/07",
-            then = "HTTP 403, code = 2001; khung chuẩn Học kỳ 2 vẫn kết thúc 31/07")
+    @SecurityTestCase(id = "TC-SEC-069", scenario = "A student calls the API that changes the standard period",
+            roleSession = "Student (STUDENT), logged in", technique = Technique.EP,
+            given = "Logged in with a Student account",
+            when = "PUT /semester/config with \"Học kỳ 2\" ending on 30/07",
+            then = "HTTP 403, code = 2001; the standard period of \"Học kỳ 2\" still ends on 31/07")
     void TC_SEC_069_student_updateConfig() throws Exception {
         Map<String, Object> body = defaultConfig();
         body.put("term2EndDay", 30);
@@ -304,11 +314,11 @@ class QuanLyHocKyIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-070", scenario = "Chưa đăng nhập gọi API sửa học kỳ",
-            roleSession = "Chưa đăng nhập (không có cookie phiên)", technique = Technique.EP,
-            given = "Không gửi cookie đăng nhập",
-            when = "PUT /semester/{mã định danh \"Học kỳ 2 năm học 2026-2027\"} với 01/02/2027 – 30/07/2027",
-            then = "HTTP 401, code = 2000; học kỳ không đổi")
+    @SecurityTestCase(id = "TC-SEC-070", scenario = "An unauthenticated user calls the update semester API",
+            roleSession = "Not logged in (no session cookie)", technique = Technique.EP,
+            given = "No login cookie is sent",
+            when = "PUT /semester/{public id of \"Học kỳ 2 năm học 2026-2027\"} with 01/02/2027 – 30/07/2027",
+            then = "HTTP 401, code = 2000; the semester is unchanged")
     void TC_SEC_070_anonymous_updateSemester() throws Exception {
         expect(putSemester(null, "2027-02-01", "2027-07-30", false), 401, 2000);
         assertUnchanged();

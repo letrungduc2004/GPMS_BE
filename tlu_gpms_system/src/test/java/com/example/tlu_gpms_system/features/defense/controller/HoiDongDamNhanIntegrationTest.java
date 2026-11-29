@@ -42,26 +42,24 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 @ExtendWith(ItcReportExtension.class)
 @IntegrationTestFeature(
-        name = "Quản lý hội đồng đảm nhận",
+        name = "My Council Management",
         sheet = "HoiDongDamNhan",
-        requirement = "Chủ tịch / Thư ký xem danh sách hội đồng mình đảm nhận, thông tin chung và thành viên của hội đồng",
-        description = "Màn hình Hội đồng của tôi (/lecturer/defense/councils) và chi tiết hội đồng",
-        precondition = "\"HD KTPM 01\" đã công bố, có 5 thành viên và 7 sinh viên")
+        requirement = "Verify that the Chairperson / Secretary views the list of their councils, the general information and the members of a council",
+        description = "\"Hội đồng của tôi\" screen (/lecturer/defense/councils) and council detail",
+        precondition = "\"HD KTPM 01\" is published with 5 members and 7 students")
 class HoiDongDamNhanIntegrationTest {
 
-    private static final String FN_LIST = "Xem danh sách hội đồng đảm nhận";
-    private static final String FN_DETAIL = "Xem chi tiết hội đồng";
+    private static final String FN_LIST = "View My Council List";
+    private static final String FN_DETAIL = "View Council Detail";
 
     private static final String SECRETARY = "Nguyễn Kỹ thuật phần mềm";
     private static final String CHAIR = "Lê Hoàng Nam";
     private static final String YEN = "Hoàng Thị Yến";
 
-    private static final String COUNCIL_STATE = "\"HD KTPM 01\" (mã KTPM202601, học kỳ 1 năm học 2026-2027, đã công bố, bảo vệ 21/11/2026 08:00 – "
-            + "23/11/2026 17:00, chưa xếp phòng, 7 sinh viên) có Chủ tịch \"Lê Hoàng Nam\", Thư ký \"Nguyễn Kỹ thuật phần mềm\", "
-            + "Ủy viên \"Lê Văn Khoa\", \"Hoàng Thị Yến\", \"Lý Thị Thanh Thảo\"";
-    private static final String PRE_BASE = "Giảng viên \"Nguyễn Kỹ thuật phần mềm\" đã đăng nhập, là Thư ký của duy nhất hội đồng " + COUNCIL_STATE;
-    private static final String PRE_CHAIR = "Giảng viên \"Lê Hoàng Nam\" (Chủ tịch) đã đăng nhập. " + COUNCIL_STATE;
-    private static final String PRE_MEMBER = "Giảng viên \"Hoàng Thị Yến\" (Ủy viên) đã đăng nhập. " + COUNCIL_STATE;
+    private static final String COUNCIL_STATE = "\"HD KTPM 01\" (code \"KTPM202601\", \"Học kỳ 1 năm học 2026-2027\", published, defense 21/11/2026 08:00 – 23/11/2026 17:00, no room yet, 7 students) has Chairperson \"Lê Hoàng Nam\", Secretary \"Nguyễn Kỹ thuật phần mềm\" and Members \"Lê Văn Khoa\", \"Hoàng Thị Yến\", \"Lý Thị Thanh Thảo\"";
+    private static final String PRE_BASE = "The lecturer \"Nguyễn Kỹ thuật phần mềm\" is logged in and is the Secretary of exactly one council: " + COUNCIL_STATE;
+    private static final String PRE_CHAIR = "The lecturer \"Lê Hoàng Nam\" (Chairperson) is logged in. " + COUNCIL_STATE;
+    private static final String PRE_MEMBER = "The lecturer \"Hoàng Thị Yến\" (Member) is logged in. " + COUNCIL_STATE;
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -92,10 +90,11 @@ class HoiDongDamNhanIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC321", function = FN_LIST,
-            description = "Kiểm tra lấy danh sách hội đồng đảm nhận kèm vai trò",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n2. Gọi GET /defense-council/my.",
-            expected = "1. HTTP 200, code = 1000.\n"
-                    + "2. Trả về 1 hội đồng KTPM202601 \"HD KTPM 01\", vai trò Thư ký, 7 sinh viên, đã công bố, bảo vệ từ 21/11/2026 08:00, chưa có phòng.",
+            description = "Verify that a lecturer can load the list of their councils with the role in each council",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call GET /defense-council/my.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. It returns 1 council \"KTPM202601\" \"HD KTPM 01\" with role Secretary, 7 students, published, defense from 21/11/2026 08:00, no room yet.",
             precondition = PRE_BASE)
     void ITC321_myCouncils() throws Exception {
         JsonNode data = expect(mockMvc.perform(get("/defense-council/my").cookie(secretary)).andReturn(), 200, 1000).path("data");
@@ -112,9 +111,11 @@ class HoiDongDamNhanIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC322", function = FN_LIST,
-            description = "Kiểm tra phân loại hội đồng đảm nhận theo vai trò",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n2. Gọi GET /defense-council/my, đếm hội đồng theo vai trò.",
-            expected = "1. HTTP 200, code = 1000.\n2. Có 0 hội đồng với vai trò Chủ tịch, 1 với vai trò Thư ký, 0 với vai trò Ủy viên.",
+            description = "Verify that the councils of a lecturer are classified by role",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call GET /defense-council/my and count the councils by role.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. There are 0 councils with role Chairperson, 1 with role Secretary and 0 with role Member.",
             precondition = PRE_BASE)
     void ITC322_countByRole() throws Exception {
         JsonNode data = expect(mockMvc.perform(get("/defense-council/my").cookie(secretary)).andReturn(), 200, 1000).path("data");
@@ -127,10 +128,11 @@ class HoiDongDamNhanIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC323", function = FN_DETAIL,
-            description = "Kiểm tra xem thông tin chung và danh sách thành viên của hội đồng",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n2. Gọi GET /defense-council/{mã HD KTPM 01}/examiner.",
-            expected = "1. HTTP 200, code = 1000; KTPM202601 \"HD KTPM 01\", chưa có phòng, vai trò của tôi là Thư ký, được phép phân công GVPB, 7 sinh viên.\n"
-                    + "2. 5 thành viên: \"Lê Hoàng Nam\" – Chủ tịch, \"Nguyễn Kỹ thuật phần mềm\" – Thư ký, \"Lê Văn Khoa\", \"Hoàng Thị Yến\", \"Lý Thị Thanh Thảo\" – Ủy viên.",
+            description = "Verify that a lecturer can view the general information and member list of a council",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call GET /defense-council/{id of \"HD KTPM 01\"}/examiner.",
+            expected = "1. The API returns HTTP 200 with code = 1000; \"KTPM202601\" \"HD KTPM 01\", no room yet, my role is Secretary, assigning examiners is allowed, 7 students.\n"
+                    + "2. 5 members: \"Lê Hoàng Nam\" – Chairperson, \"Nguyễn Kỹ thuật phần mềm\" – Secretary, \"Lê Văn Khoa\", \"Hoàng Thị Yến\", \"Lý Thị Thanh Thảo\" – Members.",
             precondition = PRE_BASE)
     void ITC323_councilDetail() throws Exception {
         JsonNode d = board(secretary, council01, 200, 1000).path("data");
@@ -148,9 +150,11 @@ class HoiDongDamNhanIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC324", function = FN_DETAIL,
-            description = "Kiểm tra Thư ký có quyền quản lý hội đồng (phân công GVPB)",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n2. Gọi GET /defense-council/{mã HD KTPM 01}/examiner.",
-            expected = "1. HTTP 200, code = 1000.\n2. Vai trò của tôi là Thư ký, hội đồng đã công bố và được phép phân công GVPB.",
+            description = "Verify that the Secretary has permission to manage the council (assign examiners)",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call GET /defense-council/{id of \"HD KTPM 01\"}/examiner.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. My role is Secretary, the council is published and assigning examiners is allowed.",
             precondition = PRE_BASE)
     void ITC324_secretaryCanManage() throws Exception {
         JsonNode d = board(secretary, council01, 200, 1000).path("data");
@@ -161,9 +165,11 @@ class HoiDongDamNhanIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC325", function = FN_DETAIL,
-            description = "Kiểm tra quay lại danh sách hội đồng sau khi xem chi tiết",
-            procedure = "1. Đăng nhập vai trò Thư ký hội đồng.\n2. Gọi GET /defense-council/{mã HD KTPM 01}/examiner, sau đó gọi lại GET /defense-council/my.",
-            expected = "1. Cả hai lần gọi HTTP 200, code = 1000.\n2. Danh sách vẫn có hội đồng KTPM202601.",
+            description = "Verify returning to the council list after viewing the council detail",
+            procedure = "1. Log in as the Council Secretary.\n"
+                    + "2. Call GET /defense-council/{id of \"HD KTPM 01\"}/examiner, then call GET /defense-council/my again.",
+            expected = "1. Both calls return HTTP 200 with code = 1000.\n"
+                    + "2. The list still contains council \"KTPM202601\".",
             precondition = PRE_BASE)
     void ITC325_backToList() throws Exception {
         board(secretary, council01, 200, 1000);
@@ -173,11 +179,12 @@ class HoiDongDamNhanIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC326", function = FN_LIST,
-            description = "Kiểm tra Chủ tịch xem hội đồng đảm nhận và quyền quản lý (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Chủ tịch hội đồng (\"Lê Hoàng Nam\").\n"
-                    + "2. Gọi GET /defense-council/my.\n3. Gọi GET /defense-council/{mã HD KTPM 01}/examiner.",
-            expected = "1. GET /defense-council/my: HTTP 200, code = 1000, có hội đồng KTPM202601 với vai trò Chủ tịch.\n"
-                    + "2. GET chi tiết: HTTP 200, code = 1000, vai trò của tôi là Chủ tịch, được phép phân công GVPB.",
+            description = "Verify that the Chairperson can view their council and has management permission (MockMvc only)",
+            procedure = "1. Log in as the Council Chairperson (\"Lê Hoàng Nam\").\n"
+                    + "2. Call GET /defense-council/my.\n"
+                    + "3. Call GET /defense-council/{id of \"HD KTPM 01\"}/examiner.",
+            expected = "1. GET /defense-council/my returns HTTP 200 with code = 1000 and contains council \"KTPM202601\" with role Chairperson.\n"
+                    + "2. The detail API returns HTTP 200 with code = 1000, my role is Chairperson and assigning examiners is allowed.",
             precondition = PRE_CHAIR)
     void ITC326_chairperson() throws Exception {
         Cookie chair = cookieOfTeacher(CHAIR);
@@ -194,9 +201,11 @@ class HoiDongDamNhanIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC327", function = FN_DETAIL,
-            description = "Kiểm tra Ủy viên chỉ được xem, không có quyền quản lý hội đồng (chỉ chạy MockMvc)",
-            procedure = "1. Đăng nhập vai trò Ủy viên hội đồng (\"Hoàng Thị Yến\").\n2. Gọi GET /defense-council/{mã HD KTPM 01}/examiner.",
-            expected = "1. HTTP 200, code = 1000.\n2. Vai trò của tôi là Ủy viên, không được phép phân công GVPB; vẫn xem được 5 thành viên.",
+            description = "Verify that a Member can only view the council and has no management permission (MockMvc only)",
+            procedure = "1. Log in as a Council Member (\"Hoàng Thị Yến\").\n"
+                    + "2. Call GET /defense-council/{id of \"HD KTPM 01\"}/examiner.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. My role is Member and assigning examiners is not allowed; the 5 members are still visible.",
             precondition = PRE_MEMBER)
     void ITC327_memberViewOnly() throws Exception {
         JsonNode d = board(cookieOfTeacher(YEN), council01, 200, 1000).path("data");
@@ -208,11 +217,11 @@ class HoiDongDamNhanIntegrationTest {
     // ================================================================ SecurityTest
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-106", scenario = "Giảng viên xem chi tiết hội đồng mà mình không phải thành viên",
-            roleSession = "Giảng viên \"Nguyễn Kỹ thuật phần mềm\" (Thư ký HD KTPM 01), đã đăng nhập", technique = Technique.DECISION_TABLE,
-            given = "Giảng viên không thuộc hội đồng \"HD KTPM 02\"",
-            when = "GET /defense-council/{mã HD KTPM 02}/examiner",
-            then = "HTTP 403, code = 3120, message \"Bạn không phải là thành viên của Hội đồng này\"; không trả thành viên / sinh viên")
+    @SecurityTestCase(id = "TC-SEC-106", scenario = "A lecturer views the detail of a council they are not a member of",
+            roleSession = "Lecturer \"Nguyễn Kỹ thuật phần mềm\" (Secretary of \"HD KTPM 01\"), logged in", technique = Technique.DECISION_TABLE,
+            given = "The lecturer does not belong to council \"HD KTPM 02\"",
+            when = "GET /defense-council/{id of \"HD KTPM 02\"}/examiner",
+            then = "HTTP 403, code = 3120, message \"Bạn không phải là thành viên của Hội đồng này\"; no members / students are returned")
     void TC_SEC_106_notCouncilMember() throws Exception {
         JsonNode res = board(secretary, council02, 403, 3120);
         assertThat(res.path("message").asText()).isEqualTo("Bạn không phải là thành viên của Hội đồng này");
@@ -220,11 +229,11 @@ class HoiDongDamNhanIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-107", scenario = "Sinh viên gọi API danh sách hội đồng đảm nhận",
-            roleSession = "Sinh viên (STUDENT), đã đăng nhập", technique = Technique.EP,
-            given = "Đăng nhập bằng tài khoản Sinh viên",
-            when = "GET /defense-council/my bằng phiên Sinh viên",
-            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; không trả dữ liệu")
+    @SecurityTestCase(id = "TC-SEC-107", scenario = "A student calls the my councils API",
+            roleSession = "Student (STUDENT), logged in", technique = Technique.EP,
+            given = "Logged in with a Student account",
+            when = "GET /defense-council/my with the Student session",
+            then = "HTTP 403, code = 2001, message \"Bạn không có quyền truy cập (access denied)\"; no data is returned")
     void TC_SEC_107_student_myCouncils() throws Exception {
         List<Long> ids = jdbcTemplate.queryForList("SELECT a.id FROM account a JOIN user_role ur ON ur.user_id = a.id "
                 + "WHERE ur.role_name = 'STUDENT' AND a.status = 1 ORDER BY a.id LIMIT 1", Long.class);
@@ -234,9 +243,9 @@ class HoiDongDamNhanIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-108", scenario = "Chưa đăng nhập gọi API danh sách hội đồng đảm nhận",
-            roleSession = "Chưa đăng nhập (không có cookie phiên)", technique = Technique.EP,
-            given = "Không gửi cookie đăng nhập",
+    @SecurityTestCase(id = "TC-SEC-108", scenario = "An unauthenticated user calls the my councils API",
+            roleSession = "Not logged in (no session cookie)", technique = Technique.EP,
+            given = "No login cookie is sent",
             when = "GET /defense-council/my",
             then = "HTTP 401, code = 2000")
     void TC_SEC_108_anonymous_myCouncils() throws Exception {

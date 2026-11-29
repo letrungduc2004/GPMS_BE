@@ -36,6 +36,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import com.example.tlu_gpms_system.features.registration.service.AdvisorAssignmentLockService;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -95,6 +96,7 @@ class AdvisorRegistrationServiceImplTest {
     @Mock
     private NotificationService notificationService;
 
+    @Mock AdvisorAssignmentLockService advisorAssignmentLockService;
     @InjectMocks
     private AdvisorRegistrationServiceImpl advisorRegistrationService;
 
@@ -305,7 +307,7 @@ class AdvisorRegistrationServiceImplTest {
             input = "N/A",
             returns = "The ASSIGNED_BY_HOD registration with lecturer Trần Thị Bình is returned with status ASSIGNED_BY_HOD (\"TBM phân công\")")
     void UTC003_getCurrentRegistration_lockedShowsAssignedByHod_returnAssignedRegistration() {
-        ongoingSemester.setIsAdvisorAssignmentLocked(true);
+        given(advisorAssignmentLockService.isLocked(eq(ongoingSemester.getId()), any())).willReturn(true);
         stubAuthenticatedStudent();
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         AdvisorRegistration assignedReg = buildRegistration(2L, teacher2, RegistrationStatus.ASSIGNED_BY_HOD, "Đề tài được phân công");
@@ -329,7 +331,7 @@ class AdvisorRegistrationServiceImplTest {
             input = "N/A",
             returns = "The registration is returned with its actual status HOD_APPROVED (\"TBM đã duyệt\")")
     void UTC004_getCurrentRegistration_lockedShowsActualHodApproved_returnHodApproved() {
-        ongoingSemester.setIsAdvisorAssignmentLocked(true);
+        given(advisorAssignmentLockService.isLocked(eq(ongoingSemester.getId()), any())).willReturn(true);
         stubAuthenticatedStudent();
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         AdvisorRegistration hodApprovedReg = buildRegistration(1L, teacher1, RegistrationStatus.HOD_APPROVED, "Hệ thống quản lý đồ án");
@@ -473,6 +475,7 @@ class AdvisorRegistrationServiceImplTest {
     void UTC011_getRegistrationHistory_lockedReturnsAllOriginalStatuses_returnFullHistory() {
         stubAuthenticatedStudent();
         given(semesterService.getSemesterEntity(otherSemester.getPublicId())).willReturn(otherSemester);
+        given(advisorAssignmentLockService.isLocked(eq(otherSemester.getId()), any())).willReturn(true);
         AdvisorRegistration assignedReg = buildRegistration(2L, teacher2, RegistrationStatus.ASSIGNED_BY_HOD, "Đề tài phân công");
         assignedReg.setSemester(otherSemester);
         AdvisorRegistration hodReg = buildRegistration(1L, teacher1, RegistrationStatus.HOD_APPROVED, "Đề tài A");
@@ -899,7 +902,7 @@ class AdvisorRegistrationServiceImplTest {
             input = "request = {teacherPublicId: lecturer Nguyễn Văn An, topicName: \"Hệ thống quản lý đồ án\"}",
             exception = "Danh sách phân công GVHD đã bị khóa, không thể chỉnh sửa")
     void UTC025_submit_assignmentAlreadyLocked_throwAssignmentAlreadyLocked() {
-        ongoingSemester.setIsAdvisorAssignmentLocked(true);
+        given(advisorAssignmentLockService.isLocked(eq(ongoingSemester.getId()), any())).willReturn(true);
         stubAuthenticatedStudent();
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         SubmitAdvisorRegistrationRequest request = SubmitAdvisorRegistrationRequest.builder()
@@ -1433,7 +1436,7 @@ class AdvisorRegistrationServiceImplTest {
             input = "request = {semesterPublicId: Học kỳ 1 năm học 2025-2026, teacherPublicId: lecturer Nguyễn Văn An, topicName: \"Đề tài mới\"}",
             exception = "Danh sách phân công GVHD đã bị khóa, không thể chỉnh sửa")
     void UTC043_update_assignmentLocked_throwAssignmentAlreadyLocked() {
-        ongoingSemester.setIsAdvisorAssignmentLocked(true);
+        given(advisorAssignmentLockService.isLocked(eq(ongoingSemester.getId()), any())).willReturn(true);
         stubAuthenticatedStudent();
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         UpdateAdvisorRegistrationRequest request = UpdateAdvisorRegistrationRequest.builder()
@@ -1629,7 +1632,7 @@ class AdvisorRegistrationServiceImplTest {
             input = "semesterPublicId = Học kỳ 1 năm học 2025-2026",
             returns = "Overview shows advisor \"Nguyễn Văn An\", topic \"Hệ thống quản lý đồ án tốt nghiệp\", deadline \"Đăng ký GVHD\" (active, status OPEN), and locked assignment status")
     void UTC050_getRegistrationOverview_lockedWithOfficialTopicAndOpenDeadline_returnFullOverview() {
-        ongoingSemester.setIsAdvisorAssignmentLocked(true);
+        given(advisorAssignmentLockService.isLocked(eq(ongoingSemester.getId()), any())).willReturn(true);
         ThesisTopic confirmedTopic = ThesisTopic.builder()
                 .id(501L)
                 .student(student)
@@ -1664,7 +1667,7 @@ class AdvisorRegistrationServiceImplTest {
             input = "semesterPublicId = Học kỳ 1 năm học 2025-2026",
             returns = "Overview falls back to the linked registration topic \"Ứng dụng AI hỗ trợ sinh viên\", shows advisor \"Nguyễn Văn An\", an active deadline with status NOT_STARTED, and locked assignment status")
     void UTC051_getRegistrationOverview_fallbackLinkedRegistrationAndNotStarted_returnFallbackTopic() {
-        ongoingSemester.setIsAdvisorAssignmentLocked(true);
+        given(advisorAssignmentLockService.isLocked(eq(ongoingSemester.getId()), any())).willReturn(true);
         AdvisorRegistration linkedReg = buildRegistration(90L, teacher1, RegistrationStatus.HOD_APPROVED, "Ứng dụng AI hỗ trợ sinh viên");
         ThesisTopic unconfirmedTopic = ThesisTopic.builder()
                 .id(502L)
@@ -1722,6 +1725,7 @@ class AdvisorRegistrationServiceImplTest {
                 .build();
         stubAuthenticatedStudent();
         given(semesterService.getSemesterEntity(otherSemester.getPublicId())).willReturn(otherSemester);
+        given(advisorAssignmentLockService.isLocked(eq(otherSemester.getId()), any())).willReturn(true);
         given(thesisTopicService.getTopicByStudentIdAndSemesterId(student.getId(), otherSemester.getId()))
                 .willReturn(Optional.of(topicWithoutLink));
         given(registrationRepository.findHistoryForStudentAndSemester(student.getId(), otherSemester.getId()))

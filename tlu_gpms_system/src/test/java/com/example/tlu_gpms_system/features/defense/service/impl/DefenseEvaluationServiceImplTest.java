@@ -1,5 +1,7 @@
 package com.example.tlu_gpms_system.features.defense.service.impl;
 
+import com.example.tlu_gpms_system.features.defense.service.RubricSheetFileService;
+import com.example.tlu_gpms_system.features.defense.service.DefenseLockService;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -109,6 +111,10 @@ class DefenseEvaluationServiceImplTest {
     @Mock DefenseRevisionService defenseRevisionService;
     @Mock ThesisReportService thesisReportService;
     @Mock ApplicationEventPublisher eventPublisher;
+    @Mock
+    DefenseLockService defenseLockService;
+    @Mock
+    RubricSheetFileService rubricSheetFileService;
     @InjectMocks DefenseEvaluationServiceImpl service;
 
     private Account meAccount;
@@ -218,6 +224,8 @@ class DefenseEvaluationServiceImplTest {
         stubMe();
         stubAssignment();
         stubPermission(CouncilPermissionService.COMPLETE_DEFENSE);
+        // Chỉ hoàn tất được khi đã tới giờ bảo vệ của sinh viên
+        assignment.setDefenseStartTime(java.time.LocalDateTime.now().minusHours(1));
         given(scoreSnapshotService.recalculate(assignment)).willReturn(snapshot(outcome, submittedCouncil));
     }
 
@@ -1238,7 +1246,7 @@ class DefenseEvaluationServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC058", method = "completeDefense", type = Type.ABNORMAL,
-            precondition = PRE_OK + ". Only 2 of the 5 council members have submitted their sheets",
+            precondition = PRE_OK + ". The student's defense time has already started" + ". Only 2 of the 5 council members have submitted their sheets",
             input = IN_ASSIGN,
             exception = "Mới có 2/5 thành viên Hội đồng nộp phiếu chấm bảo vệ, cần tối thiểu 3 phiếu")
     void UTC058_completeDefense_fewerThanThreeSheets_throwAppException() {
@@ -1251,7 +1259,7 @@ class DefenseEvaluationServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC059", method = "completeDefense", type = Type.ABNORMAL,
-            precondition = PRE_OK + ". 3 council members have submitted their sheets but the supervisor has not submitted a score",
+            precondition = PRE_OK + ". The student's defense time has already started" + ". 3 council members have submitted their sheets but the supervisor has not submitted a score",
             input = IN_ASSIGN,
             exception = MSG_SCORE_INCOMPLETE)
     void UTC059_completeDefense_advisorScoreMissing_throwAppException() {
@@ -1263,7 +1271,7 @@ class DefenseEvaluationServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC060", method = "completeDefense", type = Type.ABNORMAL,
-            precondition = PRE_OK + ". All sheets are submitted but the supervisor and examiner scores have not been recorded for the student",
+            precondition = PRE_OK + ". The student's defense time has already started" + ". All sheets are submitted but the supervisor and examiner scores have not been recorded for the student",
             input = IN_ASSIGN,
             exception = MSG_SCORE_INCOMPLETE)
     void UTC060_completeDefense_noRecordedScore_throwAppException() {
@@ -1275,7 +1283,7 @@ class DefenseEvaluationServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC061", method = "completeDefense", type = Type.BOUNDARY,
-            precondition = PRE_OK + ". All sheets are submitted, the supervisor score is recorded but the examiner score is not",
+            precondition = PRE_OK + ". The student's defense time has already started" + ". All sheets are submitted, the supervisor score is recorded but the examiner score is not",
             input = IN_ASSIGN,
             exception = MSG_SCORE_INCOMPLETE)
     void UTC061_completeDefense_examinerScoreNotRecorded_throwAppException() {
@@ -1288,7 +1296,7 @@ class DefenseEvaluationServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC062", method = "completeDefense", type = Type.ABNORMAL,
-            precondition = PRE_OK + ". All scores are complete but the secretary has not created any minutes",
+            precondition = PRE_OK + ". The student's defense time has already started" + ". All scores are complete but the secretary has not created any minutes",
             input = IN_ASSIGN,
             exception = MSG_MINUTES_NOT_FINALIZED)
     void UTC062_completeDefense_noMinutes_throwAppException() {
@@ -1301,7 +1309,7 @@ class DefenseEvaluationServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC063", method = "completeDefense", type = Type.ABNORMAL,
-            precondition = PRE_OK + ". All scores are complete but the minutes are still a draft",
+            precondition = PRE_OK + ". The student's defense time has already started" + ". All scores are complete but the minutes are still a draft",
             input = IN_ASSIGN,
             exception = MSG_MINUTES_NOT_FINALIZED)
     void UTC063_completeDefense_draftMinutes_throwAppException() {
@@ -1315,7 +1323,7 @@ class DefenseEvaluationServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC064", method = "completeDefense", type = Type.NORMAL,
-            precondition = PRE_OK + ". All 5 council sheets are submitted, the scores give a passing result, the minutes are finalized without a revision requirement. The other 2 students of the council have completed their defense or failed the review",
+            precondition = PRE_OK + ". The student's defense time has already started" + ". All 5 council sheets are submitted, the scores give a passing result, the minutes are finalized without a revision requirement. The other 2 students of the council have completed their defense or failed the review",
             input = IN_ASSIGN,
             returns = "The defense is completed by the current lecturer. The student's topic moves to the defense-completed stage and is marked completed. The council is completed because every student is done. The result notification is sent to the student without a revision")
     void UTC064_completeDefense_passedNoRevision_completeTopicAndCouncil() {
@@ -1347,7 +1355,7 @@ class DefenseEvaluationServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC065", method = "completeDefense", type = Type.NORMAL,
-            precondition = PRE_OK + ". The scores give a passing result and the minutes are finalized with a revision requirement. Another student of the council has not defended yet",
+            precondition = PRE_OK + ". The student's defense time has already started" + ". The scores give a passing result and the minutes are finalized with a revision requirement. Another student of the council has not defended yet",
             input = IN_ASSIGN,
             returns = "The defense is completed and the topic moves to the defense-completed stage but stays in progress, waiting for the revised report. A revision request is created. The council stays published because another student has not finished. The notification tells that a revision is required")
     void UTC065_completeDefense_passedWithRevision_createRevision() {
@@ -1372,7 +1380,7 @@ class DefenseEvaluationServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC066", method = "completeDefense", type = Type.ABNORMAL,
-            precondition = PRE_OK + ". All sheets are submitted and the scores give a failing result (council score 5.0, final score 5.0), the minutes are finalized",
+            precondition = PRE_OK + ". The student's defense time has already started" + ". All sheets are submitted and the scores give a failing result (council score 5.0, final score 5.0), the minutes are finalized",
             input = IN_ASSIGN,
             returns = "The defense is completed but the student's topic is disqualified with the reason \"Điểm trung bình Hội đồng dưới trung bình\" and stays at the review-passed stage. No revision request is created")
     void UTC066_completeDefense_failed_disqualifyTopic() {

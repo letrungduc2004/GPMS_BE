@@ -1,5 +1,7 @@
 package com.example.tlu_gpms_system.features.defense.service.impl;
 
+import com.example.tlu_gpms_system.features.defense.service.RubricSheetFileService;
+import com.example.tlu_gpms_system.features.defense.service.DefenseLockService;
 import com.example.tlu_gpms_system.common.enums.Role;
 import com.example.tlu_gpms_system.common.utils.cloudinary.CloudinaryFunction;
 import com.example.tlu_gpms_system.common.utils.cloudinary.CloudinaryUploadResult;
@@ -94,7 +96,7 @@ class ExaminerReviewServiceImplTest {
     private static final String FOLDER = "gpms/examiner-review";
     private static final String CODE = "HD01";
     private static final String MSG_GRADING_NOT_CONFIGURED =
-            "Chưa thiết lập mốc 'Hạn nộp phiếu chấm phản biện' hoặc 'Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN' cho học kỳ của Hội đồng";
+            "Chưa thiết lập mốc 'Hạn nộp phiếu chấm phản biện' cho học kỳ của Hội đồng";
     private static final DateTimeFormatter DT = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
 
     @Mock DefenseCouncilRepository councilRepository;
@@ -112,6 +114,10 @@ class ExaminerReviewServiceImplTest {
     @Mock CloudinaryFunction cloudinaryFunction;
     @Mock DefenseCouncilMapping defenseCouncilMapping;
     @Mock DefenseScoreSnapshotService scoreSnapshotService;
+    @Mock
+    DefenseLockService defenseLockService;
+    @Mock
+    RubricSheetFileService rubricSheetFileService;
     @InjectMocks ExaminerReviewServiceImpl service;
 
     private LocalDateTime now;
@@ -193,16 +199,14 @@ class ExaminerReviewServiceImplTest {
         return SemesterDeadline.builder().startDate(start).endDate(end).build();
     }
 
-    /** Mốc chấm phản biện và mốc tổ chức bảo vệ của học kỳ. */
-    private void stubWindow(LocalDateTime gvpbStart, LocalDateTime gvpbEnd, LocalDateTime defenseStart) {
+    /** Mốc chấm phản biện của học kỳ. */
+    private void stubWindow(LocalDateTime gvpbStart, LocalDateTime gvpbEnd) {
         given(deadlineCheckService.getGvpbNopNhanXetDeadline(5L)).willReturn(Optional.of(deadline(gvpbStart, gvpbEnd)));
-        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L))
-                .willReturn(Optional.of(deadline(defenseStart, defenseStart.plusDays(5))));
     }
 
-    /** Đang trong khung chấm: bắt đầu 10 ngày trước, hết hạn 18 ngày nữa. */
+    /** Đang trong khung chấm: bắt đầu 10 ngày trước, hết hạn 10 ngày nữa. */
     private void stubWindowOpen() {
-        stubWindow(now.minusDays(10), now.plusDays(10), now.plusDays(20));
+        stubWindow(now.minusDays(10), now.plusDays(10));
     }
 
     private EvaluationSheet submittedSheet(Teacher evaluator, String score) {
@@ -877,7 +881,7 @@ class ExaminerReviewServiceImplTest {
     @UnitTestCase(id = "UTC031", method = "getMyExaminerAssignments", type = Type.NORMAL,
             precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức (council HD01, \"Đã gán vào hội đồng\"); Giảng viên Phạm An is the other examiner and has submitted a sheet of 8.0. The review marking period is open now",
             input = "semesterId = null",
-            returns = "One review slot is listed for student Lê Trung Đức as examiner 1; the other examiner Phạm An is shown with the sheet score 8.0; scheduling and grading are open and the slot can be edited")
+            returns = "One review slot is listed for student Lê Trung Đức as examiner 1; the other examiner Phạm An is shown as submitted but without the sheet score, because the viewer has not submitted their own sheet yet; scheduling and grading are open and the slot can be edited")
     void UTC031_getMyExaminerAssignments_oneSlot_returnWithCoExaminer() {
         stubCurrentTeacher();
         given(examinerAssignmentRepository.findAllByTeacherIdWithDetails(7L)).willReturn(List.of(myEa));
@@ -896,7 +900,9 @@ class ExaminerReviewServiceImplTest {
         assertThat(r.getExaminerOrder()).isEqualTo(1);
         assertThat(r.getCouncilCode()).isEqualTo(CODE);
         assertThat(r.getCoExaminer().getFullName()).isEqualTo("Phạm An");
-        assertThat(r.getCoExaminer().getSheetScore()).isEqualByComparingTo("8.0");
+        assertThat(r.getCoExaminer().getSheetStatus()).isEqualTo(EvaluationSheetStatus.SUBMITTED);
+        assertThat(r.getCoExaminer().getSheetScore()).isNull();
+        assertThat(r.getCoExaminer().isRestricted()).isTrue();
         assertThat(r.getSheetStatus()).isNull();
         assertThat(r.isScheduleOpen()).isTrue();
         assertThat(r.isGradingOpen()).isTrue();
@@ -929,7 +935,7 @@ class ExaminerReviewServiceImplTest {
                 .willReturn(List.of(myEa));
         given(evaluationSheetService.findSheetsByTopicIds(List.of(200L), EvaluationType.EXAMINER)).willReturn(List.of());
         given(evaluationSheetService.findThesisScores(List.of(200L))).willReturn(List.of());
-        stubWindow(now.plusDays(5), now.plusDays(10), now.plusDays(20));
+        stubWindow(now.plusDays(5), now.plusDays(10));
 
         List<MyExaminerAssignmentResponse> result = service.getMyExaminerAssignments(null);
 
@@ -1187,7 +1193,7 @@ class ExaminerReviewServiceImplTest {
         stubMyEa();
         given(evaluationSheetService.findSheet(200L, 7L, EvaluationType.EXAMINER)).willReturn(Optional.empty());
         given(evaluationSheetService.findThesisScore(200L)).willReturn(Optional.empty());
-        stubWindow(now.minusDays(30), now.minusDays(20), now.minusDays(1));
+        stubWindow(now.minusDays(30), now.minusDays(20));
         given(deadlineCheckService.isToChucHoiDongBaoVeOpen(5L)).willReturn(true);
 
         ExaminerEvaluationResponse result = service.getMyEvaluation(myEa.getPublicId());
@@ -1514,15 +1520,15 @@ class ExaminerReviewServiceImplTest {
             precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The marking period has not started yet (starts in 5 days)",
             input = "examinerAssignmentPublicId = review slot of Nguyễn Văn Hùng for student Lê Trung Đức\n" +
                     "req = {criteriaScores: [], generalComment: \"Đạt\", question1: \"Câu hỏi 1\", question2: \"Câu hỏi 2\", decision: APPROVED, submit: true}",
-            exception = "Chỉ được chấm / quyết định phản biện từ <start of the marking period> đến trước <2 days before the defense milestone starts>")
+            exception = "Chỉ được chấm / quyết định phản biện từ <start of the marking period> đến <end of the marking period>")
     void UTC062_saveEvaluation_gradingClosed_throwAppException() {
         LocalDateTime gvpbStart = now.plusDays(5);
-        LocalDateTime defenseStart = now.plusDays(20);
+        LocalDateTime gvpbEnd = now.plusDays(10);
         ExaminerEvaluationRequest req = evalRequest("Đạt", "Câu hỏi 1", "Câu hỏi 2", ExaminerDecision.APPROVED, true);
         stubMyEa();
-        stubWindow(gvpbStart, now.plusDays(10), defenseStart);
-        String expected = "Chỉ được chấm / quyết định phản biện từ " + gvpbStart.format(DT) + " đến trước "
-                + defenseStart.toLocalDate().minusDays(2).atStartOfDay().format(DT);
+        stubWindow(gvpbStart, gvpbEnd);
+        String expected = "Chỉ được chấm / quyết định phản biện từ " + gvpbStart.format(DT) + " đến "
+                + gvpbEnd.format(DT);
 
         assertAppError(() -> service.saveEvaluation(myEa.getPublicId(), req), ErrorCode.EXAMINER_GRADING_CLOSED, expected);
         verify(evaluationSheetService, never()).saveSheet(any(), any(), any(), any(), any(), anyBoolean());
@@ -1530,15 +1536,14 @@ class ExaminerReviewServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC063", method = "saveEvaluation", type = Type.ABNORMAL,
-            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The semester has set neither the review milestone nor the defense organization milestone",
+            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The semester has not set the review milestone",
             input = "examinerAssignmentPublicId = review slot of Nguyễn Văn Hùng for student Lê Trung Đức\n" +
                     "req = {criteriaScores: [], generalComment: \"Đạt\", question1: \"Câu hỏi 1\", question2: \"Câu hỏi 2\", decision: APPROVED, submit: true}",
-            exception = "Chưa thiết lập mốc 'Hạn nộp phiếu chấm phản biện' hoặc 'Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN' cho học kỳ của Hội đồng")
+            exception = "Chưa thiết lập mốc 'Hạn nộp phiếu chấm phản biện' cho học kỳ của Hội đồng")
     void UTC063_saveEvaluation_deadlinesNotConfigured_throwAppException() {
         ExaminerEvaluationRequest req = evalRequest("Đạt", "Câu hỏi 1", "Câu hỏi 2", ExaminerDecision.APPROVED, true);
         stubMyEa();
         given(deadlineCheckService.getGvpbNopNhanXetDeadline(5L)).willReturn(Optional.empty());
-        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.empty());
 
         assertAppError(() -> service.saveEvaluation(myEa.getPublicId(), req),
                 ErrorCode.DEADLINE_NOT_CONFIGURED, MSG_GRADING_NOT_CONFIGURED);
@@ -1634,14 +1639,14 @@ class ExaminerReviewServiceImplTest {
             precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The marking period has not started yet (starts in 5 days)",
             input = "examinerAssignmentPublicId = review slot of Nguyễn Văn Hùng for student Lê Trung Đức\n" +
                     "req = {decision: REJECTED}",
-            exception = "Chỉ được chấm / quyết định phản biện từ <start of the marking period> đến trước <2 days before the defense milestone starts>")
+            exception = "Chỉ được chấm / quyết định phản biện từ <start of the marking period> đến <end of the marking period>")
     void UTC069_decide_gradingClosed_throwAppException() {
         LocalDateTime gvpbStart = now.plusDays(5);
-        LocalDateTime defenseStart = now.plusDays(20);
+        LocalDateTime gvpbEnd = now.plusDays(10);
         stubMyEa();
-        stubWindow(gvpbStart, now.plusDays(10), defenseStart);
-        String expected = "Chỉ được chấm / quyết định phản biện từ " + gvpbStart.format(DT) + " đến trước "
-                + defenseStart.toLocalDate().minusDays(2).atStartOfDay().format(DT);
+        stubWindow(gvpbStart, gvpbEnd);
+        String expected = "Chỉ được chấm / quyết định phản biện từ " + gvpbStart.format(DT) + " đến "
+                + gvpbEnd.format(DT);
 
         assertAppError(() -> service.decide(myEa.getPublicId(),
                         ExaminerDecisionRequest.builder().decision(ExaminerDecision.REJECTED).build()),

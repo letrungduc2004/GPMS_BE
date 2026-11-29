@@ -60,11 +60,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 @ExtendWith(ItcReportExtension.class)
 @IntegrationTestFeature(
-        name = "Chấm điểm phản biện (Giảng viên phản biện)",
+        name = "Examiner Review Grading",
         sheet = "ChamDiemPhanBien",
-        requirement = "Giảng viên phản biện xem phiếu Rubric, chấm điểm, lưu nháp, nộp phiếu, quyết định đủ / không đủ điều kiện bảo vệ và xuất phiếu chấm",
-        description = "Màn hình Phản biện (/lecturer/defense/reviews)",
-        precondition = "Có GVPB được phân công phản biện sinh viên chưa chấm và sinh viên đã nộp phiếu trong học kỳ hiện tại")
+        requirement = "Verify that an examiner views the rubric sheet, grades, saves drafts, submits the sheet, decides whether the student is eligible to defend and exports the grading sheet",
+        description = "\"Phản biện\" screen (/lecturer/defense/reviews)",
+        precondition = "An examiner assigned to review both a student not graded yet and a student with a submitted sheet exists in the current semester")
 class ChamDiemPhanBienIntegrationTest {
 
     private static final String FN_VIEW = "View Examiner Grading Sheet";
@@ -76,7 +76,7 @@ class ChamDiemPhanBienIntegrationTest {
     private static final String FN_RESULT = "Evaluate Review Result";
     private static final String FN_DEFENSE = "Edit Examiner Sheet During Defense";
 
-    private static final String MSG_NOT_CONFIGURED = "Chưa thiết lập mốc 'Hạn nộp phiếu chấm phản biện' hoặc 'Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN' cho học kỳ của Hội đồng";
+    private static final String MSG_NOT_CONFIGURED = "Chưa thiết lập mốc 'Hạn nộp phiếu chấm phản biện' cho học kỳ của Hội đồng";
     private static final String MSG_SCORE = "Điểm tiêu chí phải từ 0 đến 10, tối đa 1 chữ số thập phân";
     private static final String MSG_INCOMPLETE = "Phải chấm đủ mọi tiêu chí trước khi nộp phiếu";
     private static final String MSG_COMMENT = "Vui lòng nhập nhận xét trước khi nộp phiếu";
@@ -525,17 +525,18 @@ class ChamDiemPhanBienIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC410", function = FN_SUBMIT,
-            description = "Verify that submitting is rejected from 00:00 of the day 2 days before the defense",
-            procedure = OPEN_NEW + "3. The defense period starts 2 days from today. Enter \"8\" and \"7\" for the two criteria, " + FULL_TEXT + " and click \"Lưu\".",
+            description = "Verify that submitting is rejected after the review marking period has ended",
+            procedure = OPEN_NEW + "3. The \"Hạn nộp phiếu chấm phản biện\" milestone has ended. Enter \"8\" and \"7\" for the two criteria, " + FULL_TEXT + " and click \"Lưu\".",
             expected = "1. The API PUT /examiner-assignment/{id}/evaluation returns HTTP 409 with code = 3131.\n"
-                    + "2. The response message starts with \"Chỉ được chấm / quyết định phản biện từ\" and ends with the closing time (00:00 of today).\n3. " + NOT_STORED,
-            precondition = PRE_ASSIGNED + "2. The \"Hạn nộp phiếu chấm phản biện\" milestone has started and the defense period starts 2 days from today.\n" + NEW_STATE)
+                    + "2. The response message starts with \"Chỉ được chấm / quyết định phản biện từ\" and ends with the end time of the milestone.\n3. " + NOT_STORED,
+            precondition = PRE_ASSIGNED + "2. The \"Hạn nộp phiếu chấm phản biện\" milestone ended 1 day ago.\n" + NEW_STATE)
     void ITC410_submit_windowClosed() throws Exception {
         LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
-        setDeadlines(now.minusDays(5), now.plusDays(1), LocalDate.now().plusDays(2).atTime(8, 0), LocalDate.now().plusDays(4).atTime(17, 0));
+        LocalDateTime gvpbEnd = now.minusDays(1);
+        setDeadlines(now.minusDays(5), gvpbEnd, now.plusDays(10), now.plusDays(12));
         JsonNode res = expect(save(fresh, body(scores(fresh, "8", "7"), COMMENT, Q1, Q2, "APPROVED", true)), 409, 3131);
         assertThat(res.path("message").asText()).startsWith("Chỉ được chấm / quyết định phản biện từ ")
-                .endsWith("đến trước 00:00 " + LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+                .endsWith("đến " + gvpbEnd.format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")));
         assertFreshUntouched();
     }
 

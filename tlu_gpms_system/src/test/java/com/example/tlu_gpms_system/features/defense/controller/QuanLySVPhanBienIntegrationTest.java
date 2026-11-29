@@ -47,20 +47,20 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 @ExtendWith(ItcReportExtension.class)
 @IntegrationTestFeature(
-        name = "Quản lý sinh viên phản biện (Giảng viên phản biện)",
+        name = "Review Student Management (Examiner)",
         sheet = "QuanLySVPhanBien",
-        requirement = "Giảng viên phản biện xem danh sách sinh viên được phân công, xem / chấm phiếu phản biện, quyết định, xếp lịch và xuất phiếu chấm",
-        description = "Màn hình Phản biện (/lecturer/defense/reviews)",
-        precondition = "Có tài khoản GVPB đang được phân công phản biện sinh viên trong học kỳ hiện tại và tài khoản Sinh viên đang hoạt động")
+        requirement = "Verify that an examiner views the assigned student list, views / grades review sheets, makes decisions, schedules review sessions and exports grading sheets",
+        description = "\"Phản biện\" screen (/lecturer/defense/reviews)",
+        precondition = "An examiner account assigned to review students in the current semester and an active Student account exist")
 class QuanLySVPhanBienIntegrationTest {
 
-    private static final String FN_LIST = "Xem danh sách sinh viên phản biện";
-    private static final String FN_SHEET = "Xem phiếu chấm phản biện";
-    private static final String FN_SCHEDULE = "Xếp lịch phản biện";
-    private static final String FN_EXPORT = "Xuất phiếu chấm phản biện";
+    private static final String FN_LIST = "View Review Student List";
+    private static final String FN_SHEET = "View Review Grading Sheet";
+    private static final String FN_SCHEDULE = "Schedule Review Session";
+    private static final String FN_EXPORT = "Export Review Grading Sheet";
 
-    private static final String PRE_GVPB = "Giảng viên phản biện đã đăng nhập (tài khoản Trưởng bộ môn đồng thời là GVPB); giảng viên được phân công phản biện sinh viên trong học kỳ hiện tại, có sinh viên đã nộp phiếu và sinh viên chưa chấm";
-    private static final String PRE_CLOSED = PRE_GVPB + "; mốc \"Hạn nộp phiếu chấm phản biện\" của học kỳ chưa được thiết lập";
+    private static final String PRE_GVPB = "The examiner is logged in (a Head of Major account who is also an examiner); the lecturer is assigned to review students in the current semester, with both students whose sheet is submitted and students not graded yet";
+    private static final String PRE_CLOSED = PRE_GVPB + "; the \"Hạn nộp phiếu chấm phản biện\" deadline of the semester is not configured";
     private static final String GRADING_MSG = "Chưa thiết lập mốc 'Hạn nộp phiếu chấm phản biện' hoặc 'Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN' cho học kỳ của Hội đồng";
     private static final String SCHEDULE_MSG = "Thời hạn 'Hạn nộp phiếu chấm phản biện' chưa được thiết lập cho học kỳ này";
 
@@ -89,10 +89,11 @@ class QuanLySVPhanBienIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC313", function = FN_LIST,
-            description = "Kiểm tra lấy danh sách sinh viên được phân công phản biện",
-            procedure = "1. Đăng nhập vai trò Giảng viên phản biện.\n2. Gọi GET /examiner-assignment/my với học kỳ hiện tại.",
-            expected = "1. HTTP 200, code = 1000.\n"
-                    + "2. Số suất phản biện trả về bằng số suất phản biện của giảng viên đang lưu; mỗi suất có MSSV, họ tên sinh viên và mã hội đồng.",
+            description = "Verify that an examiner can load the list of students assigned for review",
+            procedure = "1. Log in as the Examiner.\n"
+                    + "2. Call GET /examiner-assignment/my with the current semester.",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. The number of returned review assignments equals the number of stored assignments of the lecturer; each has a student code, student name and council code.",
             precondition = PRE_GVPB)
     void ITC313_listMyAssignments() throws Exception {
         JsonNode data = myAssignments();
@@ -107,10 +108,11 @@ class QuanLySVPhanBienIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC314", function = FN_LIST,
-            description = "Kiểm tra số sinh viên \"Chưa chấm\" khớp với phiếu phản biện chưa nộp",
-            procedure = "1. Đăng nhập vai trò Giảng viên phản biện.\n2. Gọi GET /examiner-assignment/my, lấy các suất có phiếu chưa nộp.",
-            expected = "1. HTTP 200, code = 1000; có ít nhất 1 sinh viên chưa chấm và 1 sinh viên đã chấm.\n"
-                    + "2. Dữ liệu: số sinh viên đã chấm bằng số phiếu phản biện đã nộp của giảng viên; còn lại là chưa chấm.",
+            description = "Verify that the number of students shown as \"Chưa chấm\" matches the review sheets not submitted yet",
+            procedure = "1. Log in as the Examiner.\n"
+                    + "2. Call GET /examiner-assignment/my and take the assignments whose sheet is not submitted.",
+            expected = "1. The API returns HTTP 200 with code = 1000; at least 1 student is not graded and 1 student is graded.\n"
+                    + "2. Data: the number of graded students equals the number of review sheets submitted by the lecturer; the rest are not graded.",
             precondition = PRE_GVPB)
     void ITC314_unsubmittedCount() throws Exception {
         JsonNode data = myAssignments();
@@ -123,9 +125,10 @@ class QuanLySVPhanBienIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC315", function = FN_LIST,
-            description = "Kiểm tra tìm sinh viên phản biện theo MSSV trong danh sách",
-            procedure = "1. Đăng nhập vai trò Giảng viên phản biện.\n2. Gọi GET /examiner-assignment/my, tìm theo MSSV của một sinh viên được phân công.",
-            expected = "1. HTTP 200, code = 1000; có đúng 1 suất phản biện với MSSV đã tìm, họ tên sinh viên đúng với dữ liệu đang lưu.",
+            description = "Verify that a review student can be found by student code in the list",
+            procedure = "1. Log in as the Examiner.\n"
+                    + "2. Call GET /examiner-assignment/my and search by the student code of an assigned student.",
+            expected = "1. The API returns HTTP 200 with code = 1000; exactly 1 review assignment has the searched student code, and the student name matches the stored data.",
             precondition = PRE_GVPB)
     void ITC315_findByStudentCode() throws Exception {
         JsonNode data = myAssignments();
@@ -140,9 +143,11 @@ class QuanLySVPhanBienIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC316", function = FN_LIST,
-            description = "Kiểm tra không có sinh viên phản biện nào khớp từ khóa không tồn tại",
-            procedure = "1. Đăng nhập vai trò Giảng viên phản biện.\n2. Gọi GET /examiner-assignment/my, đối chiếu từ khóa \"KHONGTONTAI9999\".",
-            expected = "1. HTTP 200, code = 1000.\n2. Không có suất nào có MSSV, họ tên hoặc đề tài chứa \"KHONGTONTAI9999\".",
+            description = "Verify that no review student matches a keyword that does not exist",
+            procedure = "1. Log in as the Examiner.\n"
+                    + "2. Call GET /examiner-assignment/my and compare with the keyword \"KHONGTONTAI9999\".",
+            expected = "1. The API returns HTTP 200 with code = 1000.\n"
+                    + "2. No assignment has a student code, name or thesis containing \"KHONGTONTAI9999\".",
             precondition = PRE_GVPB)
     void ITC316_noMatch() throws Exception {
         for (JsonNode a : myAssignments()) {
@@ -155,10 +160,11 @@ class QuanLySVPhanBienIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC317", function = FN_SHEET,
-            description = "Kiểm tra xem phiếu chấm phản biện đã nộp của một sinh viên",
-            procedure = "1. Đăng nhập vai trò Giảng viên phản biện.\n2. Gọi GET /examiner-assignment/{mã suất phản biện của sinh viên đã nộp phiếu}/evaluation.",
-            expected = "1. HTTP 200, code = 1000; đúng MSSV của sinh viên.\n"
-                    + "2. Phiếu ở trạng thái đã nộp; nhận xét, câu hỏi 1, câu hỏi 2 và điểm từng tiêu chí đúng như dữ liệu đang lưu.",
+            description = "Verify that an examiner can view the submitted review sheet of a student",
+            procedure = "1. Log in as the Examiner.\n"
+                    + "2. Call GET /examiner-assignment/{assignment id of a student with a submitted sheet}/evaluation.",
+            expected = "1. The API returns HTTP 200 with code = 1000 for the correct student code.\n"
+                    + "2. The sheet is submitted; the comment, question 1, question 2 and the score of each criterion match the stored data.",
             precondition = PRE_GVPB)
     void ITC317_viewSubmittedSheet() throws Exception {
         JsonNode a = pick(true);
@@ -182,11 +188,11 @@ class QuanLySVPhanBienIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC318", function = FN_SHEET,
-            description = "Kiểm tra quyết định phản biện khi chưa thiết lập mốc \"Hạn nộp phiếu chấm phản biện\"",
-            procedure = "1. Đăng nhập vai trò Giảng viên phản biện.\n"
-                    + "2. Gọi PATCH /examiner-assignment/{mã suất phản biện của sinh viên chưa chấm}/decision với quyết định Đồng ý.",
-            expected = "1. HTTP 400, code = 3064, message \"" + GRADING_MSG + "\".\n"
-                    + "2. Dữ liệu: quyết định phản biện của sinh viên vẫn là \"Chờ quyết định\".",
+            description = "Verify that a review decision is rejected when the \"Hạn nộp phiếu chấm phản biện\" deadline is not configured",
+            procedure = "1. Log in as the Examiner.\n"
+                    + "2. Call PATCH /examiner-assignment/{assignment id of a student not graded yet}/decision with the approve decision.",
+            expected = "1. The API returns HTTP 400 with code = 3064 and message \"" + GRADING_MSG + "\".\n"
+                    + "2. Data: the review decision of the student is still \"Chờ quyết định\".",
             precondition = PRE_CLOSED)
     void ITC318_decide_gradingNotConfigured() throws Exception {
         JsonNode a = pick(false);
@@ -201,10 +207,11 @@ class QuanLySVPhanBienIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC319", function = FN_SCHEDULE,
-            description = "Kiểm tra xếp lịch phản biện khi chưa thiết lập mốc \"Hạn nộp phiếu chấm phản biện\"",
-            procedure = "1. Đăng nhập vai trò Giảng viên phản biện.\n"
-                    + "2. Gọi PUT /examiner-assignment/{mã suất phản biện}/schedule với ngày 26/11/2026, 08:00 - 09:00, địa điểm \"P.301\".",
-            expected = "1. HTTP 400, code = 3064, message \"" + SCHEDULE_MSG + "\".\n2. Dữ liệu: lịch phản biện không đổi.",
+            description = "Verify that scheduling a review session is rejected when the \"Hạn nộp phiếu chấm phản biện\" deadline is not configured",
+            procedure = "1. Log in as the Examiner.\n"
+                    + "2. Call PUT /examiner-assignment/{assignment id}/schedule with date 26/11/2026, 08:00 - 09:00, location \"P.301\".",
+            expected = "1. The API returns HTTP 400 with code = 3064 and message \"" + SCHEDULE_MSG + "\".\n"
+                    + "2. Data: the review schedule is unchanged.",
             precondition = PRE_CLOSED)
     void ITC319_schedule_deadlineNotConfigured() throws Exception {
         JsonNode a = pick(false);
@@ -222,9 +229,11 @@ class QuanLySVPhanBienIntegrationTest {
 
     @Test
     @IntegrationTestCase(id = "ITC320", function = FN_EXPORT,
-            description = "Kiểm tra xuất phiếu chấm phản biện ra file .docx",
-            procedure = "1. Đăng nhập vai trò Giảng viên phản biện.\n2. Gọi GET /examiner-assignment/{mã suất phản biện của sinh viên đã nộp phiếu}/evaluation/export.",
-            expected = "1. HTTP 200, kiểu file Word (.docx), tên file tải về có đuôi \".docx\".\n2. Nội dung file không rỗng.",
+            description = "Verify that the review grading sheet can be exported as a .docx file",
+            procedure = "1. Log in as the Examiner.\n"
+                    + "2. Call GET /examiner-assignment/{assignment id of a student with a submitted sheet}/evaluation/export.",
+            expected = "1. The API returns HTTP 200 with the Word (.docx) content type and a download file name ending with \".docx\".\n"
+                    + "2. The file content is not empty.",
             precondition = PRE_GVPB)
     void ITC320_exportDocx() throws Exception {
         JsonNode a = pick(true);
@@ -240,11 +249,11 @@ class QuanLySVPhanBienIntegrationTest {
     // ================================================================ SecurityTest
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-103", scenario = "Sinh viên gọi API danh sách phản biện",
-            roleSession = "Sinh viên (STUDENT), đã đăng nhập", technique = Technique.EP,
-            given = "Đăng nhập bằng tài khoản Sinh viên",
+    @SecurityTestCase(id = "TC-SEC-103", scenario = "A student calls the review list API",
+            roleSession = "Student (STUDENT), logged in", technique = Technique.EP,
+            given = "Logged in with a Student account",
             when = "GET /examiner-assignment/my",
-            then = "HTTP 403, code = 2001, không trả danh sách")
+            then = "HTTP 403, code = 2001, the list is not returned")
     void TC_SEC_103_student_listAssignments() throws Exception {
         Cookie student = cookieOf(firstLong("SELECT a.id FROM account a JOIN user_role ur ON ur.user_id = a.id "
                 + "WHERE ur.role_name = 'STUDENT' AND a.status = 1 ORDER BY a.id LIMIT 1"));
@@ -253,11 +262,11 @@ class QuanLySVPhanBienIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-104", scenario = "GVPB gọi API quyết định phản biện trên suất phản biện của giảng viên khác",
-            roleSession = "Giảng viên phản biện (EXAMINER), đã đăng nhập", technique = Technique.ERROR_GUESSING,
-            given = "Đăng nhập bằng tài khoản GVPB; sinh viên có 2 GVPB, suất còn lại thuộc giảng viên khác",
-            when = "PATCH /examiner-assignment/{mã suất phản biện của GVPB còn lại}/decision với quyết định Không đồng ý",
-            then = "HTTP 403, code = 3128, message \"Bạn không phải là Giảng viên phản biện được phân công cho sinh viên này\"; quyết định của suất phản biện đó không đổi")
+    @SecurityTestCase(id = "TC-SEC-104", scenario = "An examiner calls the review decision API on another lecturer's review assignment",
+            roleSession = "Examiner (EXAMINER), logged in", technique = Technique.ERROR_GUESSING,
+            given = "Logged in with an examiner account; the student has 2 examiners and the other assignment belongs to a different lecturer",
+            when = "PATCH /examiner-assignment/{assignment id of the other examiner}/decision with the reject decision",
+            then = "HTTP 403, code = 3128, message \"Bạn không phải là Giảng viên phản biện được phân công cho sinh viên này\"; the decision of that assignment is unchanged")
     void TC_SEC_104_examiner_decideOthersSlot() throws Exception {
         String otherId = null;
         for (JsonNode a : myAssignments()) {
@@ -275,11 +284,11 @@ class QuanLySVPhanBienIntegrationTest {
     }
 
     @Test
-    @SecurityTestCase(id = "TC-SEC-105", scenario = "Chưa đăng nhập gọi API xếp lịch phản biện",
-            roleSession = "Chưa đăng nhập (không có cookie phiên)", technique = Technique.EP,
-            given = "Không gửi cookie đăng nhập",
-            when = "PUT /examiner-assignment/{mã suất phản biện}/schedule",
-            then = "HTTP 401, code = 2000; lịch phản biện không đổi")
+    @SecurityTestCase(id = "TC-SEC-105", scenario = "An unauthenticated user calls the review scheduling API",
+            roleSession = "Not logged in (no session cookie)", technique = Technique.EP,
+            given = "No login cookie is sent",
+            when = "PUT /examiner-assignment/{assignment id}/schedule",
+            then = "HTTP 401, code = 2000; the review schedule is unchanged")
     void TC_SEC_105_anonymous_schedule() throws Exception {
         String id = myAssignments().get(0).path("examinerAssignmentPublicId").asText();
         Map<String, Object> before = eaRow(id);
