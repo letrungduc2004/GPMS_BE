@@ -22,6 +22,7 @@ import com.example.tlu_gpms_system.features.registration.entity.RegistrationStat
 import com.example.tlu_gpms_system.features.registration.mapper.AdvisorRegistrationMapper;
 import com.example.tlu_gpms_system.features.registration.repository.AdvisorRegistrationRepository;
 import com.example.tlu_gpms_system.features.registration.repository.StudentRegistrationRepository;
+import com.example.tlu_gpms_system.features.registration.service.AdvisorAssignmentLockService;
 import com.example.tlu_gpms_system.features.registration.service.AdvisorRegistrationService;
 import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
 import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
@@ -52,6 +53,7 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
     private final SemesterService semesterService;
     private final DeadlineCheckService deadlineCheckService;
     private final NotificationService notificationService;
+    private final AdvisorAssignmentLockService advisorAssignmentLockService;
 
     // Dùng @Lazy cho AdvisorService để tránh vòng lặp phụ thuộc giữa Advisor và Registration
     public AdvisorRegistrationServiceImpl(
@@ -63,7 +65,8 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
             @Lazy AdvisorService advisorService,
             SemesterService semesterService,
             DeadlineCheckService deadlineCheckService,
-            NotificationService notificationService
+            NotificationService notificationService,
+            AdvisorAssignmentLockService advisorAssignmentLockService
     ) {
         this.registrationRepository = registrationRepository;
         this.studentRepository = studentRepository;
@@ -74,6 +77,7 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
         this.semesterService = semesterService;
         this.deadlineCheckService = deadlineCheckService;
         this.notificationService = notificationService;
+        this.advisorAssignmentLockService = advisorAssignmentLockService;
     }
 
 
@@ -95,7 +99,7 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
     public AdvisorRegistrationResponse getCurrentRegistration() {
         Student student = getCurrentStudent();
         Semester semester = findOngoingSemester();
-        boolean isLocked = Boolean.TRUE.equals(semester.getIsAdvisorAssignmentLocked());
+        boolean isLocked = isAssignmentLocked(semester, student);
 
         List<AdvisorRegistration> history = registrationRepository
                 .findHistoryForStudentAndSemester(
@@ -133,7 +137,7 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
             UUID semesterPublicId) {
         Student student = getCurrentStudent();
         Semester semester = findSemester(semesterPublicId);
-        boolean isLocked = Boolean.TRUE.equals(semester.getIsAdvisorAssignmentLocked());
+        boolean isLocked = isAssignmentLocked(semester, student);
 
         List<AdvisorRegistration> history = registrationRepository
                 .findHistoryForStudentAndSemester(
@@ -257,7 +261,7 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
         // Bước 3: Lấy học kỳ đang diễn ra.
         Semester semester = findOngoingSemester();
         // Kiểm tra TBM đã chốt danh sách phân công GVHD của học kỳ chưa.
-        if (Boolean.TRUE.equals(semester.getIsAdvisorAssignmentLocked())) {
+        if (isAssignmentLocked(semester, student)) {
             throw new AppException(ErrorCode.ASSIGNMENT_ALREADY_LOCKED);
         }
         // Bước 4: Kiểm tra điều kiện đăng ký GVHD.
@@ -319,7 +323,7 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
         // Bước 3: Lấy học kỳ đang diễn ra.
         Semester semester = findOngoingSemester();
         // Kiểm tra TBM đã chốt danh sách phân công GVHD của học kỳ chưa.
-        if (Boolean.TRUE.equals(semester.getIsAdvisorAssignmentLocked())) {
+        if (isAssignmentLocked(semester, student)) {
             throw new AppException(ErrorCode.ASSIGNMENT_ALREADY_LOCKED);
         }
         // Bước 4: Đảm bảo request gửi đúng học kỳ hiện tại.
@@ -393,6 +397,12 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
     // =========================================================
     // 7. KIỂM TRA ĐIỀU KIỆN ĐĂNG KÝ CỦA SINH VIÊN
     // =========================================================
+
+    // Danh sách phân công GVHD đã chốt cho ngành của sinh viên trong học kỳ chưa
+    private boolean isAssignmentLocked(Semester semester, Student student) {
+        Long majorId = student != null && student.getMajor() != null ? student.getMajor().getId() : null;
+        return advisorAssignmentLockService.isLocked(semester.getId(), majorId);
+    }
 
     private void checkStudentCanRegister(Student student) {
         if (student == null) {
@@ -676,7 +686,7 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
                         semester.getId()
                 );
         // Chỉ bóc tách thông tin GVHD và đề tài khi TBM đã chốt danh sách phân công.
-        boolean isAssignmentLocked = Boolean.TRUE.equals(semester.getIsAdvisorAssignmentLocked());
+        boolean isAssignmentLocked = isAssignmentLocked(semester, student);
         String mentorName = null;
         String topicName = null;
         if (isAssignmentLocked && topicOptional.isPresent()) {

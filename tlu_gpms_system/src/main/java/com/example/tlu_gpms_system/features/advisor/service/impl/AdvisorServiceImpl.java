@@ -36,6 +36,7 @@ import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeReso
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.service.ThesisTopicService;
+import com.example.tlu_gpms_system.features.registration.service.AdvisorAssignmentLockService;
 import com.example.tlu_gpms_system.features.registration.service.AdvisorRegistrationService;
 import com.example.tlu_gpms_system.features.semester.entity.Semester;
 import com.example.tlu_gpms_system.features.semester.repository.SemesterRepository;
@@ -86,6 +87,7 @@ public class AdvisorServiceImpl implements AdvisorService {
     private final MajorScopeResolver majorScopeResolver;
     private final ThesisTopicService thesisTopicService;
     private final AdvisorRegistrationService advisorRegistrationService;
+    private final AdvisorAssignmentLockService advisorAssignmentLockService;
 
     /**
      * Phân công danh sách giảng viên làm Giảng viên hướng dẫn (GVHD) cho một học
@@ -112,6 +114,7 @@ public class AdvisorServiceImpl implements AdvisorService {
         Account currentAccount = authenticationService.getAccountInfo();
         Semester semester = findSemester(semesterId);
         validateSemesterEditable(semester);
+        validateAdvisorListNotLocked(semester);
 
         List<Long> teacherIds = request.getTeacherIds();
         List<Teacher> teachers = teacherRepository.findAllById(teacherIds);
@@ -151,8 +154,24 @@ public class AdvisorServiceImpl implements AdvisorService {
             if (promoteLecturerToSupervisor(teacherAccount)) {
                 accountsToUpdate.add(teacherAccount);
             }
-            Integer maxStudents = resolveQuota(teacher, semester, requestedMax);
             SemesterAdvisor advisor = existingMap.get(teacher.getId());
+            Integer maxStudents;
+            if (advisor != null && requestedMax == null && advisor.getMaxStudents() != null) {
+                // Không nhập hạn mức: giữ hạn mức đang có của GVHD, không đặt lại về mặc định
+                maxStudents = advisor.getMaxStudents();
+            } else {
+                maxStudents = resolveQuota(teacher, semester, requestedMax);
+            }
+            if (advisor != null && maxStudents != null) {
+                // Không hạ hạn mức xuống dưới số sinh viên giảng viên đang hướng dẫn trong kỳ
+                int currentStudents = getCurrentStudentCount(semester, teacher.getId(), Map.of());
+                if (maxStudents < currentStudents) {
+                    throw new AppException(ErrorCode.ADVISOR_QUOTA_EXCEEDED,
+                            String.format(
+                                    "Không thể giảm hạn mức xuống %d vì giảng viên %s hiện đang hướng dẫn %d sinh viên",
+                                    maxStudents, advisorMapping.mapTeacherFullNameWithTitle(teacher), currentStudents));
+                }
+            }
             if (advisor != null) {
                 advisor.setMaxStudents(maxStudents);
                 advisor.setStatus(ActiveStatus.ACTIVE);
@@ -198,6 +217,7 @@ public class AdvisorServiceImpl implements AdvisorService {
         Account currentAccount = authenticationService.getAccountInfo();
         Semester semester = findSemester(semesterId);
         validateSemesterEditable(semester);
+        validateAdvisorListNotLocked(semester);
 
         List<AdvisorRowData> rows = AdvisorExcelReader.read(file);
         int totalRows = rows.size();
@@ -240,7 +260,7 @@ public class AdvisorServiceImpl implements AdvisorService {
                     continue;
                 }
 
-                Teacher teacher = processImportTeacher(row, currentAccount, errors, academicTitleEntity);
+                Teacher teacher = findImportTeacher(row, errors);
                 if (teacher == null) {
                     failedCount++;
                     continue;
@@ -250,10 +270,13 @@ public class AdvisorServiceImpl implements AdvisorService {
                         .findBySemesterIdAndTeacherId(semester.getId(), teacher.getId());
 
                 if (existingOpt.isPresent()) {
+                    // Bỏ qua dòng: không đổi role, mã GV hay học hàm của giáo viên
                     skippedCount++;
                     log.info("Giảng viên {} đã có trong danh sách HD kì {}, bỏ qua", email, semester.getName());
                     continue;
                 }
+
+                applyImportTeacherUpdates(row, teacher, academicTitleEntity);
 
                 Integer quota = resolveQuota(teacher, semester, row.getMaxStudents());
                 SemesterAdvisor advisor = SemesterAdvisor.builder()
@@ -294,160 +317,60 @@ public class AdvisorServiceImpl implements AdvisorService {
     }
 
     /**
-     * Xử lý kiểm tra hoặc khởi tạo thông tin Giảng viên từ dòng Excel trong quá
-     * trình import.
+     * Tìm giáo viên theo email của dòng Excel để thêm vào danh sách GVHD của học kỳ.
+     * Import GVHD không tạo tài khoản mới: giáo viên mới phải được thêm ở trang Giảng viên trước,
+     * để áp dụng đủ quy tắc kiểm tra (đuôi email, đơn vị công tác, ngành, số điện thoại...).
+     * Chỉ kiểm tra, không sửa dữ liệu; trả null và ghi lỗi dòng nếu không hợp lệ.
      */
-    private Teacher processImportTeacher(AdvisorRowData row, Account currentAccount,
-            List<TeacherImportRowResult> errors, AcademicTitle academicTitleEntity) {
+    private Teacher findImportTeacher(AdvisorRowData row, List<TeacherImportRowResult> errors) {
         String email = row.getEmail().trim();
 
         Optional<Teacher> teacherOpt = teacherRepository.findByEmail(email);
-        if (teacherOpt.isPresent()) {
-            Teacher teacher = teacherOpt.get();
-            Account account = teacher.getAccount();
-
-            if (account == null || !Boolean.TRUE.equals(account.getStatus())) {
-                errors.add(
-                        buildImportError(row.getRowNumber(), email, ErrorCode.TEACHER_ACCOUNT_INACTIVE.getMessage()));
-                return null;
-            }
-            if (!hasTeacherRole(account)) {
-                errors.add(buildImportError(row.getRowNumber(), email, "Tài khoản không có vai trò giảng viên"));
-                return null;
-            }
-
-            if (promoteLecturerToSupervisor(account)) {
-                accountRepository.save(account);
-            }
-
-            String rowCode = row.getTeacherCode() != null ? row.getTeacherCode().trim() : "";
-            boolean updated = false;
-            if (!rowCode.isEmpty() && (teacher.getTeacherCode() == null || teacher.getTeacherCode().isBlank())) {
-                if (!teacherRepository.existsByTeacherCode(rowCode)) {
-                    teacher.setTeacherCode(rowCode);
-                    updated = true;
-                }
-            }
-            if (academicTitleEntity != null && (teacher.getAcademicTitle() == null
-                    || !academicTitleEntity.getId().equals(teacher.getAcademicTitle().getId()))) {
-                teacher.setAcademicTitle(academicTitleEntity);
-                updated = true;
-            }
-            if (updated) {
-                teacherRepository.save(teacher);
-            }
-            return teacher;
-        }
-
-        Optional<Account> accountOpt = accountRepository.findByEmail(email);
-        Account account;
-        if (accountOpt.isPresent()) {
-            account = accountOpt.get();
-            if (!Boolean.TRUE.equals(account.getStatus())) {
-                errors.add(
-                        buildImportError(row.getRowNumber(), email, ErrorCode.TEACHER_ACCOUNT_INACTIVE.getMessage()));
-                return null;
-            }
-            if (account.getRoles() != null && !account.getRoles().isEmpty()
-                    && account.getRoles().stream().allMatch(r -> "STUDENT".equalsIgnoreCase(r.getName()))) {
-                errors.add(
-                        buildImportError(row.getRowNumber(), email, "Email đã được sử dụng bởi tài khoản sinh viên"));
-                return null;
-            }
-        } else {
-            String rawFullName = row.getFullName() != null ? row.getFullName().trim() : "";
-            String cleanName = AdvisorTitleHelper.removeAcademicTitle(rawFullName);
-            String firstName = row.getFirstName();
-            String lastName = row.getLastName();
-            if (firstName == null || lastName == null || (firstName.isBlank() && lastName.isBlank())) {
-                String[] nameParts = AdvisorTitleHelper.splitName(cleanName, email);
-                firstName = nameParts[0];
-                lastName = nameParts[1];
-            }
-            if (firstName == null)
-                firstName = "";
-            if (lastName == null || lastName.isBlank()) {
-                lastName = email.contains("@") ? email.split("@")[0] : "Giảng viên";
-            }
-            if (firstName.isBlank() && lastName.contains(" ")) {
-                String[] parts = lastName.split("\\s+");
-                lastName = parts[parts.length - 1];
-                firstName = String.join(" ", java.util.Arrays.copyOfRange(parts, 0, parts.length - 1));
-            }
-            if (firstName.isBlank()) {
-                firstName = "Thầy/Cô";
-            }
-
-            String phone = row.getPhone() != null && !row.getPhone().isBlank() ? row.getPhone().trim() : null;
-            if (phone != null && accountRepository.existsByPhone(phone)) {
-                phone = null;
-            }
-
-            account = Account.builder()
-                    .email(email)
-                    .firstName(firstName)
-                    .lastName(lastName)
-                    .phone(phone)
-                    .status(true)
-                    .roles(new HashSet<>())
-                    .build();
-        }
-
-        promoteLecturerToSupervisor(account);
-        account = accountRepository.save(account);
-
-        String rowCode = row.getTeacherCode() != null && !row.getTeacherCode().isBlank()
-                ? row.getTeacherCode().trim()
-                : null;
-        if (rowCode != null && teacherRepository.existsByTeacherCode(rowCode)) {
+        if (teacherOpt.isEmpty()) {
             errors.add(buildImportError(row.getRowNumber(), email,
-                    "Mã giảng viên " + rowCode + " đã tồn tại trong hệ thống"));
+                    "Giáo viên chưa có trong hệ thống, vui lòng thêm giáo viên ở trang Giảng viên trước"));
             return null;
         }
 
-        String organization = (row.getOrganization() != null && !row.getOrganization().isBlank())
-                ? (TeacherOrganization.isTluName(row.getOrganization().trim()) ? TeacherOrganization.TLU_NAME
-                        : row.getOrganization().trim())
-                : (email.toLowerCase().endsWith("@tlu.edu.vn") ? TeacherOrganization.TLU_NAME : "Ngoài trường");
+        Teacher teacher = teacherOpt.get();
+        Account account = teacher.getAccount();
+        if (account == null || !Boolean.TRUE.equals(account.getStatus())) {
+            errors.add(buildImportError(row.getRowNumber(), email, ErrorCode.TEACHER_ACCOUNT_INACTIVE.getMessage()));
+            return null;
+        }
+        if (!hasTeacherRole(account)) {
+            errors.add(buildImportError(row.getRowNumber(), email, "Tài khoản không có vai trò giảng viên"));
+            return null;
+        }
+        return teacher;
+    }
 
-        Major teacherMajor = null;
-        if (TeacherOrganization.isTluName(organization)) {
-            if (row.getMajor() != null && !row.getMajor().isBlank()) {
-                String majorKey = com.example.tlu_gpms_system.common.utils.excel.TextNormalizer
-                        .toLowerKey(row.getMajor().trim());
-                teacherMajor = majorRepository.findAll().stream()
-                        .filter(m -> com.example.tlu_gpms_system.common.utils.excel.TextNormalizer
-                                .toLowerKey(m.getName()).equals(majorKey)
-                                || (m.getCode() != null && com.example.tlu_gpms_system.common.utils.excel.TextNormalizer
-                                        .toLowerKey(m.getCode()).equals(majorKey)))
-                        .findFirst()
-                        .orElse(null);
-            }
-            if (teacherMajor == null && currentAccount != null) {
-                Optional<Teacher> creatorTeacherOpt = teacherRepository.findByEmail(currentAccount.getEmail());
-                if (creatorTeacherOpt.isPresent()) {
-                    teacherMajor = creatorTeacherOpt.get().getMajor();
-                }
-            }
-            if (teacherMajor == null) {
-                List<Major> allMajors = majorRepository.findAll();
-                if (!allMajors.isEmpty()) {
-                    teacherMajor = allMajors.get(0);
-                }
-            }
+    /**
+     * Cập nhật giáo viên khi dòng Excel thực sự được thêm vào danh sách GVHD của học kỳ:
+     * đổi role LECTURER thành SUPERVISOR, bổ sung mã GV nếu đang trống, cập nhật học hàm / học vị.
+     */
+    private void applyImportTeacherUpdates(AdvisorRowData row, Teacher teacher, AcademicTitle academicTitleEntity) {
+        Account account = teacher.getAccount();
+        if (promoteLecturerToSupervisor(account)) {
+            accountRepository.save(account);
         }
 
-        Teacher teacher = Teacher.builder()
-                .account(account)
-                .teacherCode(rowCode)
-                .academicTitle(academicTitleEntity)
-                .organization(organization)
-                .major(teacherMajor)
-                .build();
-
-        teacher = teacherRepository.save(teacher);
-        log.info("Thêm giảng viên mới vào hệ thống: email={}, code={}, org={}", email, rowCode, organization);
-        return teacher;
+        String rowCode = row.getTeacherCode() != null ? row.getTeacherCode().trim() : "";
+        boolean updated = false;
+        if (!rowCode.isEmpty() && (teacher.getTeacherCode() == null || teacher.getTeacherCode().isBlank())) {
+            if (!teacherRepository.existsByTeacherCode(rowCode)) {
+                teacher.setTeacherCode(rowCode);
+                updated = true;
+            }
+        }
+        if (academicTitleEntity != null && (teacher.getAcademicTitle() == null
+                || !academicTitleEntity.getId().equals(teacher.getAcademicTitle().getId()))) {
+            teacher.setAcademicTitle(academicTitleEntity);
+            updated = true;
+        }
+        if (updated) {
+            teacherRepository.save(teacher);
+        }
     }
 
     private TeacherImportRowResult buildImportError(int rowNumber, String email, String reason) {
@@ -567,12 +490,14 @@ public class AdvisorServiceImpl implements AdvisorService {
      */
     @Override
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
     public List<AdvisorTitleQuotaDTO> getAdvisorTitleQuotas(String semesterId) {
         return getAdvisorTitleQuotas(semesterId, null);
     }
 
     @Override
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
     public List<AdvisorTitleQuotaDTO> getAdvisorTitleQuotas(String semesterId, String majorIdParam) {
         Semester sem = findSemesterSafely(semesterId);
         Major targetMajor = resolveTargetMajor(majorIdParam);
@@ -645,6 +570,9 @@ public class AdvisorServiceImpl implements AdvisorService {
         }
 
         Semester semester = findSemesterSafely(semesterId);
+        if (semester != null && semester.getStatus() == SemesterStatus.COMPLETED) {
+            throw new AppException(ErrorCode.SEMESTER_COMPLETED_QUOTA_NOT_EDITABLE);
+        }
         Major targetMajor = resolveTargetMajor(majorIdParam);
 
         List<AcademicTitle> allAcademicTitles = Collections.emptyList();
@@ -1115,24 +1043,26 @@ public class AdvisorServiceImpl implements AdvisorService {
             }
         } catch (IllegalArgumentException ignored) {
         }
-        return semesterRepository.findSemesterByDate(LocalDate.now())
-                .or(() -> semesterRepository.findFirstByStatus(SemesterStatus.ONGOING))
-                .orElseThrow(() -> new AppException(ErrorCode.SEMESTER_NOT_FOUND));
+        // Mã học kỳ không tồn tại: báo lỗi, không tự chuyển sang học kỳ hiện tại (tránh thao tác nhầm kỳ)
+        throw new AppException(ErrorCode.SEMESTER_NOT_FOUND);
     }
 
     /**
-     * Tìm kiếm học kỳ an toàn (không ném ngoại lệ nếu chuỗi không hợp lệ hoặc
-     * truyền "current").
+     * Tìm học kỳ cho các API cho phép bỏ trống học kỳ:
+     * - null / rỗng: trả null (cấu hình mặc định, không gắn học kỳ)
+     * - "current": học kỳ hiện tại, không có học kỳ hiện tại thì trả null
+     * - mã học kỳ không tồn tại: ném SEMESTER_NOT_FOUND
      */
     private Semester findSemesterSafely(String semesterId) {
-        if (semesterId == null || semesterId.isBlank() || "current".equalsIgnoreCase(semesterId)) {
+        if (semesterId == null || semesterId.isBlank()) {
             return null;
         }
-        try {
-            return findSemester(semesterId);
-        } catch (Exception ignored) {
-            return null;
+        if ("current".equalsIgnoreCase(semesterId.trim())) {
+            return semesterRepository.findSemesterByDate(LocalDate.now())
+                    .or(() -> semesterRepository.findFirstByStatus(SemesterStatus.ONGOING))
+                    .orElse(null);
         }
+        return findSemester(semesterId.trim());
     }
 
     /**
@@ -1263,12 +1193,12 @@ public class AdvisorServiceImpl implements AdvisorService {
     }
 
     /**
-     * @param preferTeacherId true khi endpoint truyền {teacherId}: ID số được hiểu là teacher.id trước,
-     *                        chỉ khi không thấy mới thử semester_advisor.id. Nếu tra theo
-     *                        semester_advisor.id trước, teacher.id của GV này có thể trùng số với id
-     *                        bản ghi phân công của GV khác trong cùng kỳ → cập nhật nhầm người.
+     * @param byTeacherId true khi endpoint truyền {teacherId}: ID số CHỈ được hiểu là teacher.id trong học kỳ.
+     *                    false khi endpoint truyền {advisorId}: ID số CHỈ được hiểu là semester_advisor.id.
+     *                    Không thử loại ID còn lại vì teacher.id của GV này có thể trùng số với id bản ghi
+     *                    phân công của GV khác → cập nhật / xóa nhầm người.
      */
-    private SemesterAdvisor findSemesterAdvisor(Long semesterId, String teacherOrAdvisorId, boolean preferTeacherId) {
+    private SemesterAdvisor findSemesterAdvisor(Long semesterId, String teacherOrAdvisorId, boolean byTeacherId) {
         Long targetSemId = semesterId;
         if (targetSemId == null) {
             targetSemId = semesterRepository.findFirstByStatus(SemesterStatus.ONGOING)
@@ -1276,27 +1206,17 @@ public class AdvisorServiceImpl implements AdvisorService {
                     .orElse(null);
         }
 
-        // 1. Thử parse ID số (có thể là advisor ID hoặc teacher ID)
-        try {
-            Long id = Long.parseLong(teacherOrAdvisorId);
-            if (preferTeacherId && targetSemId != null) {
-                Optional<SemesterAdvisor> byTeacher = semesterAdvisorRepository
-                        .findBySemesterIdAndTeacherId(targetSemId, id);
-                if (byTeacher.isPresent()) {
-                    return byTeacher.get();
-                }
+        // 1. ID số: teacher.id hoặc semester_advisor.id tùy endpoint
+        Long numericId = parseLongOrNull(teacherOrAdvisorId);
+        if (numericId != null) {
+            if (byTeacherId) {
+                return targetSemId != null
+                        ? semesterAdvisorRepository.findBySemesterIdAndTeacherId(targetSemId, numericId).orElse(null)
+                        : null;
             }
-            Optional<SemesterAdvisor> saOpt = semesterAdvisorRepository.findById(id);
-            if (saOpt.isPresent() && (semesterId == null || saOpt.get().getSemester().getId().equals(semesterId))) {
-                return saOpt.get();
-            }
-            if (!preferTeacherId && targetSemId != null) {
-                saOpt = semesterAdvisorRepository.findBySemesterIdAndTeacherId(targetSemId, id);
-                if (saOpt.isPresent()) {
-                    return saOpt.get();
-                }
-            }
-        } catch (NumberFormatException ignored) {
+            return semesterAdvisorRepository.findById(numericId)
+                    .filter(sa -> semesterId == null || sa.getSemester().getId().equals(semesterId))
+                    .orElse(null);
         }
 
         // 2. Thử parse UUID
@@ -1325,6 +1245,41 @@ public class AdvisorServiceImpl implements AdvisorService {
         }
 
         return null;
+    }
+
+    /**
+     * Giáo viên được nhận hướng dẫn: tài khoản đang hoạt động, có role giáo viên (không chỉ là sinh viên).
+     * Đổi role LECTURER thành SUPERVISOR giống khi TBM thêm giáo viên vào danh sách GVHD.
+     */
+    private void validateTeacherCanSupervise(Teacher teacher) {
+        Account account = teacher != null ? teacher.getAccount() : null;
+        if (account == null || !Boolean.TRUE.equals(account.getStatus())) {
+            throw new AppException(ErrorCode.TEACHER_ACCOUNT_INACTIVE);
+        }
+        if (!hasTeacherRole(account)) {
+            throw new AppException(ErrorCode.TEACHER_NOT_FOUND);
+        }
+        if (promoteLecturerToSupervisor(account)) {
+            accountRepository.save(account);
+        }
+    }
+
+    private static Long parseLongOrNull(String value) {
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Danh sách GVHD của học kỳ đã khóa với người thao tác: ngành do Trưởng ngành phụ trách đã chốt
+     * danh sách phân công. Admin (mọi ngành) không gắn với ngành nào nên không bị chặn.
+     */
+    private void validateAdvisorListNotLocked(Semester semester) {
+        if (advisorAssignmentLockService.isLockedForCurrentScope(semester.getId())) {
+            throw new AppException(ErrorCode.ASSIGNMENT_ALREADY_LOCKED);
+        }
     }
 
     /**
@@ -1367,6 +1322,7 @@ public class AdvisorServiceImpl implements AdvisorService {
                 teacherPublicId);
         if (saOpt.isPresent()) {
             SemesterAdvisor sa = saOpt.get();
+            validateTeacherCanSupervise(sa.getTeacher());
             if (sa.getStatus() == ActiveStatus.INACTIVE) {
                 sa.setStatus(ActiveStatus.ACTIVE);
                 return semesterAdvisorRepository.save(sa);
@@ -1378,6 +1334,7 @@ public class AdvisorServiceImpl implements AdvisorService {
                 .orElseThrow(() -> new AppException(ErrorCode.SEMESTER_NOT_FOUND));
         Teacher teacher = teacherRepository.findByPublicId(teacherPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
+        validateTeacherCanSupervise(teacher);
 
         Account currentAccount = authenticationService.getAccountInfo();
         Integer defaultQuota = resolveQuota(teacher, semester, null);
@@ -1403,24 +1360,37 @@ public class AdvisorServiceImpl implements AdvisorService {
         }
 
         Semester semester = findSemesterSafely(semesterId);
-        // Endpoint /semesters/{semesterId}/advisors/{teacherId} truyền teacherId → ưu tiên teacher.id;
-        // alias /api/advisors/by-id/{advisorId} không có semesterId → giữ ưu tiên semester_advisor.id
+        // Endpoint /semesters/{semesterId}/advisors/{teacherId} và /api/advisors/{teacherId} truyền teacherId:
+        // ID số chỉ hiểu là teacher.id (không có học kỳ thì dùng học kỳ đang diễn ra)
         SemesterAdvisor advisor = findSemesterAdvisor(semester != null ? semester.getId() : null,
-                teacherOrAdvisorId.trim(), semester != null);
+                teacherOrAdvisorId.trim(), true);
+        deleteAdvisor(currentAccount, semester, advisor);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @PreAuthorize("hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
+    public void removeAdvisorById(String advisorId) {
+        Account currentAccount = authenticationService.getAccountInfo();
+        if (advisorId == null || advisorId.isBlank()) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+        // Alias /semesters/advisors/{advisorId}: ID số chỉ hiểu là semester_advisor.id
+        SemesterAdvisor advisor = findSemesterAdvisor(null, advisorId.trim(), false);
+        deleteAdvisor(currentAccount, null, advisor);
+    }
+
+    private void deleteAdvisor(Account currentAccount, Semester requestedSemester, SemesterAdvisor advisor) {
         if (advisor == null) {
             throw new AppException(ErrorCode.ADVISOR_NOT_FOUND);
         }
 
-        if (semester == null) {
-            semester = advisor.getSemester();
-        }
+        Semester semester = requestedSemester != null ? requestedSemester : advisor.getSemester();
         if (semester == null) {
             throw new AppException(ErrorCode.SEMESTER_NOT_FOUND);
         }
 
-        if (Boolean.TRUE.equals(semester.getIsAdvisorAssignmentLocked())) {
-            throw new AppException(ErrorCode.ASSIGNMENT_ALREADY_LOCKED);
-        }
+        validateAdvisorListNotLocked(semester);
         validateSemesterEditable(semester);
 
         Teacher teacher = advisor.getTeacher();
@@ -1475,6 +1445,7 @@ public class AdvisorServiceImpl implements AdvisorService {
 
     @Override
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR') or hasAuthority('VIEW_TEACHER')")
     public byte[] exportSupervisors(String semesterId, String keyword, String department, String unitType,
             String status) {
         List<SemesterAdvisorResponse> list = getAssignedAdvisors(semesterId, keyword);

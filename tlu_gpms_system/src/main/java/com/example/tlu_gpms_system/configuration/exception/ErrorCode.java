@@ -119,6 +119,8 @@ public enum ErrorCode {
         // STUDENT UPDATE / DELETE
         // Cảnh báo vàng: sửa sinh viên nhưng gửi lên y hệt thông tin cũ
         STUDENT_UPDATE_NO_CHANGE(1103, "Thông tin sinh viên không thay đổi", HttpStatus.OK),
+        // Cảnh báo vàng: giáo viên tự sửa thông tin (PUT /teacher/my-info) nhưng gửi lên y hệt thông tin cũ
+        TEACHER_UPDATE_NO_CHANGE(1104, "Thông tin giảng viên không thay đổi", HttpStatus.OK),
         STUDENT_NOT_IN_SEMESTER(3027, "Sinh viên không có trong học kỳ này", HttpStatus.NOT_FOUND),
         // Chỉ xóa được sinh viên chưa gửi đơn đăng ký GVHD, chưa được phân công GVHD và
         // chưa có tên đề tài
@@ -191,6 +193,8 @@ public enum ErrorCode {
                         HttpStatus.BAD_REQUEST),
         TEACHER_ACCOUNT_INACTIVE(4004, "Tài khoản giảng viên đang bị khóa hoặc ngưng hoạt động",
                         HttpStatus.BAD_REQUEST),
+        SEMESTER_COMPLETED_QUOTA_NOT_EDITABLE(3192, "Học kỳ đã kết thúc, không thể thay đổi hạn mức hướng dẫn",
+                        HttpStatus.CONFLICT),
         INVALID_EXCEL_FORMAT(4005, "Định dạng file tải lên không hợp lệ, yêu cầu file .xlsx", HttpStatus.BAD_REQUEST),
         ADVISOR_NOT_FOUND(4006, "Giảng viên chưa được phân công làm giáo viên hướng dẫn trong kỳ này",
                         HttpStatus.NOT_FOUND),
