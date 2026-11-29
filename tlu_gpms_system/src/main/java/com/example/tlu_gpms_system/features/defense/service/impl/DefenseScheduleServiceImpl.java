@@ -1,5 +1,9 @@
 package com.example.tlu_gpms_system.features.defense.service.impl;
 
+import com.example.tlu_gpms_system.features.defense.enums.CouncilMemberRole;
+import com.example.tlu_gpms_system.features.defense.service.DefenseScheduleGuardService;
+import com.example.tlu_gpms_system.features.defense.service.DefenseLockService;
+import org.springframework.transaction.annotation.Isolation;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -82,6 +86,8 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
     private final NotificationService notificationService;
     private final CouncilPermissionService councilPermissionService;
     private final DefenseSessionRepository sessionRepository;
+    private final DefenseLockService defenseLockService;
+    private final DefenseScheduleGuardService scheduleGuardService;
 
     // =========================================================================
     // XEM LỊCH BẢO VỆ
@@ -111,6 +117,8 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
             blockedReason = ScheduleBlockedReason.DEADLINE_NOT_CONFIGURED;
         }
         boolean canScheduleCouncil = blockedReason == null;
+        // Ủy viên chấm độc lập: không hiện điểm phản biện
+        boolean showExaminerScore = myMembership.getRole() != CouncilMemberRole.COUNCIL_MEMBER;
 
         List<DefenseAssignment> assignments = assignmentRepository.findAllByCouncilIdWithTopicDetails(council.getId());
         List<Long> topicIds = assignments.stream().map(a -> a.getThesisTopic().getId()).toList();
@@ -120,7 +128,8 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
                         .collect(Collectors.toMap(s -> s.getThesisTopic().getId(), Function.identity()));
 
         List<DefenseSlotResponse> students = assignments.stream()
-                .map(a -> toSlotResponse(a, scoreByTopic.get(a.getThesisTopic().getId()), canScheduleCouncil))
+                .map(a -> toSlotResponse(a, showExaminerScore ? scoreByTopic.get(a.getThesisTopic().getId()) : null,
+                        canScheduleCouncil))
                 // Chưa xếp ca lên đầu (theo mã sinh viên) để dễ chọn; đã xếp ca xuống cuối, theo slotOrder
                 .sorted(Comparator.comparing((DefenseSlotResponse s) -> s.getSlotOrder() != null)
                         .thenComparing(DefenseSlotResponse::getSlotOrder, Comparator.nullsFirst(Comparator.naturalOrder()))
@@ -167,8 +176,9 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void scheduleDefenseSlot(UUID defenseAssignmentPublicId, ScheduleDefenseSlotRequest req) {
+        defenseLockService.lockSemesterForSlot(defenseAssignmentPublicId);
         DefenseAssignment assignment = assignmentRepository.findByPublicId(defenseAssignmentPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_ASSIGNMENT_NOT_FOUND));
         DefenseCouncil council = assignment.getCouncil();
@@ -237,12 +247,26 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
             throw new AppException(ErrorCode.DEFENSE_ROOM_REQUIRED);
         }
 
+        // 4c. Không trùng phòng / thành viên Hội đồng với ca của Hội đồng khác
+        scheduleGuardService.requireNoCrossCouncilConflict(council, start, end, room);
+
         // Ca bảo vệ (tùy chọn) phải thuộc đúng Hội đồng của sinh viên
+        DefenseSession session = assignment.getDefenseSession();
         if (req.getSessionPublicId() != null) {
-            DefenseSession session = sessionRepository.findByPublicId(req.getSessionPublicId())
+            session = sessionRepository.findByPublicId(req.getSessionPublicId())
                     .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_SESSION_NOT_FOUND));
             if (!session.getCouncil().getId().equals(council.getId())) {
                 throw new AppException(ErrorCode.DEFENSE_SESSION_NOT_IN_COUNCIL);
+            }
+        }
+        // Giờ của sinh viên phải nằm trong ca được chọn (hoặc ca đang giữ)
+        if (session != null) {
+            LocalDateTime sessionStart = session.getSessionDate().atTime(session.getStartTime());
+            LocalDateTime sessionEnd = session.getSessionDate().atTime(session.getEndTime());
+            if (!isWithin(start, end, sessionStart, sessionEnd)) {
+                throw new AppException(ErrorCode.DEFENSE_SLOT_OUT_OF_SESSION, String.format(
+                        "Giờ bảo vệ phải nằm trong ca \"%s\": %s - %s. Hãy chọn ca khác hoặc gỡ lịch trước khi xếp lại",
+                        session.getName(), format(sessionStart), format(sessionEnd)));
             }
             assignment.setDefenseSession(session);
         }
@@ -284,8 +308,9 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void unscheduleDefenseSlot(UUID defenseAssignmentPublicId) {
+        defenseLockService.lockCouncilAndAssignment(defenseAssignmentPublicId);
         DefenseAssignment assignment = assignmentRepository.findByPublicId(defenseAssignmentPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_ASSIGNMENT_NOT_FOUND));
         DefenseCouncil council = assignment.getCouncil();
@@ -311,8 +336,9 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void createDefenseSession(UUID councilPublicId, DefenseSessionRequest req) {
+        defenseLockService.lockCouncil(councilPublicId);
         DefenseCouncil council = councilRepository.findByPublicId(councilPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_FOUND));
         Teacher me = currentTeacher();
@@ -359,8 +385,9 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
 
     @Override
     @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void deleteDefenseSession(UUID sessionPublicId) {
+        defenseLockService.lockCouncilWithAssignmentsBySession(sessionPublicId);
         DefenseSession session = sessionRepository.findByPublicId(sessionPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_SESSION_NOT_FOUND));
         DefenseCouncil council = session.getCouncil();

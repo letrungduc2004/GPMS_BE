@@ -36,5 +36,6 @@ public class ScheduleExaminerReviewRequest {
     @Size(max = 255, message = "REVIEW_LOCATION_TOO_LONG")
     String reviewLocation;
 
+    @Size(max = 10000, message = "DEFENSE_REVIEW_NOTE_TOO_LONG")
     String reviewNote;
 }

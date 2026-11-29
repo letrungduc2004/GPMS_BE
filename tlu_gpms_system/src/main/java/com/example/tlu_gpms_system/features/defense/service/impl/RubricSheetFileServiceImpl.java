@@ -82,6 +82,9 @@ public class RubricSheetFileServiceImpl implements RubricSheetFileService {
         } catch (RuntimeException ex) {
             // Không làm mất điểm vừa chấm chỉ vì lỗi sinh / upload file; người chấm vẫn xuất lại được qua API export
             log.warn("Không lưu được file phiếu chấm Rubric cho phiếu {}: {}", sheet.getPublicId(), ex.getMessage());
+            // File cũ mang điểm cũ: gỡ liên kết để không ai tải nhầm (vẫn xuất lại được bằng API export)
+            String staleFile = evaluationSheetService.replaceSheetFile(sheet.getId(), null, null, null);
+            registerCleanup(null, staleFile);
             return;
         }
 

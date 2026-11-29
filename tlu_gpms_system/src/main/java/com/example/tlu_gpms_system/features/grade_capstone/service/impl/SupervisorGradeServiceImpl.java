@@ -1,5 +1,7 @@
 package com.example.tlu_gpms_system.features.grade_capstone.service.impl;
 
+import com.example.tlu_gpms_system.features.defense.service.DefenseLockService;
+import org.springframework.transaction.annotation.Isolation;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -62,6 +64,7 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
     private final EvaluationSheetRepository evaluationSheetRepository;
     private final EvaluationDetailRepository evaluationDetailRepository;
     private final ThesisScoreService thesisScoreService;
+    private final DefenseLockService defenseLockService;
     private final EvaluationSheetCommandService evaluationSheetCommandService;
     private final ThesisTopicService thesisTopicService;
     private final SemesterService semesterService;
@@ -228,8 +231,9 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
 
     @Override
     @PreAuthorize("hasRole('SUPERVISOR')")
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void saveDraft(UUID sheetPublicId, EvaluationSheetRequest request) {
+        defenseLockService.lockAssignmentByEvaluationSheet(sheetPublicId);
         Teacher teacher = getCurrentTeacher();
         EvaluationSheet sheet = lockSheet(sheetPublicId);
         ThesisTopic topic = loadOwnedSheetTopic(sheet, teacher);
@@ -248,8 +252,9 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
 
     @Override
     @PreAuthorize("hasRole('SUPERVISOR')")
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public EvaluationSheetResponse submit(UUID sheetPublicId, EvaluationSheetRequest request) {
+        defenseLockService.lockAssignmentByEvaluationSheet(sheetPublicId);
         Teacher teacher = getCurrentTeacher();
         EvaluationSheet sheet = lockSheet(sheetPublicId);
         ThesisTopic topic = loadOwnedSheetTopic(sheet, teacher);

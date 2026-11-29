@@ -16,7 +16,9 @@ import java.util.UUID;
 @Table(
     name = "defense_assignment",
     uniqueConstraints = {
-        @UniqueConstraint(name = "uk_defense_assignment_topic", columnNames = {"thesis_topic_id"})
+        @UniqueConstraint(name = "uk_defense_assignment_topic", columnNames = {"thesis_topic_id"}),
+        // Chặn trùng số thứ tự ca trong cùng Hội đồng (nhiều dòng slot_order NULL vẫn hợp lệ)
+        @UniqueConstraint(name = "uk_defense_assignment_council_slot", columnNames = {"council_id", "slot_order"})
     },
     indexes = {
         @Index(name = "idx_assignment_council", columnList = "council_id"),

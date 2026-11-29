@@ -11,7 +11,7 @@ import java.util.List;
 public record AssignCouncilMembersRequest(
     @NotEmpty(message = "COUNCIL_MEMBERS_EMPTY")
     @Size(max = 5, message = "COUNCIL_MEMBERS_SIZE_EXCEEDED")
-    @Valid List<MemberSlotDto> members
+    List<@NotNull(message = "COUNCIL_MEMBER_NULL") @Valid MemberSlotDto> members
 ) {
     public record MemberSlotDto(
         @NotNull(message = "COUNCIL_MEMBER_TEACHER_NULL")

@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.grade_capstone.service.evaluation_sheet.impl;
 
+import org.springframework.transaction.annotation.Propagation;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.grade_capstone.entity.ThesisScore;
@@ -29,6 +30,12 @@ public class ThesisScoreServiceImpl implements ThesisScoreService {
         ThesisScore thesisScore = lockOrCreate(topic);
         thesisScore.setAdvisorScore(advisorScore);
         thesisScoreRepository.save(thesisScore);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
+    public void lockScore(ThesisTopic topic) {
+        lockOrCreate(topic);
     }
 
     /**

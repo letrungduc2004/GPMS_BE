@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.score_config.service.impl;
 
+import com.example.tlu_gpms_system.features.grade_capstone.service.evaluation_sheet.ThesisScoreService;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Teacher;
@@ -44,6 +45,7 @@ public class EvaluationSheetManageServiceImpl implements EvaluationSheetManageSe
     private final EvaluationDetailRepository detailRepository;
     private final EvaluationCriteriaRepository criteriaRepository;
     private final ThesisScoreRepository thesisScoreRepository;
+    private final ThesisScoreService thesisScoreService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Override
@@ -152,6 +154,10 @@ public class EvaluationSheetManageServiceImpl implements EvaluationSheetManageSe
                 .orElse(null);
 
         // Phiếu đã có thì giữ Rubric đã dùng lúc tạo
+        // Phiếu đã nộp không quay về nháp: muốn sửa thì nộp lại (phiếu hội đồng, phản biện, hướng dẫn)
+        if (!submit && sheet != null && sheet.getStatus() == EvaluationSheetStatus.SUBMITTED) {
+            throw new AppException(ErrorCode.EVALUATION_SHEET_ALREADY_SUBMITTED);
+        }
         EvaluationTemplate usedTemplate = sheet != null ? sheet.getTemplate() : template;
         List<EvaluationCriteria> criteriaList = criteriaRepository.findByTemplateId(usedTemplate.getId());
         Map<UUID, EvaluationCriteria> criteriaByPublicId = criteriaList.stream()
@@ -284,6 +290,7 @@ public class EvaluationSheetManageServiceImpl implements EvaluationSheetManageSe
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ThesisScore updateExaminerResult(ThesisTopic topic, BigDecimal examinerScore, Boolean examinerPassed) {
+        thesisScoreService.lockScore(topic);
         ThesisScore score = thesisScoreRepository.findByThesisTopicId(topic.getId())
                 .orElseGet(() -> ThesisScore.builder()
                         .publicId(UuidCreator.getTimeOrderedEpoch())
@@ -297,6 +304,7 @@ public class EvaluationSheetManageServiceImpl implements EvaluationSheetManageSe
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ThesisScore updateAdvisorScore(ThesisTopic topic, BigDecimal advisorScore) {
+        thesisScoreService.lockScore(topic);
         ThesisScore score = findOrNewThesisScore(topic);
         score.setAdvisorScore(advisorScore);
         return thesisScoreRepository.save(score);
@@ -305,6 +313,7 @@ public class EvaluationSheetManageServiceImpl implements EvaluationSheetManageSe
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ThesisScore updateDefenseResult(ThesisTopic topic, BigDecimal councilScore, BigDecimal finalScore) {
+        thesisScoreService.lockScore(topic);
         ThesisScore score = findOrNewThesisScore(topic);
         score.setCouncilScore(councilScore);
         score.setFinalScore(finalScore);

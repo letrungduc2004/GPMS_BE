@@ -1,5 +1,7 @@
 package com.example.tlu_gpms_system.features.defense.dto.request;
 
+import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.NotNull;
 import com.example.tlu_gpms_system.features.defense.enums.ExaminerDecision;
 import com.example.tlu_gpms_system.features.score_config.dto.request.CriteriaScoreRequest;
 import jakarta.validation.Valid;
@@ -26,12 +28,15 @@ public class ExaminerEvaluationRequest {
 
     @Valid
     @Builder.Default
-    List<CriteriaScoreRequest> criteriaScores = new ArrayList<>();
+    List<@NotNull(message = "EVALUATION_CRITERIA_ITEM_NULL") CriteriaScoreRequest> criteriaScores = new ArrayList<>();
 
+    @Size(max = 10000, message = "EVALUATION_TEXT_TOO_LONG")
     String generalComment;
 
+    @Size(max = 10000, message = "EVALUATION_TEXT_TOO_LONG")
     String question1;
 
+    @Size(max = 10000, message = "EVALUATION_TEXT_TOO_LONG")
     String question2;
 
     ExaminerDecision decision;
