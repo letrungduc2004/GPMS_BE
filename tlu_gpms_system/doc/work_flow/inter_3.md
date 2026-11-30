@@ -80,7 +80,10 @@ Kiểm tra mốc qua `DeadlineCheckService` (`checkDeadline` / `isDeadlineOpen` 
   5. Đổi GVPB: chặn nếu GVPB cũ đã có phiếu `EXAMINER` `SUBMITTED` hoặc đã quyết định Approve/Reject.
 * **Thực thi:** Lưu 2 `ExaminerAssignment` (`examinerOrder = 1, 2`), `assignedBy`, `assignedAt`; gửi thông báo cho 2 GVPB và sinh viên.
 
-#### Pha 2: GVPB tạo chi tiết Lịch phản biện cho sinh viên (`scheduleExaminerReview`)
+#### Pha 2: GVPB tạo chi tiết Lịch phản biện cho sinh viên (`scheduleExaminerReviewBatch`)
+
+> Cập nhật 30/11/2026: đã bỏ API xếp lịch riêng từng sinh viên. Chỉ còn xếp lịch chung
+> `PUT /defense-council/{councilPublicId}/examiner-schedule` cho 1 hoặc nhiều sinh viên (tất cả hoặc không).
 
 * **Actor:** GVPB được phân công (`examinerAssignment.councilMember.teacher == currentTeacher`).
 * **Input:** `examinerAssignmentId`, `reviewDate`, `reviewStartTime`, `reviewEndTime`, `reviewLocation`, `reviewNote`.

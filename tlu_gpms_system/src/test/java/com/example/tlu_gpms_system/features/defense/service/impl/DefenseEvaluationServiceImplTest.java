@@ -169,6 +169,23 @@ class DefenseEvaluationServiceImplTest {
                 .slotOrder(slot).room("P301").build();
     }
 
+    /** Gắn sinh viên vào ca "Ca 1" bắt đầu lúc start (giờ của sinh viên lấy theo ca) */
+    private void inSession(LocalDateTime start) {
+        assignment.setDefenseSession(com.example.tlu_gpms_system.features.defense.entity.DefenseSession.builder()
+                .id(31L).council(council).name("Ca 1")
+                .sessionDate(start.toLocalDate()).startTime(start.toLocalTime())
+                .endTime(start.toLocalTime().plusMinutes(45)).build());
+        assignment.setDefenseStartTime(start);
+        assignment.setDefenseEndTime(start.plusMinutes(45));
+    }
+
+    /** Ca bảo vệ chứa sinh viên đã bắt đầu (1 giờ trước): chấm Hội đồng đang mở */
+    private LocalDateTime slotStarted() {
+        LocalDateTime start = LocalDateTime.now().minusHours(1).withSecond(0).withNano(0);
+        inSession(start);
+        return start;
+    }
+
     private void stubMe() {
         given(authenticationService.getAccountInfo()).willReturn(meAccount);
         given(accountQueryService.findTeacherByAccountId(101L)).willReturn(Optional.of(me));
@@ -402,7 +419,7 @@ class DefenseEvaluationServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC008", method = "getCouncilEvaluation", type = Type.ABNORMAL,
-            precondition = PRE_OK + ". The semester has no council grading rubric configured",
+            precondition = PRE_OK + ". The defense session containing the student has started. The semester has no council grading rubric configured",
             input = IN_ASSIGN,
             exception = MSG_NO_TEMPLATE)
     void UTC008_getCouncilEvaluation_noTemplate_throwAppException() {
@@ -417,20 +434,17 @@ class DefenseEvaluationServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC009", method = "getCouncilEvaluation", type = Type.NORMAL,
-            precondition = PRE_OK + ". The current lecturer has saved a sheet for the student. The grading period is open",
+            precondition = PRE_OK + ". The current lecturer has saved a sheet for the student. The defense session containing the student started 1 hour ago",
             input = IN_ASSIGN,
-            returns = "The grading form of student Phạm Văn Hùng (2251172001) is shown with the lecturer's role Thư ký, the council Hội đồng 1, the saved sheet, the grading period and the form can be edited")
+            returns = "The grading form of student Phạm Văn Hùng (2251172001) is shown with the lecturer's role Thư ký, the council Hội đồng 1, the saved sheet; grading is open from the session start time with no closing time (closes when the defense is completed) and the form can be edited")
     void UTC009_getCouncilEvaluation_normal_showEditableForm() {
+        LocalDateTime start = slotStarted();
         stubAssignment();
         stubMe();
         stubPermission(CouncilPermissionService.GRADE_COUNCIL);
         EvaluationSheet sheet = EvaluationSheet.builder().thesisTopic(topic).evaluator(me).build();
         EvaluationSheetDetailResponse detail = mock(EvaluationSheetDetailResponse.class);
         given(evaluationSheetService.findSheet(11L, 1L, EvaluationType.COUNCIL)).willReturn(Optional.of(sheet));
-        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(10L)).willReturn(Optional.of(
-                SemesterDeadline.builder().startDate(LocalDateTime.of(2026, 6, 1, 8, 0))
-                        .endDate(LocalDateTime.of(2026, 6, 30, 17, 0)).build()));
-        given(deadlineCheckService.isToChucHoiDongBaoVeOpen(10L)).willReturn(true);
         given(evaluationSheetService.getSheetDetail(template, sheet)).willReturn(detail);
 
         CouncilEvaluationResponse result = service.getCouncilEvaluation(assignment.getPublicId());
@@ -441,7 +455,8 @@ class DefenseEvaluationServiceImplTest {
         assertThat(result.getCouncilCode()).isEqualTo("HD01");
         assertThat(result.isEditable()).isTrue();
         assertThat(result.isGradingOpen()).isTrue();
-        assertThat(result.getGradingEndAt()).isEqualTo(LocalDateTime.of(2026, 6, 30, 17, 0));
+        assertThat(result.getGradingStartAt()).isEqualTo(start);
+        assertThat(result.getGradingEndAt()).isNull();
         assertThat(result.getSheet()).isSameAs(detail);
     }
 
@@ -552,26 +567,61 @@ class DefenseEvaluationServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC016", method = "saveCouncilEvaluation", type = Type.ABNORMAL,
-            precondition = PRE_OK + ". The grading period for the council defense has ended",
+            precondition = PRE_OK + ". The student belongs to defense session \"Ca 1\" starting at 08:00 01/01/2099 (not started yet)",
             input = IN_SAVE_SUBMIT,
-            exception = "Thời hạn thực hiện đã kết thúc")
-    void UTC016_saveCouncilEvaluation_gradingPeriodEnded_throwAppException() {
+            exception = "Chỉ được chấm điểm Hội đồng từ giờ bắt đầu ca \"Ca 1\": 08:00 01/01/2099")
+    void UTC016_saveCouncilEvaluation_sessionNotStarted_throwAppException() {
+        inSession(LocalDateTime.of(2099, 1, 1, 8, 0));
         stubAssignment();
         stubMe();
         stubPermission(CouncilPermissionService.GRADE_COUNCIL);
-        doThrow(new AppException(ErrorCode.DEADLINE_EXPIRED)).when(deadlineCheckService).checkToChucHoiDongBaoVe(10L);
 
         assertAppError(() -> service.saveCouncilEvaluation(assignment.getPublicId(), saveRequest(true)),
-                ErrorCode.DEADLINE_EXPIRED, "Thời hạn thực hiện đã kết thúc");
+                ErrorCode.DEFENSE_GRADING_NOT_STARTED,
+                "Chỉ được chấm điểm Hội đồng từ giờ bắt đầu ca \"Ca 1\": 08:00 01/01/2099");
         verify(scoreSnapshotService, never()).recalculate(any());
     }
 
     @Test
+    @UnitTestCase(id = "UTC075", method = "saveCouncilEvaluation", type = Type.BOUNDARY,
+            precondition = PRE_OK + ". The student has a defense time that already started (old data) but does not belong to any defense session",
+            input = IN_SAVE_SUBMIT,
+            exception = "Sinh viên chưa được xếp ca bảo vệ")
+    void UTC075_saveCouncilEvaluation_timeWithoutSession_throwAppException() {
+        assignment.setDefenseStartTime(LocalDateTime.now().minusHours(1));
+        assignment.setDefenseEndTime(LocalDateTime.now());
+        stubAssignment();
+        stubMe();
+        stubPermission(CouncilPermissionService.GRADE_COUNCIL);
+
+        assertAppError(() -> service.saveCouncilEvaluation(assignment.getPublicId(), saveRequest(true)),
+                ErrorCode.DEFENSE_SLOT_NOT_SCHEDULED, "Sinh viên chưa được xếp ca bảo vệ");
+        verify(scoreSnapshotService, never()).recalculate(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC074", method = "saveCouncilEvaluation", type = Type.ABNORMAL,
+            precondition = "Council Hội đồng 1 is published. Student Phạm Văn Hùng passed the review but has not been given a defense slot yet (Đủ điều kiện bảo vệ)",
+            input = IN_SAVE_SUBMIT,
+            exception = "Sinh viên chưa được xếp ca bảo vệ")
+    void UTC074_saveCouncilEvaluation_notScheduled_throwAppException() {
+        assignment.setDefenseStatus(DefenseStatus.READY_FOR_DEFENSE);
+        stubAssignment();
+        stubMe();
+        stubPermission(CouncilPermissionService.GRADE_COUNCIL);
+
+        assertAppError(() -> service.saveCouncilEvaluation(assignment.getPublicId(), saveRequest(true)),
+                ErrorCode.DEFENSE_SLOT_NOT_SCHEDULED, "Sinh viên chưa được xếp ca bảo vệ");
+        verify(evaluationSheetService, never()).saveSheet(any(), any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+
+    @Test
     @UnitTestCase(id = "UTC017", method = "saveCouncilEvaluation", type = Type.ABNORMAL,
-            precondition = PRE_OK + ". The semester has no council grading rubric configured",
+            precondition = PRE_OK + ". The defense session containing the student has started. The semester has no council grading rubric configured",
             input = IN_SAVE_SUBMIT,
             exception = MSG_NO_TEMPLATE)
     void UTC017_saveCouncilEvaluation_noTemplate_throwAppException() {
+        slotStarted();
         semester.setCouncilTemplate(null);
         stubAssignment();
         stubMe();
@@ -583,10 +633,11 @@ class DefenseEvaluationServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC018", method = "saveCouncilEvaluation", type = Type.NORMAL,
-            precondition = PRE_OK + ". The grading period is open",
+            precondition = PRE_OK + ". The defense session containing the student has started",
             input = IN_SAVE_SUBMIT,
             returns = "The sheet of the current lecturer is submitted with the comment \"Bài làm tốt\" and the defense scores of the student are recalculated")
     void UTC018_saveCouncilEvaluation_submit_saveSheetAndRecalculate() {
+        slotStarted();
         stubAssignment();
         stubMe();
         stubPermission(CouncilPermissionService.GRADE_COUNCIL);
@@ -601,10 +652,11 @@ class DefenseEvaluationServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC019", method = "saveCouncilEvaluation", type = Type.BOUNDARY,
-            precondition = PRE_OK + ". The grading period is open",
+            precondition = PRE_OK + ". The defense session containing the student has started",
             input = IN_ASSIGN + "\nreq = {criteriaScores: [], generalComment: \"Bài làm tốt\", submit: false}",
             returns = "The sheet of the current lecturer is saved as a draft (not submitted) and the defense scores of the student are recalculated")
     void UTC019_saveCouncilEvaluation_draft_saveSheetAsDraft() {
+        slotStarted();
         stubAssignment();
         stubMe();
         stubPermission(CouncilPermissionService.GRADE_COUNCIL);

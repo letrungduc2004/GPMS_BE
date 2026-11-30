@@ -548,7 +548,7 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         if (deadline == null) {
             deadline = deadlineCheckService.getSvNopDeCuongDeadline(semesterId).orElse(null);
         }
-        if (deadline == null || deadline.getStartDate() == null || deadline.getEndDate() == null) {
+        if (deadline == null || deadline.getStartDate() == null) {
             throw new AppException(ErrorCode.OUTLINE_DEADLINE_NOT_FOUND);
         }
         return deadline;
@@ -556,7 +556,7 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
 
     private void validateSubmissionWindowOpen(SemesterDeadline deadline, LocalDateTime now) {
         if (now.isBefore(deadline.getStartDate())
-                || now.isAfter(deadline.getEndDate())
+                || deadline.isEndedAt(now)
                 || deadline.getStatus() == DeadlineStatus.EXTENDED
                 || deadline.getStatus() == DeadlineStatus.COMPLETED) {
             throw new AppException(ErrorCode.OUTLINE_SUBMISSION_DEADLINE_CLOSED);
@@ -567,7 +567,7 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         if (now.isBefore(deadline.getStartDate())) {
             throw new AppException(ErrorCode.OUTLINE_SUBMISSION_DEADLINE_CLOSED);
         }
-        if (now.isAfter(deadline.getEndDate()) || deadline.getStatus() == DeadlineStatus.COMPLETED) {
+        if (deadline.isEndedAt(now) || deadline.getStatus() == DeadlineStatus.COMPLETED) {
             throw new AppException(ErrorCode.OUTLINE_GRADING_CLOSED);
         }
     }
@@ -592,9 +592,9 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
 
     private boolean isStudentSubmissionClosed(Optional<SemesterDeadline> deadlineOpt, LocalDateTime now) {
         return deadlineOpt
-                .filter(d -> d.getStartDate() != null && d.getEndDate() != null)
+                .filter(d -> d.getStartDate() != null)
                 .map(d -> !now.isBefore(d.getStartDate())
-                        && (now.isAfter(d.getEndDate())
+                        && (d.isEndedAt(now)
                         || d.getStatus() == DeadlineStatus.EXTENDED
                         || d.getStatus() == DeadlineStatus.COMPLETED))
                 .orElse(false);

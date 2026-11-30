@@ -831,15 +831,63 @@ class SemesterDeadlineServiceImplTest {
     @UnitTestCase(id = "UTC031", method = "batchUpdateDeadlines", type = Type.ABNORMAL,
             precondition = "Request validation of one milestone item",
             input = "startDate given, endDate = null",
-            returns = "The item is rejected with END_DATE_REQUIRED, so a saved end date can never be cleared")
-    void UTC031_batchUpdateDeadlines_endDateNull_rejectedByValidation() {
+            returns = "The item passes request validation; the service decides whether the end may be blank")
+    void UTC031_batchUpdateDeadlines_endDateNull_passesValidation() {
         try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
             var violations = factory.getValidator()
                     .validate(item(UUID.randomUUID(), null, LocalDateTime.now(), null, null));
 
-            assertThat(violations).extracting(jakarta.validation.ConstraintViolation::getMessage)
-                    .containsExactly("END_DATE_REQUIRED");
+            assertThat(violations).isEmpty();
         }
+    }
+
+    // Lưu 1 mốc đã có bản ghi (chưa chắc đã có giờ); trả về mốc đã được chỉnh theo request
+    private SemesterDeadline saveBlankEnd(DeadlineTemplate template, SemesterDeadline existing, LocalDateTime start) {
+        given(semesterDeadlineRepository.findAllBySemesterId(1L)).willReturn(List.of(existing));
+        given(semesterDeadlineRepository.findByPublicId(existing.getPublicId())).willReturn(Optional.of(existing));
+        service.batchUpdateDeadlines(batch(item(existing.getPublicId(), null, start, null, null)));
+        return existing;
+    }
+
+    @Test
+    void batchUpdateDeadlines_endNeverSet_savedOpenWithoutEnd() {
+        Semester semester = stubSemesterForChain();
+        DeadlineTemplate template = template(20L, "Thành lập hội đồng", DeadlineStage.DANH_GIA, 1);
+        given(deadlineTemplateRepository.findAllByOrderByStageAscOrderIndexAsc()).willReturn(List.of(template));
+        SemesterDeadline existing = savedDeadline(semester, template, null, null);
+
+        saveBlankEnd(template, existing, LocalDateTime.now().minusHours(1));
+
+        assertThat(captureSaved()).containsExactly(existing);
+        assertThat(existing.getEndDate()).isNull();
+        assertThat(existing.getStatus()).isEqualTo(DeadlineStatus.IN_PROGRESS);
+        assertThat(existing.isOpenAt(LocalDateTime.now())).isTrue();
+        assertThat(existing.isEndedAt(LocalDateTime.now().plusYears(5))).isFalse();
+    }
+
+    @Test
+    void batchUpdateDeadlines_clearSavedEnd_rejected() {
+        Semester semester = stubSemesterForChain();
+        DeadlineTemplate template = template(20L, "Thành lập hội đồng", DeadlineStage.DANH_GIA, 1);
+        SemesterDeadline existing = savedDeadline(semester, template,
+                LocalDateTime.now().minusDays(2), LocalDateTime.now().minusDays(1));
+
+        assertThatThrownBy(() -> saveBlankEnd(template, existing, existing.getStartDate()))
+                .extracting("errorCode").isEqualTo(ErrorCode.END_DATE_REQUIRED);
+
+        verify(semesterDeadlineRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void batchUpdateDeadlines_firstMilestoneWithoutEnd_rejected() {
+        Semester semester = stubSemesterForChain();
+        DeadlineTemplate template = template(10L, "Đăng kí giáo viên hướng dẫn", DeadlineStage.GIAO_NHAN, 1);
+        SemesterDeadline existing = savedDeadline(semester, template, null, null);
+
+        assertThatThrownBy(() -> saveBlankEnd(template, existing, LocalDateTime.now()))
+                .extracting("errorCode").isEqualTo(ErrorCode.END_DATE_REQUIRED);
+
+        verify(semesterDeadlineRepository, never()).saveAll(any());
     }
 
     // ===== Mốc ở giữa chưa đặt giờ =====

@@ -218,8 +218,8 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
             throw new AppException(ErrorCode.DEFENSE_SLOT_TIME_INVALID);
         }
 
-        // 4a. Ca nằm trong mốc TO_CHUC_HOI_DONG_BAO_VE và khung lịch tổng thể của Hội đồng
-        requireWithinDefenseWindows(council, start, end);
+        // 4a. Ca nằm trong khung lịch tổng thể của Hội đồng
+        requireWithinCouncilTime(council, start, end);
 
         // 4b. Không trùng slotOrder, không chồng giờ sinh viên ở ca khác trong Hội đồng (sinh viên cùng ca chung giờ)
         List<DefenseAssignment> others = assignmentRepository.findAllByCouncilId(council.getId()).stream()
@@ -502,7 +502,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
 
         LocalDateTime start = req.getSessionDate().atTime(req.getStartTime());
         LocalDateTime end = req.getSessionDate().atTime(req.getEndTime());
-        requireWithinDefenseWindows(council, start, end);
+        requireWithinCouncilTime(council, start, end);
         List<DefenseSession> otherSessions = sessionRepository
                 .findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(council.getId()).stream()
                 .filter(other -> !isSameSession(session, other))
@@ -616,17 +616,8 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
     // HELPER
     // =========================================================================
 
-    // Khung giờ phải nằm trong mốc TO_CHUC_HOI_DONG_BAO_VE và khung lịch của Hội đồng
-    private void requireWithinDefenseWindows(DefenseCouncil council, LocalDateTime start, LocalDateTime end) {
-        SemesterDeadline deadline = deadlineCheckService
-                .getToChucHoiDongBaoVeDeadline(council.getSemester().getId())
-                .orElseThrow(() -> new AppException(ErrorCode.DEADLINE_NOT_CONFIGURED,
-                        "Chưa thiết lập mốc 'Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN' cho học kỳ của Hội đồng"));
-        if (!isWithin(start, end, deadline.getStartDate(), deadline.getEndDate())) {
-            throw new AppException(ErrorCode.DEFENSE_SLOT_OUT_OF_DEADLINE, String.format(
-                    "Ca bảo vệ phải nằm trong mốc Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN: %s - %s",
-                    format(deadline.getStartDate()), format(deadline.getEndDate())));
-        }
+    // Khung giờ của ca chỉ cần nằm trong khung lịch bảo vệ của Hội đồng (không kiểm tra mốc tổ chức bảo vệ)
+    private void requireWithinCouncilTime(DefenseCouncil council, LocalDateTime start, LocalDateTime end) {
         if (!isWithin(start, end, council.getDefenseStartTime(), council.getDefenseEndTime())) {
             throw new AppException(ErrorCode.DEFENSE_SLOT_OUT_OF_COUNCIL_TIME, String.format(
                     "Ca bảo vệ phải nằm trong khung lịch của Hội đồng: %s - %s",
@@ -645,7 +636,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
                 || others.stream().anyMatch(o -> o.getName().equalsIgnoreCase(name))) {
             throw new AppException(ErrorCode.DEFENSE_SESSION_NAME_DUPLICATE);
         }
-        requireWithinDefenseWindows(council, req.getSessionDate().atTime(req.getStartTime()),
+        requireWithinCouncilTime(council, req.getSessionDate().atTime(req.getStartTime()),
                 req.getSessionDate().atTime(req.getEndTime()));
         requireNoSessionOverlap(req, name, others);
         return name;

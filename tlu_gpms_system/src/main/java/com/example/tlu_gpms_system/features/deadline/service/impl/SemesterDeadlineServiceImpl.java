@@ -157,17 +157,22 @@ public class SemesterDeadlineServiceImpl implements SemesterDeadlineService {
                 throw new AppException(ErrorCode.DEADLINE_SEMESTER_MISMATCH);
             }
 
+            // Chỉ được để trống giờ kết thúc khi mốc chưa từng có: xóa giờ đã lưu sẽ mở lại các phần đã khóa.
+            // Mốc đầu chuỗi luôn phải nhập đủ.
+            if (item.getEndDate() == null
+                    && (deadline.getEndDate() != null || isFirstMilestone(deadline.getTemplate()))) {
+                throw new AppException(ErrorCode.END_DATE_REQUIRED);
+            }
+
             deadline.setStartDate(item.getStartDate());
             deadline.setEndDate(item.getEndDate());
 
             if (item.getStatus() != null) {
                 deadline.setStatus(item.getStatus());
             } else {
-                if (item.getStartDate() == null || item.getEndDate() == null) {
+                if (item.getStartDate() == null || now.isBefore(item.getStartDate())) {
                     deadline.setStatus(DeadlineStatus.NOT_STARTED);
-                } else if (now.isBefore(item.getStartDate())) {
-                    deadline.setStatus(DeadlineStatus.NOT_STARTED);
-                } else if (now.isAfter(item.getEndDate())) {
+                } else if (deadline.isEndedAt(now)) {
                     deadline.setStatus(DeadlineStatus.COMPLETED);
                 } else {
                     deadline.setStatus(DeadlineStatus.IN_PROGRESS);
@@ -181,6 +186,10 @@ public class SemesterDeadlineServiceImpl implements SemesterDeadlineService {
 
         // Lưu vào cơ sở dữ liệu (chỉ lưu những mốc được set ngày)
         semesterDeadlineRepository.saveAll(toSave);
+    }
+
+    private boolean isFirstMilestone(DeadlineTemplate template) {
+        return template.getStage() == DeadlineStage.GIAO_NHAN && Integer.valueOf(1).equals(template.getOrderIndex());
     }
 
     /**
@@ -243,7 +252,7 @@ public class SemesterDeadlineServiceImpl implements SemesterDeadlineService {
 
     /**
      * Kiểm tra thời điểm có nằm ngoài khoảng ngày của học kỳ không (so theo ngày, tính cả 2 đầu mút).
-     * Thời điểm null thì bỏ qua (đã được validate @NotNull ở DTO).
+     * Thời điểm null thì bỏ qua.
      */
     private boolean isOutsideSemester(LocalDateTime time, Semester semester) {
         if (time == null) {

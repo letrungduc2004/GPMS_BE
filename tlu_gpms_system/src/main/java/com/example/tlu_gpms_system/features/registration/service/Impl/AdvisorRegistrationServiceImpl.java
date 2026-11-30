@@ -570,8 +570,7 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
     private SemesterDeadline findOpenAdvisorRegistrationDeadline(Semester semester) {
         Optional<SemesterDeadline> deadlineOptional = deadlineCheckService.getDangKyGvhdDeadline(semester.getId());
         if (deadlineOptional.isEmpty()
-                || deadlineOptional.get().getStartDate() == null
-                || deadlineOptional.get().getEndDate() == null) {
+                || deadlineOptional.get().getStartDate() == null) {
             throw new AppException(
                     ErrorCode.RESOURCE_NOT_FOUND,
                     "Chưa cấu hình thời hạn đăng ký GVHD cho học kỳ này"
@@ -607,11 +606,7 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
     }
 
     private boolean isSemesterDeadlineOpen(SemesterDeadline deadline, LocalDateTime now) {
-        return deadline != null
-                && deadline.getStartDate() != null
-                && deadline.getEndDate() != null
-                && !now.isBefore(deadline.getStartDate())
-                && !now.isAfter(deadline.getEndDate());
+        return deadline != null && deadline.isOpenAt(now);
     }
 
     // =========================================================
@@ -727,13 +722,12 @@ public class AdvisorRegistrationServiceImpl implements AdvisorRegistrationServic
         LocalDateTime now = LocalDateTime.now();
         // Bước 6: Xác định trạng thái deadline.
         String deadlineStatus;
-        boolean isActive = selectedDeadline.getStartDate() != null
-                && selectedDeadline.getEndDate() != null;
+        boolean isActive = selectedDeadline.getStartDate() != null;
         if (!isActive) {
             deadlineStatus = "INACTIVE";
         } else if (now.isBefore(selectedDeadline.getStartDate())) {
             deadlineStatus = "NOT_STARTED";
-        } else if (now.isAfter(selectedDeadline.getEndDate())) {
+        } else if (selectedDeadline.isEndedAt(now)) {
             deadlineStatus = "CLOSED";
         } else {
             deadlineStatus = "OPEN";

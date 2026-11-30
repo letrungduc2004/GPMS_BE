@@ -384,9 +384,9 @@ public class TopicTitleServiceImpl implements TopicTitleService {
                     deadlineCheckService.getSvNopDeCuongDeadline(semester.getId());
 
             boolean isSubmissionClosed = deadlineOpt
-                    .filter(d -> d.getStartDate() != null && d.getEndDate() != null)
+                    .filter(d -> d.getStartDate() != null)
                     .map(d -> !now.isBefore(d.getStartDate())
-                            && (now.isAfter(d.getEndDate())
+                            && (d.isEndedAt(now)
                             || d.getStatus() == DeadlineStatus.EXTENDED
                             || d.getStatus() == DeadlineStatus.COMPLETED))
                     .orElse(false);
@@ -442,8 +442,7 @@ public class TopicTitleServiceImpl implements TopicTitleService {
     private SemesterDeadline getConfiguredConfirmationDeadline(Long semesterId) {
         Optional<SemesterDeadline> deadlineOpt = deadlineCheckService.getSvNopDeCuongDeadline(semesterId);
         if (deadlineOpt.isEmpty()
-                || deadlineOpt.get().getStartDate() == null
-                || deadlineOpt.get().getEndDate() == null) {
+                || deadlineOpt.get().getStartDate() == null) {
             throw new AppException(
                     ErrorCode.TOPIC_CONFIRMATION_DEADLINE_NOT_FOUND,
                     "Chưa cấu hình thời hạn " + TITLE_DEADLINE_LABEL + " cho học kỳ này"
@@ -458,7 +457,7 @@ public class TopicTitleServiceImpl implements TopicTitleService {
 
         // Đồng bộ với luồng nộp đề cương: chỉ mở cho sinh viên khi ở trong [startDate, endDate] và không ở trạng thái EXTENDED / COMPLETED
         if (now.isBefore(deadline.getStartDate())
-                || now.isAfter(deadline.getEndDate())
+                || deadline.isEndedAt(now)
                 || deadline.getStatus() == DeadlineStatus.EXTENDED
                 || deadline.getStatus() == DeadlineStatus.COMPLETED) {
             throw new AppException(
@@ -478,7 +477,7 @@ public class TopicTitleServiceImpl implements TopicTitleService {
             );
         }
 
-        if (now.isAfter(deadline.getEndDate()) || deadline.getStatus() == DeadlineStatus.COMPLETED) {
+        if (deadline.isEndedAt(now) || deadline.getStatus() == DeadlineStatus.COMPLETED) {
             String targetAction = isInitialConfirmation ? "tên đề tài" : "yêu cầu đổi tên đề tài";
             throw new AppException(
                     ErrorCode.TOPIC_CONFIRMATION_GRADING_CLOSED,

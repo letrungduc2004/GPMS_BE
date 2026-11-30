@@ -1149,14 +1149,14 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
         // 1. Kiểm tra thời hạn đăng ký GVHD của sinh viên: Phải được thiết lập và đã
         // kết thúc
         Optional<SemesterDeadline> regDeadlineOpt = deadlineCheckService.getDangKyGvhdDeadline(semester.getId());
-        if (regDeadlineOpt.isEmpty() || regDeadlineOpt.get().getStartDate() == null
-                || regDeadlineOpt.get().getEndDate() == null) {
+        if (regDeadlineOpt.isEmpty() || regDeadlineOpt.get().getStartDate() == null) {
             throw new AppException(ErrorCode.DEADLINE_NOT_CONFIGURED,
                     "Thời hạn 'Đăng kí giáo viên hướng dẫn' chưa được thiết lập cho học kỳ này");
         }
 
+        // Chưa quá hạn (kể cả chưa đặt giờ kết thúc) thì đợt đăng ký chưa kết thúc
         if (deadlineCheckService.isDangKyGvhdOpen(semester)
-                || LocalDateTime.now().isBefore(regDeadlineOpt.get().getEndDate())) {
+                || !regDeadlineOpt.get().isEndedAt(LocalDateTime.now())) {
             throw new AppException(ErrorCode.ADVISOR_REGISTRATION_PERIOD_ACTIVE);
         }
 

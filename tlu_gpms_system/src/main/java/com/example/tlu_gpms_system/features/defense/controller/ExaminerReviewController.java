@@ -4,7 +4,6 @@ import com.example.tlu_gpms_system.common.dto.APIResponse;
 import com.example.tlu_gpms_system.features.defense.dto.request.AssignExaminersRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.BatchAssignExaminersRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.ExaminerEvaluationRequest;
-import com.example.tlu_gpms_system.features.defense.dto.request.ScheduleExaminerReviewRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.ScheduleExaminerReviewBatchRequest;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilExaminerBoardResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.ExaminerEvaluationResponse;
@@ -130,21 +129,7 @@ public class ExaminerReviewController {
     }
 
     /**
-     * Pha 2: GVPB tạo / sửa lịch phản biện cho suất của mình (2 GVPB có lịch độc lập).
-     */
-    @PutMapping("/examiner-assignment/{examinerAssignmentPublicId}/schedule")
-    public APIResponse<Void> scheduleExaminerReview(
-            @PathVariable UUID examinerAssignmentPublicId,
-            @Valid @RequestBody ScheduleExaminerReviewRequest request) {
-        examinerReviewService.scheduleExaminerReview(examinerAssignmentPublicId, request);
-        return APIResponse.<Void>builder()
-                .code(1000)
-                .message("Cập nhật lịch phản biện thành công")
-                .build();
-    }
-
-    /**
-     * Pha 2: GVPB xếp 1 lịch phản biện chung cho nhiều sinh viên mình phản biện trong Hội đồng.
+     * Pha 2: GVPB xếp 1 lịch phản biện chung (không còn xếp lịch riêng từng sinh viên) cho nhiều sinh viên mình phản biện trong Hội đồng.
      */
     @PutMapping("/defense-council/{councilPublicId}/examiner-schedule")
     public APIResponse<Void> scheduleExaminerReviewBatch(

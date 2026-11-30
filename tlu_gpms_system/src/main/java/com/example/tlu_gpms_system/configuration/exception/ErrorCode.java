@@ -710,6 +710,11 @@ public enum ErrorCode {
                         HttpStatus.BAD_REQUEST),
         COUNCIL_SCHEDULE_MOVE_INVALID(3196, "Không thể đổi lịch Hội đồng vì có ca bảo vệ không còn hợp lệ",
                         HttpStatus.CONFLICT),
+        DEFENSE_GRADING_NOT_STARTED(3215, "Chưa đến giờ bắt đầu ca bảo vệ của sinh viên, chưa thể chấm điểm Hội đồng",
+                        HttpStatus.CONFLICT),
+        COUNCIL_OUT_OF_DEFENSE_DEADLINE(3214,
+                        "Thời gian bảo vệ của Hội đồng phải nằm trong mốc Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN",
+                        HttpStatus.BAD_REQUEST),
         DEFENSE_ASSIGNMENT_TRANSFER_INVALID(3197, "Không thể chuyển sinh viên sang Hội đồng đã chọn",
                         HttpStatus.CONFLICT),
 

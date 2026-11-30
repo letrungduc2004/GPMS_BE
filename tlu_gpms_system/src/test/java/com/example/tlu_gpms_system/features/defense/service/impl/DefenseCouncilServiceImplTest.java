@@ -1,6 +1,7 @@
 package com.example.tlu_gpms_system.features.defense.service.impl;
 
 import com.example.tlu_gpms_system.features.defense.repository.DefenseSessionRepository;
+import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
 import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseScheduleGuardService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseLockService;
@@ -198,6 +199,14 @@ class DefenseCouncilServiceImplTest {
         given(majorService.getMajorEntityByIdOrCode("5")).willReturn(ktpm());
     }
 
+    /** Mốc tổ chức bảo vệ của học kỳ: 00:00 01/01/2026 - 23:59 28/02/2026 (chứa mọi ngày bảo vệ hợp lệ của test). */
+    private void stubDefenseDeadline() {
+        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(10L)).willReturn(Optional.of(SemesterDeadline.builder()
+                .startDate(LocalDateTime.of(2026, 1, 1, 0, 0))
+                .endDate(LocalDateTime.of(2026, 2, 28, 23, 59))
+                .build()));
+    }
+
     private void stubMajorNotAllowed(Major major) {
         willThrow(new AppException(ErrorCode.MAJOR_NOT_IN_SCOPE)).given(majorScopeResolver).requireAllows(major);
     }
@@ -354,6 +363,7 @@ class DefenseCouncilServiceImplTest {
             input = "req = {semesterId: Học kỳ 1 năm học 2025-2026, majorId: Kỹ thuật phần mềm, quantity: 3, defenseStartTime: 2026-01-10 08:00, defenseEndTime: 2026-01-12 17:00}",
             returns = "3 draft councils are created with the codes KTPM202501, KTPM202502, KTPM202503 and the names \"HD KTPM 01\", \"HD KTPM 02\", \"HD KTPM 03\", all with the defense time from 2026-01-10 08:00 to 2026-01-12 17:00, created by the current administrator. The 3 councils are returned without members and without students")
     void UTC008_batchCreateCouncils_noExisting_createAll() {
+        stubDefenseDeadline();
         stubSemesterAndMajor();
         Account creator = admin();
         given(authenticationService.getAccountInfo()).willReturn(creator);
@@ -389,6 +399,7 @@ class DefenseCouncilServiceImplTest {
             input = "req = {semesterId: Học kỳ 1 năm học 2025-2026, majorId: Kỹ thuật phần mềm, quantity: 5, defenseStartTime: 2026-01-10 08:00, defenseEndTime: 2026-01-12 17:00}",
             returns = "Only the 3 missing councils are created, numbered after the existing ones: codes KTPM202503, KTPM202504, KTPM202505 and names \"HD KTPM 03\", \"HD KTPM 04\", \"HD KTPM 05\"")
     void UTC009_batchCreateCouncils_hasExisting_createOnlyMissing() {
+        stubDefenseDeadline();
         stubSemesterAndMajor();
         given(councilRepository.countBySemesterIdAndMajorId(10L, 5L)).willReturn(2);
         given(authenticationService.getAccountInfo()).willReturn(admin());
@@ -413,6 +424,7 @@ class DefenseCouncilServiceImplTest {
             input = "req = {semesterId: Học kỳ 1 năm học 2025-2026, majorId: Kỹ thuật phần mềm, quantity: 2, defenseStartTime: 2026-01-10 08:00, defenseEndTime: 2026-01-12 17:00}",
             returns = "The taken code is skipped: 2 councils are created with the codes KTPM202502 and KTPM202503")
     void UTC010_batchCreateCouncils_codeTaken_skipToNextNumber() {
+        stubDefenseDeadline();
         stubSemesterAndMajor();
         given(authenticationService.getAccountInfo()).willReturn(admin());
         given(councilRepository.existsBySemesterIdAndCode(10L, "KTPM202501")).willReturn(true);
@@ -438,6 +450,7 @@ class DefenseCouncilServiceImplTest {
             input = "req = {semesterId: Học kỳ 1 năm học 2025-2026, majorId: Kỹ thuật phần mềm, quantity: 1, defenseStartTime: 2026-01-10 08:00, defenseEndTime: 2026-01-12 17:00}",
             returns = "The trailing digits of the major code are removed: the council gets the code KTPM202501 and the name \"HD KTPM 01\"")
     void UTC011_batchCreateCouncils_majorCodeEndsWithDigits_digitsRemoved() {
+        stubDefenseDeadline();
         given(semesterService.resolveSemesterEntity("10")).willReturn(semester());
         given(majorService.getMajorEntityByIdOrCode("5")).willReturn(major(5L, "ktpm01", "Kỹ thuật phần mềm"));
         given(authenticationService.getAccountInfo()).willReturn(admin());
@@ -459,6 +472,7 @@ class DefenseCouncilServiceImplTest {
             input = "req = {semesterId: Học kỳ 1 năm học 2025-2026, majorId: Kỹ thuật phần mềm, quantity: 1, defenseStartTime: 2026-01-10 08:00, defenseEndTime: 2026-01-12 17:00}",
             returns = "The prefix HD is used for the missing major code and the year of the semester start date is used: the council gets the code HD202601 and the name \"HD HD 01\"")
     void UTC012_batchCreateCouncils_noMajorCodeNoAcademicYear_useFallback() {
+        stubDefenseDeadline();
         Semester sem = Semester.builder().id(10L).name(SEMESTER_NAME).startDate(LocalDate.of(2026, 2, 1)).build();
         given(semesterService.resolveSemesterEntity("10")).willReturn(sem);
         given(majorService.getMajorEntityByIdOrCode("5")).willReturn(major(5L, null, "Kỹ thuật phần mềm"));
@@ -580,6 +594,7 @@ class DefenseCouncilServiceImplTest {
                     "req = {location: \"  P.302 \", defenseStartTime: 2026-02-01 08:00, defenseEndTime: 2026-02-03 17:00}",
             returns = "The council is saved with the room \"P.302\" (surrounding spaces removed) and the new defense time from 2026-02-01 08:00 to 2026-02-03 17:00. The updated council is returned with its 2 members and 3 students")
     void UTC019_updateCouncil_allFields_updated() {
+        stubDefenseDeadline();
         DefenseCouncil council = council(1L, CouncilStatus.DRAFT);
         given(councilRepository.findByPublicId(council.getPublicId())).willReturn(Optional.of(council));
         given(councilRepository.save(council)).willReturn(council);
@@ -598,6 +613,8 @@ class DefenseCouncilServiceImplTest {
         assertThat(council.getLocation()).isEqualTo("P.302");
         assertThat(council.getDefenseStartTime()).isEqualTo(newStart);
         assertThat(council.getDefenseEndTime()).isEqualTo(newEnd);
+        // Đổi phòng thì mọi sinh viên chưa bảo vệ xong (kể cả ca đã xếp) dùng phòng mới
+        verify(scheduleGuardService).applyCouncilRoom(council);
     }
 
     @Test
@@ -620,6 +637,63 @@ class DefenseCouncilServiceImplTest {
         assertThat(council.getLocation()).isEqualTo("P.301");
         assertThat(council.getDefenseStartTime()).isEqualTo(START);
         assertThat(council.getDefenseEndTime()).isEqualTo(END);
+    }
+
+    // ===== Khung bảo vệ của Hội đồng phải nằm trong mốc tổ chức bảo vệ =====
+
+    @Test
+    @UnitTestCase(id = "UTC066", method = "batchCreateCouncils", type = Type.ABNORMAL,
+            precondition = "Major Kỹ thuật phần mềm has no council. The defense organization milestone runs from 00:00 01/01/2026 to 23:59 28/02/2026",
+            input = "req = {semesterId: Học kỳ 1 năm học 2025-2026, majorId: Kỹ thuật phần mềm, quantity: 3, defenseStartTime: 2026-02-27 08:00, defenseEndTime: 2026-03-02 17:00 (after the milestone)}",
+            exception = "Thời gian bảo vệ của Hội đồng phải nằm trong mốc Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN: 00:00 01/01/2026 - 23:59 28/02/2026")
+    void UTC066_batchCreateCouncils_outOfDefenseDeadline_throwAppException() {
+        stubSemesterAndMajor();
+        stubDefenseDeadline();
+        BatchCreateCouncilRequest req = new BatchCreateCouncilRequest("10", "5", 3,
+                LocalDateTime.of(2026, 2, 27, 8, 0), LocalDateTime.of(2026, 3, 2, 17, 0));
+
+        assertAppError(() -> councilService.batchCreateCouncils(req), ErrorCode.COUNCIL_OUT_OF_DEFENSE_DEADLINE,
+                "Thời gian bảo vệ của Hội đồng phải nằm trong mốc Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN: 00:00 01/01/2026 - 23:59 28/02/2026");
+
+        verify(councilRepository, never()).save(any(DefenseCouncil.class));
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC067", method = "updateCouncil", type = Type.ABNORMAL,
+            precondition = "Council HD KTPM 01 is a draft. The defense organization milestone runs from 00:00 01/01/2026 to 23:59 28/02/2026",
+            input = "councilPublicId = council HD KTPM 01\n" +
+                    "req = {location: null, defenseStartTime: 2025-12-31 08:00 (before the milestone), defenseEndTime: 2026-01-02 17:00}",
+            exception = "Thời gian bảo vệ của Hội đồng phải nằm trong mốc Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN: 00:00 01/01/2026 - 23:59 28/02/2026")
+    void UTC067_updateCouncil_timeOutOfDefenseDeadline_throwAppException() {
+        DefenseCouncil council = council(1L, CouncilStatus.DRAFT);
+        given(councilRepository.findByPublicId(council.getPublicId())).willReturn(Optional.of(council));
+        stubDefenseDeadline();
+        UpdateCouncilRequest req = new UpdateCouncilRequest(null,
+                LocalDateTime.of(2025, 12, 31, 8, 0), LocalDateTime.of(2026, 1, 2, 17, 0));
+
+        assertAppError(() -> councilService.updateCouncil(council.getPublicId(), req), ErrorCode.COUNCIL_OUT_OF_DEFENSE_DEADLINE,
+                "Thời gian bảo vệ của Hội đồng phải nằm trong mốc Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN: 00:00 01/01/2026 - 23:59 28/02/2026");
+
+        verify(councilRepository, never()).save(any(DefenseCouncil.class));
+        assertThat(council.getDefenseStartTime()).isEqualTo(START);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC068", method = "updateCouncil", type = Type.NORMAL,
+            precondition = "Council HD KTPM 01 is a draft with the room P.301. The semester has not set the defense organization milestone",
+            input = "councilPublicId = council HD KTPM 01\n" +
+                    "req = {location: \"P.302\", defenseStartTime: null, defenseEndTime: null}",
+            returns = "Only the room changes, so the milestone is not checked: the council is saved with the room P.302")
+    void UTC068_updateCouncil_roomOnly_skipDefenseDeadline() {
+        DefenseCouncil council = council(1L, CouncilStatus.DRAFT);
+        given(councilRepository.findByPublicId(council.getPublicId())).willReturn(Optional.of(council));
+        given(councilRepository.save(council)).willReturn(council);
+        given(defenseCouncilMapping.toResponse(council, List.of(), 0)).willReturn(responseOf(council));
+
+        councilService.updateCouncil(council.getPublicId(), new UpdateCouncilRequest("P.302", null, null));
+
+        assertThat(council.getLocation()).isEqualTo("P.302");
+        verify(deadlineCheckService, never()).getToChucHoiDongBaoVeDeadline(any());
     }
 
     // ===== getCandidateTeachers =====

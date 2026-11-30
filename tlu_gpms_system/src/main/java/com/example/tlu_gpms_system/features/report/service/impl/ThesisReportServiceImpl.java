@@ -648,7 +648,7 @@ public class ThesisReportServiceImpl implements ThesisReportService {
         if (deadline == null) {
             deadline = deadlineCheckService.getNopBaoCaoVaPhieuTheoDoiDeadline(semesterId).orElse(null);
         }
-        if (deadline == null || deadline.getStartDate() == null || deadline.getEndDate() == null) {
+        if (deadline == null || deadline.getStartDate() == null) {
             throw new AppException(ErrorCode.REPORT_DEADLINE_NOT_FOUND);
         }
         return deadline;
@@ -656,7 +656,7 @@ public class ThesisReportServiceImpl implements ThesisReportService {
 
     private void validateProgressReportWindowOpen(SemesterDeadline deadline, LocalDateTime now) {
         if (now.isBefore(deadline.getStartDate())
-                || now.isAfter(deadline.getEndDate())
+                || deadline.isEndedAt(now)
                 || deadline.getStatus() == DeadlineStatus.COMPLETED) {
             throw new AppException(ErrorCode.PROGRESS_REPORT_DEADLINE_CLOSED);
         }
@@ -664,7 +664,7 @@ public class ThesisReportServiceImpl implements ThesisReportService {
 
     private void validateStudentSubmissionWindowOpen(SemesterDeadline deadline, LocalDateTime now) {
         if (now.isBefore(deadline.getStartDate())
-                || now.isAfter(deadline.getEndDate())
+                || deadline.isEndedAt(now)
                 || deadline.getStatus() == DeadlineStatus.EXTENDED
                 || deadline.getStatus() == DeadlineStatus.COMPLETED) {
             throw new AppException(ErrorCode.FINAL_REPORT_SUBMISSION_DEADLINE_CLOSED);
@@ -679,7 +679,7 @@ public class ThesisReportServiceImpl implements ThesisReportService {
         if (now.isBefore(deadline.getStartDate())) {
             throw new AppException(ErrorCode.FINAL_REPORT_SUBMISSION_DEADLINE_CLOSED);
         }
-        if (now.isAfter(deadline.getEndDate()) || deadline.getStatus() == DeadlineStatus.COMPLETED) {
+        if (deadline.isEndedAt(now) || deadline.getStatus() == DeadlineStatus.COMPLETED) {
             throw new AppException(ErrorCode.FINAL_REPORT_GRADING_CLOSED);
         }
 
@@ -696,9 +696,9 @@ public class ThesisReportServiceImpl implements ThesisReportService {
 
     private boolean isStudentSubmissionClosed(Optional<SemesterDeadline> deadlineOpt, LocalDateTime now) {
         return deadlineOpt
-                .filter(d -> d.getStartDate() != null && d.getEndDate() != null)
+                .filter(d -> d.getStartDate() != null)
                 .map(d -> !now.isBefore(d.getStartDate())
-                        && (now.isAfter(d.getEndDate())
+                        && (d.isEndedAt(now)
                         || d.getStatus() == DeadlineStatus.EXTENDED
                         || d.getStatus() == DeadlineStatus.COMPLETED))
                 .orElse(false);

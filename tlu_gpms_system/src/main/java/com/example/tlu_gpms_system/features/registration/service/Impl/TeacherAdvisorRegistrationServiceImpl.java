@@ -438,8 +438,8 @@ public class TeacherAdvisorRegistrationServiceImpl
         LocalDateTime now = LocalDateTime.now();
 
         boolean isDeadlineOpen = deadlineOptional
-                .filter(d -> d.getStartDate() != null && d.getEndDate() != null)
-                .map(d -> !now.isBefore(d.getStartDate()) && !now.isAfter(d.getEndDate()))
+                .filter(d -> d.getStartDate() != null)
+                .map(d -> d.isOpenAt(now))
                 .orElseGet(() -> deadlineCheckService.isDangKyGvhdOpen(registration.getSemester()));
 
         if (!isDeadlineOpen) {
@@ -478,15 +478,14 @@ public class TeacherAdvisorRegistrationServiceImpl
         LocalDateTime now = LocalDateTime.now();
 
         // 4. Xác định trạng thái deadline
-        boolean isActive = selectedDeadline.getStartDate() != null
-                && selectedDeadline.getEndDate() != null;
+        boolean isActive = selectedDeadline.getStartDate() != null;
         String status;
 
         if (!isActive) {
             status = "INACTIVE";
         } else if (now.isBefore(selectedDeadline.getStartDate())) {
             status = "NOT_STARTED";
-        } else if (now.isAfter(selectedDeadline.getEndDate())) {
+        } else if (selectedDeadline.isEndedAt(now)) {
             status = "CLOSED";
         } else {
             status = "OPEN";
@@ -526,8 +525,7 @@ public class TeacherAdvisorRegistrationServiceImpl
                     deadlineCheckService.getDangKyGvhdDeadline(semester.getId());
 
             boolean isExpired = deadlineOptional
-                    .filter(d -> d.getStartDate() != null && d.getEndDate() != null)
-                    .map(d -> now.isAfter(d.getEndDate()))
+                    .map(d -> d.isEndedAt(now))
                     .orElse(false);
 
             if (!isExpired) {

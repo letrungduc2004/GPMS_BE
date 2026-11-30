@@ -483,8 +483,7 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
                 .orElse(null);
         LocalDateTime now = LocalDateTime.now();
         boolean submitOpen = SUBMITTABLE_STATUSES.contains(r.getStatus())
-                && deadline != null && deadline.getStartDate() != null && deadline.getEndDate() != null
-                && !now.isBefore(deadline.getStartDate()) && !now.isAfter(deadline.getEndDate());
+                && deadline != null && deadline.isOpenAt(now);
 
         List<DefenseRevisionHistoryResponse> histories = historyRepository.findAllByRevisionIdOrderBySubmittedAtDesc(r.getId()).stream()
                 .map(h -> DefenseRevisionHistoryResponse.builder()

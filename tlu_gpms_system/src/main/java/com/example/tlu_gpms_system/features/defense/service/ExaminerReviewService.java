@@ -3,7 +3,6 @@ package com.example.tlu_gpms_system.features.defense.service;
 import com.example.tlu_gpms_system.features.defense.dto.request.AssignExaminersRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.BatchAssignExaminersRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.ExaminerEvaluationRequest;
-import com.example.tlu_gpms_system.features.defense.dto.request.ScheduleExaminerReviewRequest;
 import com.example.tlu_gpms_system.features.defense.dto.request.ScheduleExaminerReviewBatchRequest;
 import com.example.tlu_gpms_system.features.defense.dto.response.CouncilExaminerBoardResponse;
 import com.example.tlu_gpms_system.features.defense.dto.response.ExaminerEvaluationResponse;
@@ -42,9 +41,6 @@ public interface ExaminerReviewService {
 
     // Suất phản biện của giảng viên đang đăng nhập trong 1 Hội đồng
     List<MyExaminerAssignmentResponse> getMyExaminerAssignmentsOfCouncil(UUID councilPublicId);
-
-    // Pha 2: GVPB tạo / sửa lịch phản biện cho suất của mình (2 GVPB có lịch độc lập)
-    void scheduleExaminerReview(UUID examinerAssignmentPublicId, ScheduleExaminerReviewRequest request);
 
     // Pha 2: GVPB xếp 1 lịch chung cho nhiều sinh viên mình phản biện trong Hội đồng (tất cả hoặc không);
     // trả về số sinh viên đã xếp

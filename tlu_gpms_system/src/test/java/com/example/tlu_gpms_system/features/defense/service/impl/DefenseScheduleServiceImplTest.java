@@ -170,12 +170,11 @@ class DefenseScheduleServiceImplTest {
         given(councilPermissionService.requirePermission(council, me, CREATE_SLOT)).willReturn(myMembership);
     }
 
-    /** Dựng đến bước kiểm tra ca (sinh viên hợp lệ, Hội đồng đã công bố, có mốc thời hạn). */
+    /** Dựng đến bước kiểm tra ca (sinh viên hợp lệ, Hội đồng đã công bố). */
     private void stubScheduleUpToDeadline() {
         given(assignmentRepository.findByPublicId(assignment.getPublicId())).willReturn(Optional.of(assignment));
         stubCurrentTeacher();
         stubCanCreateSlot();
-        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
     }
 
     private void assertAppError(ThrowingCallable call, ErrorCode expected) {
@@ -761,42 +760,6 @@ class DefenseScheduleServiceImplTest {
     }
 
     @Test
-    @UnitTestCase(id = "UTC026", method = "scheduleDefenseSlot", type = Type.ABNORMAL,
-            precondition = "Council HD01 is published and the viewer is its chairperson. Student Lê Trung Đức is ready for defense. The semester has not set the defense organization milestone",
-            input = "defenseAssignmentPublicId = student Lê Trung Đức in council HD01\n" +
-                    "req = {slotOrder: 1, defenseStartTime: 08:00 10/12/2026, defenseEndTime: 08:45 10/12/2026, room: \"Phòng 302\"}",
-            exception = "Chưa thiết lập mốc 'Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN' cho học kỳ của Hội đồng")
-    void UTC026_scheduleDefenseSlot_deadlineNotConfigured_throwAppException() {
-        ScheduleDefenseSlotRequest req = request(1, at(8, 0), at(8, 45), "Phòng 302");
-        given(assignmentRepository.findByPublicId(assignment.getPublicId())).willReturn(Optional.of(assignment));
-        stubCurrentTeacher();
-        stubCanCreateSlot();
-        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.empty());
-
-        assertAppError(() -> service.scheduleDefenseSlot(assignment.getPublicId(), req),
-                ErrorCode.DEADLINE_NOT_CONFIGURED,
-                "Chưa thiết lập mốc 'Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN' cho học kỳ của Hội đồng");
-        verify(assignmentRepository, never()).save(any());
-    }
-
-    @Test
-    @UnitTestCase(id = "UTC027", method = "scheduleDefenseSlot", type = Type.ABNORMAL,
-            precondition = "Council HD01 is published and the viewer is its chairperson. Student Lê Trung Đức is ready for defense. The defense milestone runs from 00:00 01/12/2026 to 23:59 31/12/2026",
-            input = "defenseAssignmentPublicId = student Lê Trung Đức in council HD01\n" +
-                    "req = {slotOrder: 1, defenseStartTime: 08:00 30/11/2026, defenseEndTime: 08:45 30/11/2026, room: \"Phòng 302\"}",
-            exception = "Ca bảo vệ phải nằm trong mốc Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN: 00:00 01/12/2026 - 23:59 31/12/2026")
-    void UTC027_scheduleDefenseSlot_beforeDeadlineWindow_throwAppException() {
-        ScheduleDefenseSlotRequest req = request(1,
-                LocalDateTime.of(2026, 11, 30, 8, 0), LocalDateTime.of(2026, 11, 30, 8, 45), "Phòng 302");
-        stubScheduleUpToDeadline();
-
-        assertAppError(() -> service.scheduleDefenseSlot(assignment.getPublicId(), req),
-                ErrorCode.DEFENSE_SLOT_OUT_OF_DEADLINE,
-                "Ca bảo vệ phải nằm trong mốc Thời gian tổ chức Hội đồng chấm bảo vệ ĐATN: 00:00 01/12/2026 - 23:59 31/12/2026");
-        verify(assignmentRepository, never()).save(any());
-    }
-
-    @Test
     @UnitTestCase(id = "UTC028", method = "scheduleDefenseSlot", type = Type.ABNORMAL,
             precondition = "Council HD01 is published with defense time 07:00 - 17:00 on 10/12/2026 and its milestone covers December 2026. The viewer is the chairperson. Student Lê Trung Đức is ready for defense",
             input = "defenseAssignmentPublicId = student Lê Trung Đức in council HD01\n" +
@@ -1091,7 +1054,6 @@ class DefenseScheduleServiceImplTest {
             exception = "Ca \"Ca 2\" overlaps Ca \"Ca 1\"")
     void UTC040_createDefenseSession_overlap_throwAppException() {
         stubCouncilForSessions(sessionOf(1L, "Ca 1", 8, 10));
-        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
 
         assertAppError(() -> service.createDefenseSession(council.getPublicId(), newSessionRequest("Ca 2", 9, 11)),
                 ErrorCode.DEFENSE_SESSION_OVERLAP);
@@ -1106,7 +1068,6 @@ class DefenseScheduleServiceImplTest {
             returns = "A session starting when the previous one ends is created")
     void UTC041_createDefenseSession_backToBack_saved() {
         stubCouncilForSessions(sessionOf(1L, "Ca 1", 8, 10));
-        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
 
         service.createDefenseSession(council.getPublicId(), newSessionRequest("Ca 2", 10, 12));
 
@@ -1134,7 +1095,6 @@ class DefenseScheduleServiceImplTest {
     void UTC042_createDefenseSessionsWithStudents_twoSessions_saveAll() {
         DefenseAssignment mai = otherStudent("2251172500", "Trần Thị", "Mai");
         stubCouncilForSessions();
-        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
         given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment, mai));
         given(sessionRepository.save(any(DefenseSession.class))).willAnswer(i -> i.getArgument(0));
         given(memberRepository.findAllByCouncilIdWithTeacherDetails(1L)).willReturn(List.of(myMembership));
@@ -1162,7 +1122,6 @@ class DefenseScheduleServiceImplTest {
         DefenseAssignment mai = otherStudent("2251172500", "Trần Thị", "Mai");
         scheduleInto(mai, sessionOf(1L, "Ca cũ", 13, 14), 1);
         stubCouncilForSessions();
-        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
         given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment, mai));
 
         assertAppError(() -> service.createDefenseSessionsWithStudents(council.getPublicId(), autoRequest(
@@ -1182,7 +1141,6 @@ class DefenseScheduleServiceImplTest {
             exception = "The sessions overlap; nothing is saved")
     void UTC044_createDefenseSessionsWithStudents_sessionsOverlap_saveNothing() {
         stubCouncilForSessions();
-        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
         given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment));
 
         assertAppError(() -> service.createDefenseSessionsWithStudents(council.getPublicId(), autoRequest(
@@ -1200,7 +1158,6 @@ class DefenseScheduleServiceImplTest {
             exception = "Room conflict; nothing is saved")
     void UTC045_createDefenseSessionsWithStudents_roomConflict_saveNothing() {
         stubCouncilForSessions();
-        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
         given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment));
         org.mockito.Mockito.doThrow(new AppException(ErrorCode.DEFENSE_SLOT_ROOM_CONFLICT))
                 .when(scheduleGuardService).requireNoCrossCouncilConflict(council, at(8, 0), at(10, 0), "Phòng 301");
@@ -1223,7 +1180,6 @@ class DefenseScheduleServiceImplTest {
         mai.setDefenseSession(null);
         mai.setRoom("402");
         stubCouncilForSessions();
-        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
         given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(mai));
         given(sessionRepository.save(any(DefenseSession.class))).willAnswer(call -> call.getArgument(0));
 
@@ -1249,7 +1205,6 @@ class DefenseScheduleServiceImplTest {
         scheduleInto(mai, sessionOf(9L, "Ca cũ", 8, 10), 5);
         mai.setDefenseSession(null);
         stubCouncilForSessions();
-        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
         given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(mai));
         given(assignmentRepository.existsCouncilSheetByTopicId(201L)).willReturn(true);
 
@@ -1302,7 +1257,6 @@ class DefenseScheduleServiceImplTest {
         scheduleInto(assignment, ca1, 1);
         scheduleInto(mai, ca1, 2);
         stubEditSession(ca1);
-        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
         given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment, mai));
         given(sessionRepository.findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(1L)).willReturn(List.of(ca1));
         given(memberRepository.findAllByCouncilIdWithTeacherDetails(1L)).willReturn(List.of(myMembership));
@@ -1383,7 +1337,6 @@ class DefenseScheduleServiceImplTest {
         DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
         DefenseSession ca2 = sessionOf(2L, "Ca 2", 10, 12);
         stubEditSession(ca1);
-        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
         given(sessionRepository.findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(1L))
                 .willReturn(List.of(ca1, ca2));
 
@@ -1404,7 +1357,6 @@ class DefenseScheduleServiceImplTest {
         scheduleInto(mai, sessionOf(9L, "Ca cũ", 10, 12), 2);
         mai.setDefenseSession(null);
         stubEditSession(ca1);
-        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
         given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(mai));
         given(sessionRepository.findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(1L)).willReturn(List.of(ca1));
 
@@ -1422,7 +1374,6 @@ class DefenseScheduleServiceImplTest {
         DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
         scheduleInto(assignment, ca1, 1);
         stubEditSession(ca1);
-        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
         given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment));
         given(sessionRepository.findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(1L)).willReturn(List.of(ca1));
         org.mockito.Mockito.doThrow(new AppException(ErrorCode.DEFENSE_SLOT_ROOM_CONFLICT))

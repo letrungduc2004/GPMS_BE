@@ -37,6 +37,7 @@ import com.example.tlu_gpms_system.features.defense.service.CouncilPermissionSer
 import com.example.tlu_gpms_system.features.defense.service.DefenseEvaluationService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseRevisionService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseScoreSnapshotService;
+import com.example.tlu_gpms_system.features.defense.entity.DefenseSession;
 import com.example.tlu_gpms_system.features.defense.service.RubricSheetFileService;
 import com.example.tlu_gpms_system.features.defense.service.helper.RubricSheetFile;
 import com.example.tlu_gpms_system.features.defense.service.helper.DefenseScoreCalculator;
@@ -81,8 +82,9 @@ import java.util.stream.Collectors;
  *   (vai trò trong đúng Hội đồng + học kỳ -> permission trong role_permission):
  *   chấm phiếu GRADE_COUNCIL; xem biên bản VIEW_MINUTES; lập / sửa biên bản CREATE_MINUTES / UPDATE_MINUTES;
  *   hoàn tất bảo vệ COMPLETE_DEFENSE.
- * - Hội đồng cố định 5 thành viên, cả 5 chấm phiếu COUNCIL. Thành viên được sửa / nộp lại phiếu (kể cả đã SUBMITTED)
- *   khi còn trong mốc TO_CHUC_HOI_DONG_BAO_VE và bảo vệ chưa COMPLETED; mỗi lần lưu đều chạy lại Pha 1b.
+ * - Hội đồng cố định 5 thành viên, cả 5 chấm phiếu COUNCIL theo rubric Hội đồng của học kỳ. Chấm mở theo CA: từ giờ bắt
+ *   đầu ca (DefenseSession) chứa sinh viên tới khi Chủ tịch / Thư ký Hoàn tất bảo vệ (COMPLETED), không phụ thuộc
+ *   mốc TO_CHUC_HOI_DONG_BAO_VE; được sửa / nộp lại phiếu trong khoảng đó, mỗi lần lưu đều chạy lại Pha 1b.
  * - Pha 1b (cảnh báo lệch + tính điểm) nằm ở DefenseScoreCalculator; PASS_SCORE = 5.5 (ScoreConstants).
  * - Điểm lệch >= 1.5 chỉ cảnh báo, vẫn được tính; Chủ tịch / Thư ký dùng bảng thử điểm (trialScore),
  *   người chấm (HĐ, GVHD, GVPB) tự sửa phiếu của mình tới khi Hoàn tất bảo vệ.
@@ -218,9 +220,6 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
         EvaluationSheet sheet = evaluationSheetService
                 .findSheet(topic.getId(), me.getId(), EvaluationType.COUNCIL)
                 .orElse(null);
-        SemesterDeadline deadline = deadlineCheckService
-                .getToChucHoiDongBaoVeDeadline(council.getSemester().getId())
-                .orElse(null);
 
         return CouncilEvaluationResponse.builder()
                 .defenseAssignmentPublicId(assignment.getPublicId())
@@ -235,9 +234,10 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                 .defenseStartTime(assignment.getDefenseStartTime())
                 .defenseEndTime(assignment.getDefenseEndTime())
                 .room(assignment.getRoom())
-                .gradingStartAt(deadline != null ? deadline.getStartDate() : null)
-                .gradingEndAt(deadline != null ? deadline.getEndDate() : null)
-                .gradingOpen(deadlineCheckService.isToChucHoiDongBaoVeOpen(council.getSemester().getId()))
+                // Khung chấm: từ giờ bắt đầu ca sinh viên thuộc về, không có giờ đóng (đóng khi Hoàn tất bảo vệ)
+                .gradingStartAt(councilGradingStart(assignment))
+                .gradingEndAt(null)
+                .gradingOpen(isCouncilGradingOpen(assignment))
                 .editable(council.getStatus() == CouncilStatus.PUBLISHED && isEvaluable(assignment))
                 .sheet(evaluationSheetService.getSheetDetail(template, sheet))
                 .build();
@@ -256,8 +256,8 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
         councilPermissionService.requirePermission(council, me, CouncilPermissionService.GRADE_COUNCIL);
         requireCouncilPublished(council);
         requireEvaluable(assignment);
-        // Trong mốc TO_CHUC_HOI_DONG_BAO_VE
-        deadlineCheckService.checkToChucHoiDongBaoVe(council.getSemester().getId());
+        // Mở từ giờ bắt đầu ca bảo vệ của sinh viên tới khi Chủ tịch / Thư ký Hoàn tất (requireEvaluable chặn COMPLETED)
+        requireCouncilGradingOpen(assignment);
         EvaluationTemplate template = requireCouncilTemplate(council);
 
         EvaluationSheet sheet = evaluationSheetService.saveSheet(
@@ -792,6 +792,36 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
     private void requireEvaluable(DefenseAssignment assignment) {
         if (!isEvaluable(assignment)) {
             throw new AppException(ErrorCode.DEFENSE_EVALUATION_NOT_ALLOWED);
+        }
+    }
+
+    // Giờ mở chấm = giờ bắt đầu CA (DefenseSession) mà sinh viên thuộc về; mọi sinh viên cùng ca mở cùng lúc.
+    // null = sinh viên chưa xếp ca / không thuộc ca nào
+    private LocalDateTime councilGradingStart(DefenseAssignment assignment) {
+        DefenseSession session = assignment.getDefenseSession();
+        if (assignment.getDefenseStatus() != DefenseStatus.SCHEDULED || session == null
+                || session.getSessionDate() == null || session.getStartTime() == null) {
+            return null;
+        }
+        return session.getSessionDate().atTime(session.getStartTime());
+    }
+
+    // Chấm Hội đồng mở từ giờ bắt đầu ca tới khi Hoàn tất bảo vệ, không phụ thuộc mốc tổ chức bảo vệ
+    private boolean isCouncilGradingOpen(DefenseAssignment assignment) {
+        LocalDateTime start = councilGradingStart(assignment);
+        return start != null && !LocalDateTime.now().isBefore(start);
+    }
+
+    private void requireCouncilGradingOpen(DefenseAssignment assignment) {
+        LocalDateTime start = councilGradingStart(assignment);
+        if (start == null) {
+            throw new AppException(ErrorCode.DEFENSE_SLOT_NOT_SCHEDULED);
+        }
+        if (LocalDateTime.now().isBefore(start)) {
+            throw new AppException(ErrorCode.DEFENSE_GRADING_NOT_STARTED, String.format(
+                    "Chỉ được chấm điểm Hội đồng từ giờ bắt đầu ca \"%s\": %s",
+                    assignment.getDefenseSession().getName(),
+                    start.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"))));
         }
     }
 

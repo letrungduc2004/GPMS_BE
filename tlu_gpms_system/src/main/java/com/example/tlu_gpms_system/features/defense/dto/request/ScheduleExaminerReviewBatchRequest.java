@@ -46,7 +46,7 @@ public class ScheduleExaminerReviewBatchRequest {
     @Size(max = 10000, message = "DEFENSE_REVIEW_NOTE_TOO_LONG")
     String reviewNote;
 
-    // Phần lịch (không gồm danh sách sinh viên), dùng chung kiểm tra với API xếp lịch từng sinh viên
+    // Phần lịch (không gồm danh sách sinh viên), dùng cho các bước kiểm tra giờ / trùng lịch trong service
     public ScheduleExaminerReviewRequest toScheduleRequest() {
         return ScheduleExaminerReviewRequest.builder()
                 .reviewDate(reviewDate)

@@ -632,22 +632,7 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
     }
 
     /**
-     * PHA 2: GVPB tạo / sửa lịch phản biện cho suất phản biện của mình (2 GVPB có lịch độc lập).
-     */
-    @Override
-    @PreAuthorize(TEACHER_ROLES)
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
-    public void scheduleExaminerReview(UUID examinerAssignmentPublicId, ScheduleExaminerReviewRequest req) {
-        defenseLockService.lockExaminerSchedule(examinerAssignmentPublicId);
-        ExaminerAssignment ea = requireMyExaminerAssignment(examinerAssignmentPublicId);
-        requireReviewEditable(ea.getDefenseAssignment());
-        requireValidReviewTime(ea.getDefenseAssignment().getCouncil(), req);
-        requireNoReviewOverlap(ea, req, Set.of());
-        applyReviewSchedule(ea, req);
-    }
-
-    /**
-     * PHA 2: GVPB xếp 1 lịch chung cho nhiều sinh viên mình phản biện trong Hội đồng.
+     * PHA 2: GVPB xếp 1 lịch chung cho nhiều sinh viên mình phản biện trong Hội đồng (cách xếp lịch duy nhất).
      * Kiểm tra hết mọi sinh viên rồi mới lưu: 1 sinh viên lỗi thì không sinh viên nào được đổi lịch.
      */
     @Override
@@ -694,11 +679,13 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
             throw new AppException(ErrorCode.EXAMINER_REVIEW_TIME_INVALID);
         }
         LocalDate fromDate = gvpbDeadline.getStartDate().toLocalDate();
-        LocalDate toDate = gvpbDeadline.getEndDate().toLocalDate();
-        if (req.getReviewDate().isBefore(fromDate) || req.getReviewDate().isAfter(toDate)) {
+        // Mốc chưa đặt giờ kết thúc thì không giới hạn ngày cuối
+        LocalDate toDate = gvpbDeadline.getEndDate() != null ? gvpbDeadline.getEndDate().toLocalDate() : null;
+        if (req.getReviewDate().isBefore(fromDate) || (toDate != null && req.getReviewDate().isAfter(toDate))) {
             throw new AppException(ErrorCode.EXAMINER_REVIEW_DATE_OUT_OF_RANGE, String.format(
                     "Ngày phản biện phải nằm trong khoảng %s - %s",
-                    fromDate.format(DATE_FORMATTER), toDate.format(DATE_FORMATTER)));
+                    fromDate.format(DATE_FORMATTER),
+                    toDate != null ? toDate.format(DATE_FORMATTER) : "chưa đặt hạn cuối"));
         }
 
         if (!req.getReviewDate().atTime(req.getReviewStartTime()).isAfter(LocalDateTime.now())) {
@@ -1170,14 +1157,16 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
 
     private void requireGradingOpen(DefenseCouncil council) {
         ReviewWindow window = resolveWindow(council);
-        if (window.gradingStart() == null || window.gradingClose() == null) {
+        if (window.gradingStart() == null) {
             throw new AppException(ErrorCode.DEADLINE_NOT_CONFIGURED,
                     "Chưa thiết lập mốc 'Hạn nộp phiếu chấm phản biện' cho học kỳ của Hội đồng");
         }
         if (!window.isGradingOpen(LocalDateTime.now())) {
             throw new AppException(ErrorCode.EXAMINER_GRADING_CLOSED, String.format(
                     "Chỉ được chấm / quyết định phản biện từ %s đến %s",
-                    window.gradingStart().format(DATE_TIME_FORMATTER), window.gradingClose().format(DATE_TIME_FORMATTER)));
+                    window.gradingStart().format(DATE_TIME_FORMATTER),
+                    window.gradingClose() != null ? window.gradingClose().format(DATE_TIME_FORMATTER)
+                            : "khi mốc được đặt hạn cuối"));
         }
     }
 
@@ -1289,13 +1278,13 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
                                 LocalDateTime gradingStart, LocalDateTime gradingClose) {
 
         boolean isScheduleOpen(LocalDateTime now) {
-            return scheduleStart != null && scheduleEnd != null
-                    && !now.isBefore(scheduleStart) && !now.isAfter(scheduleEnd);
+            return scheduleStart != null && !now.isBefore(scheduleStart)
+                    && (scheduleEnd == null || !now.isAfter(scheduleEnd));
         }
 
         boolean isGradingOpen(LocalDateTime now) {
-            return gradingStart != null && gradingClose != null
-                    && !now.isBefore(gradingStart) && !now.isAfter(gradingClose);
+            return gradingStart != null && !now.isBefore(gradingStart)
+                    && (gradingClose == null || !now.isAfter(gradingClose));
         }
     }
 }

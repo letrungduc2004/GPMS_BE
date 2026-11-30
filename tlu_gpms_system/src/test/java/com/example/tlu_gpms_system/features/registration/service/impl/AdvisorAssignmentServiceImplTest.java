@@ -765,19 +765,18 @@ class AdvisorAssignmentServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC024", method = "approveRegistrations", type = Type.BOUNDARY,
-            precondition = "The advisor list is not locked. The deadline for students to register supervisors exists but has no end date",
+            precondition = "The advisor list is not locked. The deadline for students to register supervisors has started and has no end date yet",
             input = IN_SEM +
                     "request = {registrationPublicIds: [registration of student 2251172001]}",
-            exception = "Thời hạn 'Đăng kí giáo viên hướng dẫn' chưa được thiết lập cho học kỳ này")
+            exception = "The registration period is still active")
     void UTC024_approveRegistrations_deadlineWithoutEndDate_throwAppException() {
         stubSemester();
         given(deadlineCheckService.getDangKyGvhdDeadline(10L)).willReturn(Optional.of(
                 SemesterDeadline.builder().startDate(LocalDateTime.now().minusDays(5)).endDate(null).build()));
 
-        assertAppError(() -> service.approveRegistrations(SEM, ApproveRegistrationsRequest.builder()
-                .registrationPublicIds(List.of(UUID.randomUUID())).build()),
-                ErrorCode.DEADLINE_NOT_CONFIGURED,
-                "Thời hạn 'Đăng kí giáo viên hướng dẫn' chưa được thiết lập cho học kỳ này");
+        assertThatThrownBy(() -> service.approveRegistrations(SEM, ApproveRegistrationsRequest.builder()
+                .registrationPublicIds(List.of(UUID.randomUUID())).build()))
+                .extracting("errorCode").isEqualTo(ErrorCode.ADVISOR_REGISTRATION_PERIOD_ACTIVE);
     }
 
     @Test

@@ -304,8 +304,8 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
         // Lấy thời hạn thực tế đã lưu trong học kỳ
         Optional<SemesterDeadline> deadlineOpt = getDeadline(templateCode, semesterId);
 
-        // Trường hợp 1: Mốc chưa được Trưởng bộ môn thiết lập ngày (chưa lưu vào DB hoặc ngày null)
-        if (deadlineOpt.isEmpty() || deadlineOpt.get().getStartDate() == null || deadlineOpt.get().getEndDate() == null) {
+        // Trường hợp 1: Mốc chưa được Trưởng bộ môn thiết lập (chưa lưu vào DB hoặc chưa có giờ bắt đầu)
+        if (deadlineOpt.isEmpty() || deadlineOpt.get().getStartDate() == null) {
             throw new AppException(
                     ErrorCode.DEADLINE_NOT_CONFIGURED,
                     String.format("Thời hạn '%s' chưa được thiết lập cho học kỳ này", milestoneName)
@@ -325,8 +325,8 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
             );
         }
 
-        // Trường hợp 3: Đã quá hạn kết thúc mốc
-        if (now.isAfter(deadline.getEndDate())) {
+        // Trường hợp 3: Đã quá hạn kết thúc mốc (mốc chưa đặt giờ kết thúc thì không quá hạn)
+        if (deadline.isEndedAt(now)) {
             throw new AppException(
                     ErrorCode.DEADLINE_EXPIRED,
                     String.format("Thời hạn '%s' đã kết thúc vào %s",
@@ -335,7 +335,7 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
             );
         }
 
-        // Nếu nằm trong khoảng [startDate, endDate] -> Hợp lệ, cho phép tiếp tục thao tác
+        // Đã bắt đầu và chưa quá hạn -> Hợp lệ, cho phép tiếp tục thao tác
     }
 
     @Override
@@ -345,14 +345,7 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
         }
 
         Optional<SemesterDeadline> deadlineOpt = getDeadline(templateCode, semesterId);
-        if (deadlineOpt.isEmpty() || deadlineOpt.get().getStartDate() == null || deadlineOpt.get().getEndDate() == null) {
-            return false;
-        }
-
-        SemesterDeadline deadline = deadlineOpt.get();
-        LocalDateTime now = LocalDateTime.now();
-
-        return !now.isBefore(deadline.getStartDate()) && !now.isAfter(deadline.getEndDate());
+        return deadlineOpt.map(d -> d.isOpenAt(LocalDateTime.now())).orElse(false);
     }
 
     @Override
