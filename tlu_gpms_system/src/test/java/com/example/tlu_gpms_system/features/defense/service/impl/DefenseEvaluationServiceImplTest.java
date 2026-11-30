@@ -854,22 +854,17 @@ class DefenseEvaluationServiceImplTest {
     }
 
     @Test
-    @UnitTestCase(id = "UTC032", method = "trialScore", type = Type.BOUNDARY,
-            precondition = "Council Hội đồng 1 is published. The current lecturer has the permission to view all council scores. Student Phạm Văn Hùng is supervised by TS. Nguyễn Văn An and co-supervised by PGS. Lê Minh Cường",
+    @UnitTestCase(id = "UTC032", method = "trialScore", type = Type.ABNORMAL,
+            precondition = "Council Hội đồng 1 is published. The current lecturer has the permission to view all council scores. Student Phạm Văn Hùng is supervised by TS. Nguyễn Văn An and co-supervised by PGS. Lê Minh Cường. " +
+                    "The co-supervisor does not grade, so only 1 supervisor score is expected",
             input = IN_ASSIGN + "\nrequest = {advisorScores: [8, 6], examinerScores: [7, 7], councilScores: [7, 8, 9]}",
-            returns = "The trial shows 2 supervisor scores with the supervisor score 7.0 (average of the two), council score 8.0 and final score 7.5, result passed")
-    void UTC032_trialScore_twoAdvisors_averageAdvisorScore() {
+            exception = MSG_TRIAL_INVALID)
+    void UTC032_trialScore_coAdvisorScoreSent_throwAppException() {
         topic.setCoLecturer(coAdvisor);
         prepareTrial();
 
-        DefenseScoreTrialResponse result = service.trialScore(assignment.getPublicId(),
-                trialRequest(bd("8", "6"), bd("7", "7"), bd("7", "8", "9")));
-
-        assertThat(result.getAdvisors()).hasSize(2);
-        assertThat(result.getAdvisorScore()).isEqualByComparingTo("7.0");
-        assertThat(result.getCouncilScore()).isEqualByComparingTo("8.0");
-        assertThat(result.getFinalScore()).isEqualByComparingTo("7.5");
-        assertThat(result.getResult()).isEqualTo(DefenseScoreResult.PASSED);
+        assertAppError(() -> service.trialScore(assignment.getPublicId(), trialRequest(bd("8", "6"), bd("7", "7"), bd("7", "8", "9"))),
+                ErrorCode.DEFENSE_TRIAL_SCORE_INVALID, MSG_TRIAL_INVALID);
     }
 
     // ===================== recalculateByTopicId =====================
