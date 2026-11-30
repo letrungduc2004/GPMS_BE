@@ -419,7 +419,7 @@ public enum ErrorCode {
         STUDENT_OR_TOPIC_LIST_EMPTY(4000, "Danh sách sinh viên hoặc đề tài không được để trống", HttpStatus.BAD_REQUEST),
         SEMESTER_ID_REQUIRED(4000, "Mã học kỳ không được để trống", HttpStatus.BAD_REQUEST),
 
-        // OUTLINE SUBMISSION & REVIEW (PHASE 3 / STAGE 3) (3078 - 3088, 3100)
+        // OUTLINE SUBMISSION & REVIEW (PHASE 3 / STAGE 3) (3078 - 3088, 3100 - 3101)
         OUTLINE_FILE_EMPTY(4000, "File đề cương tải lên không được để trống", HttpStatus.BAD_REQUEST),
         OUTLINE_FILE_INVALID_FORMAT(4000,
                         "File đề cương chỉ hỗ trợ định dạng .doc, .docx hoặc .pdf",
@@ -455,6 +455,9 @@ public enum ErrorCode {
         // Duyệt đề cương song song với chốt tên đề tài (dải 3089 - 3099 đã dùng cho báo cáo Final)
         OUTLINE_TOPIC_TITLE_NOT_CONFIRMED(3100,
                         "Tên đề tài chưa được GVHD xác nhận, chưa thể duyệt đạt đề cương",
+                        HttpStatus.CONFLICT),
+        OUTLINE_TOPIC_TITLE_REQUIRED(3101,
+                        "Đề tài chưa có tên chính thức, vui lòng chốt tên đề tài trước khi nộp đề cương",
                         HttpStatus.CONFLICT),
 
         // FINAL REPORT & PROGRESS REPORT (STAGE 4) (3089 - 3099)

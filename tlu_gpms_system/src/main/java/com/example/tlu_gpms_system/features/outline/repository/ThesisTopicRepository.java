@@ -71,11 +71,13 @@ public interface ThesisTopicRepository extends JpaRepository<ThesisTopic, Long> 
     );
 
     // Tìm đề tài của một sinh viên trong một học kỳ
-    // Có fetch thông tin giảng viên, tài khoản giảng viên và đơn đăng ký GVHD được gắn kết
+    // Có fetch thông tin giảng viên, đồng hướng dẫn, tài khoản giảng viên và đơn đăng ký GVHD được gắn kết
     @Query("""
             SELECT t FROM ThesisTopic t
             LEFT JOIN FETCH t.lecturer l
             LEFT JOIN FETCH l.account
+            LEFT JOIN FETCH t.coLecturer cl
+            LEFT JOIN FETCH cl.account
             LEFT JOIN FETCH t.advisorRegistration
             WHERE t.student.id = :studentId
             AND t.semester.id = :semesterId

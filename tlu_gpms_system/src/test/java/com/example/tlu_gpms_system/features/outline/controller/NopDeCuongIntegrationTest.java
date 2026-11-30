@@ -54,6 +54,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,6 +69,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
@@ -965,28 +967,36 @@ class NopDeCuongIntegrationTest {
     @IntegrationTestCase(
             id = "ITC047",
             function = "Submit Outline via File Upload",
-            description = "Verify that submitting an outline file is rejected when no commenting lecturer has been assigned to the thesis topic yet",
-            procedure = "1. Log in as a Student (\"Lê Thị Hương\") who has a confirmed official title but no assigned commenting lecturer, and open the \"Nộp đề cương\" screen.\n"
+            description = "Verify that a student with an assigned supervisor and official topic title can submit an outline even before a commenting lecturer is assigned",
+            procedure = "1. Log in as a Student (\"Lê Thị Hương\") who has an assigned supervisor and confirmed official title, but no assigned commenting lecturer yet, and open the \"Nộp đề cương\" screen.\n"
                     + "2. Click \"TẢI TỆP LÊN\", select \"64HTTT99_9990000501_LeThiHuong.pdf\", and click \"Nộp đề cương\".",
-            expected = "1. The API POST /outline/submit returns HTTP 409 with code = 3079.\n"
-                    + "2. The response message is \"Đề tài chưa được phân công giảng viên nhận xét đề cương\".\n"
-                    + "3. The database contains 0 thesis outline records and 0 outline history records for student \"9990000501\".\n"
-                    + "4. The UI displays error toast \"Đề tài chưa được phân công giảng viên nhận xét đề cương\".",
+            expected = "1. The API POST /outline/submit returns HTTP 200 with code = 1000.\n"
+                    + "2. The response message is \"Nộp đề cương thành công\".\n"
+                    + "3. The database creates 1 thesis outline record with status = PENDING, reviewer = NULL, and 1 PENDING outline history record for student \"9990000501\".",
             precondition = "1. An ongoing semester exists with an OPEN \"Hạn sinh viên chỉnh sửa & nộp lại đề cương\" deadline.\n"
-                    + "2. Student \"Lê Thị Hương\" (\"9990000501\") is at STAGE_2_TOPIC_CONFIRMED with no commenting lecturer assigned."
+                    + "2. Student \"Lê Thị Hương\" (\"9990000501\") has an assigned supervisor and official title at STAGE_2_TOPIC_CONFIRMED with no commenting lecturer assigned."
     )
-    void ITC047_submitOutline_whenReviewerNotAssigned_returns409() throws Exception {
+    void ITC047_submitOutline_whenReviewerNotAssigned_succeedsWithNullReviewer() throws Exception {
         ThesisTopic topic = saveTopic(student1, mainSupervisor, OFFICIAL_TITLE_DEFAULT,
                 ThesisStage.STAGE_2_TOPIC_CONFIRMED, TopicStatus.IN_PROGRESS, null);
 
         mockMvc.perform(multipart("/outline/submit")
                         .file(validPdfFile(VALID_PDF_FILENAME))
                         .cookie(student1Cookie))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(3079))
-                .andExpect(jsonPath("$.message").value("Đề tài chưa được phân công giảng viên nhận xét đề cương"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.message").value("Nộp đề cương thành công"));
 
-        assertThat(thesisOutlineRepository.findByThesisTopicId(topic.getId())).isEmpty();
+        ThesisOutline persisted = thesisOutlineRepository.findByThesisTopicId(topic.getId()).orElseThrow();
+        assertThat(persisted.getReviewer()).isNull();
+        assertThat(persisted.getStatus()).isEqualTo(OutlineStatus.PENDING);
+        assertThat(persisted.getTitle()).isEqualTo(OFFICIAL_TITLE_DEFAULT);
+        assertThat(persisted.getOutlineFile()).contains(VALID_PDF_FILENAME);
+
+        List<ThesisOutlineHistory> histories =
+                thesisOutlineHistoryRepository.findAllByThesisOutlineIdOrderBySubmittedAtDesc(persisted.getId());
+        assertThat(histories).hasSize(1);
+        assertThat(histories.get(0).getStatus()).isEqualTo(OutlineStatus.PENDING);
     }
 
     @Test
@@ -1140,6 +1150,79 @@ class NopDeCuongIntegrationTest {
                 .andExpect(jsonPath("$.message").value("Tiêu đề đề cương không được vượt quá 500 ký tự"));
 
         assertThat(thesisOutlineHistoryRepository.findAllByThesisOutlineIdOrderBySubmittedAtDesc(outline.getId())).isEmpty();
+    }
+
+    @Test
+    @IntegrationTestCase(
+            id = "ITC445",
+            function = "Submit Outline via File Upload",
+            description = "Verify that submitting an outline is rejected with code 3101 when the student has an assigned supervisor but no official topic title yet",
+            procedure = "1. Log in as a Student (\"Lê Thị Hương\") who has an assigned supervisor but topic.name is null.\n"
+                    + "2. Call POST /outline/submit with a valid PDF file.",
+            expected = "1. The API POST /outline/submit returns HTTP 409 with code = 3101.\n"
+                    + "2. The response message is \"Đề tài chưa có tên chính thức, vui lòng chốt tên đề tài trước khi nộp đề cương\".\n"
+                    + "3. No thesis outline record is created in the database.",
+            precondition = "An ongoing semester exists with an OPEN outline deadline; student \"9990000501\" has an assigned supervisor and null topic title."
+    )
+    void ITC445_submitOutline_whenTopicTitleMissing_returns409Code3101() throws Exception {
+        ThesisTopic topic = saveTopic(student1, mainSupervisor, null,
+                ThesisStage.STAGE_2_TOPIC_CONFIRMED, TopicStatus.IN_PROGRESS, null);
+
+        mockMvc.perform(multipart("/outline/submit")
+                        .file(validPdfFile(VALID_PDF_FILENAME))
+                        .cookie(student1Cookie))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(3101))
+                .andExpect(jsonPath("$.message").value(
+                        "Đề tài chưa có tên chính thức, vui lòng chốt tên đề tài trước khi nộp đề cương"));
+
+        assertThat(thesisOutlineRepository.findByThesisTopicId(topic.getId())).isEmpty();
+    }
+
+    @Test
+    @IntegrationTestCase(
+            id = "ITC446",
+            function = "Submit Outline and Reviewer List Integration",
+            description = "Verify end-to-end flow: student submits outline before reviewer assignment, Head of Major assigns commenting lecturer, and commenting lecturer sees the student in GET /outline/review-list without assignment notification",
+            procedure = "1. Student \"Lê Thị Hương\" submits outline via POST /outline/submit before any commenting lecturer is assigned.\n"
+                    + "2. Head of Major assigns \"GV999502\" via POST /api/v1/assignments/commenting-lecturers/manual.\n"
+                    + "3. Commenting lecturer \"GV999502\" calls GET /outline/review-list for the ongoing semester.",
+            expected = "1. Outline submission succeeds (HTTP 200).\n"
+                    + "2. Manual commenting lecturer assignment succeeds (HTTP 200) without sending notification.\n"
+                    + "3. GET /outline/review-list returns HTTP 200 containing student \"9990000501\"'s PENDING outline with canReview = true and the submitted file URL.",
+            precondition = "Student \"9990000501\" has an assigned supervisor and official topic title; Head of Major and commenting lecturer \"GV999502\" exist."
+    )
+    void ITC446_submitThenAssignReviewer_reviewerSeesStudentInReviewList() throws Exception {
+        ThesisTopic topic = saveTopic(student1, mainSupervisor, OFFICIAL_TITLE_DEFAULT,
+                ThesisStage.STAGE_2_TOPIC_CONFIRMED, TopicStatus.IN_PROGRESS, null);
+
+        mockMvc.perform(multipart("/outline/submit")
+                        .file(validPdfFile(VALID_PDF_FILENAME))
+                        .cookie(student1Cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000));
+
+        String assignBody = String.format(
+                "{\"commentingLecturerId\":%d,\"studentOrTopicIds\":[%d]}",
+                reviewer.getId(), topic.getId());
+        mockMvc.perform(post("/api/v1/assignments/commenting-lecturers/manual")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(assignBody)
+                        .cookie(headOfMajorCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000));
+
+        assertThat(notificationRepository.findNotifications(reviewer.getAccount().getId(), null)).isEmpty();
+
+        Cookie reviewerCookie = new Cookie("access_token", authenticationService.createToken(reviewer.getAccount()));
+        mockMvc.perform(get("/outline/review-list")
+                        .param("semesterId", ongoingSemester.getPublicId().toString())
+                        .cookie(reviewerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data[?(@.studentCode=='9990000501')]", hasSize(1)))
+                .andExpect(jsonPath("$.data[?(@.studentCode=='9990000501')].status", hasItem("PENDING")))
+                .andExpect(jsonPath("$.data[?(@.studentCode=='9990000501')].canReview", hasItem(true)));
     }
 
     // =========================================================================

@@ -369,6 +369,7 @@ class DangKyGVHDIntegrationTest {
                 .andExpect(jsonPath("$.code").value(1000))
                 .andExpect(jsonPath("$.data.deadlineStatus").value("OPEN"))
                 .andExpect(jsonPath("$.data.mentorName").value(nullValue()))
+                .andExpect(jsonPath("$.data.coMentorName").value(nullValue()))
                 .andExpect(jsonPath("$.data.topicName").value(nullValue()))
                 .andExpect(jsonPath("$.data.isAssignmentLocked").value(false));
 
@@ -411,6 +412,38 @@ class DangKyGVHDIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1000))
                 .andExpect(jsonPath("$.data.deadlineStatus").value("CLOSED"));
+    }
+
+    @Test
+    @IntegrationTestCase(
+            id = "ITC448",
+            function = "Xem tổng quan và lịch sử đăng ký GVHD",
+            description = "Kiểm tra tổng quan trả về đủ thông tin cả GVHD chính và GV đồng hướng dẫn sau khi TBM chốt danh sách phân công",
+            procedure = "1. Đăng nhập vai trò Sinh viên.\n"
+                    + "2. TBM đã chốt danh sách phân công GVHD và sinh viên 9990000101 được phân công GVHD chính Nguyễn Văn An và đồng hướng dẫn Trần Thị Bình.\n"
+                    + "3. Gọi GET /api/student/advisor-registrations/overview.",
+            expected = "HTTP 200, code = 1000, data.mentorName = \"Nguyễn Văn An\", data.coMentorName = \"Trần Thị Bình\", data.isAssignmentLocked = true.",
+            precondition = "Học kỳ hiện tại đã khóa phân công GVHD; đề tài của sinh viên có cả lecturer và coLecturer"
+    )
+    void ITC448_viewOverview_whenLockedWithCoLecturer_returnsMentorAndCoMentor() throws Exception {
+        ongoingSemester.setIsAdvisorAssignmentLocked(true);
+        semesterRepository.saveAndFlush(ongoingSemester);
+
+        studentTopic.setLecturer(teacher1);
+        studentTopic.setCoLecturer(teacher2);
+        studentTopic.setName("Đề tài có 2 giảng viên hướng dẫn");
+        studentTopic.setCurrentStage(ThesisStage.STAGE_2_TOPIC_CONFIRMED);
+        thesisTopicRepository.saveAndFlush(studentTopic);
+
+        mockMvc.perform(get("/api/student/advisor-registrations/overview")
+                        .param("semesterPublicId", ongoingSemester.getPublicId().toString())
+                        .cookie(studentCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.mentorName").value("Nguyễn Văn An"))
+                .andExpect(jsonPath("$.data.coMentorName").value("Trần Thị Bình"))
+                .andExpect(jsonPath("$.data.topicName").value("Đề tài có 2 giảng viên hướng dẫn"))
+                .andExpect(jsonPath("$.data.isAssignmentLocked").value(true));
     }
 
     // =========================================================================

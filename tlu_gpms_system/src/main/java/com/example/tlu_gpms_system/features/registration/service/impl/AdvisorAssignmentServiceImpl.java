@@ -12,6 +12,7 @@ import com.example.tlu_gpms_system.features.advisor.entity.SemesterAdvisor;
 import com.example.tlu_gpms_system.features.advisor.repository.SemesterAdvisorRepository;
 import com.example.tlu_gpms_system.features.advisor.service.AdvisorService;
 import com.example.tlu_gpms_system.features.faculty.entity.Major;
+import com.example.tlu_gpms_system.features.faculty.repository.MajorRepository;
 import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScope;
 import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
@@ -62,6 +63,7 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
     private final NotificationService notificationService;
     private final AdvisorAssignmentLockRepository advisorAssignmentLockRepository;
     private final AdvisorAssignmentLockService advisorAssignmentLockService;
+    private final MajorRepository majorRepository;
 
     // Quyền chung của màn phân công GVHD (Trưởng ngành, Admin hoặc tài khoản có quyền ASSIGN_ADVISOR)
     private static final String ASSIGN_ADVISOR_AUTHORITY =
@@ -1057,14 +1059,10 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
                 }
             }
 
-            // Ghi khóa cho từng ngành vừa chốt (ngành lấy từ sinh viên trong danh sách)
-            Map<Long, Major> majorById = myTopics.stream()
-                    .map(t -> t.getStudent().getMajor())
-                    .collect(Collectors.toMap(Major::getId, Function.identity(), (a, b) -> a));
+            // Ghi khóa cho từng ngành vừa chốt
+            List<Major> majorsToLock = majorRepository.findAllById(toLockMajorIds);
             LocalDateTime now = LocalDateTime.now();
-            List<AdvisorAssignmentLock> newLocks = toLockMajorIds.stream()
-                    .map(majorById::get)
-                    .filter(Objects::nonNull)
+            List<AdvisorAssignmentLock> newLocks = majorsToLock.stream()
                     .map(major -> AdvisorAssignmentLock.builder()
                             .semester(semester)
                             .major(major)
@@ -1073,6 +1071,12 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
                             .build())
                     .toList();
             advisorAssignmentLockRepository.saveAll(newLocks);
+
+            // Đồng bộ cột trạng thái khóa trên Semester
+            semester.setIsAdvisorAssignmentLocked(true);
+            semester.setAdvisorAssignmentLockedAt(now);
+            semester.setAdvisorAssignmentLockedBy(currentAccount);
+            semesterService.saveSemesterEntity(semester);
             log.info("TBM đã KHÓA danh sách phân công GVHD kỳ {} cho {} ngành", semester.getName(), newLocks.size());
         } else {
             // Mở khóa: chỉ các ngành trong phạm vi; Admin mở toàn bộ ngành đã chốt của học kỳ
@@ -1080,6 +1084,12 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
                     ? advisorAssignmentLockRepository.findAllWithDetailsBySemesterId(semester.getId())
                     : new ArrayList<>(existingLocks.values());
             advisorAssignmentLockRepository.deleteAll(toUnlock);
+            if (advisorAssignmentLockRepository.findAllWithDetailsBySemesterId(semester.getId()).isEmpty()) {
+                semester.setIsAdvisorAssignmentLocked(false);
+                semester.setAdvisorAssignmentLockedAt(null);
+                semester.setAdvisorAssignmentLockedBy(null);
+                semesterService.saveSemesterEntity(semester);
+            }
             log.info("TBM đã MỞ KHÓA danh sách phân công GVHD kỳ {} cho {} ngành", semester.getName(), toUnlock.size());
         }
     }
@@ -1187,6 +1197,15 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
             toggleLockAssignment(semesterIdStr, ToggleLockAssignmentRequest.builder().isLocked(true).build());
         }
 
+        // Đảm bảo cờ khóa trên Semester luôn được đồng bộ dù bản ghi AdvisorAssignmentLock đã tồn tại trước đó
+        if (!Boolean.TRUE.equals(semester.getIsAdvisorAssignmentLocked())) {
+            Account currentAccount = authenticationService.getAccountInfo();
+            semester.setIsAdvisorAssignmentLocked(true);
+            semester.setAdvisorAssignmentLockedAt(LocalDateTime.now());
+            semester.setAdvisorAssignmentLockedBy(currentAccount);
+            semesterService.saveSemesterEntity(semester);
+        }
+
         // Đảm bảo sinh viên có đơn được duyệt/phân công đều có đề tài trong bảng thesis_topic.
         // Chỉ xử lý sinh viên thuộc ngành trong phạm vi và ngành đó đã chốt, không đụng tới ngành khác.
         Set<Long> lockedMajorIds = advisorAssignmentLockRepository.findAllWithDetailsBySemesterId(semester.getId())
@@ -1213,7 +1232,7 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
                             .semester(semester)
                             .advisorRegistration(reg)
                             .name(reg.getTopicName())
-                            .currentStage(ThesisStage.STAGE_1_ADVISOR_ASSIGNED)
+                            .currentStage(ThesisStage.STAGE_2_TOPIC_CONFIRMED)
                             .status(TopicStatus.IN_PROGRESS)
                             .build();
                     thesisTopicService.save(newTopic);

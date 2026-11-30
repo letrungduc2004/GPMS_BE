@@ -12,6 +12,7 @@ import com.example.tlu_gpms_system.features.advisor.service.AdvisorService;
 import com.example.tlu_gpms_system.features.deadline.entity.DeadlineTemplate;
 import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
 import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
+import com.example.tlu_gpms_system.features.faculty.entity.Major;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
@@ -1650,6 +1651,7 @@ class AdvisorRegistrationServiceImplTest {
 
         assertThat(result.getSemesterPublicId()).isEqualTo(ongoingSemester.getPublicId());
         assertThat(result.getMentorName()).isEqualTo("Nguyễn Văn An");
+        assertThat(result.getCoMentorName()).isNull();
         assertThat(result.getTopicName()).isEqualTo("Hệ thống quản lý đồ án tốt nghiệp");
         assertThat(result.getDeadlineName()).isEqualTo("Đăng ký GVHD");
         assertThat(result.getDeadlineStartDate()).isEqualTo(openDeadline.getStartDate());
@@ -1753,6 +1755,7 @@ class AdvisorRegistrationServiceImplTest {
                 .student(student)
                 .semester(ongoingSemester)
                 .lecturer(teacher1)
+                .coLecturer(teacher2)
                 .name("Đề tài chưa công bố")
                 .build();
         stubAuthenticatedStudent();
@@ -1765,6 +1768,7 @@ class AdvisorRegistrationServiceImplTest {
 
         assertThat(result.getSemesterPublicId()).isEqualTo(ongoingSemester.getPublicId());
         assertThat(result.getMentorName()).isNull();
+        assertThat(result.getCoMentorName()).isNull();
         assertThat(result.getTopicName()).isNull();
         assertThat(result.getDeadlineName()).isNull();
         assertThat(result.getDeadlineActive()).isNull();
@@ -2061,5 +2065,100 @@ class AdvisorRegistrationServiceImplTest {
                 eq(ongoingSemester.getId()), eq(teacher1.getId()), eq(RegistrationStatus.PENDING));
         verify(registrationRepository, never()).saveAll(anyList());
         verifyNoInteractions(notificationService);
+    }
+
+    // getRegistrationOverview(UUID semesterPublicId)
+    @Test
+    @UnitTestCase(id = "UTC068", method = "getRegistrationOverview", type = Type.NORMAL,
+            precondition = "Advisor assignment in Học kỳ 1 năm học 2025-2026 is locked; student Lê Trung Đức has both main supervisor Nguyễn Văn An and co-supervisor Trần Thị Bình",
+            input = "semesterPublicId = Học kỳ 1 năm học 2025-2026",
+            returns = "Overview returns both mentorName = \"Nguyễn Văn An\" and coMentorName = \"Trần Thị Bình\"")
+    void UTC068_getRegistrationOverview_lockedWithCoLecturer_returnBothMentorAndCoMentor() {
+        ongoingSemester.setIsAdvisorAssignmentLocked(true);
+        ThesisTopic topicWithCoLecturer = ThesisTopic.builder()
+                .id(505L)
+                .student(student)
+                .semester(ongoingSemester)
+                .lecturer(teacher1)
+                .coLecturer(teacher2)
+                .name("Hệ thống quản lý đồ án tốt nghiệp")
+                .build();
+        stubAuthenticatedStudent();
+        given(semesterService.getSemesterEntity(ongoingSemester.getPublicId())).willReturn(ongoingSemester);
+        given(thesisTopicService.getTopicByStudentIdAndSemesterId(student.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(topicWithCoLecturer));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId())).willReturn(Optional.of(openDeadline));
+
+        RegistrationOverviewResponse result = advisorRegistrationService.getRegistrationOverview(ongoingSemester.getPublicId());
+
+        assertThat(result.getMentorName()).isEqualTo("Nguyễn Văn An");
+        assertThat(result.getCoMentorName()).isEqualTo("Trần Thị Bình");
+        assertThat(result.getTopicName()).isEqualTo("Hệ thống quản lý đồ án tốt nghiệp");
+        assertThat(result.getIsAssignmentLocked()).isTrue();
+    }
+
+    // getRegistrationOverview(UUID semesterPublicId)
+    @Test
+    @UnitTestCase(id = "UTC069", method = "getRegistrationOverview", type = Type.NORMAL,
+            precondition = "Student Lê Trung Đức belongs to major Kỹ thuật phần mềm (id = 1), whose advisor assignment is locked in Học kỳ 1 năm học 2025-2026; student has both main supervisor Nguyễn Văn An and co-supervisor Trần Thị Bình",
+            input = "semesterPublicId = Học kỳ 1 năm học 2025-2026",
+            returns = "Overview returns isAssignmentLocked = true, mentorName = \"Nguyễn Văn An\", and coMentorName = \"Trần Thị Bình\"")
+    void UTC069_getRegistrationOverview_studentWithMajorLocked_returnMentorAndCoMentor() {
+        Major major = Major.builder().id(1L).code("SE").name("Kỹ thuật phần mềm").build();
+        student.setMajor(major);
+        given(advisorAssignmentLockService.isLocked(ongoingSemester.getId(), 1L)).willReturn(true);
+        ThesisTopic topicWithCoLecturer = ThesisTopic.builder()
+                .id(506L)
+                .student(student)
+                .semester(ongoingSemester)
+                .lecturer(teacher1)
+                .coLecturer(teacher2)
+                .name("Hệ thống quản lý đồ án tốt nghiệp")
+                .build();
+        stubAuthenticatedStudent();
+        given(semesterService.getSemesterEntity(ongoingSemester.getPublicId())).willReturn(ongoingSemester);
+        given(thesisTopicService.getTopicByStudentIdAndSemesterId(student.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(topicWithCoLecturer));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId())).willReturn(Optional.of(openDeadline));
+
+        RegistrationOverviewResponse result = advisorRegistrationService.getRegistrationOverview(ongoingSemester.getPublicId());
+
+        assertThat(result.getIsAssignmentLocked()).isTrue();
+        assertThat(result.getMentorName()).isEqualTo("Nguyễn Văn An");
+        assertThat(result.getCoMentorName()).isEqualTo("Trần Thị Bình");
+        assertThat(result.getTopicName()).isEqualTo("Hệ thống quản lý đồ án tốt nghiệp");
+    }
+
+    // getRegistrationOverview(UUID semesterPublicId)
+    @Test
+    @UnitTestCase(id = "UTC070", method = "getRegistrationOverview", type = Type.BOUNDARY,
+            precondition = "Semester.isAdvisorAssignmentLocked is true because another major was locked, but student Lê Trung Đức's major Hệ thống thông tin (id = 2) is not locked yet",
+            input = "semesterPublicId = Học kỳ 1 năm học 2025-2026",
+            returns = "Overview keeps isAssignmentLocked = false and hides mentorName, coMentorName, and topicName")
+    void UTC070_getRegistrationOverview_studentMajorUnlockedEvenWhenSemesterFlagTrue_hideMentor() {
+        Major unlockedMajor = Major.builder().id(2L).code("IS").name("Hệ thống thông tin").build();
+        student.setMajor(unlockedMajor);
+        ongoingSemester.setIsAdvisorAssignmentLocked(true);
+        given(advisorAssignmentLockService.isLocked(ongoingSemester.getId(), 2L)).willReturn(false);
+        ThesisTopic topicWithCoLecturer = ThesisTopic.builder()
+                .id(507L)
+                .student(student)
+                .semester(ongoingSemester)
+                .lecturer(teacher1)
+                .coLecturer(teacher2)
+                .name("Hệ thống quản lý đồ án tốt nghiệp")
+                .build();
+        stubAuthenticatedStudent();
+        given(semesterService.getSemesterEntity(ongoingSemester.getPublicId())).willReturn(ongoingSemester);
+        given(thesisTopicService.getTopicByStudentIdAndSemesterId(student.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(topicWithCoLecturer));
+        given(deadlineCheckService.getDangKyGvhdDeadline(ongoingSemester.getId())).willReturn(Optional.of(openDeadline));
+
+        RegistrationOverviewResponse result = advisorRegistrationService.getRegistrationOverview(ongoingSemester.getPublicId());
+
+        assertThat(result.getIsAssignmentLocked()).isFalse();
+        assertThat(result.getMentorName()).isNull();
+        assertThat(result.getCoMentorName()).isNull();
+        assertThat(result.getTopicName()).isNull();
     }
 }

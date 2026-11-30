@@ -1,6 +1,5 @@
 package com.example.tlu_gpms_system.common.utils.file;
 
-import com.example.tlu_gpms_system.common.utils.pdf_scanner.PlagiarismReportExtractorService;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import org.springframework.web.multipart.MultipartFile;
@@ -60,8 +59,6 @@ public final class DocumentFileValidator {
         if (file.getSize() >= MAX_DOCUMENT_FILE_SIZE_BYTES) {
             throw new AppException(tooLargeError);
         }
-
-        PlagiarismReportExtractorService.validateDocumentFileName(file);
     }
 }
 

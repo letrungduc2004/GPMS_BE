@@ -71,7 +71,7 @@ public interface ThesisOutlineRepository extends JpaRepository<ThesisOutline, Lo
         AND r.id = :reviewerTeacherId
         AND se.publicId = :semesterPublicId
         AND (:status IS NULL OR o.status = :status)
-      ORDER BY o.submittedAt DESC, o.id DESC
+      ORDER BY CASE WHEN o.submittedAt IS NULL THEN 1 ELSE 0 END, o.submittedAt DESC, o.id DESC
       """)
   List<ThesisOutline> findForReviewerView(
       @Param("reviewerTeacherId") Long reviewerTeacherId,
@@ -97,7 +97,7 @@ public interface ThesisOutlineRepository extends JpaRepository<ThesisOutline, Lo
              OR (cl IS NOT NULL AND cl.id = :supervisorTeacherId))
         AND se.publicId = :semesterPublicId
         AND (:status IS NULL OR o.status = :status)
-      ORDER BY o.submittedAt DESC, o.id DESC
+      ORDER BY CASE WHEN o.submittedAt IS NULL THEN 1 ELSE 0 END, o.submittedAt DESC, o.id DESC
       """)
   List<ThesisOutline> findForSupervisorView(
       @Param("supervisorTeacherId") Long supervisorTeacherId,
