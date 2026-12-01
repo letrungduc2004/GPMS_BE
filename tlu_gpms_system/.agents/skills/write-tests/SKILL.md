@@ -12,7 +12,7 @@ description: >-
 
 | Loại test | Theo skill |
 |---|---|
-| Unit test lớp `service/impl` (`<X>ServiceImpl`, Mockito, không Spring context). KHÔNG test helper / util / validator / file khác | **`unit-test-report-5-1`** — BẮT BUỘC chuẩn UTC (`@UnitTestCase`, không `@Nested`) |
+| Unit test lớp `service/impl` (`<X>ServiceImpl`) hoặc `controller` (`<X>Controller`, MockMvc standalone), Mockito, không Spring context. KHÔNG test helper / util / validator / file khác | **`unit-test-report-5-1`** — BẮT BUỘC chuẩn UTC (`@UnitTestCase`, không `@Nested`) |
 | Integration test FE + BE: thao tác 1 chức năng trên giao diện thật (MCP Playwright + Playwright Test) + báo cáo 5.2 (sheet Feature + SecurityTest) | **`integration-test-report-5-2`** — BẮT BUỘC thao tác qua giao diện, kiểm tra đủ request → response → hiển thị → dữ liệu; mã `ITC###` / `TC-SEC-###` |
 | System test (FRs) theo luồng nghiệp vụ trên giao diện (MCP Playwright + Playwright Test) + báo cáo 5.3 | **`system-test-report-5-3`** — BẮT BUỘC đối chiếu tài liệu với code và để user chốt điểm lệch trước khi viết Expected |
 | System test (NFRs): Security, Performance (Playwright, Chrome DevTools MCP, k6) + báo cáo 5.4 | **`system-test-report-5-4`** — BẮT BUỘC user chốt danh sách case và Target trước khi viết script; mã `TC-SEC` đánh nối tiếp chung với 5.2 |
@@ -25,7 +25,8 @@ description: >-
 Đi từ trong ra ngoài: phạm vi mỗi lần test rộng dần, góc nhìn gần người dùng dần. Làm theo thứ tự từ dưới lên (5.1 → 5.5).
 
 ### 5.1 Unit test: test từng method
-- **Đối tượng test**: một method public của lớp `<X>ServiceImpl` trong `service/impl`, được tách riêng khỏi mọi thứ khác. Chỉ test file trong `service/impl`, không test helper / util / validator hay file khác. Các phần phụ thuộc như Repository hay service khác đều được thay bằng đồ giả (mock, dùng Mockito); helper / util static chạy thật bên trong. Không có DB và không gọi HTTP.
+- **Đối tượng test**: một method public của lớp `<X>ServiceImpl` trong `service/impl` hoặc `<X>Controller` trong `controller`, được tách riêng khỏi mọi thứ khác. Chỉ test file trong `service/impl` và `controller`, không test helper / util / validator hay file khác. Các phần phụ thuộc như Repository hay service khác đều được thay bằng đồ giả (mock, dùng Mockito); helper / util static chạy thật bên trong. Không có DB và không gọi HTTP thật.
+- **Controller**: chỉ test tầng web (URL, đọc tham số, `@Valid`, chuyển đúng tham số xuống service, response `APIResponse` và lỗi qua `GlobalException`) bằng `MockMvcBuilders.standaloneSetup`, service được mock. Không có Spring Security nên không test phân quyền ở đây (thuộc 5.2). Chi tiết ở Bước 2c của skill `unit-test-report-5-1`.
 - **Ví dụ**: test method `importStudents` của `StudentServiceImpl` (kiểm tra từng dòng Excel do `StudentRowValidator` thực hiện được phủ qua đây):
   1. Dòng có email `abc@` → dòng đó báo lỗi sai định dạng email (Abnormal).
   2. Mã SV trùng với dòng khác trong file → cả hai dòng báo lỗi trùng (Abnormal).
@@ -66,9 +67,12 @@ Unit test (5.1) trong BE:
 src/test/java/com/example/tlu_gpms_system/
 └── features/
     └── <feature>/
+        ├── controller/
+        │   ├── <Entity>ControllerTest.java        # Unit Test controller (5.1)
+        │   └── <...>IntegrationTest.java          # integration test MockMvc cũ, giữ nguyên
         └── service/
             └── impl/
-                └── <Entity>ServiceImplTest.java       # Unit Test (chỉ test file trong service/impl)
+                └── <Entity>ServiceImplTest.java   # Unit Test service (5.1)
 ```
 Không tạo test class riêng cho helper / util / validator: chúng chạy thật bên trong test của `<X>ServiceImpl` (xem nguyên tắc 5 của skill `unit-test-report-5-1`).
 

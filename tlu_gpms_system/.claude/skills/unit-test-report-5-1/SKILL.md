@@ -1,9 +1,9 @@
 ---
 name: unit-test-report-5-1
 description: >-
-  Sử dụng skill này khi viết unit test (JUnit 5 + Mockito) cho lớp service/impl (<X>ServiceImpl) trong GPMS,
+  Sử dụng skill này khi viết unit test (JUnit 5 + Mockito) cho lớp service/impl (<X>ServiceImpl) hoặc controller (<X>Controller) trong GPMS,
   chạy test theo vòng (round) hoặc lấy kết quả cho báo cáo 5.1 Unit Test.
-  Ví dụ: "viết unit test cho TopicServiceImpl", "chạy unit test round 2", "xuất báo cáo 5.1".
+  Ví dụ: "viết unit test cho TopicServiceImpl", "viết unit test cho StudentController", "chạy unit test round 2", "xuất báo cáo 5.1".
   Mọi unit test mới đều theo chuẩn UTC của skill này; extension tự xuất file mapping .xlsx đúng cột A–P.
 ---
 
@@ -21,19 +21,20 @@ Mọi unit test trong dự án viết theo chuẩn này: mỗi `@Test` gắn `@U
 3. **Test fail là kết quả hợp lệ của báo cáo.** Không sửa expected/assertion, không thêm `@Disabled`, không sửa code production để test xanh, trừ khi user đồng ý. Báo lại case fail kèm phân tích nguyên nhân.
 4. **Annotation là đặc tả và phải khớp 1-1 với code test.** Báo cáo 5.1 lấy chữ từ annotation, nên annotation mô tả sai thì báo cáo nộp lên cũng sai so với cái thực sự được test, dù test vẫn xanh. Cụ thể:
    - Mọi điều ghi trong `returns` / `exception` / `log` đều phải có `assert` hoặc `verify` tương ứng.
-   - Mọi `assert`/`verify` chính đều phải được mô tả trong annotation (bằng lời nghiệp vụ, xem nguyên tắc 6).
+   - Mọi `assert`/`verify` chính đều phải được mô tả trong annotation (bằng lời nghiệp vụ, xem nguyên tắc 6). Riêng test controller chỉ mô tả kết quả cốt lõi (xem Bước 2c).
    - Mọi giá trị ghi trong `input` đều phải được kiểm tra kết quả (xem quy tắc matcher ở Bước 2).
    - Sửa bên này thì sửa luôn bên kia. Trước khi chạy test, BẮT BUỘC làm bước tự đối chiếu (Bước 2b).
 6. **Annotation viết bằng ngôn ngữ nghiệp vụ, không chép lại code.** Báo cáo dành cho người đọc không cần mở code (giảng viên, người chấm). Vì vậy annotation mô tả **tình huống và kết quả người dùng thấy**, không mô tả method/repository nào được gọi, với tham số gì. Chi tiết kỹ thuật chỉ nằm trong code test. Cách viết từng trường xem ở Bước 2.
-7. **Annotation viết bằng tiếng Anh, chỉ giữ tiếng Việt cho dữ liệu đặc thù.** Mọi chữ trong `precondition`, `input`, `returns`, `exception`, `log` của test trong `src/test/java/com/example/tlu_gpms_system` đều viết bằng tiếng Anh. Chỉ giữ nguyên tiếng Việt có dấu cho **dữ liệu đặc thù**:
+7. **Annotation viết bằng tiếng Anh, chỉ giữ tiếng Việt cho dữ liệu đặc thù.** Mọi chữ trong `precondition`, `input`, `returns`, `exception`, `log` của test trong `src/test/java/com/example/tlu_gpms_system` đều viết bằng tiếng Anh, áp dụng như nhau cho cả `<X>ServiceImplTest` và `<X>ControllerTest` (để file mapping xuất ra báo cáo 5.1 thống nhất một ngôn ngữ). Chỉ giữ nguyên tiếng Việt có dấu cho **dữ liệu đặc thù**:
    - Tên riêng và giá trị dữ liệu: họ tên (`Lê Trung Đức`), ngành (`Kỹ thuật phần mềm`), học kỳ (`Học kỳ 1 năm học 2025-2026`), lớp, khóa, tên đề tài, tên trường/cột hiển thị (`Mã sinh viên`, `Số điện thoại`).
    - Giá trị chuỗi truyền vào đúng như thật (ví dụ `keyword = "  Lê   Trung Đức "`).
    - Câu thông báo hệ thống trả về cho người dùng (message trong `ErrorCode`, message thành công / từng dòng import): chép **đúng từng chữ** tiếng Việt trong dấu nháy kép, vì code test assert đúng chuỗi đó.
    - Phần còn lại (động từ, mô tả tình huống, mô tả kết quả, phân trang, sắp xếp...) viết tiếng Anh: `sorted by name in ascending order`, `other fields valid`, `the first page is displayed with 15 records per page`.
    - Comment trong code test vẫn viết tiếng Việt theo quy ước chung của dự án; quy tắc này chỉ áp cho chữ trong `@UnitTestCase`.
-5. **Đúng phạm vi unit test: BẮT BUỘC chỉ test file trong `service/impl`** (`features/<feature>/service/impl/<X>ServiceImpl.java`). Không viết unit test cho file nào ngoài phạm vi này: helper (`service/helper`), util (`common/utils`), validator, mapper, entity, controller, repository, scope resolver... Nếu user yêu cầu test một file ngoài `service/impl` thì báo lại quy tắc này và đề xuất test qua method của `<X>ServiceImpl` đang dùng file đó.
+5. **Đúng phạm vi unit test: BẮT BUỘC chỉ test file trong `service/impl` hoặc `controller`** (`features/<feature>/service/impl/<X>ServiceImpl.java`, `features/<feature>/controller/<X>Controller.java`). Không viết unit test cho file nào ngoài phạm vi này: helper (`service/helper`), util (`common/utils`), validator, mapper, entity, repository, scope resolver... Nếu user yêu cầu test một file ngoài phạm vi thì báo lại quy tắc này và đề xuất test qua method của `<X>ServiceImpl` (hoặc `<X>Controller`) đang dùng file đó.
+   - Controller test chỉ kiểm tra **tầng web** của controller: đúng URL + HTTP method, đọc tham số (path variable, query param, `Pageable`, body JSON, file multipart), `@Valid` trên Request DTO, gọi đúng method service với đúng tham số, và response trả về (HTTP status, `code`, `message`, `data` của `APIResponse`), kể cả lỗi được `GlobalException` chuyển thành response. Không test lại logic nghiệp vụ của service (đã có ở `<X>ServiceImplTest`). Cách viết xem mục **Bước 2c**.
    - Helper / util / validator dạng `static` mà service gọi tới thì **chạy thật** bên trong test của service (không mock được và không cần mock), nên logic của chúng vẫn được kiểm tra gián tiếp qua case của service. Thiết kế case của service sao cho phủ được các nhánh quan trọng của chúng (ví dụ email sai đuôi, trùng trong file, sai định dạng khóa).
-   - Mọi dependency được inject vào service (Repository, Service khác, `MajorScopeResolver`, `AuthenticationService`...) đều mock. Không dùng `@SpringBootTest`, `@WebMvcTest`, `@DataJpaTest`, không chạm DB/mạng. Controller, phân quyền `@PreAuthorize` và query Repository được kiểm tra qua giao diện ở báo cáo 5.2 (skill `integration-test-report-5-2`).
+   - Mọi dependency được inject vào service/controller (Repository, Service khác, `MajorScopeResolver`, `AuthenticationService`...) đều mock. Không dùng `@SpringBootTest`, `@WebMvcTest`, `@DataJpaTest`, không chạm DB/mạng. Controller test dùng `MockMvcBuilders.standaloneSetup(...)` (không cần Spring context, không qua Spring Security). Phân quyền `@PreAuthorize`, bộ lọc JWT/cookie và query Repository được kiểm tra qua giao diện ở báo cáo 5.2 (skill `integration-test-report-5-2`).
 
 ## Bước 0 — Hạ tầng (đã cài sẵn)
 
@@ -46,7 +47,7 @@ KHÔNG sửa 3 file này trừ khi user yêu cầu. Không thêm thư viện tes
 
 ## Bước 1 — Thiết kế test case trước khi viết code
 
-1. Module = lớp `<X>ServiceImpl` được test (vd `TopicServiceImpl`). Mỗi module là một sheet trong báo cáo. Không tạo module cho helper / util / validator.
+1. Module = lớp `<X>ServiceImpl` hoặc `<X>Controller` được test (vd `TopicServiceImpl`, `TopicController`). Mỗi module là một sheet trong báo cáo. Không tạo module cho helper / util / validator.
 2. Với mỗi method public có logic, liệt kê case theo 3 loại:
    - **Normal**: đầu vào hợp lệ, luồng chính. Mỗi nhánh xử lý chính có ít nhất 1 case.
    - **Abnormal**: đầu vào không hợp lệ hoặc vi phạm nghiệp vụ → `AppException` (không tìm thấy, trùng, sai trạng thái, sai định dạng, quá hạn…).
@@ -62,7 +63,8 @@ KHÔNG sửa 3 file này trừ khi user yêu cầu. Không thêm thư viện tes
 ## Bước 2 — Viết test
 
 Quy ước:
-- Một module = một test class `<LớpĐượcTest>Test`, đặt mirror package (vd `features/topic/service/impl/TopicServiceImplTest.java`). Tên module trong file mapping = tên class bỏ hậu tố `Test`.
+- Một module = một test class `<LớpĐượcTest>Test`, đặt mirror package (vd `features/topic/service/impl/TopicServiceImplTest.java`, `features/topic/controller/TopicControllerTest.java`). Tên module trong file mapping = tên class bỏ hậu tố `Test`.
+  - Thư mục `controller/` trong `src/test` đã có integration test cũ (`*IntegrationTest`, báo cáo 5.2). Unit test controller đặt cùng thư mục, phân biệt bằng hậu tố `ControllerTest`. KHÔNG đổi tên, di chuyển hay sửa các file `*IntegrationTest` đó.
 - Class gắn `@ExtendWith({MockitoExtension.class, UtcReportExtension.class})`.
 - Một `@Test` = một mã UTC. **Không** dùng `@Nested`, `@ParameterizedTest`, `@RepeatedTest`. Không cần `@DisplayName` (thông tin nằm trong annotation).
 - Tên method test: `UTC004_<method>_<tình huống>_<kết quả>` (vd `UTC012_createTeachers_emailExist_throwAppException`).
@@ -100,8 +102,7 @@ Quy ước:
       - ĐÚNG: `"The returned list contains 1 student named \"Lê Trung Đức\""`, `"A lecturer account is created with the role Giáo viên hướng dẫn"`, `"The list is sorted by most recently added students, 15 records per page"`.
       - SAI (chép code): `"Page contains 1 student ... (keyword trimmed + spaces collapsed, batch uppercased)"`, `"void; calls accountRepository.save once with role SUPERVISOR"`, `"Calls studentRepository.findAllStudents(...)"`.
       - SAI (viết tiếng Việt): `"Danh sách trả về có 1 sinh viên tên \"Lê Trung Đức\""`.
-      - Giải thích cơ chế xử lý bên trong (trim, gộp khoảng trắng, viết hoa...) đã thể hiện qua `input` và tên case, không ghi lại vào `returns`.
-    - `exception`: chỉ ghi **câu thông báo lỗi người dùng nhìn thấy**, tức message tiếng Việt trong `ErrorCode`, chép đúng từng chữ. Đây là dữ liệu đặc thù (nguyên tắc 7) nên giữ tiếng Việt, không dịch.
+      - Giải thích cơ chế xử lý bên trong (trim, gộp khoảng trắng, viết hoa...) đã thể hiện qua `input` và tên case, không ghi lại vào `returns`.    - `exception`: chỉ ghi **câu thông báo lỗi người dùng nhìn thấy**, tức message tiếng Việt trong `ErrorCode`, chép đúng từng chữ. Đây là dữ liệu đặc thù (nguyên tắc 7) nên giữ tiếng Việt, không dịch.
       - ĐÚNG: `"Trường sắp xếp không hợp lệ"`.
       - SAI: `"AppException: INVALID_SORT_FIELD (\"Trường sắp xếp không hợp lệ\"); studentRepository not called"`, `"Invalid sort field"` (tự dịch message).
       - Code test vẫn assert đúng `ErrorCode` như cũ; chỉ phần chữ trong annotation là đổi.
@@ -190,15 +191,15 @@ AI viết cả annotation lẫn code test nên rất dễ lệch nhau mà không
 | # | Câu hỏi | Nếu sai |
 |---|---|---|
 | 1 | Mỗi ý trong `returns` / `exception` / `log` có `assert`/`verify` tương ứng không? | Thêm assert, hoặc bỏ ý đó khỏi annotation |
-| 2 | Mỗi `assert`/`verify` chính đã được mô tả (bằng lời nghiệp vụ) trong annotation chưa? | Bổ sung vào `returns` |
+| 2 | Mỗi `assert`/`verify` chính đã được mô tả (bằng lời nghiệp vụ) trong annotation chưa? (Test controller: chỉ cần kết quả cốt lõi, và `returns` phải ngắn gọn theo Bước 2c) | Bổ sung vào `returns` (test controller: cắt bớt phần không phải cốt lõi) |
 | 3 | Mỗi giá trị trong `input` có được kiểm tra không? Có tham số nào ghi giá trị trong annotation mà `verify`/stub lại dùng `any()` không? | Đổi sang `eq(...)` / `isNull()` / `ArgumentCaptor`, hoặc bỏ giá trị đó khỏi annotation |
 | 4 | `verify`/stub có đúng số lượng, thứ tự tham số như chữ ký method thật không? | Sửa code test theo chữ ký thật |
 | 5 | `exception` có đúng từng chữ message của `ErrorCode` mà `assertThatThrownBy` đang kiểm tra không? | Chép lại message từ `ErrorCode.java` |
 | 6 | `precondition` có cùng ý với các `given`/`when` đang stub không? | Sửa cho khớp |
 | 7 | Annotation còn sót tên method, repository, `ErrorCode`, kiểu Java (`Page`, `void`, `Optional`), `<uuid ...>` không? | Viết lại bằng lời nghiệp vụ (nguyên tắc 6). Riêng tên tham số trong `input` và tên field DTO là ngoại lệ, phải giữ đúng như code |
-| 8 | `input` có đủ và đúng tên, đúng thứ tự các tham số trong chữ ký method, mỗi tham số một dòng (kể cả tham số `null`) không? | Chép lại tên tham số từ file service |
+| 8 | `input` có đủ và đúng tên, đúng thứ tự các tham số trong chữ ký method, mỗi tham số một dòng (kể cả tham số `null`) không? | Chép lại tên tham số từ file service / controller |
 | 9 | Mã UTC trong class có bắt đầu từ `UTC001`, liên tục, không trùng, các case cùng method đứng liền nhau không? | Đánh lại mã cả class |
-| 10 | Chữ trong `precondition` / `input` / `returns` / `log` đã là tiếng Anh chưa? Tiếng Việt chỉ còn ở dữ liệu đặc thù (tên người, ngành, học kỳ, lớp, giá trị chuỗi thật) và message hệ thống chép đúng từng chữ? `exception` có bị tự dịch sang tiếng Anh không? | Viết lại phần mô tả bằng tiếng Anh, giữ nguyên dữ liệu và message (nguyên tắc 7) |
+| 10 | (Cả test service lẫn test controller) Chữ trong `precondition` / `input` / `returns` / `log` đã là tiếng Anh chưa? Tiếng Việt chỉ còn ở dữ liệu đặc thù (tên người, ngành, học kỳ, lớp, giá trị chuỗi thật) và message hệ thống (`ErrorCode`, message thành công của `APIResponse`) chép đúng từng chữ? `exception` có bị tự dịch sang tiếng Anh không? | Viết lại phần mô tả bằng tiếng Anh, giữ nguyên dữ liệu và message (nguyên tắc 7) |
 
 Ví dụ lệch thường gặp:
 ```java
@@ -234,6 +235,80 @@ void UTC002_...() {
 
 Khi trình bày kết quả cho user (Bước 4), ghi một dòng xác nhận đã đối chiếu xong, kèm danh sách case đã sửa annotation hoặc sửa matcher (nếu có).
 
+## Bước 2c — Unit test cho Controller
+
+Mọi quy tắc ở Bước 1, 2, 2b vẫn áp dụng (mã UTC riêng từng class bắt đầu `UTC001`, annotation tiếng Anh + ngôn ngữ nghiệp vụ, khớp 1-1 với assert). Khác biệt so với test service:
+
+- **Hạ tầng**: class gắn `@ExtendWith({MockitoExtension.class, UtcReportExtension.class})`, `@Mock` service, `@InjectMocks` controller, dựng `MockMvc` bằng `MockMvcBuilders.standaloneSetup(controller)` trong `@BeforeEach`:
+  - `.setControllerAdvice(new GlobalException())` để lỗi (`AppException`, `@Valid`, request sai) trả về đúng `APIResponse` lỗi như thật.
+  - Controller có tham số `Pageable` → thêm `.setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())`.
+  - Không dùng `@WebMvcTest` / `@SpringBootTest` / `@MockBean`, không bật Spring Security, không cần token.
+- **Gửi request** bằng `mockMvc.perform(get/post/put/patch/delete/multipart(...))` đúng URL và HTTP method trong controller; body JSON tạo từ `ObjectMapper` (đăng ký `JavaTimeModule` nếu DTO có ngày giờ).
+- **Phân loại case**:
+  - Normal: request hợp lệ → service được gọi đúng tham số, response HTTP 200, `code` 1000, `message` / `data` đúng.
+  - Abnormal: body vi phạm `@Valid` (service KHÔNG được gọi), service ném `AppException` (stub `willThrow`) → response đúng HTTP status, `code`, `message` của `ErrorCode`; path variable sai kiểu UUID, thiếu body / JSON hỏng → `INVALID_REQUEST`.
+  - Boundary: giá trị đúng tại biên của annotation validate trên DTO (`@Size(max = 50)` → đúng 50 ký tự), `Pageable` mặc định khi không truyền `page`/`size` (giá trị trong `@PageableDefault`).
+- **Annotation**:
+  - `method`: tên method trong controller (vd `createStudent`).
+  - `input`: các tham số trong chữ ký method của **controller**, đúng tên, đúng thứ tự, mỗi tham số một dòng (quy tắc như Bước 2). Không ghi URL / HTTP method vào `input` (đã nằm trong code test).
+  - `precondition`: kết quả service trả về hoặc lỗi service báo, viết bằng lời nghiệp vụ (vd `"The system already has a student with student code 2251172489"`). Không nhắc tới mock / service.
+  - `returns` — **ngắn gọn, chỉ ghi kết quả cốt lõi (BẮT BUỘC, chỉ áp dụng cho test controller)**: một câu ngắn (khoảng ≤ 20 từ) gồm HTTP status, mã `code` và kết quả chính người dùng nhận được (message thành công hoặc dữ liệu chính). Không liệt kê từng field trong `data`, phân trang, sắp xếp, tham số chuyển xuống service hay giải thích lý do.
+    - Các kiểm tra phụ (`verify` tham số service, `jsonPath` của field phụ, phân trang) vẫn assert trong code nhưng không cần ghi vào `returns` (ngoại lệ của nguyên tắc 4 cho test controller). Điều gì đã ghi trong `returns` thì vẫn phải có assert.
+    - ĐÚNG: `"HTTP 200, code 1000, message \"Thêm mới thành công\""`, `"HTTP 200, code 1000, returns 1 student named \"Lê Trung Đức\""`.
+    - SAI (quá dài): `"HTTP 200, code 1000, the returned page contains 1 student named \"Lê Trung Đức\" with student code 2251172489, batch K64, 15 records per page sorted by name; the search keyword is passed to the system unchanged"`.
+  - `exception`: message tiếng Việt của `ErrorCode` trong response lỗi, chép đúng từng chữ (vd `"Email đã tồn tại"`). Trong code assert cả HTTP status, `$.code` và `$.message` theo `ErrorCode`.
+  - **Ngôn ngữ (BẮT BUỘC, nguyên tắc 7)**: mọi chữ trong `precondition`, `input`, `returns`, `exception`, `log` của test controller viết **tiếng Anh**, để file mapping xuất ra báo cáo 5.1 cùng ngôn ngữ với test service. Chỉ giữ tiếng Việt, chép đúng từng chữ, cho:
+    - dữ liệu đặc thù (họ tên, ngành, học kỳ, lớp, tên đề tài, giá trị chuỗi gửi lên thật);
+    - message của `ErrorCode` trong response lỗi;
+    - message thành công trong `APIResponse` (vd `"Thêm mới thành công"`, `"Cập nhật thành công"`, `"Xử lý file import hoàn tất"`).
+    - ĐÚNG: `returns = "HTTP 200, code 1000, message \"Thêm mới thành công\""`.
+    - SAI (viết tiếng Việt): `returns = "HTTP 200, code 1000, trả về thông báo \"Thêm mới thành công\""`.
+    - SAI (tự dịch message hệ thống): `exception = "Topic title must not be blank"` thay vì `"Tên đề tài không được để trống"`.
+- **Kiểm tra**: `andExpect(status()...)`, `jsonPath("$.code")`, `jsonPath("$.message")`, `jsonPath("$.data...")`; `verify(service).<method>(eq(...))` hoặc `ArgumentCaptor` để kiểm tra controller chuyển đúng tham số xuống service (quy tắc matcher ở Bước 2 vẫn áp dụng); case lỗi `@Valid` thêm `verifyNoInteractions(service)`.
+- KHÔNG viết case phân quyền 401/403 trong controller test (không có Spring Security), các case này thuộc báo cáo 5.2.
+
+Mẫu (tên lớp, method, URL, ErrorCode chỉ là ví dụ — phải dùng đúng tên có trong project):
+```java
+@ExtendWith({MockitoExtension.class, UtcReportExtension.class})
+class TopicControllerTest {
+
+    @Mock TopicService topicService;
+    @InjectMocks TopicController topicController;
+
+    MockMvc mockMvc;
+    final ObjectMapper objectMapper = new ObjectMapper();
+
+    @BeforeEach
+    void setUp() {
+        mockMvc = MockMvcBuilders.standaloneSetup(topicController)
+                .setControllerAdvice(new GlobalException())
+                .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
+                .build();
+    }
+
+    // ===== createTopic =====
+
+    // createTopic(TopicCreationRequest request)
+    @Test
+    @UnitTestCase(id = "UTC001", method = "createTopic", type = UnitTestCase.Type.ABNORMAL,
+            input = "request = {title: \"\", other fields valid}",
+            exception = "Tên đề tài không được để trống")
+    void UTC001_createTopic_titleBlank_returnValidationError() throws Exception {
+        TopicCreationRequest request = validRequest();
+        request.setTitle("");
+
+        mockMvc.perform(post("/topic")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().is(ErrorCode.TOPIC_TITLE_EMPTY.getHttpStatus().value()))
+                .andExpect(jsonPath("$.code").value(ErrorCode.TOPIC_TITLE_EMPTY.getCode()))
+                .andExpect(jsonPath("$.message").value(ErrorCode.TOPIC_TITLE_EMPTY.getMessage()));
+        verifyNoInteractions(topicService);
+    }
+}
+```
+Mở `ErrorCode.java` để dùng đúng tên getter (`getCode`, `getMessage`, `getHttpStatus`...) và `APIResponse` để dùng đúng tên field trong `jsonPath`.
+
 ## Bước 3 — Chạy test
 
 Hỏi user một lần: vòng test (1/2/3, mặc định 1) và tên người test (vd `HanhNH`) nếu chưa biết.
@@ -242,7 +317,7 @@ PowerShell (mỗi tham số `-D...` phải nằm trong nháy kép):
 ```powershell
 .\mvnw.cmd test "-Dtest=TopicServiceImplTest" "-Dutc.round=1" "-Dutc.tester=HanhNH" "-Dutc.outDir=doc/test_report/Unit_Test_Report"
 ```
-Bash: `./mvnw test -Dtest=TopicServiceImplTest -Dutc.round=1 -Dutc.tester=HanhNH -Dutc.outDir=doc/test_report/Unit_Test_Report`. Nhiều class: `-Dtest=AServiceImplTest,BServiceImplTest`.
+Bash: `./mvnw test -Dtest=TopicServiceImplTest -Dutc.round=1 -Dutc.tester=HanhNH -Dutc.outDir=doc/test_report/Unit_Test_Report`. Nhiều class: `-Dtest=AServiceImplTest,BServiceImplTest,AControllerTest`.
 
 Sau khi chạy:
 - Tìm dòng `[UTC-REPORT] <Module> | round N | x Passed, y Failed, z Pending | <đường dẫn>`. File mapping: `doc/test_report/Unit_Test_Report/<feature>/<Module>_round<N>.xlsx` (file trong thư mục đã `.gitignore`, không commit). Đây là mặc định trong code nên không truyền `-Dutc.outDir` vẫn ghi đúng chỗ; tham số trong lệnh chỉ để ghi rõ đường dẫn.

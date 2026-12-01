@@ -203,6 +203,7 @@ STUDENT                — Sinh viên
 ## Convention Testing
 - Chi tiết: xem skill `write-tests` (điều phối), `unit-test-report-5-1`, `integration-test-report-5-2`, `system-test-report-5-3`, `system-test-report-5-4`
 - Unit Test (BẮT BUỘC chuẩn UTC): `@ExtendWith({MockitoExtension.class, UtcReportExtension.class})`, mỗi `@Test` gắn `@UnitTestCase` với mã `UTC###` riêng, KHÔNG dùng `@Nested`/`@ParameterizedTest`, assert bằng AssertJ
+- Phạm vi Unit Test (5.1): chỉ lớp `service/impl` (`<X>ServiceImpl`) và `controller` (`<X>Controller`). Controller test dùng Mockito + `MockMvcBuilders.standaloneSetup` (mock service, gắn `GlobalException`), chỉ kiểm tra tầng web (URL, tham số, `@Valid`, response `APIResponse`), không test phân quyền; đặt ở `features/<feature>/controller/<X>ControllerTest.java`, cạnh các `*IntegrationTest` cũ (giữ nguyên). Đây là unit test, không phải integration test MockMvc
 - Integration Test (báo cáo 5.2) BẮT BUỘC thao tác qua giao diện: Playwright Test trong project chung `FE/Frontend/e2e/` (tính từ thư mục chứa `BE/` và `FE/`), spec ở `tests/integration/<feature>/`. Mỗi case kiểm tra request → response (status, `code`) → hiển thị → dữ liệu; case chức năng dùng `defineItc` (`ITC###`), MỌI case 401/403 dùng `defineItcSec` (`TC-SEC-###`). KHÔNG viết integration test MockMvc mới; hạ tầng `ItcReportExtension` / `@IntegrationTestCase` / `@SecurityTestCase` chỉ còn cho các test cũ
 - Test class đặt trong `src/test/java` mirror cùng package
 - Naming class unit test: `<ClassName>Test.java`
