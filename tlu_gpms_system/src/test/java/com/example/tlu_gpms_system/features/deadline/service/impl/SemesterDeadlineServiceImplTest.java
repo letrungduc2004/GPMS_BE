@@ -850,7 +850,11 @@ class SemesterDeadlineServiceImplTest {
     }
 
     @Test
-    void batchUpdateDeadlines_endNeverSet_savedOpenWithoutEnd() {
+    @UnitTestCase(id = "UTC036", method = "batchUpdateDeadlines", type = Type.BOUNDARY,
+            precondition = "Semester Học kỳ 1 năm học 2026-2027 exists. Milestone \"Thành lập hội đồng\" (Đánh giá, the only milestone in the chain) has a record but no start or end time has ever been set",
+            input = "request = {semesterId: Học kỳ 1 năm học 2026-2027, deadlines: [{deadlineId: milestone \"Thành lập hội đồng\", startDate: 1 hour ago, endDate: null}]}",
+            returns = "The milestone is saved without an end time, with status Đang diễn ra; it is open now and is not considered ended even 5 years later")
+    void UTC036_batchUpdateDeadlines_endNeverSet_savedOpenWithoutEnd() {
         Semester semester = stubSemesterForChain();
         DeadlineTemplate template = template(20L, "Thành lập hội đồng", DeadlineStage.DANH_GIA, 1);
         given(deadlineTemplateRepository.findAllByOrderByStageAscOrderIndexAsc()).willReturn(List.of(template));
@@ -866,7 +870,11 @@ class SemesterDeadlineServiceImplTest {
     }
 
     @Test
-    void batchUpdateDeadlines_clearSavedEnd_rejected() {
+    @UnitTestCase(id = "UTC037", method = "batchUpdateDeadlines", type = Type.ABNORMAL,
+            precondition = "Semester Học kỳ 1 năm học 2026-2027 exists. Milestone \"Thành lập hội đồng\" already has a saved start time (2 days ago) and end time (1 day ago)",
+            input = "request = {semesterId: Học kỳ 1 năm học 2026-2027, deadlines: [{deadlineId: milestone \"Thành lập hội đồng\", startDate: unchanged, endDate: null}]}",
+            exception = "Thời gian kết thúc không được để trống")
+    void UTC037_batchUpdateDeadlines_clearSavedEnd_throwAppException() {
         Semester semester = stubSemesterForChain();
         DeadlineTemplate template = template(20L, "Thành lập hội đồng", DeadlineStage.DANH_GIA, 1);
         SemesterDeadline existing = savedDeadline(semester, template,
@@ -879,7 +887,11 @@ class SemesterDeadlineServiceImplTest {
     }
 
     @Test
-    void batchUpdateDeadlines_firstMilestoneWithoutEnd_rejected() {
+    @UnitTestCase(id = "UTC038", method = "batchUpdateDeadlines", type = Type.ABNORMAL,
+            precondition = "Semester Học kỳ 1 năm học 2026-2027 exists. Milestone \"Đăng kí giáo viên hướng dẫn\" (Giao nhận) has a record but no time has been set",
+            input = "request = {semesterId: Học kỳ 1 năm học 2026-2027, deadlines: [{deadlineId: milestone \"Đăng kí giáo viên hướng dẫn\", startDate: now, endDate: null}]}",
+            exception = "Thời gian kết thúc không được để trống")
+    void UTC038_batchUpdateDeadlines_firstMilestoneWithoutEnd_throwAppException() {
         Semester semester = stubSemesterForChain();
         DeadlineTemplate template = template(10L, "Đăng kí giáo viên hướng dẫn", DeadlineStage.GIAO_NHAN, 1);
         SemesterDeadline existing = savedDeadline(semester, template, null, null);
@@ -964,5 +976,27 @@ class SemesterDeadlineServiceImplTest {
 
         verify(semesterDeadlineRepository).saveAll(any());
         assertThat(second.getStartDate()).isEqualTo(sameMinute);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC035", method = "batchUpdateDeadlines", type = Type.NORMAL,
+            precondition = "Semester Học kỳ 1 năm học 2026-2027 exists. The chain has 3 milestones in order: \"Đăng kí giáo viên hướng dẫn\" ends in 5 days, \"Hạn nộp báo cáo\" only has an end time (day 7, no start time), \"Thành lập hội đồng\" runs from day 8 to day 9",
+            input = "extend only the end of \"Thành lập hội đồng\" to day 12",
+            returns = "The milestone without a start time and the pair whose times are not changed are skipped by the sequence check; the update is saved")
+    void UTC035_batchUpdateDeadlines_middleWithoutStartAndUnchangedPair_skipSequenceCheck() {
+        Semester semester = stubSemesterForChain();
+        DeadlineTemplate[] chain = stubThreeChain();
+        LocalDateTime base = LocalDateTime.now().plusDays(5).withSecond(0).withNano(0);
+        SemesterDeadline first = savedDeadline(semester, chain[0], base.minusDays(2), base);
+        SemesterDeadline middle = savedDeadline(semester, chain[1], null, base.plusDays(2));
+        SemesterDeadline last = savedDeadline(semester, chain[2], base.plusDays(3), base.plusDays(4));
+        given(semesterDeadlineRepository.findAllBySemesterId(1L)).willReturn(List.of(first, middle, last));
+        given(semesterDeadlineRepository.findByPublicId(last.getPublicId())).willReturn(Optional.of(last));
+
+        service.batchUpdateDeadlines(batch(
+                item(last.getPublicId(), null, base.plusDays(3), base.plusDays(7), null)));
+
+        verify(semesterDeadlineRepository).saveAll(any());
+        assertThat(last.getEndDate()).isEqualTo(base.plusDays(7));
     }
 }

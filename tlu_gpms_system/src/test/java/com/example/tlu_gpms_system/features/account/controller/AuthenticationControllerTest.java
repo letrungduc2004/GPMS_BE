@@ -661,4 +661,78 @@ class AuthenticationControllerTest {
 
         verifyNoInteractions(authenticationService);
     }
+
+    // ===== Bổ sung case để phủ đủ nhánh chọn token =====
+
+    // refreshToken(IntrospectRequest request, String tokenFromCookie, String refreshTokenFromCookie, HttpServletResponse servletResponse)
+    @Test
+    @UnitTestCase(id = "UTC024", method = "refreshToken", type = Type.ABNORMAL,
+            precondition = "The browser keeps only empty sign-in cookies",
+            input = "request = {token: null}\n" +
+                    "tokenFromCookie = \"\"\n" +
+                    "refreshTokenFromCookie = \"   \"\n" +
+                    "servletResponse = HTTP response sent back to the browser",
+            exception = "Phiên đăng nhập của bạn đã hết hạn")
+    void UTC024_refreshToken_allTokensBlank_returnUnauthorized() throws Exception {
+        MvcResult result = mockMvc.perform(post("/refresh-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}")
+                        .cookie(new Cookie("access_token", ""), new Cookie("refresh_token", "   ")))
+                .andExpect(status().is(ErrorCode.UNAUTHORIZED.getHttpStatus().value()))
+                .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.getCode()))
+                .andExpect(jsonPath("$.message").value(ErrorCode.UNAUTHORIZED.getMessage()))
+                .andReturn();
+
+        verifyNoInteractions(authenticationService);
+        assertThat(setCookies(result)).isEmpty();
+    }
+
+    // logoutToken(IntrospectRequest request, String tokenFromCookie, String refreshTokenFromCookie, HttpServletResponse servletResponse)
+    @Test
+    @UnitTestCase(id = "UTC025", method = "logoutToken", type = Type.BOUNDARY,
+            precondition = "The browser keeps only empty sign-in cookies",
+            input = "request = {token: null}\n" +
+                    "tokenFromCookie = \"\"\n" +
+                    "refreshTokenFromCookie = \"   \"\n" +
+                    "servletResponse = HTTP response sent back to the browser",
+            returns = "HTTP 200, code 1000, message \"Bạn đã đăng xuất tài khoản\", sign-in cookies are cleared")
+    void UTC025_logoutToken_allTokensBlank_stillLogoutAndClearCookies() throws Exception {
+        MvcResult result = mockMvc.perform(post("/log-out")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}")
+                        .cookie(new Cookie("access_token", ""), new Cookie("refresh_token", "   ")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.message").value("Bạn đã đăng xuất tài khoản"))
+                .andReturn();
+
+        // Mọi token đều rỗng thì không gọi vô hiệu hóa token
+        verifyNoInteractions(authenticationService);
+        assertCookiesCleared(result);
+    }
+
+    // logoutToken(IntrospectRequest request, String tokenFromCookie, String refreshTokenFromCookie, HttpServletResponse servletResponse)
+    @Test
+    @UnitTestCase(id = "UTC026", method = "logoutToken", type = Type.BOUNDARY,
+            precondition = "Student Lê Trung Đức is signed in",
+            input = "request = {token: \"   \"}\n" +
+                    "tokenFromCookie = \"access-token-cua-le-trung-duc\"\n" +
+                    "refreshTokenFromCookie = null\n" +
+                    "servletResponse = HTTP response sent back to the browser",
+            returns = "HTTP 200, code 1000, message \"Bạn đã đăng xuất tài khoản\", the token in the access_token cookie is revoked")
+    void UTC026_logoutToken_blankBodyToken_useCookieToken() throws Exception {
+        MvcResult result = mockMvc.perform(post("/log-out")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(tokenBody("   "))
+                        .cookie(new Cookie("access_token", ACCESS_TOKEN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.message").value("Bạn đã đăng xuất tài khoản"))
+                .andReturn();
+
+        ArgumentCaptor<IntrospectRequest> captor = ArgumentCaptor.forClass(IntrospectRequest.class);
+        verify(authenticationService).logout(captor.capture());
+        assertThat(capturedToken(captor)).isEqualTo(ACCESS_TOKEN);
+        assertCookiesCleared(result);
+    }
 }

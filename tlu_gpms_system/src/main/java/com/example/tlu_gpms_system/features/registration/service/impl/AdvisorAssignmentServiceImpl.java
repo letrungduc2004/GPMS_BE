@@ -1164,10 +1164,6 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
         deadlineCheckService.checkTbmChotDsGvhd(semester.getId());
     }
 
-    private void validateRegistrationPeriodEnded(Semester semester) {
-        validateAssignmentPeriod(semester);
-    }
-
     private void validateRegBelongsToSemester(AdvisorRegistration reg, Semester semester) {
         if (reg == null || reg.getSemester() == null || !reg.getSemester().getId().equals(semester.getId())) {
             throw new AppException(ErrorCode.REGISTRATION_NOT_FOUND);

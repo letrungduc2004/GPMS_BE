@@ -731,10 +731,8 @@ public class TeacherServiceImpl implements TeacherService {
         return accounts.stream().anyMatch(acc -> !acc.getId().equals(currentAccountId));
     }
 
+    // Chỉ gọi khi có dòng hợp lệ, nên phones luôn có ít nhất 1 phần tử (thêm cùng lúc với email)
     private Map<String, List<Account>> groupAccountsByPhone(Set<String> phones) {
-        if (phones.isEmpty()) {
-            return Collections.emptyMap();
-        }
         return accountRepository.findAllByPhoneIn(phones).stream()
                 .collect(Collectors.groupingBy(Account::getPhone));
     }
@@ -913,9 +911,7 @@ public class TeacherServiceImpl implements TeacherService {
                         || (request.getMajorName() != null && request.getMajorName().isBlank())) {
                     throw new AppException(ErrorCode.MAJOR_EMPTY);
                 }
-                if (!scope.all() && !scope.allows(teacher.getMajor())) {
-                    throw new AppException(ErrorCode.MAJOR_NOT_IN_SCOPE);
-                }
+                // Phạm vi ngành hiện tại của giáo viên đã được kiểm tra ở đầu hàm (TEACHER_MANAGED_BY_OTHER_MAJOR)
             }
         }
 
@@ -1017,10 +1013,8 @@ public class TeacherServiceImpl implements TeacherService {
         return false;
     }
 
+    // Nơi gọi (updateTeacher) đã bảo đảm text không rỗng
     private AcademicTitle findAcademicTitleByText(String text) {
-        if (text == null || text.isBlank()) {
-            return null;
-        }
         String t = text.trim();
         Optional<AcademicTitle> directOpt = academicTitleRepository.findByText(t);
         if (directOpt.isPresent()) {

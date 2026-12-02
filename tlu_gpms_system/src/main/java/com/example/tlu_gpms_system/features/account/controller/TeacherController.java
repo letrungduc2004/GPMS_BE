@@ -2,6 +2,8 @@ package com.example.tlu_gpms_system.features.account.controller;
 
 import com.example.tlu_gpms_system.common.dto.APIResponse;
 import com.example.tlu_gpms_system.common.utils.excel.ExcelTemplateHelper;
+import com.example.tlu_gpms_system.configuration.exception.AppException;
+import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.dto.request.TeacherCreationRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.TeacherMyInfoUpdateRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.TeacherUpdateRequest;
@@ -104,10 +106,17 @@ public class TeacherController {
             uuid = UUID.fromString(publicId);
         } catch (IllegalArgumentException e) {
             // Nếu truyền ID dạng số
+            long id;
+            try {
+                id = Long.parseLong(publicId);
+            } catch (NumberFormatException ex) {
+                // Không phải UUID cũng không phải số -> yêu cầu không hợp lệ (400) thay vì lỗi hệ thống (500)
+                throw new AppException(ErrorCode.INVALID_REQUEST);
+            }
             return APIResponse.<TeacherResponse>builder()
                     .code(1000)
                     .message("Lấy thông tin chi tiết giáo viên thành công")
-                    .data(teacherService.getTeacherById(Long.parseLong(publicId)))
+                    .data(teacherService.getTeacherById(id))
                     .build();
         }
         return APIResponse.<TeacherResponse>builder()

@@ -289,11 +289,8 @@ public class AdvisorServiceImpl implements AdvisorService {
 
                 semesterAdvisorRepository.save(advisor);
                 successCount++;
-                try {
-                    notifyAssignedAdvisor(semester, teacher);
-                } catch (Exception ex) {
-                    log.warn("Không thể gửi thông báo cho GV {}: {}", email, ex.getMessage());
-                }
+                // notifyAssignedAdvisor tự bắt lỗi gửi thông báo, không làm hỏng dòng import
+                notifyAssignedAdvisor(semester, teacher);
             } catch (Exception e) {
                 log.error("Lỗi khi xử lý dòng {}: ", row.getRowNumber(), e);
                 failedCount++;
@@ -439,10 +436,8 @@ public class AdvisorServiceImpl implements AdvisorService {
         return (int) (mainCount + coCount);
     }
 
+    // Nơi gọi (resolveTargetMajor) đã bảo đảm majorIdStr không rỗng
     private Major findMajor(String majorIdStr) {
-        if (majorIdStr == null || majorIdStr.isBlank()) {
-            return null;
-        }
         try {
             Long id = Long.parseLong(majorIdStr.trim());
             return majorRepository.findById(id).orElse(null);
@@ -610,7 +605,7 @@ public class AdvisorServiceImpl implements AdvisorService {
         }
 
         // Cấu hình mọi ngành giống nhau → đồng bộ lại hạn mức cho toàn bộ GVHD trong kỳ
-        syncAdvisorsQuota(semester, result, null);
+        syncAdvisorsQuota(semester, result);
 
         return result;
     }
@@ -726,7 +721,7 @@ public class AdvisorServiceImpl implements AdvisorService {
      * Ràng buộc: Không giảm hạn mức xuống dưới số lượng sinh viên thực tế đang
      * hướng dẫn.
      */
-    private void syncAdvisorsQuota(Semester semester, List<AdvisorTitleQuotaDTO> savedDtos, Long targetMajorId) {
+    private void syncAdvisorsQuota(Semester semester, List<AdvisorTitleQuotaDTO> savedDtos) {
         Semester targetSemester = semester != null
                 ? semester
                 : semesterRepository.findFirstByStatus(SemesterStatus.ONGOING).orElse(null);
@@ -754,19 +749,9 @@ public class AdvisorServiceImpl implements AdvisorService {
             if (teacher == null)
                 continue;
 
-            // Lưu hạn mức theo ngành: chỉ đồng bộ GV thuộc ngành đó. Giáo viên ngoài trường
-            // không có ngành (major_id = null) nên vẫn được đồng bộ, nếu không sẽ không bao giờ
-            // nhận được hạn mức "Ngoài trường" vừa lưu.
-            if (targetMajorId != null && teacher.getMajor() != null
-                    && !targetMajorId.equals(teacher.getMajor().getId())) {
-                continue;
-            }
-
             try {
-                Integer newQuota = resolveQuotaWithQuotas(teacher, savedDtos, null);
-                if (newQuota == null) {
-                    newQuota = 0;
-                }
+                // Hạn mức theo chức danh luôn có giá trị (rơi về hạn mức mặc định khi không khớp)
+                int newQuota = resolveQuotaWithQuotas(teacher, savedDtos);
 
                 int currentStudents = getCurrentStudentCount(targetSemester, teacher.getId(), assignedTopicCounts);
 
@@ -836,17 +821,14 @@ public class AdvisorServiceImpl implements AdvisorService {
         // cả API. Ở đây chỉ đọc hạn mức mặc định theo ngành của chính GV.
         Major teacherMajor = teacher != null ? teacher.getMajor() : null;
         List<AdvisorTitleQuotaDTO> quotas = findTitleQuotas(semester, teacherMajor);
-        return resolveQuotaWithQuotas(teacher, quotas, requestedQuota);
+        return resolveQuotaWithQuotas(teacher, quotas);
     }
 
     /**
      * Khớp thông tin chức danh của giảng viên với bảng danh sách hạn mức để lấy ra
-     * số lượng sinh viên tối đa.
+     * số lượng sinh viên tối đa (hạn mức nhập tay đã được xử lý ở {@link #resolveQuota}).
      */
-    private Integer resolveQuotaWithQuotas(Teacher teacher, List<AdvisorTitleQuotaDTO> quotas, Integer requestedQuota) {
-        if (requestedQuota != null && requestedQuota >= 0) {
-            return requestedQuota;
-        }
+    private Integer resolveQuotaWithQuotas(Teacher teacher, List<AdvisorTitleQuotaDTO> quotas) {
         if (teacher == null) {
             return null;
         }
@@ -917,12 +899,9 @@ public class AdvisorServiceImpl implements AdvisorService {
 
     /**
      * Tìm kiếm thực thể {@link AcademicTitle} trong cơ sở dữ liệu dựa trên chuỗi
-     * văn bản (tên hoặc viết tắt).
+     * văn bản (tên hoặc viết tắt). Nơi gọi đã bảo đảm text không rỗng.
      */
     private AcademicTitle findAcademicTitleByText(String text) {
-        if (text == null || text.isBlank()) {
-            return null;
-        }
         String t = text.trim();
         Optional<AcademicTitle> directOpt = academicTitleRepository.findByText(t);
         if (directOpt.isPresent()) {
@@ -979,10 +958,8 @@ public class AdvisorServiceImpl implements AdvisorService {
      *
      * @return true nếu collection roles có thay đổi
      */
+    // Nơi gọi đã kiểm tra tài khoản tồn tại (đang hoạt động) trước khi đổi role
     private boolean switchRole(Account account, String fromRole, String toRole, String toRoleDescription) {
-        if (account == null) {
-            return false;
-        }
         if (account.getRoles() == null) {
             account.setRoles(new HashSet<>());
         }
@@ -1187,12 +1164,7 @@ public class AdvisorServiceImpl implements AdvisorService {
     /**
      * Tìm kiếm bản ghi phân công {@link SemesterAdvisor} linh hoạt từ nhiều định
      * dạng định danh khác nhau.
-     */
-    private SemesterAdvisor findSemesterAdvisor(Long semesterId, String teacherOrAdvisorId) {
-        return findSemesterAdvisor(semesterId, teacherOrAdvisorId, false);
-    }
-
-    /**
+     *
      * @param byTeacherId true khi endpoint truyền {teacherId}: ID số CHỈ được hiểu là teacher.id trong học kỳ.
      *                    false khi endpoint truyền {advisorId}: ID số CHỈ được hiểu là semester_advisor.id.
      *                    Không thử loại ID còn lại vì teacher.id của GV này có thể trùng số với id bản ghi

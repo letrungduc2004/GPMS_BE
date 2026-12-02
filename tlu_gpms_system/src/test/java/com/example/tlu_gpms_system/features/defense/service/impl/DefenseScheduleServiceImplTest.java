@@ -66,6 +66,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith({MockitoExtension.class, UtcReportExtension.class})
 class DefenseScheduleServiceImplTest {
@@ -1449,5 +1450,418 @@ class DefenseScheduleServiceImplTest {
         assertNothingSaved();
         assertThat(ca1.getName()).isEqualTo("Ca 1");
         assertThat(ca1.getStartTime()).isEqualTo(at(13, 0).toLocalTime());
+    }
+
+    // ===== Bổ sung độ bao phủ =====
+
+    // getCouncilDefenseSchedule(UUID councilPublicId)
+    @Test
+    @UnitTestCase(id = "UTC059", method = "getCouncilDefenseSchedule", type = Type.NORMAL,
+            precondition = "Council HD01 is published, the viewer is its chairperson and the milestone is set. Session Ca 1 (08:00 - 10:00) contains student Lê Trung Đức, scheduled as slot 1 by a lecturer whose account information is missing; session Ca 2 (10:00 - 12:00) has no student",
+            input = "councilPublicId = council HD01",
+            returns = "Both sessions are listed in order: Ca 1 with 1 student and Ca 2 with 0 students. Student Lê Trung Đức belongs to Ca 1 and the scheduler name is empty")
+    void UTC059_getCouncilDefenseSchedule_withSessions_countStudentsPerSession() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        DefenseSession ca2 = sessionOf(2L, "Ca 2", 10, 12);
+        scheduleInto(assignment, ca1, 1);
+        assignment.setScheduledBy(Teacher.builder().id(30L).build());
+        UUID councilId = council.getPublicId();
+        given(councilRepository.findWithDetailsByPublicId(councilId)).willReturn(Optional.of(council));
+        stubCurrentTeacher();
+        given(councilPermissionService.requirePermission(council, me, VIEW_PLAN)).willReturn(myMembership);
+        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
+        given(councilPermissionService.hasPermission(myMembership, CREATE_SLOT)).willReturn(true);
+        given(assignmentRepository.findAllByCouncilIdWithTopicDetails(1L)).willReturn(List.of(assignment));
+        given(evaluationSheetService.findThesisScores(List.of(200L))).willReturn(List.of());
+        given(sessionRepository.findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(1L)).willReturn(List.of(ca1, ca2));
+
+        CouncilDefenseScheduleResponse result = service.getCouncilDefenseSchedule(councilId);
+
+        assertThat(result.getSessions()).extracting(s -> s.getName() + ":" + s.getStudentCount())
+                .containsExactly("Ca 1:1", "Ca 2:0");
+        assertThat(result.getSessions().get(0).getSessionPublicId()).isEqualTo(ca1.getPublicId());
+        assertThat(result.getSessions().get(0).getStartTime()).isEqualTo(at(8, 0).toLocalTime());
+        assertThat(result.getSessions().get(0).getEndTime()).isEqualTo(at(10, 0).toLocalTime());
+        assertThat(result.getSessions().get(0).getSessionDate()).isEqualTo(at(8, 0).toLocalDate());
+        DefenseSlotResponse slot = slotOf(result, assignment.getPublicId());
+        assertThat(slot.getSessionPublicId()).isEqualTo(ca1.getPublicId());
+        assertThat(slot.getScheduledByName()).isEmpty();
+    }
+
+    // scheduleDefenseSlot(UUID defenseAssignmentPublicId, ScheduleDefenseSlotRequest req)
+    @Test
+    @UnitTestCase(id = "UTC060", method = "scheduleDefenseSlot", type = Type.ABNORMAL,
+            precondition = "Council HD01 is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. Student Lê Trung Đức is ready for defense. Session Ca X belongs to another council HD02",
+            input = "defenseAssignmentPublicId = student Lê Trung Đức in council HD01\n" +
+                    "req = {slotOrder: 1, sessionPublicId: session Ca X of council HD02}",
+            exception = "Ca bảo vệ không thuộc Hội đồng của sinh viên")
+    void UTC060_scheduleDefenseSlot_sessionOfOtherCouncil_throwAppException() {
+        DefenseSession other = sessionOf(3L, "Ca X", 8, 10);
+        other.setCouncil(DefenseCouncil.builder().id(2L).code("HD02").build());
+        stubScheduleUpToDeadline();
+        stubSession(other);
+
+        assertAppError(() -> service.scheduleDefenseSlot(assignment.getPublicId(), intoSession(1, other)),
+                ErrorCode.DEFENSE_SESSION_NOT_IN_COUNCIL);
+        verify(assignmentRepository, never()).save(any());
+    }
+
+    // createDefenseSession(UUID councilPublicId, DefenseSessionRequest req)
+    @Test
+    @UnitTestCase(id = "UTC061", method = "createDefenseSession", type = Type.ABNORMAL,
+            precondition = "Council HD01 has not been published yet (\"Nháp\"); Giảng viên Nguyễn Văn Hùng may arrange defense slots",
+            input = "councilPublicId = council HD01\n" +
+                    "req = {name: \"Ca 1\", sessionDate: 10/12/2026, startTime: 08:00, endTime: 10:00}",
+            exception = "Hội đồng chưa được công bố")
+    void UTC061_createDefenseSession_councilNotPublished_throwAppException() {
+        council.setStatus(CouncilStatus.DRAFT);
+        given(councilRepository.findByPublicId(council.getPublicId())).willReturn(Optional.of(council));
+        stubCurrentTeacher();
+        stubCanCreateSlot();
+
+        assertAppError(() -> service.createDefenseSession(council.getPublicId(), newSessionRequest("Ca 1", 8, 10)),
+                ErrorCode.COUNCIL_NOT_PUBLISHED);
+        verify(sessionRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC062", method = "createDefenseSession", type = Type.BOUNDARY,
+            precondition = "Council HD01 (07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The council has no session yet",
+            input = "councilPublicId = council HD01\n" +
+                    "req = {name: \"Ca 1\", sessionDate: 10/12/2026, startTime: 10:00, endTime: 10:00}",
+            exception = "Giờ bắt đầu ca bảo vệ phải trước giờ kết thúc")
+    void UTC062_createDefenseSession_startEqualsEnd_throwAppException() {
+        stubCouncilForSessions();
+
+        assertAppError(() -> service.createDefenseSession(council.getPublicId(), newSessionRequest("Ca 1", 10, 10)),
+                ErrorCode.DEFENSE_SESSION_TIME_INVALID);
+        verify(sessionRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC063", method = "createDefenseSession", type = Type.ABNORMAL,
+            precondition = "Council HD01 (07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. A session named \"ca 1\" already exists in the council",
+            input = "councilPublicId = council HD01\n" +
+                    "req = {name: \"  Ca 1 \", sessionDate: 10/12/2026, startTime: 13:00, endTime: 15:00}",
+            exception = "Tên ca bảo vệ đã tồn tại trong Hội đồng")
+    void UTC063_createDefenseSession_duplicateName_throwAppException() {
+        stubCouncilForSessions();
+        given(sessionRepository.existsByCouncilIdAndNameIgnoreCase(1L, "Ca 1")).willReturn(true);
+
+        assertAppError(() -> service.createDefenseSession(council.getPublicId(), newSessionRequest("  Ca 1 ", 13, 15)),
+                ErrorCode.DEFENSE_SESSION_NAME_DUPLICATE);
+        verify(sessionRepository, never()).save(any());
+    }
+
+    // createDefenseSessionsWithStudents(UUID councilPublicId, DefenseSessionAutoRequest req)
+    @Test
+    @UnitTestCase(id = "UTC064", method = "createDefenseSessionsWithStudents", type = Type.ABNORMAL,
+            precondition = "Council HD01 has not been published yet (\"Nháp\"); Giảng viên Nguyễn Văn Hùng may arrange defense slots",
+            input = "councilPublicId = council HD01\n" +
+                    "req = {sessions: [{session: Ca 1 08:00 - 10:00 on 10/12/2026, students: [Lê Trung Đức]}]}",
+            exception = "Hội đồng chưa được công bố")
+    void UTC064_createDefenseSessionsWithStudents_councilNotPublished_throwAppException() {
+        council.setStatus(CouncilStatus.DRAFT);
+        given(councilRepository.findByPublicId(council.getPublicId())).willReturn(Optional.of(council));
+        stubCurrentTeacher();
+        stubCanCreateSlot();
+
+        assertAppError(() -> service.createDefenseSessionsWithStudents(council.getPublicId(),
+                autoRequest(item(newSessionRequest("Ca 1", 8, 10), assignment))), ErrorCode.COUNCIL_NOT_PUBLISHED);
+        verify(sessionRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC065", method = "createDefenseSessionsWithStudents", type = Type.ABNORMAL,
+            precondition = "Council HD01 (07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. Student Trần Thị Mai is not assigned to council HD01",
+            input = "councilPublicId = council HD01\n" +
+                    "req = {sessions: [{session: Ca 1 08:00 - 10:00 on 10/12/2026, students: [Trần Thị Mai]}]}",
+            exception = "Không tìm thấy phân công sinh viên trong Hội đồng")
+    void UTC065_createDefenseSessionsWithStudents_studentNotInCouncil_throwAppException() {
+        DefenseAssignment mai = otherStudent("2251172500", "Trần Thị", "Mai");
+        stubCouncilForSessions();
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment));
+
+        assertAppError(() -> service.createDefenseSessionsWithStudents(council.getPublicId(),
+                autoRequest(item(newSessionRequest("Ca 1", 8, 10), mai))), ErrorCode.DEFENSE_ASSIGNMENT_NOT_FOUND);
+        verify(sessionRepository, never()).save(any());
+        verify(assignmentRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC066", method = "createDefenseSessionsWithStudents", type = Type.ABNORMAL,
+            precondition = "Council HD01 (07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. Student Trần Thị Mai (2251172500) is already scheduled 09:00 - 10:00 without a session; student Lê Trung Đức is ready for defense",
+            input = "councilPublicId = council HD01\n" +
+                    "req = {sessions: [{session: Ca 2 08:00 - 10:00 on 10/12/2026, students: [Lê Trung Đức]}]}",
+            exception = "Ca \"Ca 2\" bị chồng giờ với sinh viên Trần Thị Mai (2251172500) đã được xếp (09:00 10/12/2026 - 10:00 10/12/2026)")
+    void UTC066_createDefenseSessionsWithStudents_overlapScheduledStudent_saveNothing() {
+        DefenseAssignment mai = otherStudent("2251172500", "Trần Thị", "Mai");
+        mai.setDefenseStatus(DefenseStatus.SCHEDULED);
+        mai.setSlotOrder(1);
+        mai.setDefenseStartTime(at(9, 0));
+        mai.setDefenseEndTime(at(10, 0));
+        stubCouncilForSessions();
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment, mai));
+
+        assertAppError(() -> service.createDefenseSessionsWithStudents(council.getPublicId(),
+                        autoRequest(item(newSessionRequest("Ca 2", 8, 10), assignment))), ErrorCode.DEFENSE_SLOT_OVERLAP,
+                "Ca \"Ca 2\" bị chồng giờ với sinh viên Trần Thị Mai (2251172500) đã được xếp (09:00 10/12/2026 - 10:00 10/12/2026)");
+        verify(sessionRepository, never()).save(any());
+        verify(assignmentRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC067", method = "createDefenseSessionsWithStudents", type = Type.ABNORMAL,
+            precondition = "Council HD01 (07:00 - 17:00 on 10/12/2026) is published but has no default location; Giảng viên Nguyễn Văn Hùng may arrange defense slots. Student Lê Trung Đức is ready for defense and has no room",
+            input = "councilPublicId = council HD01\n" +
+                    "req = {sessions: [{session: Ca 1 08:00 - 10:00 on 10/12/2026, students: [Lê Trung Đức]}]}",
+            exception = "Chưa nhập phòng bảo vệ và Hội đồng chưa có địa điểm mặc định")
+    void UTC067_createDefenseSessionsWithStudents_noRoom_throwAppException() {
+        council.setLocation("   ");
+        stubCouncilForSessions();
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment));
+
+        assertAppError(() -> service.createDefenseSessionsWithStudents(council.getPublicId(),
+                autoRequest(item(newSessionRequest("Ca 1", 8, 10), assignment))), ErrorCode.DEFENSE_ROOM_REQUIRED);
+        verify(sessionRepository, never()).save(any());
+        verify(assignmentRepository, never()).save(any());
+    }
+
+    // updateDefenseSession(UUID councilPublicId, UUID sessionPublicId, DefenseSessionUpdateRequest request)
+    @Test
+    @UnitTestCase(id = "UTC068", method = "updateDefenseSession", type = Type.ABNORMAL,
+            precondition = "Council HD01 has not been published yet (\"Nháp\"); Giảng viên Nguyễn Văn Hùng may arrange defense slots. Session Ca 1 is 08:00 - 10:00",
+            input = "councilPublicId = council HD01\n" +
+                    "sessionPublicId = session Ca 1\n" +
+                    "request = {session: Ca 1 09:00 - 11:00 on 10/12/2026, original: Ca 1 08:00 - 10:00 on 10/12/2026}",
+            exception = "Hội đồng chưa được công bố")
+    void UTC068_updateDefenseSession_councilNotPublished_throwAppException() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        council.setStatus(CouncilStatus.DRAFT);
+        given(councilRepository.findByPublicId(council.getPublicId())).willReturn(Optional.of(council));
+        stubCurrentTeacher();
+        stubCanCreateSlot();
+
+        assertAppError(() -> updateSession(ca1, newSessionRequest("Ca 1", 9, 11)), ErrorCode.COUNCIL_NOT_PUBLISHED);
+        assertNothingSaved();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC069", method = "updateDefenseSession", type = Type.BOUNDARY,
+            precondition = "Council HD01 (07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. Session Ca 1 (08:00 - 10:00) has no student yet",
+            input = "councilPublicId = council HD01\n" +
+                    "sessionPublicId = session Ca 1\n" +
+                    "request = {session: Ca 1 13:00 - 15:00 on 10/12/2026, original: Ca 1 08:00 - 10:00 on 10/12/2026}",
+            returns = "The session moves to 13:00 - 15:00; no student is changed and nobody is notified")
+    void UTC069_updateDefenseSession_emptySessionNewTime_saveSessionOnly() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        stubEditSession(ca1);
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment));
+        given(sessionRepository.findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(1L)).willReturn(List.of(ca1));
+
+        updateSession(ca1, newSessionRequest("Ca 1", 13, 15));
+
+        assertThat(ca1.getStartTime()).isEqualTo(at(13, 0).toLocalTime());
+        assertThat(ca1.getEndTime()).isEqualTo(at(15, 0).toLocalTime());
+        verify(sessionRepository).save(ca1);
+        verify(assignmentRepository, never()).save(any());
+        verifyNoInteractions(scheduleGuardService, notificationService, memberRepository);
+    }
+
+    // ===== deleteDefenseSession =====
+
+    private void stubDeleteSession(DefenseSession session, DefenseAssignment... inCouncil) {
+        given(sessionRepository.findByPublicId(session.getPublicId())).willReturn(Optional.of(session));
+        stubCurrentTeacher();
+        stubCanCreateSlot();
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(inCouncil));
+    }
+
+    // deleteDefenseSession(UUID sessionPublicId)
+    @Test
+    @UnitTestCase(id = "UTC070", method = "deleteDefenseSession", type = Type.NORMAL,
+            precondition = "Giảng viên Nguyễn Văn Hùng may arrange defense slots of council HD01. Session Ca 1 contains student Lê Trung Đức (scheduled, no council sheet) and student Trần Thị Mai (attached to the session but not scheduled); student Phạm Hà is in session Ca 2",
+            input = "sessionPublicId = session Ca 1",
+            returns = "Lê Trung Đức is returned to \"Sẵn sàng bảo vệ\" without slot, time, room or session; Trần Thị Mai is only detached from the session; Phạm Hà is not touched; session Ca 1 is deleted",
+            log = "Student Lê Trung Đức: \"Lịch bảo vệ đồ án của bạn tại Hội đồng HD01 đã bị hủy, vui lòng chờ Hội đồng xếp lại ca bảo vệ.\"")
+    void UTC070_deleteDefenseSession_withStudents_unscheduleAndDelete() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        DefenseSession ca2 = sessionOf(2L, "Ca 2", 10, 12);
+        scheduleInto(assignment, ca1, 1);
+        DefenseAssignment mai = otherStudent("2251172500", "Trần Thị", "Mai");
+        mai.setDefenseSession(ca1);
+        Account haAccount = Account.builder().id(91L).firstName("Phạm").lastName("Hà").build();
+        DefenseAssignment ha = assignmentOf(102L, 202L, "2251172501", haAccount, DefenseStatus.READY_FOR_DEFENSE,
+                ThesisStage.STAGE_5_REVIEW_PASSED, TopicStatus.IN_PROGRESS);
+        scheduleInto(ha, ca2, 2);
+        DefenseAssignment unassigned = assignmentOf(103L, 203L, "2251172502", null, DefenseStatus.READY_FOR_DEFENSE,
+                ThesisStage.STAGE_5_REVIEW_PASSED, TopicStatus.IN_PROGRESS);
+        stubDeleteSession(ca1, assignment, mai, ha, unassigned);
+        given(assignmentRepository.existsCouncilSheetByTopicId(200L)).willReturn(false);
+        given(assignmentRepository.existsCouncilSheetByTopicId(201L)).willReturn(false);
+
+        service.deleteDefenseSession(ca1.getPublicId());
+
+        verify(defenseLockService).lockCouncilWithAssignmentsBySession(ca1.getPublicId());
+        assertThat(assignment.getDefenseStatus()).isEqualTo(DefenseStatus.READY_FOR_DEFENSE);
+        assertThat(assignment.getSlotOrder()).isNull();
+        assertThat(assignment.getDefenseStartTime()).isNull();
+        assertThat(assignment.getDefenseEndTime()).isNull();
+        assertThat(assignment.getRoom()).isNull();
+        assertThat(assignment.getDefenseSession()).isNull();
+        assertThat(mai.getDefenseSession()).isNull();
+        assertThat(mai.getDefenseStatus()).isEqualTo(DefenseStatus.READY_FOR_DEFENSE);
+        assertThat(ha.getDefenseSession()).isSameAs(ca2);
+        verify(assignmentRepository).save(assignment);
+        verify(assignmentRepository).save(mai);
+        verify(assignmentRepository, never()).save(ha);
+        verify(assignmentRepository).flush();
+        verify(sessionRepository).delete(ca1);
+        verify(notificationService).pushNotification(eq(
+                "Lịch bảo vệ đồ án của bạn tại Hội đồng HD01 đã bị hủy, vui lòng chờ Hội đồng xếp lại ca bảo vệ."),
+                eq(studentAccount));
+        verifyNoMoreInteractions(notificationService);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC071", method = "deleteDefenseSession", type = Type.ABNORMAL,
+            precondition = "Giảng viên Nguyễn Văn Hùng may arrange defense slots of council HD01. Student Lê Trung Đức in session Ca 1 has completed the defense",
+            input = "sessionPublicId = session Ca 1",
+            exception = "Không thể xóa ca bảo vệ đã có sinh viên được Hội đồng chấm điểm hoặc đã hoàn tất bảo vệ")
+    void UTC071_deleteDefenseSession_completedStudent_throwAppException() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        scheduleInto(assignment, ca1, 1);
+        assignment.setDefenseStatus(DefenseStatus.COMPLETED);
+        stubDeleteSession(ca1, assignment);
+
+        assertAppError(() -> service.deleteDefenseSession(ca1.getPublicId()), ErrorCode.DEFENSE_SESSION_CANNOT_DELETE);
+        verify(sessionRepository, never()).delete(any());
+        verify(assignmentRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC072", method = "deleteDefenseSession", type = Type.ABNORMAL,
+            precondition = "Giảng viên Nguyễn Văn Hùng may arrange defense slots of council HD01. Student Lê Trung Đức in session Ca 1 is scheduled and a council member has already created a scoring sheet for him",
+            input = "sessionPublicId = session Ca 1",
+            exception = "Không thể xóa ca bảo vệ đã có sinh viên được Hội đồng chấm điểm hoặc đã hoàn tất bảo vệ")
+    void UTC072_deleteDefenseSession_councilSheetExists_throwAppException() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        scheduleInto(assignment, ca1, 1);
+        stubDeleteSession(ca1, assignment);
+        given(assignmentRepository.existsCouncilSheetByTopicId(200L)).willReturn(true);
+
+        assertAppError(() -> service.deleteDefenseSession(ca1.getPublicId()), ErrorCode.DEFENSE_SESSION_CANNOT_DELETE);
+        verify(sessionRepository, never()).delete(any());
+        verify(assignmentRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC073", method = "deleteDefenseSession", type = Type.BOUNDARY,
+            precondition = "Giảng viên Nguyễn Văn Hùng may arrange defense slots of council HD01. Session Ca 1 has no student",
+            input = "sessionPublicId = session Ca 1",
+            returns = "Session Ca 1 is deleted; no student is changed and nobody is notified")
+    void UTC073_deleteDefenseSession_emptySession_deleteOnly() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        stubDeleteSession(ca1, assignment);
+
+        service.deleteDefenseSession(ca1.getPublicId());
+
+        verify(sessionRepository).delete(ca1);
+        verify(assignmentRepository, never()).save(any());
+        verify(notificationService, never()).pushNotification(anyString(), any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC074", method = "deleteDefenseSession", type = Type.ABNORMAL,
+            precondition = "No session matches the given identifier",
+            input = "sessionPublicId = non-existent session identifier",
+            exception = "Không tìm thấy ca bảo vệ")
+    void UTC074_deleteDefenseSession_sessionNotFound_throwAppException() {
+        UUID missing = UUID.randomUUID();
+        given(sessionRepository.findByPublicId(missing)).willReturn(Optional.empty());
+
+        assertAppError(() -> service.deleteDefenseSession(missing), ErrorCode.DEFENSE_SESSION_NOT_FOUND);
+        verify(sessionRepository, never()).delete(any());
+        verifyNoInteractions(councilPermissionService);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC075", method = "createDefenseSessionsWithStudents", type = Type.NORMAL,
+            precondition = "Council HD01 (room Phòng 301, 07:00 - 17:00 on 10/12/2026) is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots; the council has one member. Student Trần Thị Mai is already scheduled in session Ca chiều (13:00 - 15:00); student Lê Trung Đức is ready for defense",
+            input = "councilPublicId = council HD01\n" +
+                    "req = {sessions: [{session: Ca 1 08:00 - 10:00 on 10/12/2026, students: [Lê Trung Đức]}]}",
+            returns = "1: session Ca 1 is created and Lê Trung Đức gets 08:00 - 10:00 in Phòng 301 with slot order 2 because slot 1 is used by Trần Thị Mai; Trần Thị Mai is not changed",
+            log = "Member: \"Hội đồng HD01: đã tạo 1 ca bảo vệ và xếp lịch cho 1 sinh viên.\"")
+    void UTC075_createDefenseSessionsWithStudents_noOverlapWithScheduled_saveSession() {
+        DefenseSession afternoon = sessionOf(5L, "Ca chiều", 13, 15);
+        DefenseAssignment mai = otherStudent("2251172500", "Trần Thị", "Mai");
+        scheduleInto(mai, afternoon, 1);
+        stubCouncilForSessions(afternoon);
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment, mai));
+        given(sessionRepository.save(any(DefenseSession.class))).willAnswer(i -> i.getArgument(0));
+        given(memberRepository.findAllByCouncilIdWithTeacherDetails(1L)).willReturn(List.of(myMembership));
+
+        int count = service.createDefenseSessionsWithStudents(council.getPublicId(),
+                autoRequest(item(newSessionRequest("Ca 1", 8, 10), assignment)));
+
+        assertThat(count).isEqualTo(1);
+        assertThat(assignment.getDefenseStartTime()).isEqualTo(at(8, 0));
+        assertThat(assignment.getDefenseEndTime()).isEqualTo(at(10, 0));
+        assertThat(assignment.getRoom()).isEqualTo("Phòng 301");
+        assertThat(assignment.getSlotOrder()).isEqualTo(2);
+        assertThat(mai.getDefenseStartTime()).isEqualTo(at(13, 0));
+        verify(assignmentRepository, never()).save(mai);
+        verify(notificationService).pushNotification(
+                "Hội đồng HD01: đã tạo 1 ca bảo vệ và xếp lịch cho 1 sinh viên.", myAccount);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC076", method = "scheduleDefenseSlot", type = Type.ABNORMAL,
+            precondition = "Council HD01 is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. Student Lê Trung Đức is ready for defense. No session matches the chosen identifier",
+            input = "defenseAssignmentPublicId = student Lê Trung Đức in council HD01\n" +
+                    "req = {slotOrder: 1, sessionPublicId: non-existent session identifier}",
+            exception = "Không tìm thấy ca bảo vệ")
+    void UTC076_scheduleDefenseSlot_sessionNotFound_throwAppException() {
+        UUID missing = UUID.randomUUID();
+        stubScheduleUpToDeadline();
+        given(sessionRepository.findByPublicId(missing)).willReturn(Optional.empty());
+
+        assertAppError(() -> service.scheduleDefenseSlot(assignment.getPublicId(),
+                ScheduleDefenseSlotRequest.builder().slotOrder(1).sessionPublicId(missing).build()),
+                ErrorCode.DEFENSE_SESSION_NOT_FOUND);
+        verify(assignmentRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC077", method = "updateDefenseSession", type = Type.ABNORMAL,
+            precondition = "Council HD01 is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. No session matches the given identifier",
+            input = "councilPublicId = council HD01\n" +
+                    "sessionPublicId = non-existent session identifier\n" +
+                    "request = {session: Ca 1 09:00 - 11:00 on 10/12/2026, original: Ca 1 08:00 - 10:00 on 10/12/2026}",
+            exception = "Không tìm thấy ca bảo vệ")
+    void UTC077_updateDefenseSession_sessionNotFound_throwAppException() {
+        DefenseSession ghost = sessionOf(9L, "Ca 1", 8, 10);
+        given(councilRepository.findByPublicId(council.getPublicId())).willReturn(Optional.of(council));
+        stubCurrentTeacher();
+        stubCanCreateSlot();
+        given(sessionRepository.findByPublicId(ghost.getPublicId())).willReturn(Optional.empty());
+
+        assertAppError(() -> updateSession(ghost, newSessionRequest("Ca 1", 9, 11)), ErrorCode.DEFENSE_SESSION_NOT_FOUND);
+        assertNothingSaved();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC078", method = "createDefenseSession", type = Type.ABNORMAL,
+            precondition = "No council matches the given identifier",
+            input = "councilPublicId = non-existent council identifier\n" +
+                    "req = {name: \"Ca 1\", sessionDate: 10/12/2026, startTime: 08:00, endTime: 10:00}",
+            exception = "Không tìm thấy Hội đồng bảo vệ")
+    void UTC078_createDefenseSession_councilNotFound_throwAppException() {
+        UUID missing = UUID.randomUUID();
+        given(councilRepository.findByPublicId(missing)).willReturn(Optional.empty());
+
+        assertAppError(() -> service.createDefenseSession(missing, newSessionRequest("Ca 1", 8, 10)),
+                ErrorCode.COUNCIL_NOT_FOUND);
+        verify(sessionRepository, never()).save(any());
     }
 }
