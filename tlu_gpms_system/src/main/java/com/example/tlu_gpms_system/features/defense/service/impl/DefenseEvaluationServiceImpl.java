@@ -455,6 +455,14 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                 .ifPresent(scoreSnapshotService::recalculate);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isDefenseCompleted(Long topicId) {
+        return assignmentRepository.findByThesisTopicId(topicId)
+                .map(a -> a.getDefenseStatus() == DefenseStatus.COMPLETED)
+                .orElse(false);
+    }
+
     // =========================================================================
     // PHA 2: BIÊN BẢN BẢO VỆ
     // =========================================================================

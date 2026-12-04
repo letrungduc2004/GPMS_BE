@@ -59,9 +59,12 @@ import java.util.stream.Collectors;
  * - Nộp trong mốc HOAN_THIEN_HO_SO_SAU_BAO_VE; file báo cáo đã sửa bắt buộc, file giải trình tùy chọn (PDF/DOC/DOCX < 10MB).
  * - Người duyệt: Thư ký, Chủ tịch (permission REVIEW_DEFENSE_REVISION của vai trò trong Hội đồng).
  *   APPROVED -> thesisTopic.status = COMPLETED; RETURNED bắt buộc lý do, sinh viên nộp lại nếu còn trong mốc.
- * - Quá hạn (REQUIRED / RETURNED khi hết mốc) -> OVERDUE, GIỮ điểm, đề tài giữ IN_PROGRESS (không tự DISQUALIFIED).
+ * - Quá hạn (REQUIRED / RETURNED khi hết mốc) -> OVERDUE, GIỮ điểm, đề tài chuyển DISQUALIFIED (không đạt).
+ *   Đã nộp (SUBMITTED) mà người duyệt chưa duyệt khi hết mốc thì KHÔNG tính trượt: vẫn duyệt / trả lại được sau hạn;
+ *   bị trả lại sau hạn thì lượt quét kế tiếp chuyển OVERDUE như trên.
  * - OVERDUE không phải trạng thái cuối: mốc chung được lùi ngày kết thúc (còn hạn) thì tự mở lại
- *   (đã từng bị trả lại -> RETURNED, chưa -> REQUIRED), sinh viên nộp được ngay, job gửi thông báo hạn mới.
+ *   (đã từng bị trả lại -> RETURNED, chưa -> REQUIRED), đề tài trở lại IN_PROGRESS,
+ *   sinh viên nộp được ngay, job gửi thông báo hạn mới.
  *   Không có hạn riêng cho từng bản: bị trả lại sau hạn thì chỉ nộp lại được khi mốc chung được gia hạn.
  * - Nộp / duyệt / job khóa dòng defense_revision trước khi ghi để không ghi đè nhau.
  * - Thông báo (hệ thống + email theo bảng inter_3.md) gửi sau commit qua DefenseRevisionEvent.
@@ -182,6 +185,8 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
             revision.setExplanationFilePublicId(explanation != null ? explanation.publicId() : null);
             revision.setExplanationFileName(explanation != null ? fileName(explanationFile) : null);
             revision.setStudentNote(note);
+            // Nộp từ OVERDUE (mốc đã gia hạn nhưng job chưa kịp mở lại): đưa đề tài về IN_PROGRESS
+            reopenTopicIfDisqualified(topic);
             revision.setStatus(RevisionStatus.SUBMITTED);
             revision.setSubmittedAt(requestedAt);
             revision.setReviewedBy(null);
@@ -374,6 +379,14 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
         }
     }
 
+    // Đề tài bị DISQUALIFIED do quá hạn nộp lại (yêu cầu sửa đang OVERDUE) -> mở lại IN_PROGRESS khi mốc được gia hạn
+    private void reopenTopicIfDisqualified(ThesisTopic topic) {
+        if (topic.getStatus() == TopicStatus.DISQUALIFIED) {
+            topic.setStatus(TopicStatus.IN_PROGRESS);
+            thesisTopicService.save(topic);
+        }
+    }
+
     private void processRevisionDeadline(Long revisionId, LocalDateTime now,
                                          Map<Long, Optional<SemesterDeadline>> deadlineCache) {
         // Khóa và đọc bản mới nhất: trạng thái có thể đã đổi từ lúc lấy danh sách (sinh viên vừa nộp)
@@ -399,13 +412,19 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
             r.setStatus(r.getReviewedAt() != null ? RevisionStatus.RETURNED : RevisionStatus.REQUIRED);
             r.setDeadlineNotified(false);
             r.setLastReminderType(null);
+            reopenTopicIfDisqualified(r.getDefenseAssignment().getThesisTopic());
         }
 
-        // Hết mốc mà chưa nộp / bị trả lại chưa nộp lại -> OVERDUE (giữ điểm, đề tài giữ IN_PROGRESS)
+        // Hết mốc mà chưa nộp / bị trả lại chưa nộp lại -> OVERDUE (giữ điểm), đề tài DISQUALIFIED (không đạt)
         if (now.isAfter(end)) {
             r.setStatus(RevisionStatus.OVERDUE);
             r.setDeadlineNotified(true);
             revisionRepository.save(r);
+            ThesisTopic topic = r.getDefenseAssignment().getThesisTopic();
+            if (topic.getStatus() == TopicStatus.IN_PROGRESS) {
+                topic.setStatus(TopicStatus.DISQUALIFIED);
+                thesisTopicService.save(topic);
+            }
             publish(r, DefenseRevisionEvent.Type.OVERDUE);
             return;
         }

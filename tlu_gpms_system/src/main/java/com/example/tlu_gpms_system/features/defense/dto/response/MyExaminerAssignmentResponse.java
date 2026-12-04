@@ -37,6 +37,8 @@ public class MyExaminerAssignmentResponse {
     String studentCode;
     String studentName;
     String className;
+    // Ngành học (ngành của Hội đồng) – hiển thị trên phiếu phản biện giống phiếu Hội đồng
+    String majorName;
     String topicName;
 
     // Đơn vị công tác của chính GVPB đang đăng nhập (cùng nguồn với phiếu chấm .docx)

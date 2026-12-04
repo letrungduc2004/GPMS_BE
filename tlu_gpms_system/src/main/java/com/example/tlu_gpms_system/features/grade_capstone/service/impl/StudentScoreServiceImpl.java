@@ -4,6 +4,7 @@ import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
 import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
+import com.example.tlu_gpms_system.features.defense.service.DefenseEvaluationService;
 import com.example.tlu_gpms_system.features.grade_capstone.dto.response.StudentScoreResponse;
 import com.example.tlu_gpms_system.features.grade_capstone.entity.ThesisScore;
 import com.example.tlu_gpms_system.features.grade_capstone.repository.ThesisScoreRepository;
@@ -27,6 +28,7 @@ public class StudentScoreServiceImpl implements StudentScoreService {
     private final ThesisTopicService thesisTopicService;
     private final SemesterService semesterService;
     private final AuthenticationService authenticationService;
+    private final DefenseEvaluationService defenseEvaluationService;
 
     // ===== S1 - Sinh viên xem điểm đồ án =====
 
@@ -56,8 +58,11 @@ public class StudentScoreServiceImpl implements StudentScoreService {
             response.setAdvisorScore(score.getAdvisorScore());
             response.setExaminerScore(score.getExaminerScore());
             response.setExaminerPassed(score.getExaminerPassed());
-            response.setCouncilScore(score.getCouncilScore());
-            response.setFinalScore(score.getFinalScore());
+            // Điểm Hội đồng / Tổng kết chỉ công bố sau khi Chủ tịch / Thư ký Hoàn tất bảo vệ
+            if (defenseEvaluationService.isDefenseCompleted(topic.getId())) {
+                response.setCouncilScore(score.getCouncilScore());
+                response.setFinalScore(score.getFinalScore());
+            }
         }
         return response;
     }

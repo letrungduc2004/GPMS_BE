@@ -32,7 +32,7 @@ public class StudentScoreResponse {
     // Điểm Hướng dẫn
     BigDecimal advisorScore;
 
-    // Điểm Phản biện (trung bình 2 phiếu); examinerPassed: true nếu điểm Phản biện >= 5.0
+    // Điểm Phản biện (trung bình 2 phiếu); examinerPassed: true nếu điểm Phản biện >= 5.5 (ScoreConstants.PASS_SCORE)
     BigDecimal examinerScore;
     Boolean examinerPassed;
 

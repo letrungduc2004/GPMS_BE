@@ -199,6 +199,7 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
                 String title = "[GPMS] Quá hạn nộp lại báo cáo ĐATN sau bảo vệ";
                 String overdueContent = String.format("""
                         Đã hết hạn nộp lại báo cáo cuối cùng sau bảo vệ đồ án "%s" (hạn %s) mà bản sửa chưa được nộp / chưa được duyệt.
+                        Đồ án được ghi nhận Không đạt (bị đình chỉ). Nếu mốc nộp được gia hạn, bạn có thể nộp lại.
                         Vui lòng liên hệ Thư ký Hội đồng %s hoặc Giảng viên hướng dẫn.""",
                         topic.getName(), deadlineText, council.getCode());
                 pushAndMail(studentAccount, title, overdueContent, overdueContent);

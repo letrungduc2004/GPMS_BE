@@ -655,6 +655,16 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
                                 + " đã có GVHD được chấp thuận, vui lòng sử dụng chức năng đổi GVHD.");
             }
 
+            // Giữ lại tên đề tài dự kiến từ đơn ban đầu của sinh viên, TRỪ đơn bị GV từ chối (REJECTED):
+            // sinh viên chỉ có đơn bị GV từ chối thì đơn TBM gán để trống tên đề tài (STC037).
+            // Phải tính trước khi chuyển đơn PENDING sang REJECTED ở dưới.
+            String initialTopicName = existingRegs.stream()
+                    .filter(r -> r.getStatus() != RegistrationStatus.REJECTED)
+                    .map(AdvisorRegistration::getTopicName)
+                    .filter(name -> name != null && !name.isBlank())
+                    .findFirst()
+                    .orElse(topic.getName());
+
             // Chuyển tất cả các đơn PENDING cũ của SV này sang REJECTED
             for (AdvisorRegistration oldReg : existingRegs) {
                 if (oldReg.getStatus() == RegistrationStatus.PENDING) {
@@ -663,13 +673,6 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
                     oldRegsToReject.add(oldReg);
                 }
             }
-
-            // Giữ lại tên đề tài dự kiến từ đơn ban đầu của sinh viên
-            String initialTopicName = existingRegs.stream()
-                    .map(AdvisorRegistration::getTopicName)
-                    .filter(name -> name != null && !name.isBlank())
-                    .findFirst()
-                    .orElse(topic.getName());
 
             AdvisorRegistration reg = AdvisorRegistration.builder()
                     .student(topic.getStudent())
@@ -1326,7 +1329,11 @@ public class AdvisorAssignmentServiceImpl implements AdvisorAssignmentService {
             String initialTopicName = null;
             boolean isChangeAdvisor = false;
             for (AdvisorRegistration oldReg : existingRegs) {
-                if (oldReg.getTopicName() != null && !oldReg.getTopicName().isBlank() && initialTopicName == null) {
+                // Không giữ tên đề tài từ đơn bị GV từ chối (REJECTED) (STC037).
+                // Kiểm tra trước khi đổi trạng thái đơn PENDING bên dưới.
+                if (oldReg.getStatus() != RegistrationStatus.REJECTED
+                        && oldReg.getTopicName() != null && !oldReg.getTopicName().isBlank()
+                        && initialTopicName == null) {
                     initialTopicName = oldReg.getTopicName();
                 }
                 if (oldReg.getStatus() == RegistrationStatus.PENDING) {

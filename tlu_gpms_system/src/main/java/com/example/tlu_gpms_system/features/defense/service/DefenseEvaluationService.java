@@ -60,4 +60,10 @@ public interface DefenseEvaluationService {
      * Bỏ qua nếu đề tài chưa được gán Hội đồng hoặc đã hoàn tất bảo vệ. Không đặt @PreAuthorize (gọi nội bộ).
      */
     void recalculateByTopicId(Long topicId);
+
+    /**
+     * Đề tài đã được Chủ tịch / Thư ký Hoàn tất bảo vệ (DefenseAssignment = COMPLETED) chưa.
+     * Dùng để quyết định sinh viên đã được xem điểm Hội đồng / Tổng kết. Không đặt @PreAuthorize (gọi nội bộ).
+     */
+    boolean isDefenseCompleted(Long topicId);
 }

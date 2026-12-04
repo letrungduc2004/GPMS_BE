@@ -1085,9 +1085,10 @@ public class TeacherServiceImpl implements TeacherService {
     }
 
     // Giáo viên tự xem thông tin của mình: mã GV, học hàm học vị, họ tên, email, SĐT, đơn vị công tác, Bộ môn, Khoa
+    // Có LECTURER: giáo viên mới tạo chỉ có role LECTURER (chưa vào danh sách GVHD) vẫn phải xem được hồ sơ
     @Override
     @Transactional(readOnly = true)
-    @PreAuthorize("hasAnyRole('HEAD_OF_MAJOR', 'SECRETARY', 'CHAIRPERSON', 'COUNCIL_MEMBER', 'SUPERVISOR', 'EXAMINER', 'COMMENTING_LECTURER')")
+    @PreAuthorize("hasAnyRole('HEAD_OF_MAJOR', 'SECRETARY', 'CHAIRPERSON', 'COUNCIL_MEMBER', 'SUPERVISOR', 'LECTURER', 'EXAMINER', 'COMMENTING_LECTURER')")
     public TeacherMyInfoResponse getMyInfo() {
         Account account = authenticationService.getAccountInfo();
         return teacherRepository.findMyInfo(account.getId())
@@ -1097,7 +1098,7 @@ public class TeacherServiceImpl implements TeacherService {
     // Giáo viên / TBM tự sửa Họ, Tên, Số điện thoại (không cho tự đổi email)
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @PreAuthorize("hasAnyRole('HEAD_OF_MAJOR', 'SECRETARY', 'CHAIRPERSON', 'COUNCIL_MEMBER', 'SUPERVISOR', 'EXAMINER', 'COMMENTING_LECTURER')")
+    @PreAuthorize("hasAnyRole('HEAD_OF_MAJOR', 'SECRETARY', 'CHAIRPERSON', 'COUNCIL_MEMBER', 'SUPERVISOR', 'LECTURER', 'EXAMINER', 'COMMENTING_LECTURER')")
     public TeacherCreationResult updateMyInfo(TeacherMyInfoUpdateRequest request) {
         Account account = authenticationService.getAccountInfo();
         // Tài khoản có role giáo viên nhưng chưa có hồ sơ giáo viên -> không cho sửa
