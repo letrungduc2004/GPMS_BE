@@ -36,16 +36,31 @@ MCP (Playwright, Chrome DevTools) chưa được cấu hình thì báo user, kh�
 ## Nguyên tắc bắt buộc
 
 1. **Số liệu và Pass/Fail lấy từ lần chạy script thật của user, có file bằng chứng.** Không lấy số đo AI thấy qua MCP để điền cột Actual hay Status. Test fail là kết quả hợp lệ (defect): KHÔNG nới Target, KHÔNG sửa assertion/threshold, KHÔNG `test.skip`, KHÔNG sửa code production hay frontend cho test xanh khi user chưa đồng ý.
-2. **Target và Expected lấy từ yêu cầu, không lấy từ code hay từ số đo thực tế.** Nguồn: `doc/Project_Context.md` mục 6 "Yêu cầu phi chức năng" (hiện có: 200–300 người dùng đồng thời giai đoạn cao điểm; RBAC; chỉ người có thẩm quyền truy cập dữ liệu tương ứng) và bảng **Target đã chốt với user** dưới đây. Ngưỡng chưa có trong hai nguồn này → đề xuất và **hỏi user chốt** trước khi viết script.
+2. **Target và Expected lấy từ yêu cầu, không lấy từ code hay từ số đo thực tế.** Nguồn: bảng **Đặc tả 2.2 Performance** dưới đây (nguồn chuẩn, ưu tiên cao nhất), `doc/Project_Context.md` mục 6 "Yêu cầu phi chức năng" (hiện có: 200–300 người dùng đồng thời giai đoạn cao điểm; RBAC; chỉ người có thẩm quyền truy cập dữ liệu tương ứng) và bảng **Target đã chốt với user** dưới đây. Ngưỡng chưa có trong các nguồn này → đề xuất và **hỏi user chốt** trước khi viết script.
+
+   **Đặc tả 2.2 Performance** (user cung cấp ngày 2026-12-05, là bộ tham số chuẩn; nếu khác bảng "Target đã chốt với user" thì theo bảng này):
+   | Requirement | Target | Condition |
+   |---|---|---|
+   | Page load time | Any page loads within 2 seconds | Up to 300 users active simultaneously |
+   | Form submission response | System acknowledges user requests within 2 - 3 seconds | Up to 300 users active simultaneously |
+   | File upload response | PDF upload request is processed within 5 seconds | PDF file size < 10 MB |
+   | Maximum simultaneous users | System remains fully functional for up to 300 concurrent users | Peak periods such as project registration and supervisor registration |
+   | Annual user capacity | System supports management of at least 500 students per graduation project semester | Single faculty deployment |
+   | API response time | Average API response time shall not exceed 2 seconds | Normal operating conditions |
+
+   - Dung lượng file upload: tài liệu gốc ghi "≤ 10 MB" (bản cũ ghi "≤ 50 MB"); user đã chốt ngày 2026-12-05 **chỉ nhận file < 10 MB**, khớp quy tắc validate trong `doc/work_flow/GD2_LamDoAn.md` và `DocumentFileValidator` của BE.
+   - Khi viết case, cột Notes ghi rõ dòng đặc tả được dùng, ví dụ `Spec 2.2 Performance - File upload response: PDF upload request is processed within 5 seconds; accepted file size < 10 MB`.
 
    **Target đã chốt với user** (dùng mặc định, chỉ đổi khi user yêu cầu):
-   | Nhóm | Cách chạy | Target |
-   |---|---|---|
-   | Tải trang | Đo 5 lần, lấy trung vị | < 2 giây |
-   | Đồng thời, API đọc | k6 tăng theo bậc **50 → 100 → 200 VU**, mỗi bậc giữ 2–3 phút, think time 1–3 giây | p95 < 2 giây, tỉ lệ lỗi < 1% (ghi kết quả từng bậc, ví dụ "đạt 100 VU, vượt ngưỡng ở 200 VU") |
-   | Upload 5MB | 1 user (Playwright) và k6 theo bậc **1 → 5 → 10 VU** | < 10 giây/file, tỉ lệ lỗi < 1% |
+   | Nhóm | Dòng đặc tả 2.2 | Cách chạy | Target |
+   |---|---|---|---|
+   | Tải trang | Page load time | Đo 5 lần, lấy trung vị | ≤ 2 giây |
+   | Gửi form (không có file) | Form submission response | 1 user (Playwright), đo 5 lần từ lúc bấm nút gửi đến lúc hiện thông báo kết quả, lấy trung vị | ≤ 3 giây (cận trên của khoảng 2–3 giây) |
+   | Đồng thời, API đọc | API response time + Maximum simultaneous users | k6 tăng theo bậc **50 → 100 → 200 → 300 VU**, mỗi bậc giữ 2–3 phút, think time 1–3 giây | Thời gian phản hồi **trung bình** ≤ 2 giây, tỉ lệ lỗi < 1% (ghi kết quả từng bậc, ví dụ "đạt 200 users, vượt ngưỡng ở 300 users") |
+   | Upload 5MB | File upload response | 1 user (Playwright) và k6 theo bậc **1 → 5 → 10 VU** | ≤ 5 giây/file (k6: p95 < 5 giây mỗi bậc), mọi lượt nộp thành công (tỉ lệ lỗi 0%) |
 
-   Lý do các bậc: máy test là laptop (xem nguyên tắc 4) chạy chung k6 + BE + MySQL nên 200 VU là mức tối đa hợp lý; upload bị giới hạn bởi tốc độ upload mạng nhà ra Cloudinary, ước lượng `N tối đa ≈ tốc độ upload (Mbps) ÷ 4` để mỗi file 5MB xong trong 10 giây.
+   Lý do các bậc: máy test là laptop (xem nguyên tắc 4) chạy chung k6 + BE + MySQL; đặc tả yêu cầu 300 người dùng đồng thời nên bậc cuối là 300, nếu máy không chịu nổi thì kết quả bậc đó vẫn ghi đúng như đo (không bỏ bậc). Upload bị giới hạn bởi tốc độ upload mạng nhà ra Cloudinary: file 5MB ≈ 40 Mbit, xong trong 5 giây cần ~8 Mbps mỗi file, ước lượng `N tối đa ≈ tốc độ upload (Mbps) ÷ 8`.
+   Điều kiện "Up to 300 users active simultaneously" của Tải trang và Gửi form: case đo 1 user không chứng minh được điều kiện này, ghi rõ trong Notes ("measured for a single user; the 300-concurrent-user condition is covered by the concurrent API case").
 3. **Không lặp lại báo cáo 5.2.** Sheet SecurityTest của 5.2 đã kiểm tra 401/403 của từng chức năng qua giao diện (chưa đăng nhập, sai role, token đã đăng xuất/bị sửa, dữ liệu ngoài phạm vi). 5.4 chỉ viết case bảo mật ở mức toàn hệ thống (XSS, cookie, truy cập file trực tiếp, IDOR qua nhiều màn hình, Cloudinary). Trước khi viết, đọc **sheet `SecurityTest` của file tổng hợp 5.2** `doc/test_report/Integration_Test_Report/G14_Report-5.2_Integration Test.xlsx` (nguồn đầy đủ nhất, chỉ đọc, không sửa; ngày 2026-11-27 có 159 case TC-SEC-001 → 159, đã gồm IDOR đề cương/báo cáo của SV khác, GVHD/GVNX/GVPB không liên quan, đồng hướng dẫn chỉ đọc, TBM khác ngành), rồi Grep thêm `TC-SEC-` trong `FE/Frontend/e2e/tests/integration/` và `src/test/java` (bộ MockMvc cũ); case trùng (cùng chức năng, cùng role, cùng kết quả) thì bỏ.
 4. **Chỉ chạy trên localhost** (user đã chốt, không có môi trường deploy/HTTPS). BE, FE, MySQL đều trên máy dev. Không chạy load test vào server dùng chung, dịch vụ mail hay môi trường thật. Cột Notes của Performance ghi rõ:
    - Cấu hình máy: laptop i5-10300H (4 nhân / 8 luồng), RAM 16GB (trống ~5GB khi chạy); k6, BE, FE, MySQL chạy chung một máy nên số đo là giới hạn của cả máy, chỉ mang tính tham khảo.
@@ -112,9 +127,10 @@ Giống 5.3: endpoint public `POST /login-postman` (body là email, trả token 
 | Nhóm | Case gợi ý | Tool |
 |---|---|---|
 | Tải trang | Dashboard từng role, trang danh sách lớn (sinh viên, đề tài) | Playwright (đo) + Chrome DevTools MCP (phân tích) |
+| Gửi form | Gửi một form không có file (ví dụ đăng ký GVHD, đăng ký đề tài), từ lúc bấm gửi đến lúc hiện thông báo kết quả | Playwright |
 | Upload 1 user | Sinh viên nộp báo cáo hoàn thiện file PDF 5MB, từ lúc bấm nộp đến lúc hiện thông báo thành công | Playwright |
 | Import | Import file Excel N dòng | Playwright hoặc k6 |
-| Đồng thời, API đọc | Theo bậc 50 → 100 → 200 VU gọi API danh sách | k6 |
+| Đồng thời, API đọc | Theo bậc 50 → 100 → 200 → 300 VU gọi API danh sách | k6 |
 | Đồng thời, upload | Theo bậc 1 → 5 → 10 VU cùng gọi `POST /report/submit` với file 5MB, mỗi VU một tài khoản sinh viên, user dọn dữ liệu thủ công | k6 |
 
 Gửi user bảng case dự kiến gồm: mã, scenario, role, Given/When/Then (Security) hoặc Target (Performance), Priority. **Hỏi user** mọi điểm: Target chưa có trong tài liệu, Expected tài liệu không nói rõ, Priority. Chưa chốt thì không viết script cho case đó.
@@ -133,7 +149,9 @@ Gửi user bảng case dự kiến gồm: mã, scenario, role, Given/When/Then (
 | Then (Expected) | HTTP status, `code`, message (đúng từng chữ), dữ liệu có bị lộ/bị ghi hay không, giao diện hiển thị gì |
 | Priority | `Critical` / `High` / `Medium` / `Low`, user chốt |
 | Tool | `Playwright`, `k6`, `Chrome DevTools MCP + Playwright` |
-| Target | Ngưỡng đo được, có đơn vị: "< 2 s (median of 5 loads)", "50 → 100 → 200 VU, p95 < 2 s, error rate < 1% per stage" |
+| Target | Ngưỡng đo được, có đơn vị, theo đặc tả 2.2: "≤ 2 s (median of 5 loads)", "50 → 100 → 200 → 300 users at the same time, average response time ≤ 2 s, error rate < 1% at each level", "≤ 5 s per file, all submissions succeed" |
+
+Không viết chữ "VU" trong các cột của case (Scenario, Target, Actual, Notes): mô tả rõ bằng lời, ví dụ "10 students submitting at the same time", "300 users at the same time" (user yêu cầu ngày 2026-12-05). "VU" chỉ dùng trong script k6 và trong skill.
 
 ## Bước 2 — Khám phá và phân tích bằng MCP, kiểm tra script k6 bằng CLI
 
@@ -188,13 +206,13 @@ for (let i = 0; i < 5; i++) {
 }
 const median = samples.sort((a, b) => a - b)[2];
 recordPerf({ id: 'TC-PERF-001', scenario: '...', tool: 'Chrome DevTools MCP + Playwright',
-  target: '< 2 giây (trung vị 5 lần)', actual: `${(median / 1000).toFixed(2)} giây`,
-  status: median < 2000 ? 'Pass' : 'Fail', notes: `5 lần: ${samples.join(', ')} ms` });
-expect(median).toBeLessThan(2000);
+  target: '≤ 2 s (median of 5 loads)', actual: `${(median / 1000).toFixed(2)} s`,
+  status: median <= 2000 ? 'Pass' : 'Fail', notes: `5 loads: ${samples.join(', ')} ms` });
+expect(median).toBeLessThanOrEqual(2000);
 ```
 
 Khung k6:
-- `options.stages` tăng dần theo bậc đã chốt, `options.thresholds` đúng Target (`http_req_failed: ['rate<0.01']`, `http_req_duration: ['p(95)<2000']`; upload dùng `p(95)<10000`). Gắn tag `stage` cho request để `handleSummary` tách số liệu từng bậc (ví dụ threshold `http_req_duration{stage:200}`).
+- `options.stages` tăng dần theo bậc đã chốt, `options.thresholds` đúng Target theo đặc tả 2.2 (API đọc: `http_req_failed: ['rate<0.01']`, `http_req_duration: ['avg<=2000']`; upload: `http_req_duration: ['p(95)<5000']`, metric lỗi `['rate==0']`). Gắn tag `stage` cho request để `handleSummary` tách số liệu từng bậc (ví dụ threshold `http_req_duration{stage:200}`).
 - `setup()` đăng nhập; `default` thực hiện hành động (API đọc có `sleep` 1–3 giây); `teardown()` của case upload in danh sách `STUDENT_<n>` đã nộp và số lượt nộp để user dọn thủ công (nguyên tắc 5).
 - `handleSummary(data)` ghi `<NFR_OUT_DIR>/Performance/evidence/round<N>/<TC-PERF-###>.json` (cùng cấu trúc với `recordPerf`, `status` = mọi threshold đạt ? `Pass` : `Fail`) và `<TC-PERF-###>_summary.json` (toàn bộ summary k6). Không ghi token. Khi `__ENV.NFR_SMOKE === '1'` thì chỉ trả `stdout` tóm tắt, không ghi file bằng chứng.
 

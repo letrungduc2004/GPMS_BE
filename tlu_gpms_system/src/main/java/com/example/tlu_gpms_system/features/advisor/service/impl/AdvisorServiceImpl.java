@@ -1057,7 +1057,7 @@ public class AdvisorServiceImpl implements AdvisorService {
      */
     private void notifyAssignedAdvisor(Semester semester, Teacher teacher) {
         try {
-            String notificationMessage = String.format("Thầy/Cô đã được thêm vào danh sách Giáo viên hướng dẫn cho %s",
+            String notificationMessage = String.format("Thầy/Cô đã được phân công giáo viên hướng dẫn %s",
                     semester.getName());
             notificationService.pushNotification(notificationMessage, teacher.getAccount());
         } catch (Exception e) {

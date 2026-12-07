@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 @Slf4j
-public class MailService implements MailFuncation {
+public class SMTPMailService implements MailFuncation {
 
     @Value("${spring.mail.username}")
     private String sender;
