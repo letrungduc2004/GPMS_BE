@@ -2390,4 +2390,114 @@ class ThesisOutlineServiceImplTest {
         verify(thesisTopicRepository, never()).save(any());
         verify(notificationService, never()).pushNotification(any(), any());
     }
+
+    // reviewOutline(UUID outlinePublicId, OutlineReviewRequest request)
+    @Test
+    @UnitTestCase(id = "UTC070", method = "reviewOutline", type = Type.BOUNDARY,
+            precondition = "Commenting lecturer Trần Thị Hoa is assigned to student Lê Trung Đức's Pending outline; the outline submission deadline ended 1 day ago and the Head of Major has not extended it (no grading grace period after the deadline)",
+            input = "outlinePublicId = outline of student Lê Trung Đức\n" +
+                    "request = {decision: APPROVED, feedback: \"Đạt yêu cầu\"}",
+            exception = "Đã quá thời hạn giảng viên nhận xét đề cương, vui lòng liên hệ Trưởng bộ môn gia hạn")
+    void UTC070_reviewOutline_approveOneDayAfterDeadline_throwOutlineGradingClosed() {
+        outline.setStatus(OutlineStatus.PENDING);
+        outline.setDeadline(buildEndedDeadline(1));
+        OutlineReviewRequest request = OutlineReviewRequest.builder()
+                .decision(OutlineStatus.APPROVED)
+                .feedback("Đạt yêu cầu")
+                .build();
+
+        given(authenticationService.getAccountInfo()).willReturn(reviewerAccount);
+        given(teacherService.findTeacherByEmail(reviewerAccount.getEmail())).willReturn(Optional.of(reviewer));
+        given(thesisOutlineRepository.findByPublicId(outline.getPublicId())).willReturn(Optional.of(outline));
+
+        assertThatThrownBy(() -> thesisOutlineService.reviewOutline(outline.getPublicId(), request))
+                .isInstanceOf(AppException.class)
+                .hasMessage(ErrorCode.OUTLINE_GRADING_CLOSED.getMessage())
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OUTLINE_GRADING_CLOSED);
+
+        assertThat(outline.getStatus()).isEqualTo(OutlineStatus.PENDING);
+        verify(thesisOutlineRepository, never()).save(any());
+        verify(thesisTopicRepository, never()).save(any());
+    }
+
+    // reviewOutline(UUID outlinePublicId, OutlineReviewRequest request)
+    @Test
+    @UnitTestCase(id = "UTC071", method = "reviewOutline", type = Type.ABNORMAL,
+            precondition = "Commenting lecturer Trần Thị Hoa is assigned to student Lê Trung Đức's Pending outline; the Head of Major has extended the outline grading period (deadline status EXTENDED, new end date 2 days from now)",
+            input = "outlinePublicId = outline of student Lê Trung Đức\n" +
+                    "request = {decision: REQUEST_CHANGES, feedback: \"Sửa lại chương 2\"}",
+            exception = "Trong thời gian gia hạn chấm chỉ được chọn Đạt (APPROVED) hoặc Không đạt (REJECTED)")
+    void UTC071_reviewOutline_requestChangesInExtendedGradingPeriod_throwInvalidDecision() {
+        outline.setStatus(OutlineStatus.PENDING);
+        outline.setDeadline(buildExtendedGradingDeadline(2));
+        OutlineReviewRequest request = OutlineReviewRequest.builder()
+                .decision(OutlineStatus.REQUEST_CHANGES)
+                .feedback("Sửa lại chương 2")
+                .build();
+
+        given(authenticationService.getAccountInfo()).willReturn(reviewerAccount);
+        given(teacherService.findTeacherByEmail(reviewerAccount.getEmail())).willReturn(Optional.of(reviewer));
+        given(thesisOutlineRepository.findByPublicId(outline.getPublicId())).willReturn(Optional.of(outline));
+
+        assertThatThrownBy(() -> thesisOutlineService.reviewOutline(outline.getPublicId(), request))
+                .isInstanceOf(AppException.class)
+                .hasMessage(ErrorCode.OUTLINE_DECISION_INVALID_IN_GRADING_PERIOD.getMessage())
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OUTLINE_DECISION_INVALID_IN_GRADING_PERIOD);
+
+        verify(thesisOutlineRepository, never()).save(any());
+    }
+
+    // reviewOutline(UUID outlinePublicId, OutlineReviewRequest request)
+    @Test
+    @UnitTestCase(id = "UTC072", method = "reviewOutline", type = Type.BOUNDARY,
+            precondition = "Commenting lecturer Trần Thị Hoa is assigned to student Lê Trung Đức's Pending outline; the outline submission deadline ended 4 days ago and was not extended",
+            input = "outlinePublicId = outline of student Lê Trung Đức\n" +
+                    "request = {decision: APPROVED, feedback: \"Đạt yêu cầu\"}",
+            exception = "Đã quá thời hạn giảng viên nhận xét đề cương, vui lòng liên hệ Trưởng bộ môn gia hạn")
+    void UTC072_reviewOutline_fourDaysAfterDeadline_throwOutlineGradingClosed() {
+        outline.setStatus(OutlineStatus.PENDING);
+        outline.setDeadline(buildEndedDeadline(4));
+        OutlineReviewRequest request = OutlineReviewRequest.builder()
+                .decision(OutlineStatus.APPROVED)
+                .feedback("Đạt yêu cầu")
+                .build();
+
+        given(authenticationService.getAccountInfo()).willReturn(reviewerAccount);
+        given(teacherService.findTeacherByEmail(reviewerAccount.getEmail())).willReturn(Optional.of(reviewer));
+        given(thesisOutlineRepository.findByPublicId(outline.getPublicId())).willReturn(Optional.of(outline));
+
+        assertThatThrownBy(() -> thesisOutlineService.reviewOutline(outline.getPublicId(), request))
+                .isInstanceOf(AppException.class)
+                .hasMessage(ErrorCode.OUTLINE_GRADING_CLOSED.getMessage())
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OUTLINE_GRADING_CLOSED);
+
+        verify(thesisOutlineRepository, never()).save(any());
+    }
+
+    /** Mốc nộp đề cương đã kết thúc cách đây {@code daysAfterEnd} ngày, TBM chưa gia hạn (IN_PROGRESS) */
+    private SemesterDeadline buildEndedDeadline(int daysAfterEnd) {
+        LocalDateTime now = LocalDateTime.now();
+        return SemesterDeadline.builder()
+                .id(203L)
+                .semester(ongoingSemester)
+                .startDate(now.minusDays(15))
+                .endDate(now.minusDays(daysAfterEnd))
+                .status(DeadlineStatus.IN_PROGRESS)
+                .build();
+    }
+
+    /** TBM gia hạn chấm đề cương (EXTENDED): ngày kết thúc mới cách hiện tại {@code daysLeft} ngày */
+    private SemesterDeadline buildExtendedGradingDeadline(int daysLeft) {
+        LocalDateTime now = LocalDateTime.now();
+        return SemesterDeadline.builder()
+                .id(204L)
+                .semester(ongoingSemester)
+                .startDate(now.minusDays(15))
+                .endDate(now.plusDays(daysLeft))
+                .status(DeadlineStatus.EXTENDED)
+                .build();
+    }
 }

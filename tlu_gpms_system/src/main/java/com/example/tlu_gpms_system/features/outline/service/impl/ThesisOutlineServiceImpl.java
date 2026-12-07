@@ -567,6 +567,8 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         if (now.isBefore(deadline.getStartDate())) {
             throw new AppException(ErrorCode.OUTLINE_SUBMISSION_DEADLINE_CLOSED);
         }
+        // Hạn chấm = giờ kết thúc mốc, không có ân hạn: hết hạn là GV không chấm được nữa,
+        // TBM gia hạn chấm (EXTENDED, lùi ngày kết thúc) nếu cần
         if (deadline.isEndedAt(now) || deadline.getStatus() == DeadlineStatus.COMPLETED) {
             throw new AppException(ErrorCode.OUTLINE_GRADING_CLOSED);
         }
@@ -579,6 +581,7 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
     ) {
         validateGradingWindowOpen(deadline, now);
 
+        // TBM gia hạn chấm: SV không sửa được nữa, nên GV chỉ chốt kết quả cuối cùng ĐẠT / KHÔNG ĐẠT
         if (deadline.getStatus() == DeadlineStatus.EXTENDED) {
             if (decision != OutlineStatus.APPROVED && decision != OutlineStatus.REJECTED) {
                 throw new AppException(ErrorCode.OUTLINE_DECISION_INVALID_IN_GRADING_PERIOD);

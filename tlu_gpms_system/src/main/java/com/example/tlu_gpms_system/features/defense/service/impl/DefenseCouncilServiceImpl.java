@@ -682,11 +682,18 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
         for (DefenseCouncil council : councils) {
             LocalDateTime oldStart = council.getDefenseStartTime();
             LocalDateTime oldEnd = council.getDefenseEndTime();
-            // Chỉ đổi NGÀY, giữ nguyên giờ (ca sáng/chiều) riêng của từng hội đồng
-            LocalDate newDate = req.defenseStartTime().toLocalDate();
+            // Đổi khoảng NGÀY (Từ ngày - Đến ngày, có thể nhiều ngày), giữ nguyên giờ riêng của từng hội đồng
+            LocalDate newStartDate = req.defenseStartTime().toLocalDate();
+            LocalDate newEndDate = req.defenseEndTime().toLocalDate();
             if (council.getDefenseStartTime() != null && council.getDefenseEndTime() != null) {
-                council.setDefenseStartTime(council.getDefenseStartTime().toLocalTime().atDate(newDate));
-                council.setDefenseEndTime(council.getDefenseEndTime().toLocalTime().atDate(newDate));
+                LocalDateTime newStart = council.getDefenseStartTime().toLocalTime().atDate(newStartDate);
+                LocalDateTime newEnd = council.getDefenseEndTime().toLocalTime().atDate(newEndDate);
+                // Cùng 1 ngày mà giờ kết thúc cũ không sau giờ bắt đầu cũ thì khung không hợp lệ
+                if (!newEnd.isAfter(newStart)) {
+                    throw new AppException(ErrorCode.COUNCIL_DATES_INVALID);
+                }
+                council.setDefenseStartTime(newStart);
+                council.setDefenseEndTime(newEnd);
             } else {
                 // Hội đồng chưa có giờ: dùng khoảng giờ trong request
                 council.setDefenseStartTime(req.defenseStartTime());

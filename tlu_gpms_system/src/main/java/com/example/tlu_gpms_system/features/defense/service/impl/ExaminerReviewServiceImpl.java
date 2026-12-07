@@ -426,6 +426,10 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
         DefenseCouncil council = assignment.getCouncil();
         ThesisTopic topic = assignment.getThesisTopic();
         if (assignment.getDefenseStatus() != DefenseStatus.ASSIGNED_TO_COUNCIL) {
+            // Thay GVPB đã nộp phiếu / đã quyết định thì báo đúng lý do (3126) thay vì lỗi trạng thái chung
+            if (replacesLockedExaminer(assignment, topic, memberPublicId1, memberPublicId2)) {
+                throw new AppException(ErrorCode.EXAMINER_CANNOT_BE_REPLACED);
+            }
             throw new AppException(ErrorCode.EXAMINER_ASSIGNMENT_STATUS_INVALID);
         }
         if (topic.getCurrentStage() != ThesisStage.STAGE_4_REPORT_APPROVED || !isTopicActive(topic)) {
@@ -1104,6 +1108,19 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
         if (!isChairOrSecretary(membership.getRole())) {
             throw new AppException(ErrorCode.COUNCIL_ROLE_FORBIDDEN);
         }
+    }
+
+    // Có GVPB hiện tại bị thay (không nằm trong 2 thành viên mới) mà đã quyết định hoặc đã nộp phiếu EXAMINER
+    private boolean replacesLockedExaminer(DefenseAssignment assignment, ThesisTopic topic,
+                                           UUID memberPublicId1, UUID memberPublicId2) {
+        Set<UUID> newMemberPublicIds = new HashSet<>();
+        newMemberPublicIds.add(memberPublicId1);
+        newMemberPublicIds.add(memberPublicId2);
+        return examinerAssignmentRepository.findAllByDefenseAssignmentIdWithTeacher(assignment.getId()).stream()
+                .filter(ea -> !newMemberPublicIds.contains(ea.getCouncilMember().getPublicId()))
+                .anyMatch(ea -> ea.currentDecision() != ExaminerDecision.PENDING
+                        || evaluationSheetService.hasSubmittedSheet(topic.getId(),
+                        ea.getCouncilMember().getTeacher().getId(), EvaluationType.EXAMINER));
     }
 
     private DefenseCouncilMember resolveCouncilMember(UUID memberPublicId, DefenseCouncil council) {

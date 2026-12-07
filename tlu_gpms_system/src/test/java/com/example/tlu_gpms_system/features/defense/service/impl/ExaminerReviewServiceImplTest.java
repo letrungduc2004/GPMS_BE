@@ -888,6 +888,30 @@ class ExaminerReviewServiceImplTest {
         verify(examinerAssignmentRepository, never()).save(any());
     }
 
+    @Test
+    @UnitTestCase(id = "UTC118", method = "assignExaminers", type = Type.ABNORMAL,
+            precondition = "Council HD01 is published and the viewer is its chairperson. Both examiners Phạm An and Hoàng Dũng have decided \"Đồng ý cho bảo vệ\", so student Lê Trung Đức is already \"Đủ điều kiện bảo vệ\"",
+            input = "defenseAssignmentPublicId = student Lê Trung Đức in council HD01\n" +
+                    "req = {councilMemberPublicId1: Phạm An, councilMemberPublicId2: Vũ Bình}",
+            exception = "Không thể thay Giảng viên phản biện đã nộp phiếu chấm hoặc đã đưa ra quyết định")
+    void UTC118_assignExaminers_replaceDecidedExaminerAfterBothDecided_throwCannotBeReplaced() {
+        assignment.setDefenseStatus(DefenseStatus.READY_FOR_DEFENSE);
+        Teacher teacherX = Teacher.builder().id(30L).account(Account.builder().id(91L).build()).build();
+        DefenseCouncilMember memberX = DefenseCouncilMember.builder().id(14L).council(council).teacher(teacherX)
+                .role(CouncilMemberRole.COUNCIL_MEMBER).build();
+        ExaminerAssignment eaA = replaceableSlot(teacherA, memberA, 1);
+        ExaminerAssignment eaX = replaceableSlot(teacherX, memberX, 2);
+        eaA.setReviewDecision(ExaminerDecision.APPROVED);
+        eaX.setReviewDecision(ExaminerDecision.APPROVED);
+        AssignExaminersRequest req = assignRequest(memberA, memberB);
+        stubAssignBase(List.of(eaA, eaX));
+        given(examinerAssignmentRepository.findAllByDefenseAssignmentIdWithTeacher(100L)).willReturn(List.of(eaA, eaX));
+
+        assertAppError(() -> service.assignExaminers(assignment.getPublicId(), req), ErrorCode.EXAMINER_CANNOT_BE_REPLACED);
+        verify(examinerAssignmentRepository, never()).deleteAll(any());
+        verify(examinerAssignmentRepository, never()).save(any());
+    }
+
     // ===== getMyExaminerAssignments =====
 
     // getMyExaminerAssignments(String semesterId)

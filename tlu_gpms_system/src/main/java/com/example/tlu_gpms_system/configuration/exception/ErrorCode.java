@@ -593,6 +593,7 @@ public enum ErrorCode {
         DEFENSE_REVISION_REVIEW_NOT_ALLOWED(3164, "Chỉ được duyệt bản sửa đang ở trạng thái Đã nộp – chờ duyệt", HttpStatus.CONFLICT),
         DEFENSE_REVISION_DECISION_INVALID(3165, "Kết quả duyệt chỉ được là Duyệt (APPROVED) hoặc Trả lại (RETURNED)", HttpStatus.BAD_REQUEST),
         DEFENSE_REVISION_REVIEW_NOTE_REQUIRED(3166, "Phải nhập lý do khi trả lại bản sửa", HttpStatus.BAD_REQUEST),
+        DEFENSE_REVISION_REVIEW_DEADLINE_PASSED(3216, "Đã hết hạn hoàn thiện hồ sơ sau bảo vệ, không thể duyệt hoặc trả lại bản sửa", HttpStatus.CONFLICT),
 
         // DEFENSE - BƯỚC 12 - validate request
         EXAMINER_MEMBER_1_NULL(4000, "Chưa chọn Giảng viên phản biện 1", HttpStatus.BAD_REQUEST),

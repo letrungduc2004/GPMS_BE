@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.grade_capstone.dto.response;
 
+import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -28,6 +29,10 @@ public class StudentScoreResponse {
 
     UUID topicPublicId;
     String topicName;
+
+    // Trạng thái đề tài (IN_PROGRESS / COMPLETED / DISQUALIFIED...); DISQUALIFIED = Không đạt, kèm lý do
+    TopicStatus topicStatus;
+    String disqualificationReason;
 
     // Điểm Hướng dẫn
     BigDecimal advisorScore;

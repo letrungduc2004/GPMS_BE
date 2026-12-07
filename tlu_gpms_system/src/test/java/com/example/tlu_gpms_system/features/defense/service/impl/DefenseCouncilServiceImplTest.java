@@ -2035,6 +2035,36 @@ class DefenseCouncilServiceImplTest {
         verifyNoInteractions(scheduleGuardService);
     }
 
+    @Test
+    @UnitTestCase(id = "UTC110", method = "updateCommonDefenseDate", type = Type.NORMAL,
+            precondition = "Major Kỹ thuật phần mềm in " + SEMESTER_NAME + " (defense period 01/01/2026 - 28/02/2026) has 2 councils: "
+                    + "KTPM202501 (published, 10/01/2026 08:00 - 12/01/2026 17:00); KTPM202502 (draft, no time yet)",
+            input = "req = {semesterId: \"10\", majorId: \"5\", defenseStartTime: 20/01/2026 07:00, defenseEndTime: 22/01/2026 17:00}",
+            returns = "Both councils keep the full 3-day range: KTPM202501 keeps its own hours (20/01/2026 08:00 - 22/01/2026 17:00); "
+                    + "KTPM202502 takes the requested time (20/01/2026 07:00 - 22/01/2026 17:00). The defense slots of both councils are moved")
+    void UTC110_updateCommonDefenseDate_multiDayRange_keepFullRange() {
+        stubSemesterAndMajor();
+        stubDefenseDeadline();
+        LocalDateTime newStart = LocalDateTime.of(2026, 1, 20, 7, 0);
+        LocalDateTime newEnd = LocalDateTime.of(2026, 1, 22, 17, 0);
+        DefenseCouncil c1 = councilAt(1L, CouncilStatus.PUBLISHED, START, END);
+        DefenseCouncil c2 = councilAt(2L, CouncilStatus.DRAFT, null, null);
+        given(councilRepository.findAllBySemesterIdAndMajorIdOrderByCodeAsc(10L, 5L)).willReturn(List.of(c1, c2));
+        given(councilRepository.save(any(DefenseCouncil.class))).willAnswer(inv -> inv.getArgument(0));
+        given(memberRepository.findAllByCouncilIdWithTeacherDetails(anyLong())).willReturn(List.of());
+        given(assignmentRepository.countByCouncilId(anyLong())).willReturn(0);
+        given(defenseCouncilMapping.toResponse(any(DefenseCouncil.class), eq(List.of()), eq(0)))
+                .willAnswer(inv -> responseOf(inv.getArgument(0)));
+
+        councilService.updateCommonDefenseDate(new UpdateDefenseDateRequest("10", "5", newStart, newEnd));
+
+        assertThat(c1.getDefenseStartTime()).isEqualTo(LocalDateTime.of(2026, 1, 20, 8, 0));
+        assertThat(c1.getDefenseEndTime()).isEqualTo(LocalDateTime.of(2026, 1, 22, 17, 0));
+        assertThat(c2.getDefenseStartTime()).isEqualTo(newStart);
+        assertThat(c2.getDefenseEndTime()).isEqualTo(newEnd);
+        verify(scheduleGuardService).moveSchedules(anyList());
+    }
+
     // ===== deleteCouncil =====
 
     // deleteCouncil(UUID councilPublicId)

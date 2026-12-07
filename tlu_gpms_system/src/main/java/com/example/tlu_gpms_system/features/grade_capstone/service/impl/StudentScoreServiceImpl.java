@@ -52,6 +52,8 @@ public class StudentScoreServiceImpl implements StudentScoreService {
                 .semesterName(semester.getName())
                 .topicPublicId(topic.getPublicId())
                 .topicName(topic.getName())
+                .topicStatus(topic.getStatus())
+                .disqualificationReason(topic.getDisqualificationReason())
                 .build();
         if (score != null) {
             // Chỉ trả 3 điểm nhóm, không trả điểm tiêu chí / từng phiếu
