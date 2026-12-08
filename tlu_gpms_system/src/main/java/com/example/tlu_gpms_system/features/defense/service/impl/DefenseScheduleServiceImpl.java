@@ -33,6 +33,7 @@ import com.example.tlu_gpms_system.features.defense.repository.DefenseCouncilMem
 import com.example.tlu_gpms_system.features.defense.repository.DefenseCouncilRepository;
 import com.example.tlu_gpms_system.features.defense.service.CouncilPermissionService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseScheduleService;
+import com.example.tlu_gpms_system.common.utils.mail.NotificationMailSender;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
@@ -87,6 +88,10 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
     private final EvaluationSheetManageService evaluationSheetService;
     private final DeadlineCheckService deadlineCheckService;
     private final NotificationService notificationService;
+    private final NotificationMailSender notificationMailSender;
+
+    // Tiêu đề email gửi kèm thông báo lịch bảo vệ
+    private static final String MAIL_TITLE = "[GPMS] Thông báo lịch bảo vệ ĐATN";
     private final CouncilPermissionService councilPermissionService;
     private final DefenseSessionRepository sessionRepository;
     private final DefenseLockService defenseLockService;
@@ -258,7 +263,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         String studentName = fullName(topic.getStudent().getAccount());
         String slotText = String.format("ca số %d, %s - %s, tại %s",
                 req.getSlotOrder(), format(start), end.toLocalTime(), room);
-        notify(topic.getStudent().getAccount(), String.format(
+        notifyStudent(topic.getStudent().getAccount(), String.format(
                 isReschedule
                         ? "Lịch bảo vệ đồ án của bạn đã được thay đổi: %s (Hội đồng %s)."
                         : "Bạn đã được xếp lịch bảo vệ đồ án: %s (Hội đồng %s).",
@@ -269,7 +274,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
                         : "Hội đồng %s: sinh viên %s (%s) được xếp lịch bảo vệ %s.",
                 council.getCode(), studentName, topic.getStudent().getStudentCode(), slotText);
         for (DefenseCouncilMember member : memberRepository.findAllByCouncilIdWithTeacherDetails(council.getId())) {
-            notify(member.getTeacher().getAccount(), memberMessage);
+            notifyTeacher(member.getTeacher().getAccount(), memberMessage);
         }
     }
 
@@ -426,7 +431,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
                 }
                 String room = roomOf.apply(student);
                 applySlot(student, session, slotOrder, p.start(), p.end(), room, me);
-                notify(student.getThesisTopic().getStudent().getAccount(), String.format(
+                notifyStudent(student.getThesisTopic().getStudent().getAccount(), String.format(
                         isReschedule
                                 ? "Lịch bảo vệ đồ án của bạn đã được thay đổi: ca số %d, %s - %s, tại %s (Hội đồng %s)."
                                 : "Bạn đã được xếp lịch bảo vệ đồ án: ca số %d, %s - %s, tại %s (Hội đồng %s).",
@@ -439,7 +444,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         String summary = String.format("Hội đồng %s: đã tạo %d ca bảo vệ và xếp lịch cho %d sinh viên.",
                 council.getCode(), plan.size(), scheduled);
         for (DefenseCouncilMember member : memberRepository.findAllByCouncilIdWithTeacherDetails(council.getId())) {
-            notify(member.getTeacher().getAccount(), summary);
+            notifyTeacher(member.getTeacher().getAccount(), summary);
         }
         return scheduled;
     }
@@ -542,7 +547,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
             a.setDefenseStartTime(start);
             a.setDefenseEndTime(end);
             assignmentRepository.save(a);
-            notify(a.getThesisTopic().getStudent().getAccount(), String.format(
+            notifyStudent(a.getThesisTopic().getStudent().getAccount(), String.format(
                     "Lịch bảo vệ đồ án của bạn đã được thay đổi: ca số %d, %s - %s, tại %s (Hội đồng %s).",
                     a.getSlotOrder(), format(start), end.toLocalTime(), a.getRoom(), council.getCode()));
         }
@@ -550,7 +555,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         String summary = String.format("Hội đồng %s: ca \"%s\" đổi sang %s - %s, áp dụng cho %d sinh viên.",
                 council.getCode(), name, format(start), end.toLocalTime(), scheduled.size());
         for (DefenseCouncilMember member : memberRepository.findAllByCouncilIdWithTeacherDetails(council.getId())) {
-            notify(member.getTeacher().getAccount(), summary);
+            notifyTeacher(member.getTeacher().getAccount(), summary);
         }
     }
 
@@ -607,7 +612,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         assignment.setDefenseStatus(DefenseStatus.READY_FOR_DEFENSE);
         assignmentRepository.save(assignment);
 
-        notify(assignment.getThesisTopic().getStudent().getAccount(), String.format(
+        notifyStudent(assignment.getThesisTopic().getStudent().getAccount(), String.format(
                 "Lịch bảo vệ đồ án của bạn tại Hội đồng %s đã bị hủy, vui lòng chờ Hội đồng xếp lại ca bảo vệ.",
                 assignment.getCouncil().getCode()));
     }
@@ -769,9 +774,18 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         return (value == null || value.isBlank()) ? null : value.trim();
     }
 
-    private void notify(Account recipient, String message) {
+    // Thông báo trong hệ thống + email cùng nội dung (email gửi sau commit, lỗi không ảnh hưởng nghiệp vụ)
+    private void notifyStudent(Account recipient, String message) {
         if (recipient != null) {
             notificationService.pushNotification(message, recipient);
+            notificationMailSender.sendToStudent(recipient, MAIL_TITLE, message);
+        }
+    }
+
+    private void notifyTeacher(Account recipient, String message) {
+        if (recipient != null) {
+            notificationService.pushNotification(message, recipient);
+            notificationMailSender.sendToTeacher(recipient, MAIL_TITLE, message);
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.example.tlu_gpms_system.features.outline.service.impl;
 
+import com.example.tlu_gpms_system.common.utils.mail.NotificationMailSender;
+import com.example.tlu_gpms_system.features.notification.service.NotificationService;
 import com.example.tlu_gpms_system.common.enums.ActiveStatus;
 import com.example.tlu_gpms_system.common.enums.Role;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
@@ -68,6 +70,8 @@ class CommentingAssignmentServiceImplTest {
     @Mock CommentingLecturerMapping commentingLecturerMapping;
     @Mock MajorScopeResolver majorScopeResolver;
     @Mock AccountRoleService accountRoleService;
+    @Mock NotificationService notificationService;
+    @Mock NotificationMailSender notificationMailSender;
     @InjectMocks CommentingAssignmentServiceImpl service;
 
     private Semester semester;

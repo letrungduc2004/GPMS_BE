@@ -12,6 +12,7 @@ import com.example.tlu_gpms_system.features.defense.repository.DefenseAssignment
 import com.example.tlu_gpms_system.features.defense.repository.DefenseCouncilMemberRepository;
 import com.example.tlu_gpms_system.features.defense.repository.DefenseSessionRepository;
 import com.example.tlu_gpms_system.features.defense.service.DefenseScheduleGuardService;
+import com.example.tlu_gpms_system.common.utils.mail.NotificationMailSender;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,10 @@ public class DefenseScheduleGuardServiceImpl implements DefenseScheduleGuardServ
     private final DefenseSessionRepository sessionRepository;
     private final DefenseCouncilMemberRepository memberRepository;
     private final NotificationService notificationService;
+    private final NotificationMailSender notificationMailSender;
+
+    // Tiêu đề email gửi kèm thông báo đổi lịch / phòng bảo vệ
+    private static final String MAIL_TITLE = "[GPMS] Thay đổi lịch bảo vệ ĐATN";
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
@@ -109,7 +114,7 @@ public class DefenseScheduleGuardServiceImpl implements DefenseScheduleGuardServ
             moved.add(a);
         }
         for (DefenseAssignment a : moved) {
-            notify(a.getThesisTopic().getStudent().getAccount(), String.format(
+            notifyStudent(a.getThesisTopic().getStudent().getAccount(), String.format(
                     "Phòng bảo vệ đồ án của bạn đã đổi sang %s, thời gian giữ nguyên %s (Hội đồng %s).",
                     room, format(a.getDefenseStartTime()), council.getCode()));
         }
@@ -199,20 +204,29 @@ public class DefenseScheduleGuardServiceImpl implements DefenseScheduleGuardServ
             return;
         }
         for (DefenseAssignment a : moved.slots()) {
-            notify(a.getThesisTopic().getStudent().getAccount(), String.format(
+            notifyStudent(a.getThesisTopic().getStudent().getAccount(), String.format(
                     "Lịch bảo vệ đồ án của bạn đã được dời sang %s, tại %s (Hội đồng %s).",
                     format(a.getDefenseStartTime()), a.getRoom(), moved.council().getCode()));
         }
         String message = String.format("Hội đồng %s đã đổi ngày bảo vệ, %d ca bảo vệ được dời theo ngày mới.",
                 moved.council().getCode(), moved.slots().size());
         for (DefenseCouncilMember member : memberRepository.findAllByCouncilIdWithTeacherDetails(moved.council().getId())) {
-            notify(member.getTeacher().getAccount(), message);
+            notifyTeacher(member.getTeacher().getAccount(), message);
         }
     }
 
-    private void notify(Account recipient, String message) {
+    // Thông báo trong hệ thống + email cùng nội dung (email gửi sau commit, lỗi không ảnh hưởng nghiệp vụ)
+    private void notifyStudent(Account recipient, String message) {
         if (recipient != null) {
             notificationService.pushNotification(message, recipient);
+            notificationMailSender.sendToStudent(recipient, MAIL_TITLE, message);
+        }
+    }
+
+    private void notifyTeacher(Account recipient, String message) {
+        if (recipient != null) {
+            notificationService.pushNotification(message, recipient);
+            notificationMailSender.sendToTeacher(recipient, MAIL_TITLE, message);
         }
     }
 

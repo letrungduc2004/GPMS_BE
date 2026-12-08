@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.advisor.service.impl;
 
+import com.example.tlu_gpms_system.common.utils.mail.NotificationMailSender;
 import com.example.tlu_gpms_system.common.enums.ActiveStatus;
 import com.example.tlu_gpms_system.common.enums.SemesterStatus;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
@@ -98,6 +99,7 @@ class AdvisorServiceImplTest {
     @Mock AdvisorRegistrationService advisorRegistrationService;
 
     @Mock AdvisorAssignmentLockService advisorAssignmentLockService;
+    @Mock NotificationMailSender notificationMailSender;
     @InjectMocks AdvisorServiceImpl advisorService;
 
     @Captor ArgumentCaptor<List<Account>> accountsCaptor;
@@ -338,7 +340,7 @@ class AdvisorServiceImplTest {
             input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
                     "request = {teacherIds: [lecturer Nguyễn Văn An], maxStudentsPerTeacher: 6}",
             returns = "Lecturer Nguyễn Văn An is added to the supervisor list of Học kỳ 1 năm học 2025-2026 with a limit of 6 students, assigned by the current administrator, and receives the supervisor role instead of the lecturer role",
-            log = "Thầy/Cô đã được thêm vào danh sách Giáo viên hướng dẫn cho Học kỳ 1 năm học 2025-2026")
+            log = "Thầy/Cô đã được phân công giáo viên hướng dẫn Học kỳ 1 năm học 2025-2026")
     void UTC008_assignAdvisors_newTeacher_savedAsSupervisor() {
         Account adminAccount = admin();
         Semester sem = semester(SemesterStatus.ONGOING);
@@ -365,7 +367,7 @@ class AdvisorServiceImplTest {
         assertThat(saved.getStatus()).isEqualTo(ActiveStatus.ACTIVE);
         assertThat(saved.getAssignedBy()).isSameAs(adminAccount);
         verify(notificationService).pushNotification(
-                "Thầy/Cô đã được thêm vào danh sách Giáo viên hướng dẫn cho " + SEMESTER_NAME, an.getAccount());
+                "Thầy/Cô đã được phân công giáo viên hướng dẫn " + SEMESTER_NAME, an.getAccount());
     }
 
     @Test

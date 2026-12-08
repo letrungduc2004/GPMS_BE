@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.defense.service.impl;
 
+import com.example.tlu_gpms_system.common.utils.mail.NotificationMailSender;
 import com.example.tlu_gpms_system.features.defense.repository.DefenseSessionRepository;
 import com.example.tlu_gpms_system.features.defense.service.DefenseScheduleGuardService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseLockService;
@@ -89,6 +90,7 @@ class DefenseScheduleServiceImplTest {
     DefenseScheduleGuardService scheduleGuardService;
     @Mock
     DefenseSessionRepository sessionRepository;
+    @Mock NotificationMailSender notificationMailSender;
     @InjectMocks DefenseScheduleServiceImpl service;
 
     private Account myAccount;

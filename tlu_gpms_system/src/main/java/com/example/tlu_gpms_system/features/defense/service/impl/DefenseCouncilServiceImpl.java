@@ -4,6 +4,7 @@ import com.example.tlu_gpms_system.features.defense.dto.request.TransferAssignme
 import com.example.tlu_gpms_system.features.defense.service.DefenseScheduleGuardService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseLockService;
 import org.springframework.transaction.annotation.Isolation;
+import com.example.tlu_gpms_system.common.utils.mail.NotificationMailSender;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -78,6 +79,7 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
     private final DeadlineCheckService deadlineCheckService;
     private final DefenseLockService defenseLockService;
     private final DefenseScheduleGuardService scheduleGuardService;
+    private final NotificationMailSender notificationMailSender;
 
     // Số thành viên chuẩn của một Hội đồng (1 Chủ tịch + 1 Thư ký + 3 Ủy viên)
     private static final int COUNCIL_SIZE = 5;
@@ -440,6 +442,7 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
                 if (existing.getRole() != slot.role()) {
                     existing.setRole(slot.role());
                     existing = memberRepository.save(existing);
+                    mailCouncilMember(council, existing.getTeacher().getAccount(), slot.role());
                 }
                 newMembers.add(existing);
                 continue;
@@ -462,6 +465,7 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
                     .assignedAt(now)
                     .build();
             newMembers.add(memberRepository.save(member));
+            mailCouncilMember(council, teacherAccount, slot.role());
         }
 
         if (newMembers.size() == 5 && chairCount == 1 && secCount == 1) {
@@ -553,6 +557,7 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
                     .build();
 
             assignmentRepository.save(assignment);
+            mailCouncilStudent(council, topic);
         }
 
         List<DefenseCouncilMember> members = memberRepository.findAllByCouncilIdWithTeacherDetails(council.getId());
@@ -632,11 +637,58 @@ public class DefenseCouncilServiceImpl implements DefenseCouncilService {
             assignment.setAssignedBy(currentAccount);
             assignment.setAssignedAt(now);
             assignmentRepository.save(assignment);
+            mailCouncilStudent(target, assignment.getThesisTopic());
         }
 
         List<DefenseCouncilMember> members = memberRepository.findAllByCouncilIdWithTeacherDetails(target.getId());
         int studentCount = assignmentRepository.countByCouncilId(target.getId());
         return defenseCouncilMapping.toResponse(target, members, studentCount);
+    }
+
+    // Email gửi giảng viên khi được thêm vào Hội đồng / đổi vai trò (theo mẫu email thành lập Hội đồng của Bộ môn)
+    private void mailCouncilMember(DefenseCouncil council, Account teacherAccount, CouncilMemberRole role) {
+        if (teacherAccount == null) {
+            return;
+        }
+        notificationMailSender.sendToTeacher(teacherAccount,
+                "[GPMS] Tham gia Hội đồng chấm ĐATN " + council.getCode(),
+                String.format("""
+                        Bộ môn trân trọng cảm ơn Thầy/Cô đã nhận lời tham gia Hội đồng chấm đồ án tốt nghiệp %s.
+                        Thầy/Cô tham gia Hội đồng %s với vai trò: %s.
+                        - Thời gian bảo vệ dự kiến: %s
+                        - Địa điểm: %s
+                        Các thông báo tiếp theo (phân công phản biện, lịch bảo vệ) sẽ do Chủ tịch và Thư ký Hội đồng triển khai trên hệ thống.
+                        Trân trọng cảm ơn Thầy/Cô!""",
+                        council.getSemester() != null ? council.getSemester().getName() : "",
+                        council.getCode(), role.getDescription(),
+                        councilTimeText(council), council.getLocation() != null ? council.getLocation() : "Sẽ thông báo sau"));
+    }
+
+    // Email gửi sinh viên khi được gán / chuyển vào Hội đồng bảo vệ
+    private void mailCouncilStudent(DefenseCouncil council, ThesisTopic topic) {
+        if (topic.getStudent() == null || topic.getStudent().getAccount() == null) {
+            return;
+        }
+        notificationMailSender.sendToStudent(topic.getStudent().getAccount(),
+                "[GPMS] Phân Hội đồng bảo vệ ĐATN",
+                String.format("""
+                        Đồ án tốt nghiệp "%s" của bạn đã được phân vào Hội đồng bảo vệ %s.
+                        - Thời gian bảo vệ dự kiến: %s
+                        - Địa điểm: %s
+                        Lịch phản biện và ca bảo vệ cụ thể sẽ được thông báo sau.""",
+                        topic.getName() != null ? topic.getName() : "",
+                        council.getCode(), councilTimeText(council),
+                        council.getLocation() != null ? council.getLocation() : "Sẽ thông báo sau"));
+    }
+
+    private static final DateTimeFormatter MAIL_DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+
+    private String councilTimeText(DefenseCouncil council) {
+        if (council.getDefenseStartTime() == null || council.getDefenseEndTime() == null) {
+            return "Sẽ thông báo sau";
+        }
+        return council.getDefenseStartTime().format(MAIL_DATE_TIME_FORMATTER)
+                + " - " + council.getDefenseEndTime().format(MAIL_DATE_TIME_FORMATTER);
     }
 
     // Đề tài đủ điều kiện vào Hội đồng: đúng ngành & học kỳ, đã duyệt báo cáo, không bị đình chỉ / hủy

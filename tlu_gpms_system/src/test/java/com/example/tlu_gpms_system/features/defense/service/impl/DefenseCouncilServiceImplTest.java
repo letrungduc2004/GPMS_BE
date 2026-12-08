@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.defense.service.impl;
 
+import com.example.tlu_gpms_system.common.utils.mail.NotificationMailSender;
 import com.example.tlu_gpms_system.features.defense.repository.DefenseSessionRepository;
 import com.example.tlu_gpms_system.features.deadline.entity.SemesterDeadline;
 import com.example.tlu_gpms_system.features.deadline.service.DeadlineCheckService;
@@ -115,6 +116,7 @@ class DefenseCouncilServiceImplTest {
     DeadlineCheckService deadlineCheckService;
     @Mock
     DefenseSessionRepository sessionRepository;
+    @Mock NotificationMailSender notificationMailSender;
     @InjectMocks DefenseCouncilServiceImpl councilService;
 
     @Captor ArgumentCaptor<DefenseCouncil> councilCaptor;

@@ -33,6 +33,7 @@ import com.example.tlu_gpms_system.features.faculty.entity.Major;
 import com.example.tlu_gpms_system.features.faculty.repository.MajorRepository;
 import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScope;
 import com.example.tlu_gpms_system.features.faculty.service.scope.MajorScopeResolver;
+import com.example.tlu_gpms_system.common.utils.mail.NotificationMailSender;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.service.ThesisTopicService;
@@ -78,6 +79,7 @@ public class AdvisorServiceImpl implements AdvisorService {
     private final SemesterAdvisorRepository semesterAdvisorRepository;
     private final AuthenticationService authenticationService;
     private final NotificationService notificationService;
+    private final NotificationMailSender notificationMailSender;
     private final AccountRepository accountRepository;
     private final RoleRepository roleRepository;
     private final AdvisorTitleQuotaRepository advisorTitleQuotaRepository;
@@ -1060,6 +1062,12 @@ public class AdvisorServiceImpl implements AdvisorService {
             String notificationMessage = String.format("Thầy/Cô đã được phân công giáo viên hướng dẫn %s",
                     semester.getName());
             notificationService.pushNotification(notificationMessage, teacher.getAccount());
+            notificationMailSender.sendToTeacher(teacher.getAccount(),
+                    "[GPMS] Phân công giáo viên hướng dẫn ĐATN " + semester.getName(),
+                    String.format("""
+                            Bộ môn trân trọng thông báo Thầy/Cô đã được phân công là giáo viên hướng dẫn đồ án tốt nghiệp %s.
+                            Sinh viên sẽ đăng ký giáo viên hướng dẫn trên hệ thống GPMS. Kính nhờ Thầy/Cô theo dõi và duyệt các đăng ký hướng dẫn của sinh viên.
+                            Trân trọng cảm ơn Thầy/Cô.""", semester.getName()));
         } catch (Exception e) {
             String email = (teacher != null && teacher.getAccount() != null) ? teacher.getAccount().getEmail() : "N/A";
             log.warn("Không gửi được thông báo tới giảng viên {}: {}", email, e.getMessage());

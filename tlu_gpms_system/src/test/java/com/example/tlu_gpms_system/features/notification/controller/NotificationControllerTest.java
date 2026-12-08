@@ -93,9 +93,9 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.message").value("Lấy danh sách thông báo thành công"))
                 .andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.data[0].message").value(UNREAD_MESSAGE))
-                .andExpect(jsonPath("$.data[0].read").value(false))
+                .andExpect(jsonPath("$.data[0].isRead").value(false))
                 .andExpect(jsonPath("$.data[1].message").value(READ_MESSAGE))
-                .andExpect(jsonPath("$.data[1].read").value(true));
+                .andExpect(jsonPath("$.data[1].isRead").value(true));
 
         verify(notificationService).getNotification(isNull());
     }
@@ -117,7 +117,7 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.message").value("Lấy danh sách thông báo thành công"))
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].message").value(UNREAD_MESSAGE))
-                .andExpect(jsonPath("$.data[0].read").value(false));
+                .andExpect(jsonPath("$.data[0].isRead").value(false));
 
         verify(notificationService).getNotification(eq(false));
     }
@@ -139,7 +139,7 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.message").value("Lấy danh sách thông báo thành công"))
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].message").value(READ_MESSAGE))
-                .andExpect(jsonPath("$.data[0].read").value(true));
+                .andExpect(jsonPath("$.data[0].isRead").value(true));
 
         verify(notificationService).getNotification(eq(true));
     }

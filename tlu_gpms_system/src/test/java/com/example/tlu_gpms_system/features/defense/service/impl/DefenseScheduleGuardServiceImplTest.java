@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.defense.service.impl;
 
+import com.example.tlu_gpms_system.common.utils.mail.NotificationMailSender;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
@@ -53,6 +54,7 @@ class DefenseScheduleGuardServiceImplTest {
     @Mock DefenseCouncilMemberRepository memberRepository;
     @Mock DeadlineCheckService deadlineCheckService;
     @Mock NotificationService notificationService;
+    @Mock NotificationMailSender notificationMailSender;
     @InjectMocks DefenseScheduleGuardServiceImpl guardService;
 
     private DefenseCouncil council;

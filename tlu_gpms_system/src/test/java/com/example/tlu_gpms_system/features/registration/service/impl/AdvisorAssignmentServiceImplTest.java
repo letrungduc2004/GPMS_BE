@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.registration.service.impl;
 
+import com.example.tlu_gpms_system.common.utils.mail.NotificationMailSender;
 import com.example.tlu_gpms_system.common.enums.ActiveStatus;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
@@ -112,6 +113,7 @@ class AdvisorAssignmentServiceImplTest {
     @Mock AdvisorAssignmentLockService advisorAssignmentLockService;
     @Mock AdvisorAssignmentLockRepository advisorAssignmentLockRepository;
     @Mock MajorRepository majorRepository;
+    @Mock NotificationMailSender notificationMailSender;
     @InjectMocks AdvisorAssignmentServiceImpl service;
 
     private Semester semester;

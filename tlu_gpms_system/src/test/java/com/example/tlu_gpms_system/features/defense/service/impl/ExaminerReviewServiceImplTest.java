@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.defense.service.impl;
 
+import com.example.tlu_gpms_system.common.utils.mail.NotificationMailSender;
 import com.example.tlu_gpms_system.features.defense.service.RubricSheetFileService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseLockService;
 import com.example.tlu_gpms_system.common.enums.Role;
@@ -126,6 +127,7 @@ class ExaminerReviewServiceImplTest {
     @Mock
     RubricSheetFileService rubricSheetFileService;
     @Mock com.example.tlu_gpms_system.features.report.service.ThesisReportService thesisReportService;
+    @Mock NotificationMailSender notificationMailSender;
     @InjectMocks ExaminerReviewServiceImpl service;
 
     private LocalDateTime now;
@@ -1014,7 +1016,7 @@ class ExaminerReviewServiceImplTest {
 
     private void stubScheduleDeadline() {
         given(deadlineCheckService.getGvpbNopNhanXetDeadline(5L)).willReturn(Optional.of(
-                deadline(LocalDateTime.of(2026, 12, 1, 0, 0), LocalDateTime.of(2026, 12, 20, 23, 59))));
+                deadline(LocalDateTime.of(2099, 12, 1, 0, 0), LocalDateTime.of(2099, 12, 20, 23, 59))));
     }
 
     /** Xếp lịch chung của Hội đồng HD01 cho đúng 1 suất phản biện (cách xếp lịch duy nhất còn lại) */
@@ -1032,37 +1034,37 @@ class ExaminerReviewServiceImplTest {
     // scheduleExaminerReviewBatch với 1 sinh viên (không còn API xếp lịch riêng): kiểm tra giờ, mốc, quyền
     @Test
     @UnitTestCase(id = "UTC034", method = "scheduleExaminerReviewBatch", type = Type.NORMAL,
-            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức (\"Đã gán vào hội đồng\"). The review milestone runs from 01/12/2026 to 20/12/2026 and is open",
+            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức (\"Đã gán vào hội đồng\"). The review milestone runs from 01/12/2099 to 20/12/2099 and is open",
             input = "examinerAssignmentPublicId = review slot of Nguyễn Văn Hùng for student Lê Trung Đức\n" +
-                    "req = {reviewDate: 05/12/2026, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"  Phòng 302 \", reviewNote: \"  Mang theo bản in  \"}",
-            returns = "The review schedule is saved: 05/12/2026 from 08:00 to 09:00 in Phòng 302 with the note \"Mang theo bản in\" (extra spaces removed)",
-            log = "Student: \"Lịch phản biện 1 với GVPB Nguyễn Văn Hùng: ngày 05/12/2026, 08:00 - 09:00, tại Phòng 302.\"")
+                    "req = {reviewDate: 05/12/2099, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"  Phòng 302 \", reviewNote: \"  Mang theo bản in  \"}",
+            returns = "The review schedule is saved: 05/12/2099 from 08:00 to 09:00 in Phòng 302 with the note \"Mang theo bản in\" (extra spaces removed)",
+            log = "Student: \"Lịch phản biện 1 với GVPB Nguyễn Văn Hùng: ngày 05/12/2099, 08:00 - 09:00, tại Phòng 302.\"")
     void UTC034_scheduleExaminerReviewBatch_validRequest_saveScheduleAndNotify() {
         stubMyEa();
         stubScheduleDeadline();
 
         scheduleOne(myEa.getPublicId(),
-                scheduleRequest(LocalDate.of(2026, 12, 5), LocalTime.of(8, 0), LocalTime.of(9, 0),
+                scheduleRequest(LocalDate.of(2099, 12, 5), LocalTime.of(8, 0), LocalTime.of(9, 0),
                         "  Phòng 302 ", "  Mang theo bản in  "));
 
         verify(deadlineCheckService).checkGvpbNopNhanXet(eq(5L));
         verify(examinerAssignmentRepository).save(myEa);
-        assertThat(myEa.getReviewDate()).isEqualTo(LocalDate.of(2026, 12, 5));
+        assertThat(myEa.getReviewDate()).isEqualTo(LocalDate.of(2099, 12, 5));
         assertThat(myEa.getReviewStartTime()).isEqualTo(LocalTime.of(8, 0));
         assertThat(myEa.getReviewEndTime()).isEqualTo(LocalTime.of(9, 0));
         assertThat(myEa.getReviewLocation()).isEqualTo("Phòng 302");
         assertThat(myEa.getReviewNote()).isEqualTo("Mang theo bản in");
         assertThat(myEa.getScheduledAt()).isNotNull();
         verify(notificationService).pushNotification(eq(
-                "Lịch phản biện 1 với GVPB Nguyễn Văn Hùng: ngày 05/12/2026, 08:00 - 09:00, tại Phòng 302."),
+                "Lịch phản biện 1 với GVPB Nguyễn Văn Hùng: ngày 05/12/2099, 08:00 - 09:00, tại Phòng 302."),
                 eq(studentAccount));
     }
 
     @Test
     @UnitTestCase(id = "UTC035", method = "scheduleExaminerReviewBatch", type = Type.NORMAL,
-            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The review milestone runs from 01/12/2026 to 20/12/2026 and is open",
+            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The review milestone runs from 01/12/2099 to 20/12/2099 and is open",
             input = "examinerAssignmentPublicId = review slot of Nguyễn Văn Hùng for student Lê Trung Đức\n" +
-                    "req = {reviewDate: 05/12/2026, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
+                    "req = {reviewDate: 05/12/2099, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
             returns = "The schedule is saved without a note")
     void UTC035_scheduleExaminerReviewBatch_noteNull_saveWithoutNote() {
         myEa.setReviewNote("Ghi chú cũ");
@@ -1070,7 +1072,7 @@ class ExaminerReviewServiceImplTest {
         stubScheduleDeadline();
 
         scheduleOne(myEa.getPublicId(),
-                scheduleRequest(LocalDate.of(2026, 12, 5), LocalTime.of(8, 0), LocalTime.of(9, 0), "Phòng 302", null));
+                scheduleRequest(LocalDate.of(2099, 12, 5), LocalTime.of(8, 0), LocalTime.of(9, 0), "Phòng 302", null));
 
         verify(examinerAssignmentRepository).save(myEa);
         assertThat(myEa.getReviewNote()).isNull();
@@ -1079,46 +1081,46 @@ class ExaminerReviewServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC036", method = "scheduleExaminerReviewBatch", type = Type.BOUNDARY,
-            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The review milestone runs from 01/12/2026 to 20/12/2026 and is open",
+            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The review milestone runs from 01/12/2099 to 20/12/2099 and is open",
             input = "examinerAssignmentPublicId = review slot of Nguyễn Văn Hùng for student Lê Trung Đức\n" +
-                    "req = {reviewDate: 01/12/2026, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
+                    "req = {reviewDate: 01/12/2099, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
             returns = "The schedule on the first day of the milestone is accepted and saved")
     void UTC036_scheduleExaminerReviewBatch_dateEqualsMilestoneStart_accepted() {
         stubMyEa();
         stubScheduleDeadline();
 
         scheduleOne(myEa.getPublicId(),
-                scheduleRequest(LocalDate.of(2026, 12, 1), LocalTime.of(8, 0), LocalTime.of(9, 0), "Phòng 302", null));
+                scheduleRequest(LocalDate.of(2099, 12, 1), LocalTime.of(8, 0), LocalTime.of(9, 0), "Phòng 302", null));
 
         verify(examinerAssignmentRepository).save(myEa);
-        assertThat(myEa.getReviewDate()).isEqualTo(LocalDate.of(2026, 12, 1));
+        assertThat(myEa.getReviewDate()).isEqualTo(LocalDate.of(2099, 12, 1));
     }
 
     @Test
     @UnitTestCase(id = "UTC037", method = "scheduleExaminerReviewBatch", type = Type.BOUNDARY,
-            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The review milestone runs from 01/12/2026 to 20/12/2026 and is open",
+            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The review milestone runs from 01/12/2099 to 20/12/2099 and is open",
             input = "examinerAssignmentPublicId = review slot of Nguyễn Văn Hùng for student Lê Trung Đức\n" +
-                    "req = {reviewDate: 20/12/2026, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
+                    "req = {reviewDate: 20/12/2099, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
             returns = "The schedule on the last day of the milestone is accepted and saved")
     void UTC037_scheduleExaminerReviewBatch_dateEqualsMilestoneEnd_accepted() {
         stubMyEa();
         stubScheduleDeadline();
 
         scheduleOne(myEa.getPublicId(),
-                scheduleRequest(LocalDate.of(2026, 12, 20), LocalTime.of(8, 0), LocalTime.of(9, 0), "Phòng 302", null));
+                scheduleRequest(LocalDate.of(2099, 12, 20), LocalTime.of(8, 0), LocalTime.of(9, 0), "Phòng 302", null));
 
         verify(examinerAssignmentRepository).save(myEa);
-        assertThat(myEa.getReviewDate()).isEqualTo(LocalDate.of(2026, 12, 20));
+        assertThat(myEa.getReviewDate()).isEqualTo(LocalDate.of(2099, 12, 20));
     }
 
     @Test
     @UnitTestCase(id = "UTC038", method = "scheduleExaminerReviewBatch", type = Type.BOUNDARY,
-            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The review milestone runs from 01/12/2026 to 20/12/2026 and is open",
+            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The review milestone runs from 01/12/2099 to 20/12/2099 and is open",
             input = "examinerAssignmentPublicId = review slot of Nguyễn Văn Hùng for student Lê Trung Đức\n" +
-                    "req = {reviewDate: 05/12/2026, reviewStartTime: 09:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
+                    "req = {reviewDate: 05/12/2099, reviewStartTime: 09:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
             exception = "Giờ bắt đầu phản biện phải trước giờ kết thúc")
     void UTC038_scheduleExaminerReviewBatch_startEqualsEnd_throwAppException() {
-        ScheduleExaminerReviewRequest req = scheduleRequest(LocalDate.of(2026, 12, 5), LocalTime.of(9, 0),
+        ScheduleExaminerReviewRequest req = scheduleRequest(LocalDate.of(2099, 12, 5), LocalTime.of(9, 0),
                 LocalTime.of(9, 0), "Phòng 302", null);
         stubMyEa();
         stubScheduleDeadline();
@@ -1130,35 +1132,35 @@ class ExaminerReviewServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC039", method = "scheduleExaminerReviewBatch", type = Type.ABNORMAL,
-            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The review milestone runs from 01/12/2026 to 20/12/2026 and is open",
+            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The review milestone runs from 01/12/2099 to 20/12/2099 and is open",
             input = "examinerAssignmentPublicId = review slot of Nguyễn Văn Hùng for student Lê Trung Đức\n" +
-                    "req = {reviewDate: 30/11/2026, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
-            exception = "Ngày phản biện phải nằm trong khoảng 01/12/2026 - 20/12/2026")
+                    "req = {reviewDate: 30/11/2099, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
+            exception = "Ngày phản biện phải nằm trong khoảng 01/12/2099 - 20/12/2099")
     void UTC039_scheduleExaminerReviewBatch_dateBeforeMilestone_throwAppException() {
-        ScheduleExaminerReviewRequest req = scheduleRequest(LocalDate.of(2026, 11, 30), LocalTime.of(8, 0),
+        ScheduleExaminerReviewRequest req = scheduleRequest(LocalDate.of(2099, 11, 30), LocalTime.of(8, 0),
                 LocalTime.of(9, 0), "Phòng 302", null);
         stubMyEa();
         stubScheduleDeadline();
 
         assertAppError(() -> scheduleOne(myEa.getPublicId(), req),
-                ErrorCode.EXAMINER_REVIEW_DATE_OUT_OF_RANGE, "Ngày phản biện phải nằm trong khoảng 01/12/2026 - 20/12/2026");
+                ErrorCode.EXAMINER_REVIEW_DATE_OUT_OF_RANGE, "Ngày phản biện phải nằm trong khoảng 01/12/2099 - 20/12/2099");
         verify(examinerAssignmentRepository, never()).save(any());
     }
 
     @Test
     @UnitTestCase(id = "UTC040", method = "scheduleExaminerReviewBatch", type = Type.ABNORMAL,
-            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The review milestone runs from 01/12/2026 to 20/12/2026 and is open",
+            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The review milestone runs from 01/12/2099 to 20/12/2099 and is open",
             input = "examinerAssignmentPublicId = review slot of Nguyễn Văn Hùng for student Lê Trung Đức\n" +
-                    "req = {reviewDate: 21/12/2026, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
-            exception = "Ngày phản biện phải nằm trong khoảng 01/12/2026 - 20/12/2026")
+                    "req = {reviewDate: 21/12/2099, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
+            exception = "Ngày phản biện phải nằm trong khoảng 01/12/2099 - 20/12/2099")
     void UTC040_scheduleExaminerReviewBatch_dateAfterMilestone_throwAppException() {
-        ScheduleExaminerReviewRequest req = scheduleRequest(LocalDate.of(2026, 12, 21), LocalTime.of(8, 0),
+        ScheduleExaminerReviewRequest req = scheduleRequest(LocalDate.of(2099, 12, 21), LocalTime.of(8, 0),
                 LocalTime.of(9, 0), "Phòng 302", null);
         stubMyEa();
         stubScheduleDeadline();
 
         assertAppError(() -> scheduleOne(myEa.getPublicId(), req),
-                ErrorCode.EXAMINER_REVIEW_DATE_OUT_OF_RANGE, "Ngày phản biện phải nằm trong khoảng 01/12/2026 - 20/12/2026");
+                ErrorCode.EXAMINER_REVIEW_DATE_OUT_OF_RANGE, "Ngày phản biện phải nằm trong khoảng 01/12/2099 - 20/12/2099");
         verify(examinerAssignmentRepository, never()).save(any());
     }
 
@@ -1166,10 +1168,10 @@ class ExaminerReviewServiceImplTest {
     @UnitTestCase(id = "UTC041", method = "scheduleExaminerReviewBatch", type = Type.ABNORMAL,
             precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The semester has not set the review milestone",
             input = "examinerAssignmentPublicId = review slot of Nguyễn Văn Hùng for student Lê Trung Đức\n" +
-                    "req = {reviewDate: 05/12/2026, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
+                    "req = {reviewDate: 05/12/2099, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
             exception = "Mốc thời hạn chưa được thiết lập cho học kỳ này")
     void UTC041_scheduleExaminerReviewBatch_deadlineNotConfigured_throwAppException() {
-        ScheduleExaminerReviewRequest req = scheduleRequest(LocalDate.of(2026, 12, 5), LocalTime.of(8, 0),
+        ScheduleExaminerReviewRequest req = scheduleRequest(LocalDate.of(2099, 12, 5), LocalTime.of(8, 0),
                 LocalTime.of(9, 0), "Phòng 302", null);
         stubMyEa();
         given(deadlineCheckService.getGvpbNopNhanXetDeadline(5L)).willReturn(Optional.empty());
@@ -1182,10 +1184,10 @@ class ExaminerReviewServiceImplTest {
     @UnitTestCase(id = "UTC043", method = "scheduleExaminerReviewBatch", type = Type.ABNORMAL,
             precondition = "The review slot belongs to Giảng viên Phạm An, not to the logged-in Giảng viên Nguyễn Văn Hùng",
             input = "examinerAssignmentPublicId = review slot of Phạm An for student Lê Trung Đức\n" +
-                    "req = {reviewDate: 05/12/2026, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
+                    "req = {reviewDate: 05/12/2099, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
             exception = "Bạn không phải là Giảng viên phản biện được phân công cho sinh viên này")
     void UTC043_scheduleExaminerReviewBatch_notMySlot_throwAppException() {
-        ScheduleExaminerReviewRequest req = scheduleRequest(LocalDate.of(2026, 12, 5), LocalTime.of(8, 0),
+        ScheduleExaminerReviewRequest req = scheduleRequest(LocalDate.of(2099, 12, 5), LocalTime.of(8, 0),
                 LocalTime.of(9, 0), "Phòng 302", null);
         given(examinerAssignmentRepository.findByPublicIdWithDetails(otherEa.getPublicId())).willReturn(Optional.of(otherEa));
         stubCurrentTeacher();
@@ -1198,11 +1200,11 @@ class ExaminerReviewServiceImplTest {
     @UnitTestCase(id = "UTC044", method = "scheduleExaminerReviewBatch", type = Type.ABNORMAL,
             precondition = "No review slot matches the given identifier",
             input = "examinerAssignmentPublicId = non-existent review slot identifier\n" +
-                    "req = {reviewDate: 05/12/2026, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
+                    "req = {reviewDate: 05/12/2099, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
             exception = "Không tìm thấy phân công phản biện")
     void UTC044_scheduleExaminerReviewBatch_slotNotFound_throwAppException() {
         UUID missing = UUID.randomUUID();
-        ScheduleExaminerReviewRequest req = scheduleRequest(LocalDate.of(2026, 12, 5), LocalTime.of(8, 0),
+        ScheduleExaminerReviewRequest req = scheduleRequest(LocalDate.of(2099, 12, 5), LocalTime.of(8, 0),
                 LocalTime.of(9, 0), "Phòng 302", null);
         given(examinerAssignmentRepository.findByPublicIdWithDetails(missing)).willReturn(Optional.empty());
 
@@ -2059,7 +2061,7 @@ class ExaminerReviewServiceImplTest {
     }
 
     private void setSchedule(ExaminerAssignment ea, LocalTime start, LocalTime end, String location) {
-        ea.setReviewDate(LocalDate.of(2026, 12, 5));
+        ea.setReviewDate(LocalDate.of(2099, 12, 5));
         ea.setReviewStartTime(start);
         ea.setReviewEndTime(end);
         ea.setReviewLocation(location);
@@ -2068,7 +2070,7 @@ class ExaminerReviewServiceImplTest {
     private ScheduleExaminerReviewBatchRequest batchRequest(ExaminerAssignment... slots) {
         return ScheduleExaminerReviewBatchRequest.builder()
                 .examinerAssignmentPublicIds(java.util.Arrays.stream(slots).map(ExaminerAssignment::getPublicId).toList())
-                .reviewDate(LocalDate.of(2026, 12, 5))
+                .reviewDate(LocalDate.of(2099, 12, 5))
                 .reviewStartTime(LocalTime.of(8, 0))
                 .reviewEndTime(LocalTime.of(9, 0))
                 .reviewLocation("Phòng 302")
@@ -2077,8 +2079,8 @@ class ExaminerReviewServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC082", method = "scheduleExaminerReviewBatch", type = Type.NORMAL,
-            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of students Lê Trung Đức and Trần Thị Mai in council HD01. The review milestone runs from 01/12/2026 to 20/12/2026 and is open",
-            input = "schedule = 05/12/2026 08:00 - 09:00 in Phòng 302",
+            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of students Lê Trung Đức and Trần Thị Mai in council HD01. The review milestone runs from 01/12/2099 to 20/12/2099 and is open",
+            input = "schedule = 05/12/2099 08:00 - 09:00 in Phòng 302",
             returns = "Both students get the same schedule and are notified; the other examiner's slot is not changed")
     void UTC082_scheduleExaminerReviewBatch_twoStudents_saveBoth() {
         ExaminerAssignment second = secondSlot();
@@ -2101,8 +2103,8 @@ class ExaminerReviewServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC083", method = "scheduleExaminerReviewBatch", type = Type.BOUNDARY,
-            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of students Lê Trung Đức and Trần Thị Mai in council HD01. The review milestone runs from 01/12/2026 to 20/12/2026 and is open. Both already share the slot 08:30 - 09:30, which overlaps the new time",
-            input = "schedule = 05/12/2026 08:00 - 09:00 in Phòng 302",
+            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of students Lê Trung Đức and Trần Thị Mai in council HD01. The review milestone runs from 01/12/2099 to 20/12/2099 and is open. Both already share the slot 08:30 - 09:30, which overlaps the new time",
+            input = "schedule = 05/12/2099 08:00 - 09:00 in Phòng 302",
             returns = "The whole group is moved because the old schedules being replaced are not counted as conflicts")
     void UTC083_scheduleExaminerReviewBatch_moveWholeGroup_ignoreReplacedSchedules() {
         ExaminerAssignment second = secondSlot();
@@ -2122,8 +2124,8 @@ class ExaminerReviewServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC084", method = "scheduleExaminerReviewBatch", type = Type.ABNORMAL,
-            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of students Lê Trung Đức and Trần Thị Mai in council HD01. The review milestone runs from 01/12/2026 to 20/12/2026 and is open. Trần Thị Mai already has a review with the other examiner at an overlapping time",
-            input = "schedule = 05/12/2026 08:00 - 09:00 in Phòng 302",
+            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of students Lê Trung Đức and Trần Thị Mai in council HD01. The review milestone runs from 01/12/2099 to 20/12/2099 and is open. Trần Thị Mai already has a review with the other examiner at an overlapping time",
+            input = "schedule = 05/12/2099 08:00 - 09:00 in Phòng 302",
             returns = "Error naming student Trần Thị Mai; no schedule is saved for anyone")
     void UTC084_scheduleExaminerReviewBatch_studentConflict_saveNothing() {
         ExaminerAssignment second = secondSlot();
@@ -2149,8 +2151,8 @@ class ExaminerReviewServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC085", method = "scheduleExaminerReviewBatch", type = Type.ABNORMAL,
-            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of students Lê Trung Đức and Trần Thị Mai in council HD01. The review milestone runs from 01/12/2026 to 20/12/2026 and is open. A student not selected keeps the slot 08:30 - 09:30",
-            input = "schedule = 05/12/2026 08:00 - 09:00 in Phòng 302",
+            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of students Lê Trung Đức and Trần Thị Mai in council HD01. The review milestone runs from 01/12/2099 to 20/12/2099 and is open. A student not selected keeps the slot 08:30 - 09:30",
+            input = "schedule = 05/12/2099 08:00 - 09:00 in Phòng 302",
             returns = "Teacher conflict because the times only partly overlap; nothing is saved")
     void UTC085_scheduleExaminerReviewBatch_partialOverlap_blocked() {
         ExaminerAssignment unselected = secondSlot();
@@ -2167,8 +2169,8 @@ class ExaminerReviewServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC086", method = "scheduleExaminerReviewBatch", type = Type.ABNORMAL,
-            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of students Lê Trung Đức and Trần Thị Mai in council HD01. The review milestone runs from 01/12/2026 to 20/12/2026 and is open. The request names another council",
-            input = "schedule = 05/12/2026 08:00 - 09:00 in Phòng 302",
+            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of students Lê Trung Đức and Trần Thị Mai in council HD01. The review milestone runs from 01/12/2099 to 20/12/2099 and is open. The request names another council",
+            input = "schedule = 05/12/2099 08:00 - 09:00 in Phòng 302",
             returns = "Error: the review slot does not belong to the council; nothing is saved")
     void UTC086_scheduleExaminerReviewBatch_otherCouncil_blocked() {
         stubMyEa();
@@ -2181,8 +2183,8 @@ class ExaminerReviewServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC087", method = "scheduleExaminerReviewBatch", type = Type.ABNORMAL,
-            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of students Lê Trung Đức and Trần Thị Mai in council HD01. The review milestone runs from 01/12/2026 to 20/12/2026 and is open. Trần Thị Mai already has a defense slot",
-            input = "schedule = 05/12/2026 08:00 - 09:00 in Phòng 302",
+            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of students Lê Trung Đức and Trần Thị Mai in council HD01. The review milestone runs from 01/12/2099 to 20/12/2099 and is open. Trần Thị Mai already has a defense slot",
+            input = "schedule = 05/12/2099 08:00 - 09:00 in Phòng 302",
             returns = "Error: the review is locked for that student; nothing is saved")
     void UTC087_scheduleExaminerReviewBatch_lockedStudent_saveNothing() {
         ExaminerAssignment second = secondSlot();
@@ -2200,8 +2202,8 @@ class ExaminerReviewServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC088", method = "scheduleExaminerReviewBatch", type = Type.BOUNDARY,
-            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of students Lê Trung Đức and Trần Thị Mai in council HD01. The review milestone runs from 01/12/2026 to 20/12/2026 and is open. Trần Thị Mai already has exactly this date, time and room (room typed in lower case)",
-            input = "schedule = 05/12/2026 08:00 - 09:00 in Phòng 302",
+            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of students Lê Trung Đức and Trần Thị Mai in council HD01. The review milestone runs from 01/12/2099 to 20/12/2099 and is open. Trần Thị Mai already has exactly this date, time and room (room typed in lower case)",
+            input = "schedule = 05/12/2099 08:00 - 09:00 in Phòng 302",
             returns = "The schedule of 1 student is accepted because it joins the common slot")
     void UTC088_scheduleExaminerReviewBatch_joinCommonSlot_allowed() {
         ExaminerAssignment second = secondSlot();
@@ -2211,7 +2213,7 @@ class ExaminerReviewServiceImplTest {
         stubOverlaps(myEa, second);
 
         scheduleOne(myEa.getPublicId(),
-                scheduleRequest(LocalDate.of(2026, 12, 5), LocalTime.of(8, 0), LocalTime.of(9, 0), "Phòng 302", null));
+                scheduleRequest(LocalDate.of(2099, 12, 5), LocalTime.of(8, 0), LocalTime.of(9, 0), "Phòng 302", null));
 
         verify(examinerAssignmentRepository).save(myEa);
     }
@@ -2723,35 +2725,35 @@ class ExaminerReviewServiceImplTest {
 
     @Test
     @UnitTestCase(id = "UTC116", method = "scheduleExaminerReviewBatch", type = Type.BOUNDARY,
-            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The review milestone starts on 01/12/2026 and has no end date yet",
+            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The review milestone starts on 01/12/2099 and has no end date yet",
             input = "councilPublicId = council HD01\n" +
-                    "req = {examinerAssignmentPublicIds: [review slot of Nguyễn Văn Hùng for student Lê Trung Đức], reviewDate: 15/01/2027, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
+                    "req = {examinerAssignmentPublicIds: [review slot of Nguyễn Văn Hùng for student Lê Trung Đức], reviewDate: 15/01/2100, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
             returns = "1: a future date after the milestone start is accepted because the milestone has no end date; the schedule is saved")
     void UTC116_scheduleExaminerReviewBatch_milestoneWithoutEnd_acceptLateDate() {
         stubMyEa();
-        stubWindow(LocalDateTime.of(2026, 12, 1, 0, 0), null);
+        stubWindow(LocalDateTime.of(2099, 12, 1, 0, 0), null);
 
         scheduleOne(myEa.getPublicId(),
-                scheduleRequest(LocalDate.of(2027, 1, 15), LocalTime.of(8, 0), LocalTime.of(9, 0), "Phòng 302", null));
+                scheduleRequest(LocalDate.of(2100, 1, 15), LocalTime.of(8, 0), LocalTime.of(9, 0), "Phòng 302", null));
 
         verify(examinerAssignmentRepository).save(myEa);
-        assertThat(myEa.getReviewDate()).isEqualTo(LocalDate.of(2027, 1, 15));
+        assertThat(myEa.getReviewDate()).isEqualTo(LocalDate.of(2100, 1, 15));
     }
 
     @Test
     @UnitTestCase(id = "UTC117", method = "scheduleExaminerReviewBatch", type = Type.ABNORMAL,
-            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The review milestone starts on 01/12/2026 and has no end date yet",
+            precondition = "Giảng viên Nguyễn Văn Hùng is examiner 1 of student Lê Trung Đức. The review milestone starts on 01/12/2099 and has no end date yet",
             input = "councilPublicId = council HD01\n" +
-                    "req = {examinerAssignmentPublicIds: [review slot of Nguyễn Văn Hùng for student Lê Trung Đức], reviewDate: 30/11/2026, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
-            exception = "Ngày phản biện phải nằm trong khoảng 01/12/2026 - chưa đặt hạn cuối")
+                    "req = {examinerAssignmentPublicIds: [review slot of Nguyễn Văn Hùng for student Lê Trung Đức], reviewDate: 30/11/2099, reviewStartTime: 08:00, reviewEndTime: 09:00, reviewLocation: \"Phòng 302\", reviewNote: null}",
+            exception = "Ngày phản biện phải nằm trong khoảng 01/12/2099 - chưa đặt hạn cuối")
     void UTC117_scheduleExaminerReviewBatch_beforeStartWithoutEnd_throwAppException() {
-        ScheduleExaminerReviewRequest req = scheduleRequest(LocalDate.of(2026, 11, 30), LocalTime.of(8, 0),
+        ScheduleExaminerReviewRequest req = scheduleRequest(LocalDate.of(2099, 11, 30), LocalTime.of(8, 0),
                 LocalTime.of(9, 0), "Phòng 302", null);
         stubMyEa();
-        stubWindow(LocalDateTime.of(2026, 12, 1, 0, 0), null);
+        stubWindow(LocalDateTime.of(2099, 12, 1, 0, 0), null);
 
         assertAppError(() -> scheduleOne(myEa.getPublicId(), req), ErrorCode.EXAMINER_REVIEW_DATE_OUT_OF_RANGE,
-                "Ngày phản biện phải nằm trong khoảng 01/12/2026 - chưa đặt hạn cuối");
+                "Ngày phản biện phải nằm trong khoảng 01/12/2099 - chưa đặt hạn cuối");
         verify(examinerAssignmentRepository, never()).save(any());
     }
 }

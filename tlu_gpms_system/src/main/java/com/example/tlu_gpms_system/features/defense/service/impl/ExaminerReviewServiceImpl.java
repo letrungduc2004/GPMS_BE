@@ -40,6 +40,7 @@ import com.example.tlu_gpms_system.features.defense.service.DefenseScoreSnapshot
 import com.example.tlu_gpms_system.features.defense.service.ExaminerReviewService;
 import com.example.tlu_gpms_system.features.defense.service.RubricSheetFileService;
 import com.example.tlu_gpms_system.features.defense.service.helper.RubricSheetFile;
+import com.example.tlu_gpms_system.common.utils.mail.NotificationMailSender;
 import com.example.tlu_gpms_system.features.notification.service.NotificationService;
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
@@ -107,6 +108,9 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
     private static final Set<DefenseStatus> REVIEW_EDITABLE_STATUSES = EnumSet.of(
             DefenseStatus.ASSIGNED_TO_COUNCIL, DefenseStatus.FAILED_REVIEW, DefenseStatus.READY_FOR_DEFENSE);
 
+    // Tiêu đề email gửi kèm thông báo phản biện (lịch, kết quả)
+    private static final String MAIL_TITLE = "[GPMS] Thông báo phản biện ĐATN";
+
     private final DefenseCouncilRepository councilRepository;
     private final DefenseCouncilMemberRepository memberRepository;
     private final DefenseAssignmentRepository assignmentRepository;
@@ -119,6 +123,7 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
     private final EvaluationSheetManageService evaluationSheetService;
     private final DeadlineCheckService deadlineCheckService;
     private final NotificationService notificationService;
+    private final NotificationMailSender notificationMailSender;
     private final CloudinaryFunction cloudinaryFunction;
     private final DefenseCouncilMapping defenseCouncilMapping;
     private final DefenseScoreSnapshotService scoreSnapshotService;
@@ -333,7 +338,7 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
         // Thông báo cho GVPB mới và sinh viên
         String studentName = fullName(topic.getStudent().getAccount());
         for (DefenseCouncilMember member : outcome.newlyAssigned()) {
-            notify(member.getTeacher().getAccount(), String.format(
+            notifyExaminer(member.getTeacher().getAccount(), String.format(
                     "Bạn được phân công phản biện đồ án của sinh viên %s (%s) - Hội đồng %s.",
                     studentName, topic.getStudent().getStudentCode(), council.getCode()));
         }
@@ -397,7 +402,7 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
             notifyStudentExaminers(assignment, outcome.requested());
         }
 
-        studentsByNewMember.forEach((memberId, students) -> notify(
+        studentsByNewMember.forEach((memberId, students) -> notifyExaminer(
                 memberById.get(memberId).getTeacher().getAccount(),
                 String.format("Bạn được phân công phản biện %d đồ án - Hội đồng %s: %s.",
                         students.size(), council.getCode(), String.join(", ", students))));
@@ -413,7 +418,7 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
         String examinerNames = requested.stream()
                 .map(m -> fullName(m.getTeacher().getAccount()))
                 .collect(Collectors.joining(", "));
-        notify(topic.getStudent().getAccount(), String.format(
+        notifyStudent(topic.getStudent().getAccount(), String.format(
                 "Đồ án của bạn đã được phân công Giảng viên phản biện: %s (Hội đồng %s).",
                 examinerNames, assignment.getCouncil().getCode()));
     }
@@ -710,7 +715,7 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
         examinerAssignmentRepository.save(ea);
 
         ThesisTopic topic = ea.getDefenseAssignment().getThesisTopic();
-        notify(topic.getStudent().getAccount(), String.format(
+        notifyStudent(topic.getStudent().getAccount(), String.format(
                 "Lịch phản biện %d với GVPB %s: ngày %s, %s - %s, tại %s.",
                 ea.getExaminerOrder(), fullName(ea.getCouncilMember().getTeacher().getAccount()),
                 req.getReviewDate().format(DATE_FORMATTER), req.getReviewStartTime(), req.getReviewEndTime(),
@@ -993,20 +998,20 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
         }
         Account studentAccount = topic.getStudent().getAccount();
         if (newStatus == DefenseStatus.READY_FOR_DEFENSE) {
-            notify(studentAccount, String.format(
+            notifyStudent(studentAccount, String.format(
                     "Chúc mừng! Bạn đã đạt phản biện (điểm phản biện %s) và đủ điều kiện bảo vệ trước Hội đồng %s.",
                     examinerScore, assignment.getCouncil().getCode()));
             for (DefenseCouncilMember m : memberRepository.findAllByCouncilIdWithTeacherDetails(assignment.getCouncil().getId())) {
                 if (isChairOrSecretary(m.getRole())) {
-                    notify(m.getTeacher().getAccount(), String.format(
+                    notifyTeacher(m.getTeacher().getAccount(), String.format(
                             "Sinh viên %s (%s) đã đạt phản biện, cần xếp ca bảo vệ.",
                             fullName(studentAccount), topic.getStudent().getStudentCode()));
                 }
             }
         } else if (newStatus == DefenseStatus.FAILED_REVIEW) {
-            notify(studentAccount, "Đồ án của bạn hiện chưa đạt yêu cầu phản biện. Vui lòng liên hệ Giảng viên phản biện / GVHD.");
+            notifyStudent(studentAccount, "Đồ án của bạn hiện chưa đạt yêu cầu phản biện. Vui lòng liên hệ Giảng viên phản biện / GVHD.");
         } else if (oldStatus == DefenseStatus.READY_FOR_DEFENSE || oldStatus == DefenseStatus.FAILED_REVIEW) {
-            notify(studentAccount, "Kết quả phản biện đồ án của bạn đã được Giảng viên phản biện điều chỉnh, đang chờ xét lại.");
+            notifyStudent(studentAccount, "Kết quả phản biện đồ án của bạn đã được Giảng viên phản biện điều chỉnh, đang chờ xét lại.");
         }
     }
 
@@ -1283,9 +1288,30 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
         return (value == null || value.isBlank()) ? null : value.trim();
     }
 
-    private void notify(Account recipient, String message) {
+    // Thông báo trong hệ thống + email cùng nội dung (email gửi sau commit, lỗi không ảnh hưởng nghiệp vụ)
+    private void notifyStudent(Account recipient, String message) {
         if (recipient != null) {
             notificationService.pushNotification(message, recipient);
+            notificationMailSender.sendToStudent(recipient, MAIL_TITLE, message);
+        }
+    }
+
+    private void notifyTeacher(Account recipient, String message) {
+        if (recipient != null) {
+            notificationService.pushNotification(message, recipient);
+            notificationMailSender.sendToTeacher(recipient, MAIL_TITLE, message);
+        }
+    }
+
+    // Phân công GVPB: email thêm phần hướng dẫn viết nhận xét phản biện (theo mẫu email của Thư ký Hội đồng)
+    private void notifyExaminer(Account recipient, String message) {
+        if (recipient != null) {
+            notificationService.pushNotification(message, recipient);
+            notificationMailSender.sendToTeacher(recipient, "[GPMS] Phân công phản biện ĐATN", message + """
+
+                    Kính nhờ Thầy/Cô đọc báo cáo của sinh viên trên hệ thống, viết nhận xét phản biện và chấm Phiếu chấm tóm tắt Rubric GVPB.
+                    Thầy/Cô vui lòng nộp bản mềm nhận xét trên hệ thống trong thời hạn phản biện để Hội đồng có thể xếp lịch bảo vệ cho sinh viên, và gửi bản cứng cho Thư ký Hội đồng theo hướng dẫn của Hội đồng.
+                    Trân trọng cảm ơn Thầy/Cô!""");
         }
     }
 
