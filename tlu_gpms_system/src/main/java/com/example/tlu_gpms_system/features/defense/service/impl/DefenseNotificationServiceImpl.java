@@ -30,6 +30,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,9 +81,7 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
             String supervisorMessage = String.format(
                     "Sinh viên %s đã bảo vệ tại Hội đồng %s. Kết quả: Không đạt (điểm trung bình Hội đồng dưới %s).",
                     student, councilCode, ScoreConstants.PASS_SCORE);
-            for (Account supervisor : supervisorsOf(topic)) {
-                pushAndMailTeacher(supervisor, RESULT_MAIL_TITLE, supervisorMessage, supervisorMessage);
-            }
+            pushAndMailTeachers(supervisorsOf(topic), RESULT_MAIL_TITLE, supervisorMessage, supervisorMessage);
             return;
         }
 
@@ -95,9 +94,7 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
         String supervisorMessage = String.format(
                 "Sinh viên %s đã hoàn thành bảo vệ tại Hội đồng %s. Kết quả: Đạt, điểm tổng kết ĐATN: %s.",
                 student, councilCode, finalScore);
-        for (Account supervisor : supervisorsOf(topic)) {
-            pushAndMailTeacher(supervisor, RESULT_MAIL_TITLE, supervisorMessage, supervisorMessage);
-        }
+        pushAndMailTeachers(supervisorsOf(topic), RESULT_MAIL_TITLE, supervisorMessage, supervisorMessage);
     }
 
     @Override
@@ -140,10 +137,8 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
                 String supervisorMessage = String.format(
                         "Sinh viên %s đã hoàn thành bảo vệ tại Hội đồng %s và được yêu cầu chỉnh sửa, nộp lại báo cáo cuối cùng. Hạn nộp: %s.",
                         student, council.getCode(), deadlineText);
-                for (Account supervisor : supervisors) {
-                    pushAndMailTeacher(supervisor, title, supervisorMessage, supervisorMessage
+                pushAndMailTeachers(supervisors, title, supervisorMessage, supervisorMessage
                             + "\nKính nhờ Thầy/Cô hỗ trợ sinh viên chỉnh sửa và nộp lại đúng hạn.");
-                }
             }
             case REMINDER_D3, REMINDER_D1 -> {
                 String content = String.format("""
@@ -169,8 +164,8 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
                 for (Account supervisor : supervisors) {
                     recipients.putIfAbsent(supervisor.getId(), supervisor);
                 }
-                recipients.values().forEach(acc -> pushAndMailTeacher(acc, SUBMITTED_MAIL_TITLE, content,
-                        content + "\nKính nhờ Thầy/Cô xem và duyệt bản sửa trên hệ thống."));
+                pushAndMailTeachers(recipients.values(), SUBMITTED_MAIL_TITLE, content,
+                        content + "\nKính nhờ Thầy/Cô xem và duyệt bản sửa trên hệ thống.");
             }
             case RETURNED -> {
                 String remain = end == null ? deadlineText
@@ -190,9 +185,7 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
                 String supervisorContent = String.format(
                         "Bản sửa báo cáo sau bảo vệ của sinh viên %s (Hội đồng %s) bị trả lại.%nLý do: %s%nHạn nộp: %s",
                         student, council.getCode(), r.getReviewNote(), remain);
-                for (Account supervisor : supervisors) {
-                    pushAndMailTeacher(supervisor, title, supervisorContent, supervisorContent);
-                }
+                pushAndMailTeachers(supervisors, title, supervisorContent, supervisorContent);
             }
             case APPROVED -> {
                 String studentMessage = String.format(
@@ -201,9 +194,7 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
                 String supervisorMessage = String.format(
                         "Bản sửa báo cáo sau bảo vệ của sinh viên %s (Hội đồng %s) đã được duyệt, đồ án đã hoàn thành.",
                         student, council.getCode());
-                for (Account supervisor : supervisors) {
-                    pushAndMailTeacher(supervisor, APPROVED_MAIL_TITLE, supervisorMessage, supervisorMessage);
-                }
+                pushAndMailTeachers(supervisors, APPROVED_MAIL_TITLE, supervisorMessage, supervisorMessage);
             }
             case OVERDUE -> {
                 String title = "[GPMS] Quá hạn nộp lại báo cáo ĐATN sau bảo vệ";
@@ -224,7 +215,7 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
                 if (head != null) {
                     staff.putIfAbsent(head.getId(), head);
                 }
-                staff.values().forEach(acc -> pushAndMailTeacher(acc, title, staffContent, staffContent));
+                pushAndMailTeachers(staff.values(), title, staffContent, staffContent);
             }
         }
     }
@@ -254,13 +245,17 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
         notificationMailSender.sendToStudent(recipient, title, emailContent);
     }
 
-    // Thông báo trong hệ thống (bản ngắn) + email (bản đầy đủ) cho giảng viên
-    private void pushAndMailTeacher(Account recipient, String title, String systemMessage, String emailContent) {
-        if (recipient == null) {
-            return;
+    // Cùng một nội dung cho nhiều giảng viên (GVHD + GV đồng HD, Thư ký, TBM): thông báo từng người
+    // + 1 email gửi hàng loạt qua SendGrid (chỉ 1 người nhận thì gửi mail riêng có họ tên qua SMTP)
+    private void pushAndMailTeachers(Collection<Account> recipients, String title, String systemMessage, String emailContent) {
+        List<Account> accounts = new ArrayList<>();
+        for (Account recipient : recipients) {
+            if (recipient != null) {
+                push(recipient, systemMessage);
+                accounts.add(recipient);
+            }
         }
-        push(recipient, systemMessage);
-        notificationMailSender.sendToTeacher(recipient, title, emailContent);
+        notificationMailSender.sendBulkToTeachers(accounts, title, emailContent);
     }
 
     private List<Account> supervisorsOf(ThesisTopic topic) {

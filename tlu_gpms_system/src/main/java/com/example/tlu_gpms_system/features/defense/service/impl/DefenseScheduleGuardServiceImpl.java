@@ -210,9 +210,7 @@ public class DefenseScheduleGuardServiceImpl implements DefenseScheduleGuardServ
         }
         String message = String.format("Hội đồng %s đã đổi ngày bảo vệ, %d ca bảo vệ được dời theo ngày mới.",
                 moved.council().getCode(), moved.slots().size());
-        for (DefenseCouncilMember member : memberRepository.findAllByCouncilIdWithTeacherDetails(moved.council().getId())) {
-            notifyTeacher(member.getTeacher().getAccount(), message);
-        }
+        notifyMembers(memberRepository.findAllByCouncilIdWithTeacherDetails(moved.council().getId()), message);
     }
 
     // Thông báo trong hệ thống + email cùng nội dung (email gửi sau commit, lỗi không ảnh hưởng nghiệp vụ)
@@ -223,11 +221,17 @@ public class DefenseScheduleGuardServiceImpl implements DefenseScheduleGuardServ
         }
     }
 
-    private void notifyTeacher(Account recipient, String message) {
-        if (recipient != null) {
-            notificationService.pushNotification(message, recipient);
-            notificationMailSender.sendToTeacher(recipient, MAIL_TITLE, message);
+    // Cùng một nội dung cho mọi thành viên Hội đồng: thông báo từng người + 1 email gửi hàng loạt (SendGrid)
+    private void notifyMembers(List<DefenseCouncilMember> members, String message) {
+        List<Account> accounts = new ArrayList<>();
+        for (DefenseCouncilMember member : members) {
+            Account account = member.getTeacher() != null ? member.getTeacher().getAccount() : null;
+            if (account != null) {
+                notificationService.pushNotification(message, account);
+                accounts.add(account);
+            }
         }
+        notificationMailSender.sendBulkToTeachers(accounts, MAIL_TITLE, message);
     }
 
     private boolean sameRoom(String a, String b) {

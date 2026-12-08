@@ -1001,13 +1001,16 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
             notifyStudent(studentAccount, String.format(
                     "Chúc mừng! Bạn đã đạt phản biện (điểm phản biện %s) và đủ điều kiện bảo vệ trước Hội đồng %s.",
                     examinerScore, assignment.getCouncil().getCode()));
+            // Chủ tịch + Thư ký nhận cùng một nội dung: email gửi hàng loạt
+            List<Account> chairAndSecretary = new ArrayList<>();
             for (DefenseCouncilMember m : memberRepository.findAllByCouncilIdWithTeacherDetails(assignment.getCouncil().getId())) {
-                if (isChairOrSecretary(m.getRole())) {
-                    notifyTeacher(m.getTeacher().getAccount(), String.format(
-                            "Sinh viên %s (%s) đã đạt phản biện, cần xếp ca bảo vệ.",
-                            fullName(studentAccount), topic.getStudent().getStudentCode()));
+                if (isChairOrSecretary(m.getRole()) && m.getTeacher().getAccount() != null) {
+                    chairAndSecretary.add(m.getTeacher().getAccount());
                 }
             }
+            notifyTeachers(chairAndSecretary, String.format(
+                    "Sinh viên %s (%s) đã đạt phản biện, cần xếp ca bảo vệ.",
+                    fullName(studentAccount), topic.getStudent().getStudentCode()));
         } else if (newStatus == DefenseStatus.FAILED_REVIEW) {
             notifyStudent(studentAccount, "Đồ án của bạn hiện chưa đạt yêu cầu phản biện. Vui lòng liên hệ Giảng viên phản biện / GVHD.");
         } else if (oldStatus == DefenseStatus.READY_FOR_DEFENSE || oldStatus == DefenseStatus.FAILED_REVIEW) {
@@ -1296,11 +1299,12 @@ public class ExaminerReviewServiceImpl implements ExaminerReviewService {
         }
     }
 
-    private void notifyTeacher(Account recipient, String message) {
-        if (recipient != null) {
+    // Cùng một nội dung cho nhiều giảng viên: thông báo từng người + 1 email gửi hàng loạt (SendGrid)
+    private void notifyTeachers(List<Account> recipients, String message) {
+        for (Account recipient : recipients) {
             notificationService.pushNotification(message, recipient);
-            notificationMailSender.sendToTeacher(recipient, MAIL_TITLE, message);
         }
+        notificationMailSender.sendBulkToTeachers(recipients, MAIL_TITLE, message);
     }
 
     // Phân công GVPB: email thêm phần hướng dẫn viết nhận xét phản biện (theo mẫu email của Thư ký Hội đồng)

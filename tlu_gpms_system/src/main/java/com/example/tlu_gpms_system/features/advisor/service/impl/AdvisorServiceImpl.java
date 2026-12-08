@@ -198,6 +198,7 @@ public class AdvisorServiceImpl implements AdvisorService {
         for (Teacher teacher : teachers) {
             notifyAssignedAdvisor(semester, teacher);
         }
+        mailAssignedAdvisors(semester, teachers);
 
         log.info("Cấu hình GVHD thủ công thành công: người thực hiện = {} ({}), học kỳ = {} (id={}), số lượng GV = {}",
                 currentAccount.getEmail(), currentAccount.getId(), semester.getName(), semester.getId(),
@@ -227,6 +228,8 @@ public class AdvisorServiceImpl implements AdvisorService {
         int skippedCount = 0;
         int failedCount = 0;
         List<TeacherImportRowResult> errors = new ArrayList<>();
+        // GV import thành công: gửi email phân công 1 lần sau vòng lặp
+        List<Teacher> assignedTeachers = new ArrayList<>();
 
         for (AdvisorRowData row : rows) {
             try {
@@ -293,6 +296,7 @@ public class AdvisorServiceImpl implements AdvisorService {
                 successCount++;
                 // notifyAssignedAdvisor tự bắt lỗi gửi thông báo, không làm hỏng dòng import
                 notifyAssignedAdvisor(semester, teacher);
+                assignedTeachers.add(teacher);
             } catch (Exception e) {
                 log.error("Lỗi khi xử lý dòng {}: ", row.getRowNumber(), e);
                 failedCount++;
@@ -300,6 +304,7 @@ public class AdvisorServiceImpl implements AdvisorService {
                         "Lỗi xử lý dòng: " + (e.getMessage() != null ? e.getMessage() : "Dữ liệu không hợp lệ")));
             }
         }
+        mailAssignedAdvisors(semester, assignedTeachers);
 
         log.info(
                 "Import GVHD từ Excel hoàn tất: người thực hiện = {} ({}), học kỳ = {} (id={}), tổng dòng = {}, thành công = {}, bỏ qua = {}, thất bại = {}",
@@ -1062,16 +1067,26 @@ public class AdvisorServiceImpl implements AdvisorService {
             String notificationMessage = String.format("Thầy/Cô đã được phân công giáo viên hướng dẫn %s",
                     semester.getName());
             notificationService.pushNotification(notificationMessage, teacher.getAccount());
-            notificationMailSender.sendToTeacher(teacher.getAccount(),
-                    "[GPMS] Phân công giáo viên hướng dẫn ĐATN " + semester.getName(),
-                    String.format("""
-                            Bộ môn trân trọng thông báo Thầy/Cô đã được phân công là giáo viên hướng dẫn đồ án tốt nghiệp %s.
-                            Sinh viên sẽ đăng ký giáo viên hướng dẫn trên hệ thống GPMS. Kính nhờ Thầy/Cô theo dõi và duyệt các đăng ký hướng dẫn của sinh viên.
-                            Trân trọng cảm ơn Thầy/Cô.""", semester.getName()));
         } catch (Exception e) {
             String email = (teacher != null && teacher.getAccount() != null) ? teacher.getAccount().getEmail() : "N/A";
             log.warn("Không gửi được thông báo tới giảng viên {}: {}", email, e.getMessage());
         }
+    }
+
+    /**
+     * Gửi email phân công GVHD: mọi giảng viên cùng nhận một nội dung nên gửi 1 lần hàng loạt (SendGrid).
+     */
+    private void mailAssignedAdvisors(Semester semester, List<Teacher> teachers) {
+        List<Account> accounts = teachers.stream()
+                .filter(t -> t != null && t.getAccount() != null)
+                .map(Teacher::getAccount)
+                .toList();
+        notificationMailSender.sendBulkToTeachers(accounts,
+                "[GPMS] Phân công giáo viên hướng dẫn ĐATN " + semester.getName(),
+                String.format("""
+                        Bộ môn trân trọng thông báo Thầy/Cô đã được phân công là giáo viên hướng dẫn đồ án tốt nghiệp %s.
+                        Sinh viên sẽ đăng ký giáo viên hướng dẫn trên hệ thống GPMS. Kính nhờ Thầy/Cô theo dõi và duyệt các đăng ký hướng dẫn của sinh viên.
+                        Trân trọng cảm ơn Thầy/Cô.""", semester.getName()));
     }
 
     /**

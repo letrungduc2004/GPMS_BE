@@ -273,9 +273,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
                         ? "Hội đồng %s: đã đổi lịch bảo vệ của sinh viên %s (%s) sang %s."
                         : "Hội đồng %s: sinh viên %s (%s) được xếp lịch bảo vệ %s.",
                 council.getCode(), studentName, topic.getStudent().getStudentCode(), slotText);
-        for (DefenseCouncilMember member : memberRepository.findAllByCouncilIdWithTeacherDetails(council.getId())) {
-            notifyTeacher(member.getTeacher().getAccount(), memberMessage);
-        }
+        notifyMembers(memberRepository.findAllByCouncilIdWithTeacherDetails(council.getId()), memberMessage);
     }
 
     // =========================================================================
@@ -443,9 +441,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         // Mỗi thành viên Hội đồng nhận 1 thông báo tổng thay vì 1 thông báo cho từng sinh viên
         String summary = String.format("Hội đồng %s: đã tạo %d ca bảo vệ và xếp lịch cho %d sinh viên.",
                 council.getCode(), plan.size(), scheduled);
-        for (DefenseCouncilMember member : memberRepository.findAllByCouncilIdWithTeacherDetails(council.getId())) {
-            notifyTeacher(member.getTeacher().getAccount(), summary);
-        }
+        notifyMembers(memberRepository.findAllByCouncilIdWithTeacherDetails(council.getId()), summary);
         return scheduled;
     }
 
@@ -554,9 +550,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         // Mỗi thành viên Hội đồng nhận 1 thông báo tổng thay vì 1 thông báo cho từng sinh viên
         String summary = String.format("Hội đồng %s: ca \"%s\" đổi sang %s - %s, áp dụng cho %d sinh viên.",
                 council.getCode(), name, format(start), end.toLocalTime(), scheduled.size());
-        for (DefenseCouncilMember member : memberRepository.findAllByCouncilIdWithTeacherDetails(council.getId())) {
-            notifyTeacher(member.getTeacher().getAccount(), summary);
-        }
+        notifyMembers(memberRepository.findAllByCouncilIdWithTeacherDetails(council.getId()), summary);
     }
 
     private boolean isUnchanged(DefenseSession session, DefenseSessionRequest original) {
@@ -782,10 +776,16 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         }
     }
 
-    private void notifyTeacher(Account recipient, String message) {
-        if (recipient != null) {
-            notificationService.pushNotification(message, recipient);
-            notificationMailSender.sendToTeacher(recipient, MAIL_TITLE, message);
+    // Cùng một nội dung cho mọi thành viên Hội đồng: thông báo từng người + 1 email gửi hàng loạt (SendGrid)
+    private void notifyMembers(List<DefenseCouncilMember> members, String message) {
+        List<Account> accounts = new ArrayList<>();
+        for (DefenseCouncilMember member : members) {
+            Account account = member.getTeacher() != null ? member.getTeacher().getAccount() : null;
+            if (account != null) {
+                notificationService.pushNotification(message, account);
+                accounts.add(account);
+            }
         }
+        notificationMailSender.sendBulkToTeachers(accounts, MAIL_TITLE, message);
     }
 }
