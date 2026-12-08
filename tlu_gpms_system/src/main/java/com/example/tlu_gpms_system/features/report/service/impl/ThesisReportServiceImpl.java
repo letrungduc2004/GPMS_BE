@@ -3,6 +3,7 @@ package com.example.tlu_gpms_system.features.report.service.impl;
 import com.example.tlu_gpms_system.common.enums.SemesterStatus;
 import com.example.tlu_gpms_system.common.utils.cloudinary.CloudinaryFunction;
 import com.example.tlu_gpms_system.common.utils.file.DocumentFileValidator;
+import com.example.tlu_gpms_system.common.utils.mail.impl.SendGridMailService;
 import com.example.tlu_gpms_system.common.utils.pdf_scanner.PlagiarismReportExtractorService;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
@@ -38,6 +39,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -50,6 +54,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -59,6 +64,14 @@ import java.util.stream.Collectors;
 public class ThesisReportServiceImpl implements ThesisReportService {
 
     private static final String DISQUALIFY_REASON_REPORT = "Không hoàn thành phê duyệt báo cáo đúng hạn";
+    private static final String PROGRESS_REPORT_MAIL_TITLE =
+            "[TLU GPMS] Thông báo phiếu theo dõi tiến độ đồ án";
+    private static final String FINAL_REPORT_SUBMITTED_MAIL_TITLE =
+            "[TLU GPMS] Thông báo sinh viên nộp báo cáo hoàn thiện (Final Report)";
+    private static final String FINAL_REPORT_REVIEWED_MAIL_TITLE =
+            "[TLU GPMS] Thông báo kết quả thẩm định báo cáo hoàn thiện (Final Report)";
+    private static final String FINAL_REPORT_EXPIRED_MAIL_TITLE =
+            "[TLU GPMS] Thông báo đình chỉ đồ án do quá hạn nộp báo cáo Final";
 
     private final ThesisProgressReportRepository thesisProgressReportRepository;
     private final ThesisFinalReportRepository thesisFinalReportRepository;
@@ -72,6 +85,7 @@ public class ThesisReportServiceImpl implements ThesisReportService {
     private final NotificationService notificationService;
     private final CloudinaryFunction cloudinaryFunction;
     private final PlagiarismReportExtractorService plagiarismReportExtractorService;
+    private final SendGridMailService sendGridMailService;
 
     // =========================================================
     // 1. GVHD CHÍNH NỘP PHIẾU THEO DÕI TIẾN ĐỘ (PHA 1)
@@ -137,6 +151,13 @@ public class ThesisReportServiceImpl implements ThesisReportService {
             notificationService.pushNotification(
                     "GVHD đã nộp phiếu theo dõi tiến độ.",
                     topic.getStudent().getAccount()
+            );
+            sendStudentReportMail(
+                    topic,
+                    PROGRESS_REPORT_MAIL_TITLE,
+                    "Giảng viên hướng dẫn đã nộp/cập nhật phiếu theo dõi tiến độ cho đồ án của bạn.",
+                    null,
+                    progressReport.getSupervisorNote()
             );
         }
     }
@@ -252,6 +273,7 @@ public class ThesisReportServiceImpl implements ThesisReportService {
                     "Sinh viên " + getStudentName(topic) + " đã nộp báo cáo hoàn thiện (Final Report).",
                     topic.getLecturer().getAccount()
             );
+            sendFinalReportSubmittedMailToSupervisor(topic);
         }
     }
 
@@ -611,10 +633,13 @@ public class ThesisReportServiceImpl implements ThesisReportService {
                 thesisTopicService.save(topic);
 
                 if (topic.getStudent() != null && topic.getStudent().getAccount() != null) {
+                    String expiredMessage =
+                            "Đã hết hạn nộp báo cáo Final. Đồ án của bạn đã bị đình chỉ do không hoàn thành phê duyệt báo cáo đúng hạn.";
                     notificationService.pushNotification(
-                            "Đã hết hạn nộp báo cáo Final. Đồ án của bạn đã bị đình chỉ do không hoàn thành phê duyệt báo cáo đúng hạn.",
+                            expiredMessage,
                             topic.getStudent().getAccount()
                     );
+                    sendStudentReportMail(topic, FINAL_REPORT_EXPIRED_MAIL_TITLE, expiredMessage, null, null);
                 }
             }
         }
@@ -742,6 +767,103 @@ public class ThesisReportServiceImpl implements ThesisReportService {
                 message.append(" Nhận xét: ").append(feedback);
             }
             notificationService.pushNotification(message.toString(), topic.getStudent().getAccount());
+            sendStudentReportMail(topic, FINAL_REPORT_REVIEWED_MAIL_TITLE, baseMessage, rateText, feedback);
+        }
+    }
+
+    private void sendFinalReportSubmittedMailToSupervisor(ThesisTopic topic) {
+        if (topic == null
+                || topic.getLecturer() == null
+                || topic.getLecturer().getAccount() == null
+                || !StringUtils.hasText(topic.getLecturer().getAccount().getEmail())) {
+            return;
+        }
+
+        Account supervisorAccount = topic.getLecturer().getAccount();
+        String supervisorName = thesisReportMapping.formatFullName(supervisorAccount);
+        String studentName = getStudentName(topic);
+        String studentCode = topic.getStudent() != null ? topic.getStudent().getStudentCode() : null;
+
+        StringBuilder content = new StringBuilder();
+        content.append(StringUtils.hasText(supervisorName)
+                ? "Kính gửi Thầy/Cô " + supervisorName + ",\n\n"
+                : "Kính gửi Thầy/Cô,\n\n");
+        content.append("Sinh viên ").append(studentName);
+        if (StringUtils.hasText(studentCode)) {
+            content.append(" (").append(studentCode).append(")");
+        }
+        content.append(" đã nộp báo cáo hoàn thiện (Final Report) chờ Thầy/Cô kiểm tra và thẩm định");
+        if (topic.getSemester() != null && StringUtils.hasText(topic.getSemester().getName())) {
+            content.append(" trong học kỳ ").append(topic.getSemester().getName());
+        }
+        content.append(".\n");
+        if (StringUtils.hasText(topic.getName())) {
+            content.append("Tên đề tài: ").append(topic.getName()).append("\n");
+        }
+        content.append("\nVui lòng đăng nhập hệ thống TLU GPMS để xem chi tiết và thẩm định báo cáo.");
+
+        sendMailAfterCommit(FINAL_REPORT_SUBMITTED_MAIL_TITLE, content.toString(), List.of(supervisorAccount.getEmail()));
+    }
+
+    private void sendStudentReportMail(
+            ThesisTopic topic,
+            String mailTitle,
+            String bodyMessage,
+            String plagiarismRateText,
+            String noteOrFeedback
+    ) {
+        if (topic == null
+                || topic.getStudent() == null
+                || topic.getStudent().getAccount() == null
+                || !StringUtils.hasText(topic.getStudent().getAccount().getEmail())) {
+            return;
+        }
+
+        Account studentAccount = topic.getStudent().getAccount();
+        String studentName = getStudentName(topic);
+
+        StringBuilder content = new StringBuilder();
+        content.append("Xin chào ").append(studentName).append(",\n\n");
+        content.append(bodyMessage).append("\n");
+        if (topic.getSemester() != null && StringUtils.hasText(topic.getSemester().getName())) {
+            content.append("Học kỳ: ").append(topic.getSemester().getName()).append("\n");
+        }
+        if (StringUtils.hasText(topic.getName())) {
+            content.append("Tên đề tài: ").append(topic.getName()).append("\n");
+        }
+        if (StringUtils.hasText(plagiarismRateText)) {
+            content.append("Tỷ lệ đạo văn: ").append(plagiarismRateText).append("\n");
+        }
+        if (StringUtils.hasText(noteOrFeedback)) {
+            content.append("Nhận xét/Ghi chú: ").append(noteOrFeedback).append("\n");
+        }
+        content.append("\nVui lòng đăng nhập hệ thống TLU GPMS để xem chi tiết.");
+
+        sendMailAfterCommit(mailTitle, content.toString(), List.of(studentAccount.getEmail()));
+    }
+
+    private void sendMailAfterCommit(String title, String content, List<String> recipientEmails) {
+        if (sendGridMailService == null || recipientEmails == null || recipientEmails.isEmpty()) {
+            return;
+        }
+
+        Runnable sendMail = () -> CompletableFuture.runAsync(() -> {
+            try {
+                sendGridMailService.sendBulk(title, content, recipientEmails);
+            } catch (Exception e) {
+                log.error("Gửi mail thông báo báo cáo đồ án thất bại: {}", e.getMessage());
+            }
+        });
+
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    sendMail.run();
+                }
+            });
+        } else {
+            sendMail.run();
         }
     }
 
