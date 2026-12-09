@@ -24,6 +24,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -73,12 +74,25 @@ public class PlagiarismReportExtractorService {
 
         // 3. ĐỐI CHIẾU NGẶT NGHÈO 1: So khớp tỷ lệ % GVHD nhập với tỷ lệ % trong PDF (sai số < 0.01)
         if (Math.abs(extracted.similarityScore() - lecturerInputScore) >= 0.01) {
-            throw new AppException(ErrorCode.PLAGIARISM_SCORE_MISMATCH);
+            throw new AppException(
+                    ErrorCode.PLAGIARISM_SCORE_MISMATCH,
+                    String.format(
+                            "Số liệu không khớp! Tỷ lệ trùng lặp bạn nhập (%s%%) khác với kết quả ghi nhận trong file báo cáo PDF (%s%%). Vui lòng kiểm tra lại tỷ lệ %% đã gõ!",
+                            formatScore(lecturerInputScore),
+                            formatScore(extracted.similarityScore())
+                    )
+            );
         }
 
         // 4. KIỂM TRA NGƯỠNG TRÙNG LẶP (Tối đa 35% theo quy định)
         if (extracted.similarityScore() > 35.0) {
-            throw new AppException(ErrorCode.PLAGIARISM_RATE_EXCEEDED);
+            throw new AppException(
+                    ErrorCode.PLAGIARISM_RATE_EXCEEDED,
+                    String.format(
+                            "Tỷ lệ trùng lặp trong file báo cáo PDF (%s%%) vượt quá ngưỡng cho phép (tối đa 35%%). Đồ án không đủ điều kiện duyệt!",
+                            formatScore(extracted.similarityScore())
+                    )
+            );
         }
 
         // 5. ĐỐI CHIẾU NGẶT NGHÈO 2 (Chống nộp nhầm file của SV khác): Kiểm tra Mã SV nếu tên file có chứa Mã SV
@@ -154,7 +168,14 @@ public class PlagiarismReportExtractorService {
 
         // KIỂM TRA CHỐNG GIẢ MẠO PDF: Nếu cả 2 vị trí đều có điểm nhưng lại lệch nhau -> Báo lỗi ngay!
         if (scoreHeader != null && scoreRing != null && Math.abs(scoreHeader - scoreRing) >= 0.01) {
-            throw new AppException(ErrorCode.PLAGIARISM_REPORT_INTERNAL_INCONSISTENCY);
+            throw new AppException(
+                    ErrorCode.PLAGIARISM_REPORT_INTERNAL_INCONSISTENCY,
+                    String.format(
+                            "Phát hiện bất thường trong file PDF: Điểm trùng lặp ở phần thông tin (%s%%) không khớp với biểu đồ tròn kết quả (%s%%)!",
+                            formatScore(scoreHeader),
+                            formatScore(scoreRing)
+                    )
+            );
         }
 
         Double finalScore = scoreRing != null ? scoreRing : scoreHeader;
@@ -235,6 +256,13 @@ public class PlagiarismReportExtractorService {
                 cleanedSources,
                 "GEMINI_VISION_FALLBACK"
         );
+    }
+
+    private String formatScore(Double score) {
+        if (score == null) {
+            return "";
+        }
+        return BigDecimal.valueOf(score).stripTrailingZeros().toPlainString();
     }
 
     private String extractSingleGroup(Pattern pattern, String text) {
