@@ -568,6 +568,7 @@ public class DefenseRevisionServiceImpl implements DefenseRevisionService {
                 .revisionPublicId(r.getPublicId())
                 .defenseAssignmentPublicId(a.getPublicId())
                 .councilCode(council.getCode())
+                .councilName(council.getName())
                 .studentCode(topic.getStudent().getStudentCode())
                 .studentName(fullName(topic.getStudent().getAccount()))
                 .topicName(topic.getName())

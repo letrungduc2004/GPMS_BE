@@ -105,6 +105,7 @@ class DefenseEvaluationServiceImplTest {
     @Mock DefenseCouncilRepository councilRepository;
     @Mock DefenseMinutesRepository minutesRepository;
     @Mock ExaminerAssignmentRepository examinerAssignmentRepository;
+    @Mock com.example.tlu_gpms_system.features.defense.repository.DefenseSessionRepository sessionRepository;
     @Mock AccountQueryService accountQueryService;
     @Mock AuthenticationService authenticationService;
     @Mock EvaluationSheetManageService evaluationSheetService;

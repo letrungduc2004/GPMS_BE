@@ -18,6 +18,9 @@ import java.util.UUID;
  */
 public interface DefenseEvaluationService {
 
+    // Chốt ca bảo vệ (Chủ tịch / Thư ký): khóa phiếu chấm Hội đồng của sinh viên trong ca
+    void finalizeDefenseSession(UUID sessionPublicId);
+
     // Pha 1: danh sách sinh viên của Hội đồng kèm trạng thái phiếu COUNCIL của tôi (màn Chấm điểm)
     CouncilGradingBoardResponse getCouncilGradingBoard(UUID councilPublicId);
 

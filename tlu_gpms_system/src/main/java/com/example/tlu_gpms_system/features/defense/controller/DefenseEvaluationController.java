@@ -186,6 +186,18 @@ public class DefenseEvaluationController {
                 .build();
     }
 
+    /**
+     * Chủ tịch / Thư ký bấm "Chốt ca": khóa chấm điểm Hội đồng của các sinh viên trong ca.
+     */
+    @PatchMapping("/defense-session/{sessionPublicId}/finalize")
+    public APIResponse<Void> finalizeDefenseSession(@PathVariable UUID sessionPublicId) {
+        defenseEvaluationService.finalizeDefenseSession(sessionPublicId);
+        return APIResponse.<Void>builder()
+                .code(1000)
+                .message("Chốt ca bảo vệ thành công")
+                .build();
+    }
+
     // ===================== Pha 3: hoàn tất bảo vệ =====================
 
     /**

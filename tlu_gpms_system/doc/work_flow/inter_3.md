@@ -304,7 +304,7 @@ Giữ nguyên như `GD3_BVe_DoAn.md` (chỉ `SECRETARY` của Hội đồng; `DR
     * GVHD chính và đồng GVHD (để nắm và hỗ trợ sinh viên sửa).
   * **Kênh gửi:**
     1. **Thông báo trong hệ thống**: `notificationService.pushNotification(message, studentAccount)` → lưu vào danh sách thông báo + đẩy realtime qua SSE (`/connection`) nếu sinh viên đang online.
-    2. **Email** đến email tài khoản sinh viên qua `MailFuncation.sendMessage(title, content, email)` – vì sinh viên có thể không đăng nhập trong thời gian này. Gửi mail lỗi **không được** làm hỏng thao tác "Hoàn tất bảo vệ" (bắt lỗi, ghi log mức WARN, không log email ở mức INFO).
+    2. **Email** đến email tài khoản sinh viên qua `NotificationMailSender.sendToStudent(account, title, body)` (gửi bằng SendGrid) – vì sinh viên có thể không đăng nhập trong thời gian này. Gửi mail lỗi **không được** làm hỏng thao tác "Hoàn tất bảo vệ" (bắt lỗi, ghi log mức WARN, không log email ở mức INFO).
   * **Nội dung** (không đưa điểm từng thành viên vào thông báo):
     ```text
     Tiêu đề: [GPMS] Yêu cầu chỉnh sửa và nộp lại báo cáo ĐATN sau bảo vệ

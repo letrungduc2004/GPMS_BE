@@ -19,14 +19,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 
 /**
- * Gửi email kèm theo thông báo trong hệ thống. Có 2 kênh:
+ * Gửi email kèm theo thông báo trong hệ thống. Mọi email đều gửi qua SendGrid ({@link SendGridMailService}):
  * <ul>
  *   <li><b>Nội dung riêng cho từng người</b> ({@link #sendToTeacher}, {@link #sendToStudent}, {@link #send}):
- *       gửi qua SMTP ({@link MailFuncation}), lời chào có họ tên người nhận.</li>
+ *       mỗi người một email, lời chào có họ tên người nhận.</li>
  *   <li><b>Cùng một nội dung cho nhiều người</b> ({@link #sendBulkToTeachers}, {@link #sendBulkToStudents}):
- *       gửi 1 lần qua SendGrid ({@link SendGridMailService}), lời chào chung, người nhận không thấy email của nhau.
- *       Chỉ có 1 người nhận thì gửi như mail riêng (SMTP, có họ tên).
- *       SendGrid lỗi / chưa cấu hình thì tự gửi lại từng người qua SMTP.</li>
+ *       gửi 1 lần cho cả danh sách, lời chào chung, người nhận không thấy email của nhau.
+ *       Chỉ có 1 người nhận thì gửi như mail riêng (có họ tên).</li>
  * </ul>
  * Quy tắc chung:
  * <ul>
@@ -50,26 +49,23 @@ public class NotificationMailSender {
     private static final String TEACHER_FOOTER = "Thầy/Cô vui lòng đăng nhập hệ thống GPMS để xem chi tiết.";
     private static final String STUDENT_FOOTER = "Bạn vui lòng đăng nhập hệ thống GPMS để xem chi tiết.";
 
-    private final MailFuncation mailFuncation;
     private final SendGridMailService sendGridMailService;
     private final boolean enabled;
-    // Một luồng là đủ: gửi tuần tự, tránh mở nhiều kết nối cùng lúc và bị giới hạn gửi
+    // Một luồng là đủ: gửi tuần tự, tránh gọi SendGrid dồn dập cùng lúc
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "notification-mail");
         thread.setDaemon(true);
         return thread;
     });
 
-    public NotificationMailSender(MailFuncation mailFuncation,
-                                  SendGridMailService sendGridMailService,
+    public NotificationMailSender(SendGridMailService sendGridMailService,
                                   @Value("${gpms.mail.enabled:true}") boolean enabled) {
-        this.mailFuncation = mailFuncation;
         this.sendGridMailService = sendGridMailService;
         this.enabled = enabled;
     }
 
     // =========================================================================
-    // NỘI DUNG RIÊNG TỪNG NGƯỜI (SMTP)
+    // NỘI DUNG RIÊNG TỪNG NGƯỜI
     // =========================================================================
 
     /**
@@ -106,13 +102,12 @@ public class NotificationMailSender {
         if (email == null) {
             return;
         }
-        Long accountId = recipient.getId();
         String fullContent = content + SIGNATURE;
-        runAfterCommit(() -> submit(() -> sendSmtp(accountId, title, fullContent, email)));
+        runAfterCommit(() -> submit(() -> sendSendGrid(title, fullContent, List.of(email))));
     }
 
     // =========================================================================
-    // CÙNG NỘI DUNG CHO NHIỀU NGƯỜI (SENDGRID)
+    // CÙNG NỘI DUNG CHO NHIỀU NGƯỜI
     // =========================================================================
 
     /**
@@ -158,43 +153,27 @@ public class NotificationMailSender {
                 ? String.format("Kính gửi Quý Thầy/Cô,%n%n%s%n%n%s", body, TEACHER_FOOTER) + SIGNATURE
                 : String.format("Chào các bạn,%n%n%s%n%n%s", body, STUDENT_FOOTER) + SIGNATURE;
         // Lấy email ngay khi còn trong transaction
-        Map<String, Long> emailToAccountId = new LinkedHashMap<>();
-        unique.values().forEach(acc -> emailToAccountId.putIfAbsent(emailOf(acc), acc.getId()));
+        List<String> emails = new ArrayList<>();
+        unique.values().forEach(acc -> emails.add(emailOf(acc)));
 
-        runAfterCommit(() -> submit(() -> sendSendGrid(title, content, emailToAccountId)));
-    }
-
-    // SendGrid gửi 1 lần cho cả danh sách; lỗi toàn bộ hoặc lô lỗi thì gửi lại từng người qua SMTP
-    private void sendSendGrid(String title, String content, Map<String, Long> emailToAccountId) {
-        List<String> emails = new ArrayList<>(emailToAccountId.keySet());
-        List<String> retry;
-        try {
-            SendGridMailService.BulkMailResult result = sendGridMailService.sendBulk(title, content, emails);
-            retry = result.failedRecipients();
-        } catch (RuntimeException ex) {
-            log.warn("Gửi email hàng loạt qua SendGrid thất bại ({} người nhận), chuyển sang SMTP: {}",
-                    emails.size(), ex.getMessage());
-            retry = emails;
-        }
-        for (String email : retry) {
-            // SendGrid chuẩn hóa email về chữ thường; tìm lại accountId không phân biệt hoa thường để ghi log
-            Long accountId = emailToAccountId.entrySet().stream()
-                    .filter(e -> e.getKey().equalsIgnoreCase(email))
-                    .map(Map.Entry::getValue)
-                    .findFirst().orElse(null);
-            sendSmtp(accountId, title, content, email);
-        }
+        runAfterCommit(() -> submit(() -> sendSendGrid(title, content, emails)));
     }
 
     // =========================================================================
     // HELPER
     // =========================================================================
 
-    private void sendSmtp(Long accountId, String title, String content, String email) {
+    // Gửi qua SendGrid; lỗi chỉ ghi WARN theo số lượng, không log email người nhận
+    private void sendSendGrid(String title, String content, List<String> emails) {
         try {
-            mailFuncation.sendMessage(title, content, email);
+            SendGridMailService.BulkMailResult result = sendGridMailService.sendBulk(title, content, emails);
+            if (result.hasFailure()) {
+                log.warn("Gửi email thông báo qua SendGrid thất bại cho {}/{} người nhận",
+                        result.failedRecipients().size(), result.total());
+            }
         } catch (RuntimeException ex) {
-            log.warn("Gửi email thông báo thất bại (accountId={}): {}", accountId, ex.getMessage());
+            log.warn("Gửi email thông báo qua SendGrid thất bại ({} người nhận): {}",
+                    emails.size(), ex.getMessage());
         }
     }
 

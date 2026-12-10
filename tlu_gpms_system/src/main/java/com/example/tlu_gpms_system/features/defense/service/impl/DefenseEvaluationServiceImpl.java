@@ -33,6 +33,8 @@ import com.example.tlu_gpms_system.features.defense.repository.DefenseAssignment
 import com.example.tlu_gpms_system.features.defense.repository.DefenseCouncilRepository;
 import com.example.tlu_gpms_system.features.defense.repository.DefenseMinutesRepository;
 import com.example.tlu_gpms_system.features.defense.repository.ExaminerAssignmentRepository;
+import com.example.tlu_gpms_system.features.defense.repository.DefenseSessionRepository;
+import com.example.tlu_gpms_system.features.defense.dto.response.DefenseSessionResponse;
 import com.example.tlu_gpms_system.features.defense.service.CouncilPermissionService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseEvaluationService;
 import com.example.tlu_gpms_system.features.defense.service.DefenseRevisionService;
@@ -121,6 +123,7 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
     private final RubricSheetFileService rubricSheetFileService;
     private final DefenseLockService defenseLockService;
     private final ExaminerAssignmentRepository examinerAssignmentRepository;
+    private final DefenseSessionRepository sessionRepository;
 
     // =========================================================================
     // PHA 1: CHẤM PHIẾU HỘI ĐỒNG
@@ -168,6 +171,7 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                             .supervisorName(topic.getLecturer() != null ? fullName(topic.getLecturer().getAccount()) : null)
                             .defenseStatus(a.getDefenseStatus())
                             .slotOrder(a.getSlotOrder())
+                            .sessionPublicId(a.getDefenseSession() != null ? a.getDefenseSession().getPublicId() : null)
                             .defenseStartTime(a.getDefenseStartTime())
                             .defenseEndTime(a.getDefenseEndTime())
                             .room(a.getRoom())
@@ -175,9 +179,26 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                             .myScore(submitted ? ScoreConstants.round1(sheet.getTotalScore()) : null)
                             .reportFileUrl(reportByTopic.get(topic.getId()))
                             .minutesStatus(minutes != null ? minutes.getStatus() : null)
-                            .editable(councilPublished && isEvaluable(a))
+                            .editable(councilPublished && isEvaluable(a) && !isSessionFinalized(a))
                             .build();
                 })
+                .toList();
+
+        // Ca bảo vệ của Hội đồng, số sinh viên đếm trên danh sách được chấm
+        Map<UUID, Long> countBySession = students.stream()
+                .filter(s -> s.getSessionPublicId() != null)
+                .collect(Collectors.groupingBy(CouncilGradingItemResponse::getSessionPublicId, Collectors.counting()));
+        List<DefenseSessionResponse> sessions = sessionRepository
+                .findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(council.getId()).stream()
+                .map(s -> DefenseSessionResponse.builder()
+                        .sessionPublicId(s.getPublicId())
+                        .name(s.getName())
+                        .sessionDate(s.getSessionDate())
+                        .startTime(s.getStartTime())
+                        .endTime(s.getEndTime())
+                        .studentCount(countBySession.getOrDefault(s.getPublicId(), 0L).intValue())
+                        .finalizedAt(s.getFinalizedAt())
+                        .build())
                 .toList();
 
         SemesterDeadline deadline = deadlineCheckService
@@ -200,6 +221,8 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                 .canEditMinutes(councilPermissionService.hasPermission(membership, CouncilPermissionService.UPDATE_MINUTES))
                 .canCompleteDefense(councilPermissionService.hasPermission(membership, CouncilPermissionService.COMPLETE_DEFENSE))
                 .canViewAllScores(councilPermissionService.hasPermission(membership, CouncilPermissionService.VIEW_COUNCIL_FINAL_SCORES))
+                .canFinalizeSession(councilPermissionService.hasPermission(membership, CouncilPermissionService.COMPLETE_DEFENSE))
+                .sessions(sessions)
                 .students(students)
                 .build();
     }
@@ -238,7 +261,8 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                 .gradingStartAt(councilGradingStart(assignment))
                 .gradingEndAt(null)
                 .gradingOpen(isCouncilGradingOpen(assignment))
-                .editable(council.getStatus() == CouncilStatus.PUBLISHED && isEvaluable(assignment))
+                .editable(council.getStatus() == CouncilStatus.PUBLISHED && isEvaluable(assignment)
+                        && !isSessionFinalized(assignment))
                 .sheet(evaluationSheetService.getSheetDetail(template, sheet))
                 .build();
     }
@@ -258,6 +282,10 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
         requireEvaluable(assignment);
         // Mở từ giờ bắt đầu ca bảo vệ của sinh viên tới khi Chủ tịch / Thư ký Hoàn tất (requireEvaluable chặn COMPLETED)
         requireCouncilGradingOpen(assignment);
+        // Ca đã chốt: phiếu Hội đồng bị khóa
+        if (isSessionFinalized(assignment)) {
+            throw new AppException(ErrorCode.DEFENSE_SESSION_FINALIZED);
+        }
         EvaluationTemplate template = requireCouncilTemplate(council);
 
         EvaluationSheet sheet = evaluationSheetService.saveSheet(
@@ -273,6 +301,34 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
 
         // Pha 1b: xét lại cảnh báo lệch và điểm trên bộ điểm mới nhất
         scoreSnapshotService.recalculate(assignment);
+    }
+
+    /**
+     * Chủ tịch / Thư ký (COMPLETE_DEFENSE) chốt ca bảo vệ: từ giờ bắt đầu ca trở đi; sau khi chốt, phiếu chấm
+     * Hội đồng của mọi sinh viên trong ca bị khóa và ca không sửa / xóa / xếp thêm sinh viên được nữa.
+     */
+    @Override
+    @PreAuthorize(TEACHER_ROLES)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public void finalizeDefenseSession(UUID sessionPublicId) {
+        defenseLockService.lockCouncilWithAssignmentsBySession(sessionPublicId);
+        DefenseSession session = sessionRepository.findByPublicId(sessionPublicId)
+                .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_SESSION_NOT_FOUND));
+        DefenseCouncil council = session.getCouncil();
+        Teacher me = currentTeacher();
+
+        councilPermissionService.requirePermission(council, me, CouncilPermissionService.COMPLETE_DEFENSE);
+        requireCouncilPublished(council);
+        if (session.isFinalized()) {
+            throw new AppException(ErrorCode.DEFENSE_SESSION_FINALIZED);
+        }
+        if (LocalDateTime.now().isBefore(session.getSessionDate().atTime(session.getStartTime()))) {
+            throw new AppException(ErrorCode.DEFENSE_SESSION_NOT_STARTED);
+        }
+
+        session.setFinalizedAt(LocalDateTime.now());
+        session.setFinalizedBy(me);
+        sessionRepository.save(session);
     }
 
     /**
@@ -805,6 +861,10 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
 
     // Giờ mở chấm = giờ bắt đầu CA (DefenseSession) mà sinh viên thuộc về; mọi sinh viên cùng ca mở cùng lúc.
     // null = sinh viên chưa xếp ca / không thuộc ca nào
+    private boolean isSessionFinalized(DefenseAssignment assignment) {
+        return assignment.getDefenseSession() != null && assignment.getDefenseSession().isFinalized();
+    }
+
     private LocalDateTime councilGradingStart(DefenseAssignment assignment) {
         DefenseSession session = assignment.getDefenseSession();
         if (assignment.getDefenseStatus() != DefenseStatus.SCHEDULED || session == null

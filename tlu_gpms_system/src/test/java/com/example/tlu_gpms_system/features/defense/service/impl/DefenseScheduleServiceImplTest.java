@@ -98,6 +98,8 @@ class DefenseScheduleServiceImplTest {
     private DefenseCouncil council;
     private DefenseCouncilMember myMembership;
     private SemesterDeadline deadline;
+    // Mốc GVPB_NOP_NHAN_XET (thời gian phản biện): mặc định đã kết thúc nên được phân ca
+    private SemesterDeadline reviewDeadline;
     private Account studentAccount;
     private DefenseAssignment assignment;
     private ThesisTopic topic;
@@ -127,6 +129,13 @@ class DefenseScheduleServiceImplTest {
                 .startDate(LocalDateTime.of(2026, 12, 1, 0, 0))
                 .endDate(LocalDateTime.of(2026, 12, 31, 23, 59))
                 .build();
+
+        // Thời gian phản biện đã kết thúc từ hôm qua: các test phân ca cũ không bị ràng buộc mới chặn
+        reviewDeadline = SemesterDeadline.builder()
+                .startDate(LocalDateTime.now().minusDays(10))
+                .endDate(LocalDateTime.now().minusDays(1))
+                .build();
+        lenient().when(deadlineCheckService.getGvpbNopNhanXetDeadline(5L)).thenReturn(Optional.of(reviewDeadline));
 
         studentAccount = Account.builder().id(80L).firstName("Lê Trung").lastName("Đức").build();
         assignment = assignmentOf(100L, 200L, "2251172489", studentAccount,
@@ -1864,6 +1873,67 @@ class DefenseScheduleServiceImplTest {
 
         assertAppError(() -> service.createDefenseSession(missing, newSessionRequest("Ca 1", 8, 10)),
                 ErrorCode.COUNCIL_NOT_FOUND);
+        verify(sessionRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC079", method = "getCouncilDefenseSchedule", type = Type.ABNORMAL,
+            precondition = "Council HD01 is published and the viewer is its chairperson. The defense organization milestone is set. The examiner review period (GVPB_NOP_NHAN_XET) ends tomorrow. Student Lê Trung Đức (2251172489) is ready for defense",
+            input = "councilPublicId = council HD01",
+            returns = "Scheduling is not allowed because \"Chưa hết thời gian phản biện, chưa thể phân ca bảo vệ\". reviewEndAt is the end of the review period. Student Lê Trung Đức cannot be scheduled")
+    void UTC079_getCouncilDefenseSchedule_reviewNotEnded_scheduleBlocked() {
+        UUID councilId = council.getPublicId();
+        LocalDateTime reviewEnd = LocalDateTime.now().plusDays(1);
+        reviewDeadline.setEndDate(reviewEnd);
+        given(councilRepository.findWithDetailsByPublicId(councilId)).willReturn(Optional.of(council));
+        stubCurrentTeacher();
+        given(councilPermissionService.requirePermission(council, me, VIEW_PLAN)).willReturn(myMembership);
+        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
+        given(councilPermissionService.hasPermission(myMembership, CREATE_SLOT)).willReturn(true);
+        given(assignmentRepository.findAllByCouncilIdWithTopicDetails(1L)).willReturn(List.of(assignment));
+        given(evaluationSheetService.findThesisScores(List.of(200L))).willReturn(List.of());
+
+        CouncilDefenseScheduleResponse result = service.getCouncilDefenseSchedule(councilId);
+
+        assertThat(result.isCanSchedule()).isFalse();
+        assertThat(result.getScheduleBlockedReason()).isEqualTo(ScheduleBlockedReason.REVIEW_NOT_ENDED);
+        assertThat(result.getScheduleBlockedReason().getDescription())
+                .isEqualTo("Chưa hết thời gian phản biện, chưa thể phân ca bảo vệ");
+        assertThat(result.getReviewEndAt()).isEqualTo(reviewEnd);
+        assertThat(result.getStudents().get(0).isCanSchedule()).isFalse();
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC080", method = "createDefenseSession", type = Type.ABNORMAL,
+            precondition = "Council HD01 is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The examiner review period (GVPB_NOP_NHAN_XET) ends tomorrow",
+            input = "councilPublicId = council HD01\n" +
+                    "req = {name: \"Ca 1\", sessionDate: 10/12/2026, startTime: 08:00, endTime: 10:00}",
+            exception = "Chưa hết thời gian phản biện (đến <giờ kết thúc mốc phản biện>), chưa thể phân ca bảo vệ")
+    void UTC080_createDefenseSession_reviewNotEnded_throwAppException() {
+        reviewDeadline.setEndDate(LocalDateTime.now().plusDays(1));
+        given(councilRepository.findByPublicId(council.getPublicId())).willReturn(Optional.of(council));
+        stubCurrentTeacher();
+        stubCanCreateSlot();
+
+        assertAppError(() -> service.createDefenseSession(council.getPublicId(), newSessionRequest("Ca 1", 8, 10)),
+                ErrorCode.DEFENSE_SCHEDULE_REVIEW_NOT_ENDED);
+        verify(sessionRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC081", method = "createDefenseSession", type = Type.ABNORMAL,
+            precondition = "Council HD01 is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. The semester has not set the examiner review milestone (GVPB_NOP_NHAN_XET)",
+            input = "councilPublicId = council HD01\n" +
+                    "req = {name: \"Ca 1\", sessionDate: 10/12/2026, startTime: 08:00, endTime: 10:00}",
+            exception = "Học kỳ chưa thiết lập mốc Giảng viên phản biện nộp nhận xét, chưa thể phân ca bảo vệ")
+    void UTC081_createDefenseSession_reviewDeadlineNotConfigured_throwAppException() {
+        given(deadlineCheckService.getGvpbNopNhanXetDeadline(5L)).willReturn(Optional.empty());
+        given(councilRepository.findByPublicId(council.getPublicId())).willReturn(Optional.of(council));
+        stubCurrentTeacher();
+        stubCanCreateSlot();
+
+        assertAppError(() -> service.createDefenseSession(council.getPublicId(), newSessionRequest("Ca 1", 8, 10)),
+                ErrorCode.DEFENSE_SCHEDULE_REVIEW_DEADLINE_NOT_CONFIGURED);
         verify(sessionRepository, never()).save(any());
     }
 }

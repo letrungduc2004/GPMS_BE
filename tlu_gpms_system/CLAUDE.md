@@ -2,7 +2,7 @@
 
 ## Tổng quan dự án
 Đây là hệ thống backend quản lý đồ án tốt nghiệp (Graduation Project Management System) của Trường Đại học Thủy Lợi (TLU).
-- **Tech Stack**: Spring Boot 3.3.3, Java 17, MySQL (JPA, `ddl-auto=update`, `open-in-view=false`), Spring Security (OAuth2 Resource Server, JWT), Spring AI (starter `spring-ai-starter-model-openai`), Cloudinary, Spring Mail, OpenFeign, Apache POI (đọc Excel), MapStruct, Lombok, uuid-creator
+- **Tech Stack**: Spring Boot 3.3.3, Java 17, MySQL (JPA, `ddl-auto=update`, `open-in-view=false`), Spring Security (OAuth2 Resource Server, JWT), Spring AI (starter `spring-ai-starter-model-openai`), Cloudinary, SendGrid (gửi mail qua Web API), OpenFeign, Apache POI (đọc Excel), MapStruct, Lombok, uuid-creator
 - **Package gốc**: `com.example.tlu_gpms_system`
 - **Base URL API**: Chưa có prefix chung, endpoint đặt trực tiếp (ví dụ: `/student`, `/login`)
 - **Tài liệu nghiệp vụ chi tiết**: `doc/Project_Context.md`, `doc/work_flow/`, `doc/case_execution/`
@@ -95,7 +95,7 @@ Trước khi viết hàm tiện ích mới, kiểm tra `common/` đã có chưa:
   + `TextNormalizer` — `normalize` (xóa ký tự ẩn, gộp khoảng trắng, trim, NFC; `null` → `""`), `toLowerKey`, `toUpperKey` (key so sánh không phân biệt hoa thường)
   + `DuplicateUtils` — `findDuplicateIndexes` (vị trí mọi phần tử có key bị trùng, bỏ qua key `null`)
 - `common/utils/cloudinary/CloudinaryFunction` — upload/xóa file Cloudinary
-- `common/utils/mail/MailFuncation` — gửi mail
+- `common/utils/mail/NotificationMailSender` — gửi email kèm thông báo (nội dung riêng / hàng loạt, gửi sau commit); `common/utils/mail/impl/SendGridMailService` — gửi mail trực tiếp qua SendGrid. Hệ thống chỉ gửi mail qua SendGrid, không dùng SMTP
 - Hàm dùng được cho nhiều feature → đặt trong nhóm phù hợp của `common/utils/` (tiện ích liên quan import/xử lý dữ liệu file → `common/utils/excel/`); chỉ dùng cho một feature → đặt trong `features/<feature>/service/helper/`.
 - KHÔNG tạo lại các package cũ `common/utils/text/` hay `common/utils/collection/` (đã gộp vào `common/utils/excel/`).
 

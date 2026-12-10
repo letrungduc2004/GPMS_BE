@@ -1,11 +1,11 @@
 # Gửi email kèm thông báo
 
 ## Cách gửi
-- Helper dùng chung: `common/utils/mail/NotificationMailSender`. Có 2 kênh:
-  - **SMTP** (`MailFuncation`, Gmail): mail có **nội dung riêng cho từng người** (`sendToTeacher`, `sendToStudent`). Lời chào có họ tên người nhận.
-  - **SendGrid** (`SendGridMailService.sendBulk`): **cùng một nội dung cho nhiều người** (`sendBulkToTeachers`, `sendBulkToStudents`). Gửi 1 lần cho cả danh sách, người nhận không thấy email của nhau, lời chào chung.
-    - Chỉ có 1 người nhận thì gửi như mail riêng (SMTP, có họ tên).
-    - SendGrid lỗi / chưa cấu hình, hoặc một lô bị SendGrid từ chối → tự gửi lại từng người qua SMTP.
+- Helper dùng chung: `common/utils/mail/NotificationMailSender`. **Mọi email đều gửi qua SendGrid** (`SendGridMailService.sendBulk`), không dùng SMTP. Có 2 kiểu:
+  - **Riêng**: mail có **nội dung riêng cho từng người** (`sendToTeacher`, `sendToStudent`), mỗi người một request SendGrid. Lời chào có họ tên người nhận.
+  - **Chung**: **cùng một nội dung cho nhiều người** (`sendBulkToTeachers`, `sendBulkToStudents`). Gửi 1 lần cho cả danh sách, người nhận không thấy email của nhau, lời chào chung.
+    - Chỉ có 1 người nhận thì gửi như mail riêng (có họ tên).
+- Cấu hình: `sendgrid.api-key`, `sendgrid.from` (email người gửi phải được **Verified** trên SendGrid), `sendgrid.from-name` (tùy chọn). SendGrid lỗi / chưa cấu hình → chỉ ghi WARN, không gửi lại.
 - Email chỉ gửi **sau khi transaction commit**, trên một luồng nền riêng, nên request không bị chậm. Gửi lỗi chỉ ghi WARN và nghiệp vụ vẫn chạy bình thường.
 - Tắt toàn bộ email bằng cấu hình `gpms.mail.enabled=false` (mặc định: bật).
 - Khung email:
@@ -16,7 +16,7 @@
 
 ## Bảng email theo bước
 
-Kênh: **Riêng** = SMTP, mỗi người một nội dung; **Chung** = SendGrid, cùng nội dung cho nhiều người.
+Kênh (đều qua SendGrid): **Riêng** = mỗi người một nội dung; **Chung** = cùng nội dung cho nhiều người.
 
 | Bước (Workflow) | Khi nào gửi (code) | Gửi cho | Kênh | Tiêu đề | Nội dung chính |
 |---|---|---|---|---|---|
@@ -55,4 +55,4 @@ Kênh: **Riêng** = SMTP, mỗi người một nội dung; **Chung** = SendGrid,
 - Không có file đính kèm (quyết định thành lập Hội đồng, Rubric, phiếu chấm…): mail hiện chỉ gửi text thuần.
 - Không có link trực tiếp tới màn hình FE: chưa có cấu hình URL FE; email hướng dẫn đăng nhập hệ thống GPMS.
 - Không gửi email cho GVNX cũ / thành viên Hội đồng bị gỡ.
-- Gmail SMTP giới hạn khoảng 500 email/ngày (áp dụng cho mail Riêng và mail Chung bị chuyển sang SMTP khi SendGrid lỗi).
+- Số email gửi được mỗi ngày phụ thuộc gói SendGrid đang dùng (gói miễn phí giới hạn khoảng 100 email/ngày).

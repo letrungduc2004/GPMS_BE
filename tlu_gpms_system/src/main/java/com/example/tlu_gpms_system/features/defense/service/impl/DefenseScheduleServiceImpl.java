@@ -116,6 +116,10 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         SemesterDeadline deadline = deadlineCheckService
                 .getToChucHoiDongBaoVeDeadline(council.getSemester().getId())
                 .orElse(null);
+        // Mốc phản biện (GVPB nộp nhận xét): hết mốc này mới được phân ca
+        SemesterDeadline reviewDeadline = deadlineCheckService
+                .getGvpbNopNhanXetDeadline(council.getSemester().getId())
+                .orElse(null);
         ScheduleBlockedReason blockedReason = null;
         if (!councilPermissionService.hasPermission(myMembership, CouncilPermissionService.CREATE_DEFENSE_SLOT)) {
             blockedReason = ScheduleBlockedReason.NO_PERMISSION;
@@ -123,6 +127,10 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
             blockedReason = ScheduleBlockedReason.COUNCIL_NOT_PUBLISHED;
         } else if (deadline == null) {
             blockedReason = ScheduleBlockedReason.DEADLINE_NOT_CONFIGURED;
+        } else if (reviewDeadline == null) {
+            blockedReason = ScheduleBlockedReason.REVIEW_DEADLINE_NOT_CONFIGURED;
+        } else if (!reviewDeadline.isEndedAt(LocalDateTime.now())) {
+            blockedReason = ScheduleBlockedReason.REVIEW_NOT_ENDED;
         }
         boolean canScheduleCouncil = blockedReason == null;
         // Ủy viên chấm độc lập: không hiện điểm phản biện
@@ -156,6 +164,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
                         .startTime(s.getStartTime())
                         .endTime(s.getEndTime())
                         .studentCount(countBySession.getOrDefault(s.getPublicId(), 0L).intValue())
+                        .finalizedAt(s.getFinalizedAt())
                         .build())
                 .toList();
 
@@ -170,6 +179,7 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
                 .defenseEndTime(council.getDefenseEndTime())
                 .deadlineStartAt(deadline != null ? deadline.getStartDate() : null)
                 .deadlineEndAt(deadline != null ? deadline.getEndDate() : null)
+                .reviewEndAt(reviewDeadline != null ? reviewDeadline.getEndDate() : null)
                 .myRole(myMembership.getRole())
                 .canSchedule(canScheduleCouncil)
                 .scheduleBlockedReason(blockedReason)
@@ -199,6 +209,8 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         if (council.getStatus() != CouncilStatus.PUBLISHED) {
             throw new AppException(ErrorCode.COUNCIL_NOT_PUBLISHED);
         }
+        // Chỉ phân ca khi đã hết thời gian phản biện (mốc GVPB nộp nhận xét)
+        requireReviewEnded(council);
 
         // 2. Sinh viên đã đạt phản biện
         if (!isSchedulable(assignment)) {
@@ -216,6 +228,10 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         }
         if (session == null) {
             throw new AppException(ErrorCode.DEFENSE_SESSION_REQUIRED);
+        }
+        // Ca đã chốt: không thêm / đổi sinh viên trong ca nữa
+        if (session.isFinalized()) {
+            throw new AppException(ErrorCode.DEFENSE_SESSION_FINALIZED);
         }
         LocalDateTime start = session.getSessionDate().atTime(session.getStartTime());
         LocalDateTime end = session.getSessionDate().atTime(session.getEndTime());
@@ -295,6 +311,9 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         if (assignment.getDefenseStatus() != DefenseStatus.SCHEDULED) {
             throw new AppException(ErrorCode.DEFENSE_SLOT_NOT_SCHEDULED);
         }
+        if (assignment.getDefenseSession() != null && assignment.getDefenseSession().isFinalized()) {
+            throw new AppException(ErrorCode.DEFENSE_SESSION_FINALIZED);
+        }
         // Hội đồng đã bắt đầu chấm sinh viên này thì không gỡ ca được
         if (assignmentRepository.existsCouncilSheetByTopicId(topic.getId())) {
             throw new AppException(ErrorCode.DEFENSE_ASSIGNMENT_CANNOT_REMOVE,
@@ -320,6 +339,8 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         if (council.getStatus() != CouncilStatus.PUBLISHED) {
             throw new AppException(ErrorCode.COUNCIL_NOT_PUBLISHED);
         }
+        // Chỉ phân ca khi đã hết thời gian phản biện (mốc GVPB nộp nhận xét)
+        requireReviewEnded(council);
         List<DefenseSession> existing = sessionRepository
                 .findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(council.getId());
         String name = requireValidNewSession(council, req, existing);
@@ -340,6 +361,8 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         if (council.getStatus() != CouncilStatus.PUBLISHED) {
             throw new AppException(ErrorCode.COUNCIL_NOT_PUBLISHED);
         }
+        // Chỉ phân ca khi đã hết thời gian phản biện (mốc GVPB nộp nhận xét)
+        requireReviewEnded(council);
 
         List<DefenseAssignment> assignments = assignmentRepository.findAllByCouncilId(council.getId());
         Map<UUID, DefenseAssignment> byPublicId = assignments.stream()
@@ -461,10 +484,15 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         if (council.getStatus() != CouncilStatus.PUBLISHED) {
             throw new AppException(ErrorCode.COUNCIL_NOT_PUBLISHED);
         }
+        // Chỉ phân ca khi đã hết thời gian phản biện (mốc GVPB nộp nhận xét)
+        requireReviewEnded(council);
         DefenseSession session = sessionRepository.findByPublicId(sessionPublicId)
                 .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_SESSION_NOT_FOUND));
         if (!session.getCouncil().getId().equals(council.getId())) {
             throw new AppException(ErrorCode.DEFENSE_SESSION_NOT_IN_COUNCIL);
+        }
+        if (session.isFinalized()) {
+            throw new AppException(ErrorCode.DEFENSE_SESSION_FINALIZED);
         }
         // Người khác đã sửa ca sau khi hộp được mở: lưu tiếp sẽ ghi đè thay đổi của họ (đọc sau khi khóa)
         if (!isUnchanged(session, request.getOriginal())) {
@@ -569,6 +597,9 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
                 .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_SESSION_NOT_FOUND));
         DefenseCouncil council = session.getCouncil();
         councilPermissionService.requirePermission(council, currentTeacher(), CouncilPermissionService.CREATE_DEFENSE_SLOT);
+        if (session.isFinalized()) {
+            throw new AppException(ErrorCode.DEFENSE_SESSION_FINALIZED);
+        }
 
         List<DefenseAssignment> inSession = assignmentRepository.findAllByCouncilId(council.getId()).stream()
                 .filter(a -> a.getDefenseSession() != null && a.getDefenseSession().getId().equals(session.getId()))
@@ -787,5 +818,20 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
             }
         }
         notificationMailSender.sendBulkToTeachers(accounts, MAIL_TITLE, message);
+    }
+
+    /**
+     * Phân ca (tạo / sửa ca, xếp sinh viên vào ca) chỉ mở khi đã hết thời gian phản biện:
+     * mốc GVPB nộp nhận xét đã kết thúc (đúng giờ kết thúc vẫn còn trong thời gian phản biện).
+     */
+    private void requireReviewEnded(DefenseCouncil council) {
+        SemesterDeadline review = deadlineCheckService
+                .getGvpbNopNhanXetDeadline(council.getSemester().getId())
+                .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_SCHEDULE_REVIEW_DEADLINE_NOT_CONFIGURED));
+        if (!review.isEndedAt(LocalDateTime.now())) {
+            throw new AppException(ErrorCode.DEFENSE_SCHEDULE_REVIEW_NOT_ENDED, String.format(
+                    "Chưa hết thời gian phản biện (đến %s), chưa thể phân ca bảo vệ",
+                    review.getEndDate() != null ? review.getEndDate().format(DATE_TIME_FORMATTER) : ""));
+        }
     }
 }

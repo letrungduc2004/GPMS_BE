@@ -150,7 +150,7 @@ public interface <EntityName>Mapping {
 - Lấy user hiện tại: inject `AuthenticationService`, gọi `getAccountInfo()`
 - Throw lỗi: `throw new AppException(ErrorCode.XXX)`
 - Logic phụ trợ riêng feature (đọc Excel, validate từng dòng...) → `service/helper/` (class `final`, constructor `private`, method `static`); feature có nhiều nhóm đối tượng thì chia thư mục con theo đối tượng (`helper/student/`, `helper/teacher/`)
-- Trước khi viết hàm tiện ích → kiểm tra `common/utils`: `common/utils/excel/` (`ExcelUtils`, `TextNormalizer`, `DuplicateUtils`), `common/utils/cloudinary/CloudinaryFunction`, `common/utils/mail/MailFuncation` (chi tiết trong `CLAUDE.md`, mục "Tái sử dụng code")
+- Trước khi viết hàm tiện ích → kiểm tra `common/utils`: `common/utils/excel/` (`ExcelUtils`, `TextNormalizer`, `DuplicateUtils`), `common/utils/cloudinary/CloudinaryFunction`, `common/utils/mail/NotificationMailSender` (chi tiết trong `CLAUDE.md`, mục "Tái sử dụng code")
 - Tính năng import Excel: đọc file bằng `ExcelUtils`, chuẩn hóa từng ô bằng `TextNormalizer`, kiểm tra trùng trong file bằng `DuplicateUtils`; phần riêng của feature (cột, đọc dòng, validate dòng) đặt trong `service/helper/` theo mẫu `features/account/service/helper/student/Student*`
 
 ### Bước 6: Tạo Controller

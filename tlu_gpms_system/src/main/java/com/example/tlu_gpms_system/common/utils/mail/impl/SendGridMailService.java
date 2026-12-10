@@ -19,7 +19,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Gửi mail hàng loạt qua SendGrid Web API v3 (HTTPS), không dùng SMTP.
+ * Gửi mail qua SendGrid Web API v3 (HTTPS). Đây là kênh gửi mail duy nhất của hệ thống (không dùng SMTP).
  * <p>
  * Cùng một tiêu đề và nội dung cho nhiều người nhận. Mỗi người nhận là một "personalization"
  * riêng nên người nhận KHÔNG nhìn thấy email của nhau. SendGrid cho tối đa 1000 personalization
@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
  *   <li>{@code sendgrid.from} = {@code ${SENDGRID_FROM}} (email đã xác minh trên SendGrid)</li>
  *   <li>{@code sendgrid.from-name} (tùy chọn, mặc định "TLU GPMS") - tên người gửi hiển thị trong hộp thư</li>
  * </ul>
- * Class này không implement {@code MailFuncation} để tránh trùng bean với {@code SMTPMailService}.
+ * Gửi cho 1 người: truyền danh sách 1 email. Mail kèm thông báo dùng {@code NotificationMailSender}.
  */
 @Component
 @Slf4j
@@ -133,7 +133,7 @@ public class SendGridMailService {
             }
         }
 
-        log.info("Gửi mail hàng loạt qua SendGrid: tổng={}, thành công={}, lỗi={}, sai định dạng={}",
+        log.info("Gửi mail qua SendGrid: tổng={}, thành công={}, lỗi={}, sai định dạng={}",
                 validRecipients.size(), accepted, failed.size(), invalidRecipients.size());
         return new BulkMailResult(validRecipients.size(), accepted, failed, invalidRecipients);
     }

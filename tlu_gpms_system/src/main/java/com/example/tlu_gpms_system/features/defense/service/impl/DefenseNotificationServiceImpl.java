@@ -246,7 +246,7 @@ public class DefenseNotificationServiceImpl implements DefenseNotificationServic
     }
 
     // Cùng một nội dung cho nhiều giảng viên (GVHD + GV đồng HD, Thư ký, TBM): thông báo từng người
-    // + 1 email gửi hàng loạt qua SendGrid (chỉ 1 người nhận thì gửi mail riêng có họ tên qua SMTP)
+    // + 1 email gửi hàng loạt qua SendGrid (chỉ 1 người nhận thì gửi mail riêng có họ tên)
     private void pushAndMailTeachers(Collection<Account> recipients, String title, String systemMessage, String emailContent) {
         List<Account> accounts = new ArrayList<>();
         for (Account recipient : recipients) {
