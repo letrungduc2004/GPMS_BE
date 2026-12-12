@@ -4,6 +4,7 @@ import com.example.tlu_gpms_system.common.enums.SemesterStatus;
 import com.example.tlu_gpms_system.common.utils.cloudinary.CloudinaryFunction;
 import com.example.tlu_gpms_system.common.utils.file.DocumentFileValidator;
 import com.example.tlu_gpms_system.common.utils.mail.impl.SendGridMailService;
+import com.example.tlu_gpms_system.common.utils.pdf_scanner.PlagiarismPrecheckResult;
 import com.example.tlu_gpms_system.common.utils.pdf_scanner.PlagiarismReportExtractorService;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
@@ -20,6 +21,7 @@ import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
 import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
 import com.example.tlu_gpms_system.features.outline.service.ThesisTopicService;
 import com.example.tlu_gpms_system.features.outline.service.helper.OutlineDeadlineHelper;
+import com.example.tlu_gpms_system.features.report.dto.response.PlagiarismPrecheckResponse;
 import com.example.tlu_gpms_system.features.report.dto.response.ThesisFinalReportHistoryResponse;
 import com.example.tlu_gpms_system.features.report.dto.response.ThesisFinalReportResponse;
 import com.example.tlu_gpms_system.features.report.dto.response.ThesisProgressReportResponse;
@@ -384,6 +386,58 @@ public class ThesisReportServiceImpl implements ThesisReportService {
 
         applyTopicOutcomeForReview(topic, decision);
         notifyStudentReviewOutcome(topic, decision, plagiarismRate, trimmedFeedback);
+    }
+
+    @Override
+    @PreAuthorize("hasAuthority('REVIEW_REPORT') or hasRole('SUPERVISOR')")
+    @Transactional(readOnly = true)
+    public PlagiarismPrecheckResponse precheckPlagiarismReport(UUID finalReportPublicId, MultipartFile plagiarismFile) {
+        DocumentFileValidator.validateDocumentFile(
+                plagiarismFile,
+                ErrorCode.REPORT_FILE_EMPTY,
+                ErrorCode.REPORT_FILE_INVALID_FORMAT,
+                ErrorCode.REPORT_FILE_TOO_LARGE
+        );
+
+        Teacher currentTeacher = getCurrentTeacher();
+        ThesisFinalReport report = findFinalReportByPublicId(finalReportPublicId);
+        ThesisTopic topic = report.getThesisTopic();
+
+        // Cùng điều kiện với bước thẩm định: chỉ GVHD chính, báo cáo đang chờ thẩm định
+        if (isCoSupervisorOnly(topic, currentTeacher)) {
+            throw new AppException(
+                    ErrorCode.FORBIDDEN,
+                    "Giảng viên đồng hướng dẫn chỉ có quyền xem, không có quyền thẩm định báo cáo"
+            );
+        }
+        if (!isMainSupervisor(topic, currentTeacher)) {
+            throw new AppException(
+                    ErrorCode.FORBIDDEN,
+                    "Bạn không phải giảng viên hướng dẫn chính của đề tài này"
+            );
+        }
+        if (report.getStatus() != FinalReportStatus.PENDING) {
+            throw new AppException(ErrorCode.FINAL_REPORT_NOT_PENDING);
+        }
+
+        String expectedStudentCode = (topic.getStudent() != null) ? topic.getStudent().getStudentCode() : null;
+        if (expectedStudentCode == null || expectedStudentCode.isBlank()) {
+            throw new AppException(ErrorCode.EXPECTED_STUDENT_ID_REQUIRED);
+        }
+
+        PlagiarismPrecheckResult result;
+        try {
+            result = plagiarismReportExtractorService.precheck(plagiarismFile, expectedStudentCode);
+        } catch (IOException e) {
+            log.error("Lỗi khi đọc file PDF báo cáo kiểm tra trùng lặp (precheck): ", e);
+            throw new AppException(ErrorCode.REPORT_FILE_INVALID_FORMAT);
+        }
+
+        return PlagiarismPrecheckResponse.builder()
+                .studentIdStatus(result.studentIdStatus())
+                .documentName(result.report().documentName())
+                .similarityScore(result.report().similarityScore())
+                .build();
     }
 
     // =========================================================
