@@ -12,7 +12,9 @@ import com.example.tlu_gpms_system.features.account.repository.AcademicTitleRepo
 import com.example.tlu_gpms_system.features.account.repository.AccountRepository;
 import com.example.tlu_gpms_system.features.account.repository.RoleRepository;
 import com.example.tlu_gpms_system.features.account.repository.TeacherRepository;
+import com.example.tlu_gpms_system.features.account.dto.request.TeacherCreationRequest;
 import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
+import com.example.tlu_gpms_system.features.account.service.TeacherService;
 import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherOrganization;
 import com.example.tlu_gpms_system.features.advisor.dto.request.AdvisorTitleQuotaDTO;
 import com.example.tlu_gpms_system.features.advisor.dto.request.AssignAdvisorsRequest;
@@ -90,6 +92,10 @@ public class AdvisorServiceImpl implements AdvisorService {
     private final ThesisTopicService thesisTopicService;
     private final AdvisorRegistrationService advisorRegistrationService;
     private final AdvisorAssignmentLockService advisorAssignmentLockService;
+    private final TeacherService teacherService;
+
+    // Lý do lỗi import GVHD khi email thuộc tài khoản không phải giáo viên
+    private static final String NOT_TEACHER_ACCOUNT = "Tài khoản không phải giáo viên, không được import";
 
     /**
      * Phân công danh sách giảng viên làm Giảng viên hướng dẫn (GVHD) cho một học
@@ -224,91 +230,133 @@ public class AdvisorServiceImpl implements AdvisorService {
 
         List<AdvisorRowData> rows = AdvisorExcelReader.read(file);
         int totalRows = rows.size();
-        int successCount = 0;
         int skippedCount = 0;
-        int failedCount = 0;
         List<TeacherImportRowResult> errors = new ArrayList<>();
+
+        // ===== Bước 1: kiểm tra toàn bộ các dòng, KHÔNG ghi DB =====
+        // Dòng hợp lệ, theo thứ tự dòng trong file. teacher == null: giáo viên mới, tạo ở bước 2
+        List<ImportCandidate> candidates = new ArrayList<>();
+        Set<String> seenEmails = new HashSet<>();
+        for (AdvisorRowData row : rows) {
+            String email = row.getEmail() != null ? row.getEmail().trim() : "";
+            if (email.isEmpty() || !email.matches(AdvisorTitleHelper.EMAIL_PATTERN)) {
+                errors.add(buildImportError(row.getRowNumber(), email, "Email không đúng định dạng"));
+                continue;
+            }
+
+            // Học hàm / Học vị là trường bắt buộc
+            String rawTitle = row.getAcademicTitle() != null ? row.getAcademicTitle().trim() : "";
+            if (rawTitle.isEmpty()) {
+                String rawFullName = row.getFullName() != null ? row.getFullName().trim() : "";
+                rawTitle = AdvisorTitleHelper.extractAcademicTitle(rawFullName);
+                if (rawTitle == null) {
+                    rawTitle = "";
+                }
+            }
+            if (rawTitle.isEmpty()) {
+                errors.add(buildImportError(row.getRowNumber(), email, ErrorCode.ACADEMIC_TITLE_EMPTY.getMessage()));
+                continue;
+            }
+            AcademicTitle academicTitleEntity = findAcademicTitleByText(rawTitle);
+            if (academicTitleEntity == null) {
+                errors.add(buildImportError(row.getRowNumber(), email, ErrorCode.ACADEMIC_TITLE_INVALID.getMessage()));
+                continue;
+            }
+
+            // Cùng email xuất hiện nhiều lần: chỉ xử lý dòng đầu, các dòng sau bỏ qua
+            if (!seenEmails.add(email.toLowerCase(Locale.ROOT))) {
+                skippedCount++;
+                log.info("Dòng {}: email trùng dòng trước trong file, bỏ qua", row.getRowNumber());
+                continue;
+            }
+
+            Optional<Teacher> teacherOpt = teacherRepository.findByEmail(email);
+            if (teacherOpt.isEmpty()) {
+                if (accountRepository.findByEmail(email).isPresent()) {
+                    // Email đã thuộc tài khoản không phải giáo viên (sinh viên, quản trị...): không import
+                    errors.add(buildImportError(row.getRowNumber(), email, NOT_TEACHER_ACCOUNT));
+                    continue;
+                }
+                // Giáo viên mới: tạo ở bước 2 nếu qua kiểm tra
+                candidates.add(new ImportCandidate(row, academicTitleEntity, null, toNewTeacherRequest(row, rawTitle)));
+                continue;
+            }
+
+            Teacher teacher = teacherOpt.get();
+            String teacherError = validateExistingImportTeacher(teacher);
+            if (teacherError != null) {
+                errors.add(buildImportError(row.getRowNumber(), email, teacherError));
+                continue;
+            }
+            if (semesterAdvisorRepository.findBySemesterIdAndTeacherId(semester.getId(), teacher.getId()).isPresent()) {
+                // Bỏ qua dòng: không đổi role, mã GV hay học hàm của giáo viên
+                skippedCount++;
+                log.info("Giảng viên id={} đã có trong danh sách HD kì {}, bỏ qua", teacher.getId(), semester.getName());
+                continue;
+            }
+            candidates.add(new ImportCandidate(row, academicTitleEntity, teacher, null));
+        }
+
+        // Giáo viên chưa có trong hệ thống: kiểm tra theo đúng quy tắc của trang Giảng viên
+        List<ImportCandidate> newCandidates = candidates.stream().filter(c -> c.teacher() == null).toList();
+        Set<ImportCandidate> invalidNew = new HashSet<>();
+        if (!newCandidates.isEmpty()) {
+            List<String> newTeacherErrors = teacherService.validateNewTeachers(
+                    newCandidates.stream().map(ImportCandidate::newTeacherRequest).toList());
+            for (int i = 0; i < newCandidates.size(); i++) {
+                String reason = newTeacherErrors.get(i);
+                if (reason != null) {
+                    ImportCandidate candidate = newCandidates.get(i);
+                    invalidNew.add(candidate);
+                    errors.add(buildImportError(candidate.row().getRowNumber(), candidate.row().getEmail().trim(),
+                            "Giáo viên chưa có trong hệ thống, không thể tạo mới: " + reason));
+                }
+            }
+        }
+        candidates = candidates.stream().filter(c -> !invalidNew.contains(c)).toList();
+        errors.sort(Comparator.comparingInt(TeacherImportRowResult::getRowNumber));
+
+        // ===== Bước 2: ghi DB các dòng hợp lệ =====
+        // Cùng transaction của method: lỗi bất kỳ ở bước này (DB, trùng dữ liệu phát sinh) -> rollback toàn bộ,
+        // không còn giáo viên mới tạo dở hay GVHD thêm dở. Vì vậy KHÔNG bắt lỗi từng dòng ở đây.
+        List<ImportCandidate> toCreate = candidates.stream().filter(c -> c.teacher() == null).toList();
+        Map<ImportCandidate, Teacher> createdTeachers = new HashMap<>();
+        if (!toCreate.isEmpty()) {
+            List<Teacher> created = teacherService.createNewTeachers(
+                    toCreate.stream().map(ImportCandidate::newTeacherRequest).toList());
+            for (int i = 0; i < toCreate.size(); i++) {
+                createdTeachers.put(toCreate.get(i), created.get(i));
+            }
+            log.info("Import GVHD: tạo mới {} giáo viên chưa có trong hệ thống", created.size());
+        }
+
+        int successCount = 0;
         // GV import thành công: gửi email phân công 1 lần sau vòng lặp
         List<Teacher> assignedTeachers = new ArrayList<>();
+        for (ImportCandidate candidate : candidates) {
+            Teacher teacher = candidate.teacher() != null ? candidate.teacher() : createdTeachers.get(candidate);
+            applyImportTeacherUpdates(candidate.row(), teacher, candidate.academicTitle());
 
-        for (AdvisorRowData row : rows) {
-            try {
-                String email = row.getEmail() != null ? row.getEmail().trim() : "";
-                if (email.isEmpty() || !email.matches(AdvisorTitleHelper.EMAIL_PATTERN)) {
-                    failedCount++;
-                    errors.add(buildImportError(row.getRowNumber(), email, "Email không đúng định dạng"));
-                    continue;
-                }
-
-                // Kiểm tra Học hàm / Học vị là trường bắt buộc
-                String rawTitle = row.getAcademicTitle() != null ? row.getAcademicTitle().trim() : "";
-                if (rawTitle.isEmpty()) {
-                    String rawFullName = row.getFullName() != null ? row.getFullName().trim() : "";
-                    rawTitle = AdvisorTitleHelper.extractAcademicTitle(rawFullName);
-                    if (rawTitle == null) {
-                        rawTitle = "";
-                    }
-                }
-
-                if (rawTitle.isEmpty()) {
-                    failedCount++;
-                    errors.add(
-                            buildImportError(row.getRowNumber(), email, ErrorCode.ACADEMIC_TITLE_EMPTY.getMessage()));
-                    continue;
-                }
-
-                AcademicTitle academicTitleEntity = findAcademicTitleByText(rawTitle);
-                if (academicTitleEntity == null) {
-                    failedCount++;
-                    errors.add(
-                            buildImportError(row.getRowNumber(), email, ErrorCode.ACADEMIC_TITLE_INVALID.getMessage()));
-                    continue;
-                }
-
-                Teacher teacher = findImportTeacher(row, errors);
-                if (teacher == null) {
-                    failedCount++;
-                    continue;
-                }
-
-                Optional<SemesterAdvisor> existingOpt = semesterAdvisorRepository
-                        .findBySemesterIdAndTeacherId(semester.getId(), teacher.getId());
-
-                if (existingOpt.isPresent()) {
-                    // Bỏ qua dòng: không đổi role, mã GV hay học hàm của giáo viên
-                    skippedCount++;
-                    log.info("Giảng viên {} đã có trong danh sách HD kì {}, bỏ qua", email, semester.getName());
-                    continue;
-                }
-
-                applyImportTeacherUpdates(row, teacher, academicTitleEntity);
-
-                Integer quota = resolveQuota(teacher, semester, row.getMaxStudents());
-                SemesterAdvisor advisor = SemesterAdvisor.builder()
-                        .semester(semester)
-                        .teacher(teacher)
-                        .maxStudents(quota)
-                        .status(ActiveStatus.ACTIVE)
-                        .assignedBy(currentAccount)
-                        .build();
-
-                semesterAdvisorRepository.save(advisor);
-                successCount++;
-                // notifyAssignedAdvisor tự bắt lỗi gửi thông báo, không làm hỏng dòng import
-                notifyAssignedAdvisor(semester, teacher);
-                assignedTeachers.add(teacher);
-            } catch (Exception e) {
-                log.error("Lỗi khi xử lý dòng {}: ", row.getRowNumber(), e);
-                failedCount++;
-                errors.add(buildImportError(row.getRowNumber(), row.getEmail(),
-                        "Lỗi xử lý dòng: " + (e.getMessage() != null ? e.getMessage() : "Dữ liệu không hợp lệ")));
-            }
+            Integer quota = resolveQuota(teacher, semester, candidate.row().getMaxStudents());
+            SemesterAdvisor advisor = SemesterAdvisor.builder()
+                    .semester(semester)
+                    .teacher(teacher)
+                    .maxStudents(quota)
+                    .status(ActiveStatus.ACTIVE)
+                    .assignedBy(currentAccount)
+                    .build();
+            semesterAdvisorRepository.save(advisor);
+            successCount++;
+            // notifyAssignedAdvisor tự bắt lỗi gửi thông báo, không làm hỏng lần import
+            notifyAssignedAdvisor(semester, teacher);
+            assignedTeachers.add(teacher);
         }
         mailAssignedAdvisors(semester, assignedTeachers);
 
+        int failedCount = errors.size();
         log.info(
-                "Import GVHD từ Excel hoàn tất: người thực hiện = {} ({}), học kỳ = {} (id={}), tổng dòng = {}, thành công = {}, bỏ qua = {}, thất bại = {}",
-                currentAccount.getEmail(), currentAccount.getId(), semester.getName(), semester.getId(), totalRows,
+                "Import GVHD từ Excel hoàn tất: người thực hiện id={}, học kỳ = {} (id={}), tổng dòng = {}, thành công = {}, bỏ qua = {}, thất bại = {}",
+                currentAccount.getId(), semester.getName(), semester.getId(), totalRows,
                 successCount, skippedCount, failedCount);
 
         return TeacherImportResponse.builder()
@@ -321,41 +369,85 @@ public class AdvisorServiceImpl implements AdvisorService {
     }
 
     /**
-     * Tìm giáo viên theo email của dòng Excel để thêm vào danh sách GVHD của học kỳ.
-     * Import GVHD không tạo tài khoản mới: giáo viên mới phải được thêm ở trang Giảng viên trước,
-     * để áp dụng đủ quy tắc kiểm tra (đuôi email, đơn vị công tác, ngành, số điện thoại...).
-     * Chỉ kiểm tra, không sửa dữ liệu; trả null và ghi lỗi dòng nếu không hợp lệ.
+     * Một dòng Excel đã qua bước kiểm tra.
+     * teacher != null: giáo viên đã có; teacher == null: giáo viên mới, tạo từ newTeacherRequest ở bước ghi.
+     * Dùng class thường (không phải record) để equals/hashCode so sánh theo tham chiếu: mỗi dòng là một đối tượng riêng.
      */
-    private Teacher findImportTeacher(AdvisorRowData row, List<TeacherImportRowResult> errors) {
-        String email = row.getEmail().trim();
+    private static final class ImportCandidate {
+        private final AdvisorRowData row;
+        private final AcademicTitle academicTitle;
+        private final Teacher teacher;
+        private final TeacherCreationRequest newTeacherRequest;
 
-        Optional<Teacher> teacherOpt = teacherRepository.findByEmail(email);
-        if (teacherOpt.isEmpty()) {
-            errors.add(buildImportError(row.getRowNumber(), email,
-                    "Giáo viên chưa có trong hệ thống, vui lòng thêm giáo viên ở trang Giảng viên trước"));
-            return null;
+        private ImportCandidate(AdvisorRowData row, AcademicTitle academicTitle, Teacher teacher,
+                                TeacherCreationRequest newTeacherRequest) {
+            this.row = row;
+            this.academicTitle = academicTitle;
+            this.teacher = teacher;
+            this.newTeacherRequest = newTeacherRequest;
         }
 
-        Teacher teacher = teacherOpt.get();
+        AdvisorRowData row() {
+            return row;
+        }
+
+        AcademicTitle academicTitle() {
+            return academicTitle;
+        }
+
+        Teacher teacher() {
+            return teacher;
+        }
+
+        TeacherCreationRequest newTeacherRequest() {
+            return newTeacherRequest;
+        }
+    }
+
+    // Dữ liệu tạo giáo viên mới từ dòng Excel GVHD (Họ = họ đệm, Tên = tên, đã bỏ học hàm khỏi họ tên)
+    private static TeacherCreationRequest toNewTeacherRequest(AdvisorRowData row, String academicTitle) {
+        return TeacherCreationRequest.builder()
+                .teacherCode(row.getTeacherCode())
+                .firstName(row.getFirstName())
+                .lastName(row.getLastName())
+                .academicTitle(academicTitle)
+                .email(row.getEmail().trim())
+                .phone(row.getPhone())
+                .organization(row.getOrganization())
+                .major(row.getMajor())
+                .maxStudents(row.getMaxStudents())
+                .build();
+    }
+
+    /**
+     * Kiểm tra giáo viên đã có trong hệ thống trước khi thêm vào danh sách GVHD của học kỳ.
+     * Tài khoản đang khóa vẫn hợp lệ: được mở khóa ở bước ghi (applyImportTeacherUpdates).
+     * Chỉ kiểm tra, không sửa dữ liệu; trả lý do lỗi hoặc null nếu hợp lệ.
+     */
+    private String validateExistingImportTeacher(Teacher teacher) {
         Account account = teacher.getAccount();
-        if (account == null || !Boolean.TRUE.equals(account.getStatus())) {
-            errors.add(buildImportError(row.getRowNumber(), email, ErrorCode.TEACHER_ACCOUNT_INACTIVE.getMessage()));
-            return null;
+        if (account == null) {
+            return ErrorCode.TEACHER_ACCOUNT_INACTIVE.getMessage();
         }
         if (!hasTeacherRole(account)) {
-            errors.add(buildImportError(row.getRowNumber(), email, "Tài khoản không có vai trò giảng viên"));
-            return null;
+            return NOT_TEACHER_ACCOUNT;
         }
-        return teacher;
+        return null;
     }
 
     /**
      * Cập nhật giáo viên khi dòng Excel thực sự được thêm vào danh sách GVHD của học kỳ:
-     * đổi role LECTURER thành SUPERVISOR, bổ sung mã GV nếu đang trống, cập nhật học hàm / học vị.
+     * mở khóa tài khoản đang khóa, đổi role LECTURER thành SUPERVISOR, bổ sung mã GV nếu đang trống,
+     * cập nhật học hàm / học vị.
      */
     private void applyImportTeacherUpdates(AdvisorRowData row, Teacher teacher, AcademicTitle academicTitleEntity) {
         Account account = teacher.getAccount();
-        if (promoteLecturerToSupervisor(account)) {
+        boolean reactivated = !Boolean.TRUE.equals(account.getStatus());
+        if (reactivated) {
+            account.setStatus(true);
+            log.info("Import GVHD: mở khóa tài khoản giáo viên id={}", teacher.getId());
+        }
+        if (promoteLecturerToSupervisor(account) || reactivated) {
             accountRepository.save(account);
         }
 

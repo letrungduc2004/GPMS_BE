@@ -13,6 +13,7 @@ import com.example.tlu_gpms_system.features.account.repository.AcademicTitleRepo
 import com.example.tlu_gpms_system.features.account.repository.AccountRepository;
 import com.example.tlu_gpms_system.features.account.repository.RoleRepository;
 import com.example.tlu_gpms_system.features.account.repository.TeacherRepository;
+import com.example.tlu_gpms_system.features.account.service.TeacherService;
 import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
 import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherOrganization;
 import com.example.tlu_gpms_system.features.advisor.dto.request.AdvisorTitleQuotaDTO;
@@ -100,6 +101,7 @@ class AdvisorServiceImplTest {
 
     @Mock AdvisorAssignmentLockService advisorAssignmentLockService;
     @Mock NotificationMailSender notificationMailSender;
+    @Mock TeacherService teacherService;
     @InjectMocks AdvisorServiceImpl advisorService;
 
     @Captor ArgumentCaptor<List<Account>> accountsCaptor;
@@ -621,29 +623,33 @@ class AdvisorServiceImplTest {
     }
 
     @Test
-    @UnitTestCase(id = "UTC021", method = "importAdvisorsExcel", type = Type.ABNORMAL,
-            precondition = "Semester Học kỳ 1 năm học 2025-2026 is in progress. Lecturer Nguyễn Văn An exists but the account is locked",
+    @UnitTestCase(id = "UTC021", method = "importAdvisorsExcel", type = Type.NORMAL,
+            precondition = "Semester Học kỳ 1 năm học 2025-2026 is in progress. Lecturer Nguyễn Văn An (role Giảng viên) exists but the account is locked and is not in the supervisor list",
             input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
                     "file = .xlsx file with 1 data row: Mã GV GV001, Học vị TS., Họ và tên Nguyễn Văn An, Email an.nv@tlu.edu.vn, Hạn mức 5",
-            returns = "The result reports 1 row in total, 0 successful, 1 failed",
-            log = "Row 2: \"Tài khoản giảng viên đang bị khóa hoặc ngưng hoạt động\"")
-    void UTC021_importAdvisorsExcel_teacherAccountLocked_rowFailed() {
+            returns = "The result reports 1 row in total, 1 successful, 0 failed. The account of Nguyễn Văn An is unlocked, promoted to Giảng viên hướng dẫn and added to the supervisor list with quota 5")
+    void UTC021_importAdvisorsExcel_teacherAccountLocked_reactivateAndAssign() {
         given(authenticationService.getAccountInfo()).willReturn(admin());
         stubSemester(semester(SemesterStatus.ONGOING));
         Teacher an = teacherAn("LECTURER");
         an.getAccount().setStatus(false);
         given(academicTitleRepository.findByText("TS.")).willReturn(Optional.of(tsTitle()));
         given(teacherRepository.findByEmail("an.nv@tlu.edu.vn")).willReturn(Optional.of(an));
+        given(roleRepository.findById("SUPERVISOR")).willReturn(Optional.of(role("SUPERVISOR")));
         MockMultipartFile file = excel(header(), new String[]{"GV001", "TS.", "Nguyễn Văn An", "an.nv@tlu.edu.vn", "5"});
 
         TeacherImportResponse result = advisorService.importAdvisorsExcel("10", file);
 
         assertThat(result.getTotalRows()).isEqualTo(1);
-        assertThat(result.getSuccessCount()).isZero();
-        assertThat(result.getFailedCount()).isEqualTo(1);
-        assertThat(result.getErrors().get(0).getRowNumber()).isEqualTo(2);
-        assertThat(result.getErrors().get(0).getReason()).isEqualTo("Tài khoản giảng viên đang bị khóa hoặc ngưng hoạt động");
-        verify(semesterAdvisorRepository, never()).save(any(SemesterAdvisor.class));
+        assertThat(result.getSuccessCount()).isEqualTo(1);
+        assertThat(result.getFailedCount()).isZero();
+        verify(accountRepository).save(accountCaptor.capture());
+        assertThat(accountCaptor.getValue().getStatus()).isTrue();
+        assertThat(roleNames(accountCaptor.getValue())).containsExactly("SUPERVISOR");
+        verify(semesterAdvisorRepository).save(advisorCaptor.capture());
+        assertThat(advisorCaptor.getValue().getTeacher()).isSameAs(an);
+        assertThat(advisorCaptor.getValue().getMaxStudents()).isEqualTo(5);
+        verify(teacherService, never()).createNewTeachers(anyList());
     }
 
     @Test
@@ -652,7 +658,7 @@ class AdvisorServiceImplTest {
             input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
                     "file = .xlsx file with 1 data row: Mã GV GV001, Học vị TS., Họ và tên Nguyễn Văn An, Email an.nv@tlu.edu.vn, Hạn mức 5",
             returns = "The result reports 1 row in total, 0 successful, 1 failed",
-            log = "Row 2: \"Tài khoản không có vai trò giảng viên\"")
+            log = "Row 2: \"Tài khoản không phải giáo viên, không được import\"")
     void UTC022_importAdvisorsExcel_teacherAccountOnlyStudentRole_rowFailed() {
         given(authenticationService.getAccountInfo()).willReturn(admin());
         stubSemester(semester(SemesterStatus.ONGOING));
@@ -666,7 +672,7 @@ class AdvisorServiceImplTest {
         assertThat(result.getFailedCount()).isEqualTo(1);
         assertThat(result.getSuccessCount()).isZero();
         assertThat(result.getErrors().get(0).getRowNumber()).isEqualTo(2);
-        assertThat(result.getErrors().get(0).getReason()).isEqualTo("Tài khoản không có vai trò giảng viên");
+        assertThat(result.getErrors().get(0).getReason()).isEqualTo("Tài khoản không phải giáo viên, không được import");
         verify(semesterAdvisorRepository, never()).save(any(SemesterAdvisor.class));
     }
 
@@ -676,13 +682,15 @@ class AdvisorServiceImplTest {
             input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
                     "file = .xlsx file with 1 data row: Mã GV GV001, Học vị TS., Họ và tên Nguyễn Văn An, Email an.nv@tlu.edu.vn, Hạn mức 5",
             returns = "The result reports 1 row in total, 0 successful, 1 failed. No account or lecturer is created",
-            log = "Row 2: \"Giáo viên chưa có trong hệ thống, vui lòng thêm giáo viên ở trang Giảng viên trước\"")
+            log = "Row 2: \"Tài khoản không phải giáo viên, không được import\"")
     void UTC023_importAdvisorsExcel_emailUsedByStudent_rowFailed() {
         given(authenticationService.getAccountInfo()).willReturn(admin());
         stubSemester(semester(SemesterStatus.ONGOING));
         given(academicTitleRepository.findByText("TS.")).willReturn(Optional.of(tsTitle()));
-        // Email thuộc tài khoản sinh viên nên không có hồ sơ giáo viên
+        // Email thuộc tài khoản sinh viên nên không có hồ sơ giáo viên -> không phải giáo viên, không import
         given(teacherRepository.findByEmail("an.nv@tlu.edu.vn")).willReturn(Optional.empty());
+        given(accountRepository.findByEmail("an.nv@tlu.edu.vn"))
+                .willReturn(Optional.of(account(301L, "an.nv@tlu.edu.vn", "Nguyễn Văn", "An", true, "STUDENT")));
         MockMultipartFile file = excel(header(), new String[]{"GV001", "TS.", "Nguyễn Văn An", "an.nv@tlu.edu.vn", "5"});
 
         TeacherImportResponse result = advisorService.importAdvisorsExcel("10", file);
@@ -691,35 +699,41 @@ class AdvisorServiceImplTest {
         assertThat(result.getSuccessCount()).isZero();
         assertThat(result.getErrors().get(0).getRowNumber()).isEqualTo(2);
         assertThat(result.getErrors().get(0).getReason())
-                .isEqualTo("Giáo viên chưa có trong hệ thống, vui lòng thêm giáo viên ở trang Giảng viên trước");
+                .isEqualTo("Tài khoản không phải giáo viên, không được import");
+        verify(teacherService, never()).validateNewTeachers(anyList());
+        verify(teacherService, never()).createNewTeachers(anyList());
         verify(accountRepository, never()).save(any(Account.class));
         verify(semesterAdvisorRepository, never()).save(any(SemesterAdvisor.class));
     }
 
     @Test
-    @UnitTestCase(id = "UTC024", method = "importAdvisorsExcel", type = Type.ABNORMAL,
-            precondition = "Semester Học kỳ 1 năm học 2025-2026 is in progress. Email an.nv@tlu.edu.vn is new to the system (no lecturer profile)",
+    @UnitTestCase(id = "UTC024", method = "importAdvisorsExcel", type = Type.NORMAL,
+            precondition = "Semester Học kỳ 1 năm học 2025-2026 is in progress. Email an.nv@tlu.edu.vn is new to the system (no lecturer profile) and the row passes the lecturer creation checks",
             input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
                     "file = .xlsx file with 1 data row: Mã GV GV001, Học vị TS., Họ và tên Nguyễn Văn An, Email an.nv@tlu.edu.vn, Hạn mức 5",
-            returns = "The result reports 1 row in total, 0 successful, 1 failed. No account, lecturer or supervisor assignment is created",
-            log = "Row 2: \"Giáo viên chưa có trong hệ thống, vui lòng thêm giáo viên ở trang Giảng viên trước\"")
-    void UTC024_importAdvisorsExcel_teacherNotInSystem_rowFailed() {
+            returns = "The result reports 1 row in total, 1 successful, 0 failed. Lecturer Nguyễn Văn An is created, promoted from Giảng viên to Giảng viên hướng dẫn and added to the supervisor list with quota 5")
+    void UTC024_importAdvisorsExcel_teacherNotInSystem_createdAndAssigned() {
         given(authenticationService.getAccountInfo()).willReturn(admin());
         stubSemester(semester(SemesterStatus.ONGOING));
         given(academicTitleRepository.findByText("TS.")).willReturn(Optional.of(tsTitle()));
         given(teacherRepository.findByEmail("an.nv@tlu.edu.vn")).willReturn(Optional.empty());
+        Teacher created = teacherAn("LECTURER");
+        given(teacherService.validateNewTeachers(anyList())).willReturn(java.util.Collections.singletonList(null));
+        given(teacherService.createNewTeachers(anyList())).willReturn(List.of(created));
+        given(roleRepository.findById("SUPERVISOR")).willReturn(Optional.of(role("SUPERVISOR")));
         MockMultipartFile file = excel(header(), new String[]{"GV001", "TS.", "Nguyễn Văn An", "an.nv@tlu.edu.vn", "5"});
 
         TeacherImportResponse result = advisorService.importAdvisorsExcel("10", file);
 
-        assertThat(result.getFailedCount()).isEqualTo(1);
-        assertThat(result.getSuccessCount()).isZero();
-        assertThat(result.getErrors().get(0).getRowNumber()).isEqualTo(2);
-        assertThat(result.getErrors().get(0).getReason())
-                .isEqualTo("Giáo viên chưa có trong hệ thống, vui lòng thêm giáo viên ở trang Giảng viên trước");
-        verify(accountRepository, never()).save(any(Account.class));
-        verify(teacherRepository, never()).save(any(Teacher.class));
-        verify(semesterAdvisorRepository, never()).save(any(SemesterAdvisor.class));
+        assertThat(result.getTotalRows()).isEqualTo(1);
+        assertThat(result.getSuccessCount()).isEqualTo(1);
+        assertThat(result.getFailedCount()).isZero();
+        assertThat(result.getErrors()).isEmpty();
+        verify(teacherService).createNewTeachers(anyList());
+        verify(semesterAdvisorRepository).save(advisorCaptor.capture());
+        assertThat(advisorCaptor.getValue().getTeacher()).isSameAs(created);
+        assertThat(advisorCaptor.getValue().getMaxStudents()).isEqualTo(5);
+        assertThat(roleNames(created.getAccount())).containsExactly("SUPERVISOR");
     }
 
     @Test
@@ -859,22 +873,19 @@ class AdvisorServiceImplTest {
             precondition = "Semester Học kỳ 1 năm học 2025-2026 is in progress. An unexpected system error \"Mất kết nối\" happens while looking up the lecturer of the row",
             input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
                     "file = .xlsx file with 1 data row: Mã GV GV001, Học vị TS., Họ và tên Nguyễn Văn An, Email an.nv@tlu.edu.vn, Hạn mức 5",
-            returns = "The import is not aborted. The result reports 1 row in total, 0 successful, 1 failed",
-            log = "Row 2: \"Lỗi xử lý dòng: Mất kết nối\"")
-    void UTC029_importAdvisorsExcel_unexpectedError_rowFailedWithReason() {
+            returns = "The import is aborted: the error is thrown so the whole transaction is rolled back; no supervisor assignment is saved",
+            log = "RuntimeException \"Mất kết nối\"")
+    void UTC029_importAdvisorsExcel_unexpectedError_throwAndRollback() {
         given(authenticationService.getAccountInfo()).willReturn(admin());
         stubSemester(semester(SemesterStatus.ONGOING));
         given(academicTitleRepository.findByText("TS.")).willReturn(Optional.of(tsTitle()));
         given(teacherRepository.findByEmail("an.nv@tlu.edu.vn")).willThrow(new RuntimeException("Mất kết nối"));
         MockMultipartFile file = excel(header(), new String[]{"GV001", "TS.", "Nguyễn Văn An", "an.nv@tlu.edu.vn", "5"});
 
-        TeacherImportResponse result = advisorService.importAdvisorsExcel("10", file);
-
-        assertThat(result.getTotalRows()).isEqualTo(1);
-        assertThat(result.getSuccessCount()).isZero();
-        assertThat(result.getFailedCount()).isEqualTo(1);
-        assertThat(result.getErrors().get(0).getRowNumber()).isEqualTo(2);
-        assertThat(result.getErrors().get(0).getReason()).isEqualTo("Lỗi xử lý dòng: Mất kết nối");
+        assertThatThrownBy(() -> advisorService.importAdvisorsExcel("10", file))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessage("Mất kết nối");
+        verify(teacherService, never()).createNewTeachers(anyList());
         verify(semesterAdvisorRepository, never()).save(any(SemesterAdvisor.class));
     }
 
@@ -2340,7 +2351,7 @@ class AdvisorServiceImplTest {
             precondition = "Semester Học kỳ 1 năm học 2025-2026 is in progress. The titles are only found by their codes (ASSOCIATE_PROFESSOR, PROFESSOR, DOCTOR, MASTER) or by the abbreviation TS.; none of the 5 e-mails belongs to a lecturer in the system",
             input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
                     "file = .xlsx file with 5 data rows whose Học vị are \"pgs\", \"gs\", \"ts\", \"ths\" and \"TS\" (e-mails a1@tlu.edu.vn to a5@tlu.edu.vn)",
-            returns = "Every title is recognized (Phó Giáo sư, Giáo sư, Tiến sĩ, Thạc sĩ, Tiến sĩ) but all 5 rows fail with \"Giáo viên chưa có trong hệ thống, vui lòng thêm giáo viên ở trang Giảng viên trước\"")
+            returns = "Every title is recognized (Phó Giáo sư, Giáo sư, Tiến sĩ, Thạc sĩ, Tiến sĩ) but all 5 new lecturers fail the creation checks with \"Giáo viên chưa có trong hệ thống, không thể tạo mới: Số điện thoại không được để trống\"")
     void UTC104_importAdvisorsExcel_titleVariants_recognizedButTeacherMissing() {
         given(authenticationService.getAccountInfo()).willReturn(admin());
         stubSemester(semester(SemesterStatus.ONGOING));
@@ -2361,13 +2372,16 @@ class AdvisorServiceImplTest {
                 new String[]{"GV03", "ts", "Nguyễn C", "a3@tlu.edu.vn", "5"},
                 new String[]{"GV04", "ths", "Nguyễn D", "a4@tlu.edu.vn", "5"},
                 new String[]{"GV05", "TS", "Nguyễn E", "a5@tlu.edu.vn", "5"});
+        given(teacherService.validateNewTeachers(anyList()))
+                .willReturn(java.util.Collections.nCopies(5, "Số điện thoại không được để trống"));
 
         TeacherImportResponse result = advisorService.importAdvisorsExcel("10", file);
 
         assertThat(result.getTotalRows()).isEqualTo(5);
         assertThat(result.getFailedCount()).isEqualTo(5);
         assertThat(result.getErrors()).extracting("reason").containsOnly(
-                "Giáo viên chưa có trong hệ thống, vui lòng thêm giáo viên ở trang Giảng viên trước");
+                "Giáo viên chưa có trong hệ thống, không thể tạo mới: Số điện thoại không được để trống");
+        verify(teacherService, never()).createNewTeachers(anyList());
         verify(teacherRepository).findByEmail("a1@tlu.edu.vn");
         verify(teacherRepository).findByEmail("a5@tlu.edu.vn");
         verify(academicTitleRepository).findByCode("ASSOCIATE_PROFESSOR");
