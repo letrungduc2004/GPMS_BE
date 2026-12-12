@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.grade_capstone.dto.response;
 
+import com.example.tlu_gpms_system.features.defense.enums.DefenseScoreResult;
 import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -46,4 +47,7 @@ public class StudentScoreResponse {
 
     // Điểm Tổng kết theo QĐ1305 (do phần bảo vệ tính); null khi chưa có kết quả bảo vệ
     BigDecimal finalScore;
+
+    // Kết quả bảo vệ: PASSED / FAILED (điểm Hội đồng và điểm Tổng kết đều >= 5.5 thì Đạt); null khi chưa Hoàn tất bảo vệ
+    DefenseScoreResult defenseResult;
 }
