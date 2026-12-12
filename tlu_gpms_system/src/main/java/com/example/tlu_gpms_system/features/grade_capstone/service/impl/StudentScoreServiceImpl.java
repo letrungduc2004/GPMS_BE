@@ -4,7 +4,9 @@ import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.features.account.entity.Account;
 import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
+import com.example.tlu_gpms_system.features.defense.enums.DefenseScoreResult;
 import com.example.tlu_gpms_system.features.defense.service.DefenseEvaluationService;
+import com.example.tlu_gpms_system.features.score_config.constant.ScoreConstants;
 import com.example.tlu_gpms_system.features.grade_capstone.dto.response.StudentScoreResponse;
 import com.example.tlu_gpms_system.features.grade_capstone.entity.ThesisScore;
 import com.example.tlu_gpms_system.features.grade_capstone.repository.ThesisScoreRepository;
@@ -64,6 +66,12 @@ public class StudentScoreServiceImpl implements StudentScoreService {
             if (defenseEvaluationService.isDefenseCompleted(topic.getId())) {
                 response.setCouncilScore(score.getCouncilScore());
                 response.setFinalScore(score.getFinalScore());
+                // Cùng quy tắc DefenseScoreCalculator: Đạt khi điểm Hội đồng và điểm Tổng kết đều >= PASS_SCORE
+                if (score.getFinalScore() != null) {
+                    response.setDefenseResult(ScoreConstants.isPassed(score.getCouncilScore())
+                            && ScoreConstants.isPassed(score.getFinalScore())
+                            ? DefenseScoreResult.PASSED : DefenseScoreResult.FAILED);
+                }
             }
         }
         return response;

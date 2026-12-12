@@ -425,8 +425,81 @@ public class TeacherServiceImpl implements TeacherService {
                 .collect(Collectors.toList());
     }
 
+    // ================================= GIÁO VIÊN MỚI KHI IMPORT GVHD =================================
+    @Override
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
+    public List<String> validateNewTeachers(List<TeacherCreationRequest> requests) {
+        if (requests == null || requests.isEmpty()) {
+            return List.of();
+        }
+        List<TeacherRowData> rows = toNewTeacherRows(requests);
+        PendingTeacherSaves discarded = new PendingTeacherSaves(new ArrayList<>(), new ArrayList<>());
+        List<RowOutcome> outcomes = evaluateTeacherRows(rows, currentWriteScope(), true, false, discarded);
+        return outcomes.stream()
+                .map(outcome -> outcome.status() == RowImportStatus.ERROR ? outcome.errorMessage() : null)
+                .toList();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @PreAuthorize("hasRole('ADMIN') or hasRole('HEAD_OF_MAJOR')")
+    public List<Teacher> createNewTeachers(List<TeacherCreationRequest> requests) {
+        if (requests == null || requests.isEmpty()) {
+            return List.of();
+        }
+        List<TeacherRowData> rows = toNewTeacherRows(requests);
+        PendingTeacherSaves pending = new PendingTeacherSaves(new ArrayList<>(), new ArrayList<>());
+        List<RowOutcome> outcomes = evaluateTeacherRows(rows, currentWriteScope(), true, true, pending);
+        // Kiểm tra lại ngay trước khi ghi: dữ liệu có thể đã đổi sau bước kiểm tra -> ném lỗi để rollback cả lần import
+        for (int i = 0; i < outcomes.size(); i++) {
+            RowOutcome outcome = outcomes.get(i);
+            if (outcome.status() == RowImportStatus.ERROR) {
+                throw new AppException(outcome.error(),
+                        "Giáo viên " + rows.get(i).getEmail() + ": " + outcome.errorMessage());
+            }
+        }
+        savePending(pending);
+        // Chế độ chỉ tạo mới: mỗi dòng hợp lệ sinh đúng 1 giáo viên mới, theo thứ tự dòng
+        return List.copyOf(pending.teachers());
+    }
+
+    // Chuẩn hóa dữ liệu như thêm thủ công: email @tlu.edu.vn bỏ trống đơn vị -> Trường Đại học Thủy lợi
+    private static List<TeacherRowData> toNewTeacherRows(List<TeacherCreationRequest> requests) {
+        return requests.stream().map(request -> {
+            TeacherRowData row = TeacherRowData.fromRequest(request);
+            if (row.getOrganization().isEmpty() && row.getEmail().endsWith("@tlu.edu.vn")) {
+                row = row.withOrganization(TeacherOrganization.TLU_NAME);
+            }
+            return row;
+        }).toList();
+    }
+
     // ================================= PIPELINE XỬ LÝ =================================
     private List<RowOutcome> processTeacherRows(List<TeacherRowData> inputRows, MajorScope scope) {
+        PendingTeacherSaves pending = new PendingTeacherSaves(new ArrayList<>(), new ArrayList<>());
+        List<RowOutcome> outcomes = evaluateTeacherRows(inputRows, scope, false, true, pending);
+        savePending(pending);
+        return outcomes;
+    }
+
+    private void savePending(PendingTeacherSaves pending) {
+        if (!pending.accounts().isEmpty()) {
+            accountRepository.saveAll(pending.accounts());
+        }
+        if (!pending.teachers().isEmpty()) {
+            teacherRepository.saveAll(pending.teachers());
+        }
+    }
+
+    /**
+     * Kiểm tra từng dòng và gom các entity cần lưu vào pending (chưa ghi DB).
+     *
+     * @param newOnly     true: chỉ nhận giáo viên chưa có; email đã thuộc giáo viên khác -> lỗi, không sửa giáo viên cũ
+     * @param persistRole true: thiếu role LECTURER thì tạo trong DB; false: dùng role tạm (bước chỉ kiểm tra)
+     */
+    private List<RowOutcome> evaluateTeacherRows(List<TeacherRowData> inputRows, MajorScope scope,
+                                                 boolean newOnly, boolean persistRole, PendingTeacherSaves pending) {
         Map<String, Major> majorMap = buildMajorMap(majorService.getAllMajorEntities());
 
         // Nếu là TBM: tự động gán ngành của TBM nếu dòng dữ liệu để trống ngành
@@ -526,13 +599,10 @@ public class TeacherServiceImpl implements TeacherService {
                         Role r = new Role();
                         r.setName(com.example.tlu_gpms_system.common.enums.Role.LECTURER.name());
                         r.setDescription("Giáo viên");
-                        return roleRepository.save(r);
+                        return persistRole ? roleRepository.save(r) : r;
                     });
         }
 
-
-
-        PendingTeacherSaves pending = new PendingTeacherSaves(new ArrayList<>(), new ArrayList<>());
         List<RowOutcome> outcomes = new ArrayList<>(rows.size());
         for (int i = 0; i < rows.size(); i++) {
             TeacherRowData row = rows.get(i);
@@ -543,12 +613,12 @@ public class TeacherServiceImpl implements TeacherService {
             }
             Account account = accountByEmail.get(row.getEmail());
             Teacher teacher = account != null ? teacherByAccountId.get(account.getId()) : null;
+            if (newOnly && teacher != null) {
+                // Chỉ tạo mới: không đi vào nhánh kích hoạt lại / cập nhật để không sửa giáo viên đang có
+                outcomes.add(RowOutcome.duplicated(List.of("Email")));
+                continue;
+            }
             outcomes.add(reconcileTeacher(row, majorMap, account, teacher, accountsByPhone, lecturerRole, pending, titleById, titleByText));
-        }
-
-        if (!pending.accounts().isEmpty()) {
-            accountRepository.saveAll(pending.accounts());
-            teacherRepository.saveAll(pending.teachers());
         }
         return outcomes;
     }

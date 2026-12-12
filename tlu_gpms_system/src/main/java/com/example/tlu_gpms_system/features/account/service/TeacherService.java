@@ -42,6 +42,14 @@ public interface TeacherService {
     // Cách 2: nhập thủ công 1 giáo viên. Trả về code + message cho FE (xanh/vàng), lỗi thì ném AppException
     TeacherCreationResult createTeacher(TeacherCreationRequest request);
 
+    // Import GVHD (bước kiểm tra): kiểm tra giáo viên CHƯA có trong hệ thống theo đúng quy tắc thêm giáo viên,
+    // KHÔNG ghi DB. Trả về lý do lỗi của từng phần tử (null = hợp lệ), cùng thứ tự với danh sách truyền vào
+    List<String> validateNewTeachers(List<TeacherCreationRequest> requests);
+
+    // Import GVHD (bước ghi): tạo các giáo viên mới đã qua validateNewTeachers, chạy trong transaction của nơi gọi.
+    // Còn phần tử không hợp lệ thì ném AppException để rollback. Trả về giáo viên đã lưu, cùng thứ tự
+    List<Teacher> createNewTeachers(List<TeacherCreationRequest> requests);
+
     // Lấy tất cả giáo viên chưa làm GVHD trong học kỳ (nếu không truyền semesterId thì lấy kỳ hiện tại)
     List<TeacherResponse> getAvailableTeachers(UUID semesterId, String keyword);
 

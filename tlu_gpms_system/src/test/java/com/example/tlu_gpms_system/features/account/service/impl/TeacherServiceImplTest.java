@@ -2392,6 +2392,95 @@ class TeacherServiceImplTest {
         verify(accountRepository, never()).save(any());
     }
 
+    // ===== validateNewTeachers / createNewTeachers (giáo viên mới khi import GVHD) =====
+
+    // validateNewTeachers(List<TeacherCreationRequest> requests)
+    @Test
+    @UnitTestCase(id = "UTC131", method = "validateNewTeachers", type = Type.NORMAL,
+            precondition = "The logged-in user is an Admin; email an.nv@tlu.edu.vn, phone 0912345678 and code GV001 are not used yet",
+            input = "requests = [{GV001, Nguyễn Văn An, an.nv@tlu.edu.vn, 0912345678, organization empty, major KTPM, TS.}, {GV002, Trần Thị Bình, binh.tt@tlu.edu.vn, phone empty, major KTPM, TS.}]",
+            returns = "[null, \"" + "Số điện thoại không được để trống" + "\"]: the first lecturer is valid (organization filled in as Trường Đại học Thủy lợi), the second misses the phone. Nothing is saved")
+    void UTC131_validateNewTeachers_mixedRows_returnErrorPerRowWithoutSaving() {
+        TeacherCreationRequest valid = validCreationRequest("KTPM");
+        TeacherCreationRequest noPhone = TeacherCreationRequest.builder()
+                .teacherCode("GV002").firstName("Trần Thị").lastName("Bình")
+                .email("binh.tt@tlu.edu.vn").phone("").major("KTPM").academicTitle("TS.")
+                .build();
+        stubImportBase(adminScope);
+        stubNewIdentity("an.nv@tlu.edu.vn", "0912345678");
+        given(teacherRepository.existsByTeacherCode(eq("GV001"))).willReturn(false);
+
+        List<String> result = teacherService.validateNewTeachers(List.of(valid, noPhone));
+
+        assertThat(result).containsExactly(null, ErrorCode.PHONE_EMPTY.getMessage());
+        verify(accountRepository, never()).saveAll(anyList());
+        verify(teacherRepository, never()).saveAll(anyList());
+    }
+
+    // validateNewTeachers(List<TeacherCreationRequest> requests)
+    @Test
+    @UnitTestCase(id = "UTC132", method = "validateNewTeachers", type = Type.ABNORMAL,
+            precondition = "Email an.nv@tlu.edu.vn already belongs to the locked lecturer Nguyễn Văn An (code GV009)",
+            input = "requests = [{GV001, Nguyễn Văn An, an.nv@tlu.edu.vn, 0912345678, major KTPM, TS.}]",
+            returns = "[\"Email trùng với tài khoản đã tồn tại trong hệ thống\"]; the existing lecturer is not reactivated or changed")
+    void UTC132_validateNewTeachers_emailOfExistingTeacher_returnDuplicateWithoutChanging() {
+        Account account = buildAccount(200L, "an.nv@tlu.edu.vn", "Nguyễn Văn", "An", "0912345678", false);
+        Teacher existing = buildTeacher(100L, "GV009", TLU, majorKtpm, titleThs, account);
+        stubImportBase(adminScope);
+        stubExistingIdentity(account, existing, "0912345678", List.of(account));
+
+        List<String> result = teacherService.validateNewTeachers(List.of(validCreationRequest("KTPM")));
+
+        assertThat(result).containsExactly("Email trùng với tài khoản đã tồn tại trong hệ thống");
+        assertThat(account.getStatus()).isFalse();
+        assertThat(existing.getTeacherCode()).isEqualTo("GV009");
+        assertThat(existing.getAcademicTitle()).isSameAs(titleThs);
+        verify(accountRepository, never()).saveAll(anyList());
+    }
+
+    // createNewTeachers(List<TeacherCreationRequest> requests)
+    @Test
+    @UnitTestCase(id = "UTC133", method = "createNewTeachers", type = Type.NORMAL,
+            precondition = "The logged-in user is an Admin; email an.nv@tlu.edu.vn, phone 0912345678 and code GV001 are not used yet",
+            input = "requests = [{GV001, Nguyễn Văn An, an.nv@tlu.edu.vn, 0912345678, organization empty, major KTPM, TS.}]",
+            returns = "A new active account with the Giảng viên role and lecturer GV001 (Trường Đại học Thủy lợi, Kỹ thuật phần mềm, Tiến sĩ) are saved and the saved lecturer is returned")
+    void UTC133_createNewTeachers_validRow_saveAndReturnTeacher() {
+        stubImportBase(adminScope);
+        stubNewIdentity("an.nv@tlu.edu.vn", "0912345678");
+        given(teacherRepository.existsByTeacherCode(eq("GV001"))).willReturn(false);
+
+        List<Teacher> result = teacherService.createNewTeachers(List.of(validCreationRequest("KTPM")));
+
+        Account savedAccount = captureSavedAccounts().get(0);
+        assertThat(savedAccount.getStatus()).isTrue();
+        assertThat(savedAccount.getRoles()).containsExactly(lecturerRole);
+        List<Teacher> savedTeachers = captureSavedTeachers();
+        assertThat(result).containsExactlyElementsOf(savedTeachers);
+        assertThat(result.get(0).getTeacherCode()).isEqualTo("GV001");
+        assertThat(result.get(0).getOrganization()).isEqualTo(TLU);
+        assertThat(result.get(0).getMajor()).isSameAs(majorKtpm);
+        assertThat(result.get(0).getAcademicTitle()).isSameAs(titleTs);
+        assertThat(result.get(0).getAccount()).isSameAs(savedAccount);
+    }
+
+    // createNewTeachers(List<TeacherCreationRequest> requests)
+    @Test
+    @UnitTestCase(id = "UTC134", method = "createNewTeachers", type = Type.ABNORMAL,
+            precondition = "The logged-in user is an Admin",
+            input = "requests = [{GV001, Nguyễn Văn An, an.nv@tlu.edu.vn, phone \"09123\", major KTPM, TS.}]",
+            exception = "Giáo viên an.nv@tlu.edu.vn: Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0")
+    void UTC134_createNewTeachers_invalidRow_throwAppExceptionWithoutSaving() {
+        TeacherCreationRequest request = validCreationRequest("KTPM");
+        request.setPhone("09123");
+        stubImportBase(adminScope);
+
+        assertThatThrownBy(() -> teacherService.createNewTeachers(List.of(request)))
+                .isInstanceOf(AppException.class)
+                .hasMessage("Giáo viên an.nv@tlu.edu.vn: Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0")
+                .extracting("errorCode").isEqualTo(ErrorCode.PHONE_INVALID);
+        verify(accountRepository, never()).saveAll(anyList());
+        verify(teacherRepository, never()).saveAll(anyList());
+    }
     // ===== Helper =====
 
     // Stub chung cho pipeline thêm giáo viên: phạm vi ngành, danh mục ngành, danh mục học hàm
