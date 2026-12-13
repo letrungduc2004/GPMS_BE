@@ -1,8 +1,10 @@
 package com.example.tlu_gpms_system.features.report.controller;
 
 import com.example.tlu_gpms_system.configuration.exception.AppException;
+import com.example.tlu_gpms_system.common.utils.pdf_scanner.StudentIdCheckStatus;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
 import com.example.tlu_gpms_system.configuration.exception.GlobalException;
+import com.example.tlu_gpms_system.features.report.dto.response.PlagiarismPrecheckResponse;
 import com.example.tlu_gpms_system.features.report.dto.response.ThesisFinalReportResponse;
 import com.example.tlu_gpms_system.features.report.dto.response.ThesisProgressReportResponse;
 import com.example.tlu_gpms_system.features.report.entity.FinalReportStatus;
@@ -842,5 +844,82 @@ class ThesisReportControllerTest {
                 .andExpect(jsonPath("$.message").value(ErrorCode.THESIS_FINAL_REPORT_NOT_FOUND.getMessage()));
 
         verify(thesisReportService).getFinalReportDetail(eq(UNKNOWN_REPORT_ID));
+    }
+
+    // ===== precheckPlagiarismReport =====
+
+    // precheckPlagiarismReport(UUID publicId, MultipartFile plagiarismFile)
+    @Test
+    @UnitTestCase(id = "UTC035", method = "precheckPlagiarismReport", type = Type.NORMAL,
+            precondition = "Final report of student Lê Trung Đức (code 2251172489) is pending review; the plagiarism PDF document name contains student code 2251172489",
+            input = "publicId = final report of student Lê Trung Đức\n" +
+                    "plagiarismFile = PDF file \"bao_cao_dao_van.pdf\"",
+            returns = "HTTP 200, code 1000, the student code check result is MATCHED with document name \"64KTPM1_2251172489_LeTrungDuc\" and score 12.5")
+    void UTC035_precheckPlagiarismReport_matched_returnSuccess() throws Exception {
+        MockMultipartFile plagiarismFile = pdfFile("plagiarismFile", PLAGIARISM_FILE_NAME);
+        given(thesisReportService.precheckPlagiarismReport(eq(REPORT_PUBLIC_ID), any(MultipartFile.class)))
+                .willReturn(PlagiarismPrecheckResponse.builder()
+                        .studentIdStatus(StudentIdCheckStatus.MATCHED)
+                        .documentName("64KTPM1_2251172489_LeTrungDuc")
+                        .similarityScore(12.5)
+                        .build());
+
+        mockMvc.perform(multipart("/report/{publicId}/plagiarism-precheck", REPORT_PUBLIC_ID)
+                        .file(plagiarismFile))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.studentIdStatus").value("MATCHED"))
+                .andExpect(jsonPath("$.data.documentName").value("64KTPM1_2251172489_LeTrungDuc"))
+                .andExpect(jsonPath("$.data.similarityScore").value(12.5));
+
+        ArgumentCaptor<MultipartFile> fileCaptor = ArgumentCaptor.forClass(MultipartFile.class);
+        verify(thesisReportService).precheckPlagiarismReport(eq(REPORT_PUBLIC_ID), fileCaptor.capture());
+        assertThat(fileCaptor.getValue().getOriginalFilename()).isEqualTo(PLAGIARISM_FILE_NAME);
+    }
+
+    // precheckPlagiarismReport(UUID publicId, MultipartFile plagiarismFile)
+    @Test
+    @UnitTestCase(id = "UTC036", method = "precheckPlagiarismReport", type = Type.NORMAL,
+            precondition = "Final report of student Lê Trung Đức is pending review; the plagiarism PDF document name has no student code",
+            input = "publicId = final report of student Lê Trung Đức\n" +
+                    "plagiarismFile = PDF file \"bao_cao_dao_van.pdf\"",
+            returns = "HTTP 200, code 1000, the student code check result is UNVERIFIED (the screen shows a warning, not an error)")
+    void UTC036_precheckPlagiarismReport_unverified_returnSuccess() throws Exception {
+        MockMultipartFile plagiarismFile = pdfFile("plagiarismFile", PLAGIARISM_FILE_NAME);
+        given(thesisReportService.precheckPlagiarismReport(eq(REPORT_PUBLIC_ID), any(MultipartFile.class)))
+                .willReturn(PlagiarismPrecheckResponse.builder()
+                        .studentIdStatus(StudentIdCheckStatus.UNVERIFIED)
+                        .documentName("K64_DATN_Dot1_Check_CNTT_64KTPM1_LeTrungDuc")
+                        .similarityScore(12.5)
+                        .build());
+
+        mockMvc.perform(multipart("/report/{publicId}/plagiarism-precheck", REPORT_PUBLIC_ID)
+                        .file(plagiarismFile))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.studentIdStatus").value("UNVERIFIED"));
+
+        verify(thesisReportService).precheckPlagiarismReport(eq(REPORT_PUBLIC_ID), any(MultipartFile.class));
+    }
+
+    // precheckPlagiarismReport(UUID publicId, MultipartFile plagiarismFile)
+    @Test
+    @UnitTestCase(id = "UTC037", method = "precheckPlagiarismReport", type = Type.ABNORMAL,
+            precondition = "Final report of student Lê Trung Đức is pending review; the plagiarism PDF document name contains the code of another student",
+            input = "publicId = final report of student Lê Trung Đức\n" +
+                    "plagiarismFile = PDF file \"bao_cao_dao_van.pdf\"",
+            exception = "Cảnh báo nhầm tài liệu! File báo cáo PDF có mã sinh viên không khớp với sinh viên đang duyệt.")
+    void UTC037_precheckPlagiarismReport_studentCodeMismatch_returnBadRequest() throws Exception {
+        MockMultipartFile plagiarismFile = pdfFile("plagiarismFile", PLAGIARISM_FILE_NAME);
+        given(thesisReportService.precheckPlagiarismReport(eq(REPORT_PUBLIC_ID), any(MultipartFile.class)))
+                .willThrow(new AppException(ErrorCode.PLAGIARISM_REPORT_STUDENT_ID_MISMATCH));
+
+        mockMvc.perform(multipart("/report/{publicId}/plagiarism-precheck", REPORT_PUBLIC_ID)
+                        .file(plagiarismFile))
+                .andExpect(status().is(ErrorCode.PLAGIARISM_REPORT_STUDENT_ID_MISMATCH.getHttpStatus().value()))
+                .andExpect(jsonPath("$.code").value(ErrorCode.PLAGIARISM_REPORT_STUDENT_ID_MISMATCH.getCode()))
+                .andExpect(jsonPath("$.message").value(ErrorCode.PLAGIARISM_REPORT_STUDENT_ID_MISMATCH.getMessage()));
+
+        verify(thesisReportService).precheckPlagiarismReport(eq(REPORT_PUBLIC_ID), any(MultipartFile.class));
     }
 }

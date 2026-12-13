@@ -6,7 +6,6 @@ import com.example.tlu_gpms_system.configuration.exception.GlobalException;
 import com.example.tlu_gpms_system.features.account.dto.request.IntrospectRequest;
 import com.example.tlu_gpms_system.features.account.dto.request.LoginRequest;
 import com.example.tlu_gpms_system.features.account.dto.response.IntrospectResponse;
-import com.example.tlu_gpms_system.features.account.dto.response.LoginPostManResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.LoginResponse;
 import com.example.tlu_gpms_system.features.account.dto.response.UserInfoResponse;
 import com.example.tlu_gpms_system.features.account.service.AuthenticationService;
@@ -57,7 +56,6 @@ class AuthenticationControllerTest {
     private static final String GOOGLE_CODE = "4/0AeanS0b-google-code";
     private static final String REDIRECT_URI = "http://localhost:5173";
     private static final String STUDENT_NAME = "Lê Trung Đức";
-    private static final String STUDENT_EMAIL = "2251172489@e.tlu.edu.vn";
 
     private static final String ACCESS_TOKEN = "access-token-cua-le-trung-duc";
     private static final String BODY_TOKEN = "token-gui-trong-body";
@@ -592,74 +590,6 @@ class AuthenticationControllerTest {
                 .andExpect(jsonPath("$.message").value(ErrorCode.UNAUTHORIZED.getMessage()));
 
         verify(authenticationService).userInfo();
-    }
-
-    // ===== loginPostMan =====
-
-    // loginPostMan(String email, HttpServletResponse servletResponse)
-    @Test
-    @UnitTestCase(id = "UTC021", method = "loginPostMan", type = Type.NORMAL,
-            precondition = "Student Lê Trung Đức with email 2251172489@e.tlu.edu.vn exists in the system",
-            input = "email = \"2251172489@e.tlu.edu.vn\"\n" +
-                    "servletResponse = HTTP response sent back to the browser",
-            returns = "HTTP 200, code 1000, message \"Đăng nhập thành công\", returns the sign-in token")
-    void UTC021_loginPostMan_registeredEmail_returnToken() throws Exception {
-        given(authenticationService.loginPostMan(STUDENT_EMAIL)).willReturn(LoginPostManResponse.builder()
-                .token(ACCESS_TOKEN)
-                .authenticated(true)
-                .name(STUDENT_NAME)
-                .role(Set.of("STUDENT"))
-                .build());
-
-        mockMvc.perform(post("/login-postman")
-                        .contentType(MediaType.TEXT_PLAIN)
-                        .content(STUDENT_EMAIL))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(1000))
-                .andExpect(jsonPath("$.message").value("Đăng nhập thành công"))
-                .andExpect(jsonPath("$.data.token").value(ACCESS_TOKEN))
-                .andExpect(jsonPath("$.data.name").value(STUDENT_NAME));
-
-        verify(authenticationService).loginPostMan(eq(STUDENT_EMAIL));
-    }
-
-    // loginPostMan(String email, HttpServletResponse servletResponse)
-    @Test
-    @UnitTestCase(id = "UTC022", method = "loginPostMan", type = Type.ABNORMAL,
-            precondition = "Email khongtontai@e.tlu.edu.vn is not registered in the system",
-            input = "email = \"khongtontai@e.tlu.edu.vn\"\n" +
-                    "servletResponse = HTTP response sent back to the browser",
-            exception = "Tài khoản của bạn không được cấp phép hệ thống")
-    void UTC022_loginPostMan_unknownEmail_returnAccountInvalid() throws Exception {
-        String unknownEmail = "khongtontai@e.tlu.edu.vn";
-        willThrow(new AppException(ErrorCode.ACCOUNT_INVALID))
-                .given(authenticationService).loginPostMan(unknownEmail);
-
-        mockMvc.perform(post("/login-postman")
-                        .contentType(MediaType.TEXT_PLAIN)
-                        .content(unknownEmail))
-                .andExpect(status().is(ErrorCode.ACCOUNT_INVALID.getHttpStatus().value()))
-                .andExpect(jsonPath("$.code").value(ErrorCode.ACCOUNT_INVALID.getCode()))
-                .andExpect(jsonPath("$.message").value(ErrorCode.ACCOUNT_INVALID.getMessage()));
-
-        verify(authenticationService).loginPostMan(eq(unknownEmail));
-    }
-
-    // loginPostMan(String email, HttpServletResponse servletResponse)
-    @Test
-    @UnitTestCase(id = "UTC023", method = "loginPostMan", type = Type.ABNORMAL,
-            input = "email = empty request body\n" +
-                    "servletResponse = HTTP response sent back to the browser",
-            exception = "Yêu cầu không hợp lệ")
-    void UTC023_loginPostMan_emptyBody_returnInvalidRequest() throws Exception {
-        mockMvc.perform(post("/login-postman")
-                        .contentType(MediaType.TEXT_PLAIN)
-                        .content(""))
-                .andExpect(status().is(ErrorCode.INVALID_REQUEST.getHttpStatus().value()))
-                .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_REQUEST.getCode()))
-                .andExpect(jsonPath("$.message").value(ErrorCode.INVALID_REQUEST.getMessage()));
-
-        verifyNoInteractions(authenticationService);
     }
 
     // ===== Bổ sung case để phủ đủ nhánh chọn token =====

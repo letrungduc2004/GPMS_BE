@@ -506,7 +506,6 @@ public enum ErrorCode {
         PLAGIARISM_SCORE_MISMATCH(4000, "Số liệu không khớp! Tỷ lệ trùng lặp bạn nhập khác với kết quả trong file báo cáo PDF. Vui lòng kiểm tra lại tài liệu!", HttpStatus.BAD_REQUEST),
         PLAGIARISM_RATE_EXCEEDED(4000, "Tỷ lệ trùng lặp trong báo cáo vượt quá ngưỡng cho phép (tối đa 35%). Đồ án không đủ điều kiện duyệt!", HttpStatus.BAD_REQUEST),
         EXPECTED_STUDENT_ID_REQUIRED(4000, "Mã sinh viên cần đối chiếu (expectedStudentId) không được để trống!", HttpStatus.BAD_REQUEST),
-        PLAGIARISM_REPORT_STUDENT_ID_NOT_FOUND(4000, "Không tìm thấy Mã sinh viên hợp lệ trong mục 'Tên tài liệu' của file báo cáo PDF (Quy chuẩn: Lop_MSV_HoTen)!", HttpStatus.BAD_REQUEST),
         PLAGIARISM_REPORT_STUDENT_ID_MISMATCH(4000, "Cảnh báo nhầm tài liệu! File báo cáo PDF có mã sinh viên không khớp với sinh viên đang duyệt.", HttpStatus.BAD_REQUEST),
         PDF_FILE_EMPTY(4000, "File PDF rỗng!", HttpStatus.BAD_REQUEST),
         PLAGIARISM_REPORT_INTERNAL_INCONSISTENCY(4000, "Phát hiện bất thường trong file PDF: 'Điểm trùng lặp' ở phần thông tin không khớp với biểu đồ kết quả!", HttpStatus.BAD_REQUEST),

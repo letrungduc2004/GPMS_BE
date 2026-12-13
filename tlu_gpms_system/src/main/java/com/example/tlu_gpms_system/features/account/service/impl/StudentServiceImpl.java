@@ -116,12 +116,20 @@ public class StudentServiceImpl implements StudentService {
     private final AuthenticationService authenticationService;
     private final SendGridMailService sendGridMailService;
 
-    // Link trang đăng nhập của sinh viên, chèn vào mail báo đủ điều kiện làm đồ án
-    @Value("${app.student-login-url:}")
-    private String studentLoginUrl;
+    private static final String ELIGIBLE_NOTIFICATION =
+            "Bạn đã đủ điều kiện thực hiện Đồ án tốt nghiệp trong học kỳ này.";
+    // Nội dung email theo mẫu chung của GPMS: lời chào, nội dung, hướng dẫn, chữ ký
+    private static final String ELIGIBLE_MAIL_CONTENT = """
+            Chào bạn,
 
-    private static final String ELIGIBLE_NOTIFICATION = "Bạn đã đủ điều kiện làm đồ án trong kì này";
-    private static final String ELIGIBLE_MAIL_TITLE = "Thông báo đủ điều kiện làm đồ án";
+            %s
+
+            Bạn vui lòng đăng nhập hệ thống GPMS để xem chi tiết và thực hiện các bước tiếp theo.
+
+            Trân trọng,
+            Hệ thống Quản lý Đồ án tốt nghiệp (GPMS) - Trường Đại học Thủy Lợi
+            (Email gửi tự động, vui lòng không trả lời email này.)""".formatted(ELIGIBLE_NOTIFICATION);
+    private static final String ELIGIBLE_MAIL_TITLE = "[GPMS] Thông báo đủ điều kiện thực hiện ĐATN";
 
     @Override
     @Transactional(readOnly = true)
@@ -793,7 +801,7 @@ public class StudentServiceImpl implements StudentService {
         accounts.forEach(account -> notificationService.pushNotification(ELIGIBLE_NOTIFICATION, account));
 
         List<String> emails = accounts.stream().map(Account::getEmail).toList();
-        String content = ELIGIBLE_NOTIFICATION + ", vui lòng truy cập \"" + studentLoginUrl + "\" để đăng nhập";
+        String content = ELIGIBLE_MAIL_CONTENT;
         // Gửi mail ở luồng khác để API không phải chờ SendGrid; lỗi gửi mail không ảnh hưởng dữ liệu đã lưu
         Runnable sendMail = () -> CompletableFuture.runAsync(() -> {
             try {
