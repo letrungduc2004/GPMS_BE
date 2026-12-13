@@ -45,9 +45,11 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
@@ -132,7 +134,8 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        SemesterDeadline deadline = getConfiguredOutlineDeadline(semester.getId(), outline);
+        // Nộp đề cương: không kiểm tra giờ bắt đầu, mốc chưa thiết lập / chưa đặt giờ kết thúc thì không chặn
+        SemesterDeadline deadline = findOutlineDeadline(semester.getId(), outline);
         validateSubmissionWindowOpen(deadline, now);
 
         // Upload file đề cương lên Cloudinary (chỉ nhận .doc, .docx, .pdf dưới 10 MB)
@@ -417,14 +420,29 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         List<ThesisOutline> outlines = thesisOutlineRepository
                 .findForSupervisorView(teacher.getId(), semester.getPublicId(), status);
 
-        return outlines.stream()
+        List<ThesisOutlineResponse> responses = new ArrayList<>(outlines.stream()
                 .map(o -> thesisOutlineMapping.toResponse(
                         o,
                         null,
                         false,
                         isMainSupervisor(o.getThesisTopic(), teacher)
                 ))
-                .toList();
+                .toList());
+
+        // Không lọc theo trạng thái: thêm cả sinh viên chưa có bản ghi đề cương (chưa nộp, chưa phân công GVNX)
+        // để GVHD thấy đủ danh sách sinh viên mình hướng dẫn. Các dòng này không có publicId đề cương.
+        if (status == null) {
+            Set<Long> topicIdsWithOutline = outlines.stream()
+                    .map(o -> o.getThesisTopic().getId())
+                    .collect(Collectors.toSet());
+            thesisTopicRepository.findForSupervisorInSemester(teacher.getId(), semester.getPublicId())
+                    .stream()
+                    .filter(topic -> !topicIdsWithOutline.contains(topic.getId()))
+                    .map(topic -> thesisOutlineMapping.toResponseFromTopicAndDeadline(topic, null))
+                    .forEach(responses::add);
+        }
+
+        return responses;
     }
 
     @Override
@@ -565,19 +583,29 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
     }
 
     private SemesterDeadline getConfiguredOutlineDeadline(Long semesterId, ThesisOutline outline) {
-        SemesterDeadline deadline = outline != null ? outline.getDeadline() : null;
-        if (deadline == null) {
-            deadline = deadlineCheckService.getSvNopDeCuongDeadline(semesterId).orElse(null);
-        }
+        SemesterDeadline deadline = findOutlineDeadline(semesterId, outline);
         if (deadline == null || deadline.getStartDate() == null) {
             throw new AppException(ErrorCode.OUTLINE_DEADLINE_NOT_FOUND);
         }
         return deadline;
     }
 
+    // Mốc nộp đề cương gắn với đề cương, chưa có thì lấy mốc của học kỳ; có thể null (chưa thiết lập)
+    private SemesterDeadline findOutlineDeadline(Long semesterId, ThesisOutline outline) {
+        SemesterDeadline deadline = outline != null ? outline.getDeadline() : null;
+        if (deadline == null) {
+            deadline = deadlineCheckService.getSvNopDeCuongDeadline(semesterId).orElse(null);
+        }
+        return deadline;
+    }
+
+    // Sinh viên nộp đề cương: không kiểm tra giờ bắt đầu; chỉ chặn khi đã quá giờ kết thúc (nếu có)
+    // hoặc mốc đang gia hạn chấm (EXTENDED) / đã đóng (COMPLETED)
     private void validateSubmissionWindowOpen(SemesterDeadline deadline, LocalDateTime now) {
-        if (now.isBefore(deadline.getStartDate())
-                || deadline.isEndedAt(now)
+        if (deadline == null) {
+            return;
+        }
+        if (deadline.isEndedAt(now)
                 || deadline.getStatus() == DeadlineStatus.EXTENDED
                 || deadline.getStatus() == DeadlineStatus.COMPLETED) {
             throw new AppException(ErrorCode.OUTLINE_SUBMISSION_DEADLINE_CLOSED);

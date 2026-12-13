@@ -603,27 +603,31 @@ class ThesisReportServiceImplTest {
 
     // submitProgressReport(UUID topicPublicId, MultipartFile file, String supervisorNote)
     @Test
-    @UnitTestCase(id = "UTC013", method = "submitProgressReport", type = Type.ABNORMAL,
-            precondition = "Học kỳ 1 năm học 2025-2026 has not configured a report submission deadline",
+    @UnitTestCase(id = "UTC013", method = "submitProgressReport", type = Type.NORMAL,
+            precondition = "Học kỳ 1 năm học 2025-2026 has not configured a report submission deadline (no time limit); lecturer Trần Minh Tuấn is the main supervisor of the in-progress topic with approved outline",
             input = "topicPublicId = topic \"Hệ thống quản lý đồ án tốt nghiệp\"\n" +
                     "file = PDF file \"64KTPM1_2251172401_NguyenVanAn.pdf\" (1024 bytes)\n" +
                     "supervisorNote = \"Đạt tiến độ\"",
-            exception = "Chưa cấu hình thời hạn nộp báo cáo cho học kỳ này")
-    void UTC013_submitProgressReport_deadlineNotConfigured_throwAppException() {
+            returns = "The submission is accepted without a time limit: a new progress report is saved with the uploaded file URL and note \"Đạt tiến độ\"",
+            log = "\"GVHD đã nộp phiếu theo dõi tiến độ.\"")
+    void UTC013_submitProgressReport_deadlineNotConfigured_saveProgressReportWithoutTimeLimit() {
         MultipartFile file = createFile(VALID_PDF_NAME, 1024L);
+        String uploadedUrl = "https://res.cloudinary.com/gpms/progress-1.pdf";
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisTopicService.getTopicByPublicId(stage3Topic.getPublicId())).willReturn(Optional.of(stage3Topic));
         given(deadlineCheckService.getNopBaoCaoVaPhieuTheoDoiDeadline(ongoingSemester.getId()))
                 .willReturn(Optional.empty());
+        given(cloudinaryFunction.uploadFile(file)).willReturn(uploadedUrl);
+        given(thesisProgressReportRepository.findByThesisTopicId(stage3Topic.getId())).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> thesisReportService.submitProgressReport(stage3Topic.getPublicId(), file, "Đạt tiến độ"))
-                .isInstanceOf(AppException.class)
-                .hasMessage("Chưa cấu hình thời hạn nộp báo cáo cho học kỳ này")
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.REPORT_DEADLINE_NOT_FOUND);
+        thesisReportService.submitProgressReport(stage3Topic.getPublicId(), file, "Đạt tiến độ");
 
-        verifyNoInteractions(thesisProgressReportRepository, cloudinaryFunction);
+        ArgumentCaptor<ThesisProgressReport> captor = ArgumentCaptor.forClass(ThesisProgressReport.class);
+        verify(thesisProgressReportRepository).save(captor.capture());
+        ThesisProgressReport saved = captor.getValue();
+        assertThat(saved.getProgressFile()).isEqualTo(uploadedUrl);
+        assertThat(saved.getSupervisorNote()).isEqualTo("Đạt tiến độ");
     }
 
     // submitProgressReport(UUID topicPublicId, MultipartFile file, String supervisorNote)

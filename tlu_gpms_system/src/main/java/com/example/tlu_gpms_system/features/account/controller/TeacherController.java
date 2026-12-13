@@ -85,6 +85,25 @@ public class TeacherController {
     }
 
     /**
+     * Xuất danh sách giảng viên ra file Excel (.xlsx), cùng bộ lọc với GET /teacher/all
+     * (học kỳ, từ khóa, ngành, trong/ngoài trường, trạng thái phân công).
+     */
+    @GetMapping({"/teacher/export", "/api/teachers/export"})
+    public ResponseEntity<byte[]> exportTeachers(
+            @RequestParam(name = "semesterId", required = false) UUID semesterId,
+            @RequestParam(name = "keyword", required = false) String keyword,
+            @RequestParam(name = "majorId", required = false) UUID majorId,
+            @RequestParam(name = "unitType", required = false) String unitType,
+            @RequestParam(name = "isAssigned", required = false) Boolean isAssigned) {
+        byte[] file = teacherService.exportTeachers(semesterId, keyword, majorId, unitType, isAssigned);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename("danh_sach_giang_vien.xlsx").build().toString())
+                .contentType(MediaType.parseMediaType(XLSX_CONTENT_TYPE))
+                .body(file);
+    }
+
+    /**
      * Thêm mới 1 giáo viên thủ công.
      */
     @PostMapping({"/teacher", "/api/teachers"})

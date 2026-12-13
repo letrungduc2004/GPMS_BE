@@ -36,6 +36,15 @@ public interface TeacherService {
             Boolean isAssigned
     );
 
+    // Xuất danh sách giảng viên ra file Excel (.xlsx), áp dụng cùng bộ lọc với getAllTeachersList
+    byte[] exportTeachers(
+            UUID semesterId,
+            String keyword,
+            UUID majorId,
+            String unitType,
+            Boolean isAssigned
+    );
+
     // Cách 1: import danh sách giáo viên từ file Excel (lưu một phần: dòng hợp lệ vẫn được lưu)
     TeacherImportResponse importTeachers(MultipartFile file);
 

@@ -27,6 +27,7 @@ import com.example.tlu_gpms_system.features.account.service.TeacherService;
 import com.example.tlu_gpms_system.features.account.service.helper.student.StudentRowOutcome;
 import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherColumn;
 import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherExcelReader;
+import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherExcelWriter;
 import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherOrganization;
 import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherRowData;
 import com.example.tlu_gpms_system.features.account.service.helper.teacher.TeacherRowValidator;
@@ -297,6 +298,14 @@ public class TeacherServiceImpl implements TeacherService {
                 })
                 .map(t -> TeacherResponse.fromEntity(t, assignedTeacherIds.contains(t.getId())))
                 .toList();
+    }
+
+    // ================================= EXPORT EXCEL =================================
+    @Override
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('VIEW_TEACHER') or hasAnyRole('ADMIN', 'HEAD_OF_MAJOR')")
+    public byte[] exportTeachers(UUID semesterId, String keyword, UUID majorId, String unitType, Boolean isAssigned) {
+        return TeacherExcelWriter.write(getAllTeachersList(semesterId, keyword, majorId, unitType, isAssigned));
     }
 
     // ================================= IMPORT EXCEL =================================

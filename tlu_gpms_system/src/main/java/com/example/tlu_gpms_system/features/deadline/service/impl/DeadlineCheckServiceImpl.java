@@ -151,7 +151,8 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
     // =========================================================================
     @Override
     public void checkThanhLapHoiDong(Long semesterId) {
-        checkDeadline(DeadlineCodeConstants.THANH_LAP_HOI_DONG, semesterId);
+        // Thành lập hội đồng: không kiểm tra giờ bắt đầu, chỉ chặn khi đã quá giờ kết thúc (nếu có)
+        checkDeadlineEndOnly(DeadlineCodeConstants.THANH_LAP_HOI_DONG, semesterId);
     }
 
     @Override
@@ -336,6 +337,29 @@ public class DeadlineCheckServiceImpl implements DeadlineCheckService {
         }
 
         // Đã bắt đầu và chưa quá hạn -> Hợp lệ, cho phép tiếp tục thao tác
+    }
+
+    @Override
+    public void checkDeadlineEndOnly(String templateCode, Long semesterId) {
+        if (semesterId == null) {
+            throw new AppException(ErrorCode.SEMESTER_NOT_FOUND, "Không tìm thấy thông tin học kỳ để kiểm tra thời hạn");
+        }
+
+        // Mốc chưa thiết lập hoặc chưa đặt giờ kết thúc -> không giới hạn, cho phép thao tác
+        SemesterDeadline deadline = getDeadline(templateCode, semesterId).orElse(null);
+        if (deadline == null || !deadline.isEndedAt(LocalDateTime.now())) {
+            return;
+        }
+
+        String milestoneName = deadlineTemplateRepository.findByCode(templateCode)
+                .map(DeadlineTemplate::getName)
+                .orElse(templateCode);
+        throw new AppException(
+                ErrorCode.DEADLINE_EXPIRED,
+                String.format("Thời hạn '%s' đã kết thúc vào %s",
+                        milestoneName,
+                        deadline.getEndDate().format(DATE_FORMATTER))
+        );
     }
 
     @Override

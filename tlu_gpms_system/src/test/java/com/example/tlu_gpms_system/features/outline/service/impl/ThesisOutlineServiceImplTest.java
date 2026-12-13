@@ -873,30 +873,35 @@ class ThesisOutlineServiceImplTest {
 
     // submitOutline(MultipartFile file, String submissionNote, String title)
     @Test
-    @UnitTestCase(id = "UTC020", method = "submitOutline", type = Type.ABNORMAL,
-            precondition = "Student Lê Trung Đức has an eligible topic with assigned commenting lecturer Trần Thị Hoa, but no outline submission deadline is configured for Học kỳ 1 năm học 2025-2026",
+    @UnitTestCase(id = "UTC020", method = "submitOutline", type = Type.NORMAL,
+            precondition = "Student Lê Trung Đức has an eligible topic with assigned commenting lecturer Trần Thị Hoa, but no outline submission deadline is configured for Học kỳ 1 năm học 2025-2026 (no time limit)",
             input = "file = valid .pdf file named \"64KTPM1_2251172489_LeTrungDuc.pdf\" (2048 bytes)\n" +
                     "submissionNote = \"Nộp đề cương\"\n" +
                     "title = \"Đề cương\"",
-            exception = "Chưa cấu hình thời hạn nộp đề cương cho học kỳ này")
-    void UTC020_submitOutline_deadlineNotConfigured_throwOutlineDeadlineNotFound() {
+            returns = "The submission is accepted without a time limit: the file is uploaded and the outline is saved with status Pending and no linked deadline",
+            log = "\"Sinh viên Lê Trung Đức đã nộp đề cương chờ bạn thẩm định.\"")
+    void UTC020_submitOutline_deadlineNotConfigured_saveOutlineWithoutTimeLimit() {
         outline.setDeadline(null);
         MultipartFile file = mockDocumentFile("64KTPM1_2251172489_LeTrungDuc.pdf", 2048);
+        String uploadedUrl = "https://cdn.example.com/64KTPM1_2251172489_LeTrungDuc.pdf";
         given(authenticationService.getAccountInfo()).willReturn(studentAccount);
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(topic));
         given(thesisOutlineRepository.findByThesisTopicId(topic.getId())).willReturn(Optional.of(outline));
         given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId())).willReturn(Optional.empty());
+        given(cloudinaryFunction.uploadFile(file)).willReturn(uploadedUrl);
+        given(thesisOutlineMapping.formatFullName(studentAccount)).willReturn("Lê Trung Đức");
 
-        assertThatThrownBy(() -> thesisOutlineService.submitOutline(file, "Nộp đề cương", "Đề cương"))
-                .isInstanceOf(AppException.class)
-                .hasMessage(ErrorCode.OUTLINE_DEADLINE_NOT_FOUND.getMessage())
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.OUTLINE_DEADLINE_NOT_FOUND);
+        thesisOutlineService.submitOutline(file, "Nộp đề cương", "Đề cương");
 
-        verify(cloudinaryFunction, never()).uploadFile(any());
-        verify(thesisOutlineRepository, never()).save(any());
+        verify(cloudinaryFunction).uploadFile(eq(file));
+        ArgumentCaptor<ThesisOutline> outlineCaptor = ArgumentCaptor.forClass(ThesisOutline.class);
+        verify(thesisOutlineRepository).save(outlineCaptor.capture());
+        ThesisOutline savedOutline = outlineCaptor.getValue();
+        assertThat(savedOutline.getOutlineFile()).isEqualTo(uploadedUrl);
+        assertThat(savedOutline.getStatus()).isEqualTo(OutlineStatus.PENDING);
+        assertThat(savedOutline.getDeadline()).isNull();
     }
 
     // submitOutline(MultipartFile file, String submissionNote, String title)

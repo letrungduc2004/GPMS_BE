@@ -124,7 +124,7 @@ public class ThesisReportServiceImpl implements ThesisReportService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        SemesterDeadline deadline = getConfiguredReportDeadline(topic.getSemester().getId(), null);
+        SemesterDeadline deadline = findReportDeadline(topic.getSemester().getId(), null);
         validateProgressReportWindowOpen(deadline, now);
 
         DocumentFileValidator.validateDocumentFile(
@@ -199,7 +199,7 @@ public class ThesisReportServiceImpl implements ThesisReportService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        SemesterDeadline deadline = getConfiguredReportDeadline(semester.getId(), existingReport);
+        SemesterDeadline deadline = findReportDeadline(semester.getId(), existingReport);
         validateStudentSubmissionWindowOpen(deadline, now);
 
         String fileUrl = cloudinaryFunction.uploadFile(file);
@@ -669,27 +669,40 @@ public class ThesisReportServiceImpl implements ThesisReportService {
     }
 
     private SemesterDeadline getConfiguredReportDeadline(Long semesterId, ThesisFinalReport report) {
-        SemesterDeadline deadline = report != null ? report.getDeadline() : null;
-        if (deadline == null) {
-            deadline = deadlineCheckService.getNopBaoCaoVaPhieuTheoDoiDeadline(semesterId).orElse(null);
-        }
+        SemesterDeadline deadline = findReportDeadline(semesterId, report);
         if (deadline == null || deadline.getStartDate() == null) {
             throw new AppException(ErrorCode.REPORT_DEADLINE_NOT_FOUND);
         }
         return deadline;
     }
 
+    // Mốc nộp báo cáo gắn với báo cáo, chưa có thì lấy mốc của học kỳ; có thể null (chưa thiết lập)
+    private SemesterDeadline findReportDeadline(Long semesterId, ThesisFinalReport report) {
+        SemesterDeadline deadline = report != null ? report.getDeadline() : null;
+        if (deadline == null) {
+            deadline = deadlineCheckService.getNopBaoCaoVaPhieuTheoDoiDeadline(semesterId).orElse(null);
+        }
+        return deadline;
+    }
+
+    // GVHD nộp phiếu theo dõi: không kiểm tra giờ bắt đầu; chỉ chặn khi đã quá giờ kết thúc (nếu có) hoặc mốc đã đóng
     private void validateProgressReportWindowOpen(SemesterDeadline deadline, LocalDateTime now) {
-        if (now.isBefore(deadline.getStartDate())
-                || deadline.isEndedAt(now)
+        if (deadline == null) {
+            return;
+        }
+        if (deadline.isEndedAt(now)
                 || deadline.getStatus() == DeadlineStatus.COMPLETED) {
             throw new AppException(ErrorCode.PROGRESS_REPORT_DEADLINE_CLOSED);
         }
     }
 
+    // Sinh viên nộp báo cáo: không kiểm tra giờ bắt đầu; chỉ chặn khi đã quá giờ kết thúc (nếu có)
+    // hoặc mốc đang gia hạn chấm (EXTENDED) / đã đóng (COMPLETED)
     private void validateStudentSubmissionWindowOpen(SemesterDeadline deadline, LocalDateTime now) {
-        if (now.isBefore(deadline.getStartDate())
-                || deadline.isEndedAt(now)
+        if (deadline == null) {
+            return;
+        }
+        if (deadline.isEndedAt(now)
                 || deadline.getStatus() == DeadlineStatus.EXTENDED
                 || deadline.getStatus() == DeadlineStatus.COMPLETED) {
             throw new AppException(ErrorCode.FINAL_REPORT_SUBMISSION_DEADLINE_CLOSED);
