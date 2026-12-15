@@ -67,7 +67,12 @@ public class PlagiarismReportExtractorService {
             throw new AppException(ErrorCode.PLAGIARISM_REPORT_DATA_NOT_FOUND);
         }
 
-        // 3. ĐỐI CHIẾU NGẶT NGHÈO 1: So khớp tỷ lệ % GVHD nhập với tỷ lệ % trong PDF (sai số < 0.01)
+        // 3. ĐỐI CHIẾU 1 (Chống tải nhầm file của SV khác) - Mã sinh viên trong mục "Tên tài liệu" của PDF.
+        //    Kiểm tra TRƯỚC khi so tỷ lệ để file nộp nhầm luôn báo đúng lỗi nộp nhầm, dù GVHD nhập tỷ lệ bao nhiêu.
+        //    Khác SV của đề tài -> báo lỗi. Không xác định được -> vẫn cho lưu (FE đã cảnh báo ở bước precheck).
+        checkStudentId(extracted, expectedStudentId);
+
+        // 4. ĐỐI CHIẾU NGẶT NGHÈO 2: So khớp tỷ lệ % GVHD nhập với tỷ lệ % trong PDF (sai số < 0.01)
         if (Math.abs(extracted.similarityScore() - lecturerInputScore) >= 0.01) {
             throw new AppException(
                     ErrorCode.PLAGIARISM_SCORE_MISMATCH,
@@ -79,7 +84,7 @@ public class PlagiarismReportExtractorService {
             );
         }
 
-        // 4. KIỂM TRA NGƯỠNG TRÙNG LẶP (Tối đa 35% theo quy định)
+        // 5. KIỂM TRA NGƯỠNG TRÙNG LẶP (Tối đa 35% theo quy định)
         if (extracted.similarityScore() > 35.0) {
             throw new AppException(
                     ErrorCode.PLAGIARISM_RATE_EXCEEDED,
@@ -89,10 +94,6 @@ public class PlagiarismReportExtractorService {
                     )
             );
         }
-
-        // 5. ĐỐI CHIẾU 2 (Chống tải nhầm file của SV khác) - Mã sinh viên trong mục "Tên tài liệu" của PDF.
-        //    Khác SV của đề tài -> báo lỗi. Không xác định được -> vẫn cho lưu (FE đã cảnh báo ở bước precheck).
-        checkStudentId(extracted, expectedStudentId);
 
         return extracted;
     }
