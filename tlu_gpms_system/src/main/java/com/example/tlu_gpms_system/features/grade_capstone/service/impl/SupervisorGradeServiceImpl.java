@@ -62,8 +62,6 @@ import java.util.*;
 public class SupervisorGradeServiceImpl implements SupervisorGradeService {
 
     private static final EvaluationType SHEET_TYPE = EvaluationType.ADVISOR;
-    private static final String DISQUALIFY_REASON_ADVISOR_SCORE =
-            "Điểm hướng dẫn dưới " + ScoreConstants.PASS_SCORE + ", không đủ điều kiện tham gia phản biện";
 
     private final EvaluationSheetRepository evaluationSheetRepository;
     private final EvaluationDetailRepository evaluationDetailRepository;
@@ -304,15 +302,21 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
         eventPublisher.publishEvent(new EvaluationSheetChangedEvent(topic.getId(), SHEET_TYPE));
 
         // Điểm hướng dẫn dưới ngưỡng đạt: đình chỉ đề tài ngay khi nộp (trượt, không được phản biện).
-        // Đề tài đã đình chỉ thì phiếu chỉ còn xem, không sửa / nộp lại được nữa
+        // GVHD vẫn sửa / nộp lại được; nộp lại đạt ngưỡng thì đề tài trở lại đang thực hiện
         boolean failed = advisorScore != null && !ScoreConstants.isPassed(advisorScore);
+        boolean restored = false;
         if (failed) {
             topic.setStatus(TopicStatus.DISQUALIFIED);
-            topic.setDisqualificationReason(DISQUALIFY_REASON_ADVISOR_SCORE);
+            topic.setDisqualificationReason(AdvisorGradingRules.DISQUALIFY_REASON_ADVISOR_SCORE);
             thesisTopicService.save(topic);
+        } else if (AdvisorGradingRules.isDisqualifiedByAdvisorScore(topic)) {
+            topic.setStatus(TopicStatus.IN_PROGRESS);
+            topic.setDisqualificationReason(null);
+            thesisTopicService.save(topic);
+            restored = true;
         }
 
-        notifyStudentAfterCommit(topic, resubmit, failed);
+        notifyStudentAfterCommit(topic, resubmit, failed, restored);
         return buildSheetResponse(sheet, topic, details);
     }
 
@@ -529,7 +533,7 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
      * Thông báo cho sinh viên sau khi nộp / nộp lại phiếu (không kèm số điểm); điểm dưới ngưỡng thì báo trượt.
      * Gửi sau khi commit, trong transaction riêng: lỗi gửi thông báo không hủy việc nộp phiếu.
      */
-    private void notifyStudentAfterCommit(ThesisTopic topic, boolean resubmit, boolean failed) {
+    private void notifyStudentAfterCommit(ThesisTopic topic, boolean resubmit, boolean failed, boolean restored) {
         Student student = topic.getStudent();
         Account recipient = student != null ? student.getAccount() : null;
         if (recipient == null) {
@@ -538,7 +542,8 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
         String action = resubmit ? "cập nhật" : "chấm";
         String message = "Giảng viên hướng dẫn đã " + action + " điểm hướng dẫn cho đồ án \"" + topic.getName() + "\" của bạn."
                 + (failed ? " Điểm hướng dẫn chưa đạt " + ScoreConstants.PASS_SCORE
-                        + " nên đồ án không đủ điều kiện tham gia phản biện." : "");
+                        + " nên đồ án không đủ điều kiện tham gia phản biện." : "")
+                + (restored ? " Đồ án đã đủ điều kiện tham gia phản biện trở lại." : "");
         Runnable send = () -> {
             try {
                 evaluationSheetCommandService.sendNotification(message, recipient);

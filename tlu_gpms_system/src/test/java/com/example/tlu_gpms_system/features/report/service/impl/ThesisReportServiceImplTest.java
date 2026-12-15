@@ -1204,7 +1204,6 @@ class ThesisReportServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisFinalReportRepository.findByPublicId(report.getPublicId())).willReturn(Optional.of(report));
-        given(thesisProgressReportRepository.existsByThesisTopicId(stage3Topic.getId())).willReturn(true);
         given(plagiarismReportExtractorService.verifyAndValidateStrict(plagiarismFile, 18.5, "2251172401"))
                 .willReturn(new PlagiarismReportDto("64KTPM1_2251172401_NguyenVanAn", "2251172401", 18.5, "80/80", List.of(), "PDFBOX_REGEX"));
         given(cloudinaryFunction.uploadFile(plagiarismFile)).willReturn(plagiarismUrl);
@@ -1262,7 +1261,6 @@ class ThesisReportServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisFinalReportRepository.findByPublicId(report.getPublicId())).willReturn(Optional.of(report));
-        given(thesisProgressReportRepository.existsByThesisTopicId(stage3Topic.getId())).willReturn(true);
         given(plagiarismReportExtractorService.verifyAndValidateStrict(plagiarismFile, 32.0, "2251172401"))
                 .willReturn(new PlagiarismReportDto("64KTPM1_2251172401_NguyenVanAn", "2251172401", 32.0, "80/80", List.of(), "PDFBOX_REGEX"));
         given(cloudinaryFunction.uploadFile(plagiarismFile)).willReturn(plagiarismUrl);
@@ -1314,7 +1312,6 @@ class ThesisReportServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisFinalReportRepository.findByPublicId(report.getPublicId())).willReturn(Optional.of(report));
-        given(thesisProgressReportRepository.existsByThesisTopicId(stage3Topic.getId())).willReturn(true);
         given(plagiarismReportExtractorService.verifyAndValidateStrict(plagiarismFile, 40.0, "2251172401"))
                 .willReturn(new PlagiarismReportDto("64KTPM1_2251172401_NguyenVanAn", "2251172401", 40.0, "80/80", List.of(), "PDFBOX_REGEX"));
         given(cloudinaryFunction.uploadFile(plagiarismFile)).willReturn(plagiarismUrl);
@@ -1359,7 +1356,6 @@ class ThesisReportServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisFinalReportRepository.findByPublicId(report.getPublicId())).willReturn(Optional.of(report));
-        given(thesisProgressReportRepository.existsByThesisTopicId(stage3Topic.getId())).willReturn(true);
         given(plagiarismReportExtractorService.verifyAndValidateStrict(plagiarismFile, 35.0, "2251172401"))
                 .willReturn(new PlagiarismReportDto("64KTPM1_2251172401_NguyenVanAn", "2251172401", 35.0, "80/80", List.of(), "PDFBOX_REGEX"));
         given(cloudinaryFunction.uploadFile(plagiarismFile)).willReturn(plagiarismUrl);
@@ -1399,7 +1395,6 @@ class ThesisReportServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisFinalReportRepository.findByPublicId(report.getPublicId())).willReturn(Optional.of(report));
-        given(thesisProgressReportRepository.existsByThesisTopicId(stage3Topic.getId())).willReturn(true);
         given(plagiarismReportExtractorService.verifyAndValidateStrict(plagiarismFile, 0.0, "2251172401"))
                 .willReturn(new PlagiarismReportDto("64KTPM1_2251172401_NguyenVanAn", "2251172401", 0.0, "80/80", List.of(), "PDFBOX_REGEX"));
         given(cloudinaryFunction.uploadFile(plagiarismFile)).willReturn(plagiarismUrl);
@@ -1662,15 +1657,15 @@ class ThesisReportServiceImplTest {
 
     // reviewFinalReport(UUID finalReportPublicId, Double plagiarismRate, MultipartFile plagiarismFile, FinalReportStatus decision, String feedback)
     @Test
-    @UnitTestCase(id = "UTC050", method = "reviewFinalReport", type = Type.ABNORMAL,
-            precondition = "The report deadline for Học kỳ 1 năm học 2025-2026 has not started yet",
+    @UnitTestCase(id = "UTC050", method = "reviewFinalReport", type = Type.NORMAL,
+            precondition = "Student Nguyễn Văn An has submitted the final report (PENDING); the report deadline for Học kỳ 1 năm học 2025-2026 has not started yet (starts tomorrow); the plagiarism PDF matches 20.0% and student code 2251172401",
             input = "finalReportPublicId = final report of student Nguyễn Văn An\n" +
                     "plagiarismRate = 20.0\n" +
                     "plagiarismFile = PDF file \"64KTPM1_2251172401_NguyenVanAn.pdf\" (2048 bytes)\n" +
                     "decision = APPROVED\n" +
                     "feedback = \"Đạt\"",
-            exception = "Thời hạn sinh viên nộp báo cáo chưa mở hoặc đã kết thúc")
-    void UTC050_reviewFinalReport_deadlineNotStarted_throwAppException() {
+            returns = "The report is reviewed even before the deadline start time: the final report is updated to APPROVED with plagiarism rate 20.0% and the uploaded plagiarism PDF URL")
+    void UTC050_reviewFinalReport_deadlineNotStarted_stillReviewed() throws IOException {
         SemesterDeadline futureDeadline = SemesterDeadline.builder()
                 .id(405L)
                 .semester(ongoingSemester)
@@ -1679,19 +1674,53 @@ class ThesisReportServiceImplTest {
                 .status(DeadlineStatus.NOT_STARTED)
                 .build();
         MultipartFile plagiarismFile = createFile(VALID_PDF_NAME, 2048L);
+        String plagiarismUrl = "https://res.cloudinary.com/gpms/plagiarism-20-0.pdf";
         ThesisFinalReport report = buildFinalReport(518L, stage3Topic, FinalReportStatus.PENDING, futureDeadline);
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisFinalReportRepository.findByPublicId(report.getPublicId())).willReturn(Optional.of(report));
+        given(plagiarismReportExtractorService.verifyAndValidateStrict(plagiarismFile, 20.0, "2251172401"))
+                .willReturn(new PlagiarismReportDto("64KTPM1_2251172401_NguyenVanAn", "2251172401", 20.0, "80/80", List.of(), "PDFBOX_REGEX"));
+        given(cloudinaryFunction.uploadFile(plagiarismFile)).willReturn(plagiarismUrl);
 
-        assertThatThrownBy(() -> thesisReportService.reviewFinalReport(
-                report.getPublicId(), 20.0, plagiarismFile, FinalReportStatus.APPROVED, "Đạt"))
-                .isInstanceOf(AppException.class)
-                .hasMessage("Thời hạn sinh viên nộp báo cáo chưa mở hoặc đã kết thúc")
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.FINAL_REPORT_SUBMISSION_DEADLINE_CLOSED);
+        thesisReportService.reviewFinalReport(
+                report.getPublicId(), 20.0, plagiarismFile, FinalReportStatus.APPROVED, "Đạt");
 
-        verify(thesisFinalReportRepository, never()).save(any());
+        verify(thesisFinalReportRepository).save(report);
+        assertThat(report.getStatus()).isEqualTo(FinalReportStatus.APPROVED);
+        assertThat(report.getPlagiarismRate()).isEqualTo(20.0);
+        assertThat(report.getPlagiarismFile()).isEqualTo(plagiarismUrl);
+    }
+
+    // reviewFinalReport(UUID finalReportPublicId, Double plagiarismRate, MultipartFile plagiarismFile, FinalReportStatus decision, String feedback)
+    @Test
+    @UnitTestCase(id = "UTC088", method = "reviewFinalReport", type = Type.NORMAL,
+            precondition = "Student Nguyễn Văn An has submitted the final report (PENDING); Học kỳ 1 năm học 2025-2026 has no report submission deadline configured; the plagiarism PDF matches 15.0% and student code 2251172401",
+            input = "finalReportPublicId = final report of student Nguyễn Văn An\n" +
+                    "plagiarismRate = 15.0\n" +
+                    "plagiarismFile = PDF file \"64KTPM1_2251172401_NguyenVanAn.pdf\" (2048 bytes)\n" +
+                    "decision = REQUEST_CHANGES\n" +
+                    "feedback = \"Bổ sung chương 3\"",
+            returns = "The report is reviewed without any deadline: the final report is updated to REQUEST_CHANGES with plagiarism rate 15.0% and the uploaded plagiarism PDF URL")
+    void UTC088_reviewFinalReport_noDeadlineConfigured_stillReviewed() throws IOException {
+        MultipartFile plagiarismFile = createFile(VALID_PDF_NAME, 2048L);
+        String plagiarismUrl = "https://res.cloudinary.com/gpms/plagiarism-15-0.pdf";
+        ThesisFinalReport report = buildFinalReport(530L, stage3Topic, FinalReportStatus.PENDING, null);
+        given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
+        given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
+        given(thesisFinalReportRepository.findByPublicId(report.getPublicId())).willReturn(Optional.of(report));
+        given(deadlineCheckService.getNopBaoCaoVaPhieuTheoDoiDeadline(ongoingSemester.getId())).willReturn(Optional.empty());
+        given(plagiarismReportExtractorService.verifyAndValidateStrict(plagiarismFile, 15.0, "2251172401"))
+                .willReturn(new PlagiarismReportDto("64KTPM1_2251172401_NguyenVanAn", "2251172401", 15.0, "80/80", List.of(), "PDFBOX_REGEX"));
+        given(cloudinaryFunction.uploadFile(plagiarismFile)).willReturn(plagiarismUrl);
+
+        thesisReportService.reviewFinalReport(
+                report.getPublicId(), 15.0, plagiarismFile, FinalReportStatus.REQUEST_CHANGES, "Bổ sung chương 3");
+
+        verify(thesisFinalReportRepository).save(report);
+        assertThat(report.getStatus()).isEqualTo(FinalReportStatus.REQUEST_CHANGES);
+        assertThat(report.getPlagiarismRate()).isEqualTo(15.0);
+        assertThat(report.getPlagiarismFile()).isEqualTo(plagiarismUrl);
     }
 
     // reviewFinalReport(UUID finalReportPublicId, Double plagiarismRate, MultipartFile plagiarismFile, FinalReportStatus decision, String feedback)
@@ -1777,31 +1806,34 @@ class ThesisReportServiceImplTest {
 
     // reviewFinalReport(UUID finalReportPublicId, Double plagiarismRate, MultipartFile plagiarismFile, FinalReportStatus decision, String feedback)
     @Test
-    @UnitTestCase(id = "UTC054", method = "reviewFinalReport", type = Type.ABNORMAL,
-            precondition = "Lecturer Trần Minh Tuấn has not submitted the progress report for student Nguyễn Văn An yet",
+    @UnitTestCase(id = "UTC054", method = "reviewFinalReport", type = Type.NORMAL,
+            precondition = "Lecturer Trần Minh Tuấn has not submitted the progress report for student Nguyễn Văn An yet; the student has submitted the final report (PENDING) during the open submission period; the plagiarism PDF matches 18.0% and student code 2251172401",
             input = "finalReportPublicId = final report of student Nguyễn Văn An\n" +
                     "plagiarismRate = 18.0\n" +
                     "plagiarismFile = PDF file \"64KTPM1_2251172401_NguyenVanAn.pdf\" (2048 bytes)\n" +
                     "decision = APPROVED\n" +
                     "feedback = \"Đạt\"",
-            exception = "GVHD chưa nộp phiếu theo dõi tiến độ cho đề tài này")
-    void UTC054_reviewFinalReport_progressReportNotSubmitted_throwAppException() {
+            returns = "The plagiarism report is accepted without a progress report: the final report is updated to APPROVED with plagiarism rate 18.0% and the uploaded plagiarism PDF URL")
+    void UTC054_reviewFinalReport_progressReportNotSubmitted_stillReviewed() throws IOException {
         MultipartFile plagiarismFile = createFile(VALID_PDF_NAME, 2048L);
+        String plagiarismUrl = "https://res.cloudinary.com/gpms/plagiarism-18-0.pdf";
         ThesisFinalReport report = buildFinalReport(522L, stage3Topic, FinalReportStatus.PENDING, openDeadline);
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisFinalReportRepository.findByPublicId(report.getPublicId())).willReturn(Optional.of(report));
-        given(thesisProgressReportRepository.existsByThesisTopicId(stage3Topic.getId())).willReturn(false);
+        given(plagiarismReportExtractorService.verifyAndValidateStrict(plagiarismFile, 18.0, "2251172401"))
+                .willReturn(new PlagiarismReportDto("64KTPM1_2251172401_NguyenVanAn", "2251172401", 18.0, "80/80", List.of(), "PDFBOX_REGEX"));
+        given(cloudinaryFunction.uploadFile(plagiarismFile)).willReturn(plagiarismUrl);
 
-        assertThatThrownBy(() -> thesisReportService.reviewFinalReport(
-                report.getPublicId(), 18.0, plagiarismFile, FinalReportStatus.APPROVED, "Đạt"))
-                .isInstanceOf(AppException.class)
-                .hasMessage("GVHD chưa nộp phiếu theo dõi tiến độ cho đề tài này")
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.PROGRESS_REPORT_NOT_SUBMITTED);
+        thesisReportService.reviewFinalReport(
+                report.getPublicId(), 18.0, plagiarismFile, FinalReportStatus.APPROVED, "Đạt");
 
-        verify(thesisFinalReportRepository, never()).save(any());
-        verifyNoInteractions(cloudinaryFunction);
+        // Không còn kiểm tra phiếu theo dõi tiến độ khi nộp phiếu kiểm tra trùng lặp
+        verifyNoInteractions(thesisProgressReportRepository);
+        verify(thesisFinalReportRepository).save(report);
+        assertThat(report.getStatus()).isEqualTo(FinalReportStatus.APPROVED);
+        assertThat(report.getPlagiarismRate()).isEqualTo(18.0);
+        assertThat(report.getPlagiarismFile()).isEqualTo(plagiarismUrl);
     }
 
     // reviewFinalReport(UUID finalReportPublicId, Double plagiarismRate, MultipartFile plagiarismFile, FinalReportStatus decision, String feedback)
@@ -1821,7 +1853,6 @@ class ThesisReportServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisFinalReportRepository.findByPublicId(report.getPublicId())).willReturn(Optional.of(report));
-        given(thesisProgressReportRepository.existsByThesisTopicId(stage3Topic.getId())).willReturn(true);
 
         assertThatThrownBy(() -> thesisReportService.reviewFinalReport(
                 report.getPublicId(), 18.0, plagiarismFile, FinalReportStatus.APPROVED, "Đạt"))
@@ -1849,7 +1880,6 @@ class ThesisReportServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisFinalReportRepository.findByPublicId(report.getPublicId())).willReturn(Optional.of(report));
-        given(thesisProgressReportRepository.existsByThesisTopicId(stage3Topic.getId())).willReturn(true);
         given(plagiarismReportExtractorService.verifyAndValidateStrict(plagiarismFile, 18.0, "2251172401"))
                 .willThrow(new IOException("Corrupted PDF"));
 
@@ -1880,7 +1910,6 @@ class ThesisReportServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisFinalReportRepository.findByPublicId(report.getPublicId())).willReturn(Optional.of(report));
-        given(thesisProgressReportRepository.existsByThesisTopicId(stage3Topic.getId())).willReturn(true);
         given(plagiarismReportExtractorService.verifyAndValidateStrict(plagiarismFile, 18.0, "2251172401"))
                 .willThrow(new AppException(ErrorCode.PLAGIARISM_SCORE_MISMATCH));
 

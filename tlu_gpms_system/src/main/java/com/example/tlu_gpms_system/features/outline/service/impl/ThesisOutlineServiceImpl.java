@@ -271,7 +271,7 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        SemesterDeadline deadline = getConfiguredOutlineDeadline(topic.getSemester().getId(), outline);
+        SemesterDeadline deadline = findOutlineDeadline(topic.getSemester().getId(), outline);
         OutlineStatus decision = request.getDecision();
         validateReviewDecisionAndDeadline(deadline, decision, now);
 
@@ -338,7 +338,7 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        SemesterDeadline deadline = getConfiguredOutlineDeadline(topic.getSemester().getId(), outline);
+        SemesterDeadline deadline = findOutlineDeadline(topic.getSemester().getId(), outline);
         validateGradingWindowOpen(deadline, now);
 
         // Nhận xét của GVHD chỉ mang tính góp ý, không đổi trạng thái hay mốc tiến trình
@@ -582,14 +582,6 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         }
     }
 
-    private SemesterDeadline getConfiguredOutlineDeadline(Long semesterId, ThesisOutline outline) {
-        SemesterDeadline deadline = findOutlineDeadline(semesterId, outline);
-        if (deadline == null || deadline.getStartDate() == null) {
-            throw new AppException(ErrorCode.OUTLINE_DEADLINE_NOT_FOUND);
-        }
-        return deadline;
-    }
-
     // Mốc nộp đề cương gắn với đề cương, chưa có thì lấy mốc của học kỳ; có thể null (chưa thiết lập)
     private SemesterDeadline findOutlineDeadline(Long semesterId, ThesisOutline outline) {
         SemesterDeadline deadline = outline != null ? outline.getDeadline() : null;
@@ -612,9 +604,11 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         }
     }
 
+    // GVHD xử lý đề cương ngay khi SV đã nộp: không kiểm tra giờ bắt đầu, chưa có mốc vẫn xử lý được;
+    // chỉ chặn khi đã quá giờ kết thúc (nếu có) hoặc mốc đã đóng
     private void validateGradingWindowOpen(SemesterDeadline deadline, LocalDateTime now) {
-        if (now.isBefore(deadline.getStartDate())) {
-            throw new AppException(ErrorCode.OUTLINE_SUBMISSION_DEADLINE_CLOSED);
+        if (deadline == null) {
+            return;
         }
         // Hạn chấm = giờ kết thúc mốc, không có ân hạn: hết hạn là GV không chấm được nữa,
         // TBM gia hạn chấm (EXTENDED, lùi ngày kết thúc) nếu cần
@@ -631,7 +625,7 @@ public class ThesisOutlineServiceImpl implements ThesisOutlineService {
         validateGradingWindowOpen(deadline, now);
 
         // TBM gia hạn chấm: SV không sửa được nữa, nên GV chỉ chốt kết quả cuối cùng ĐẠT / KHÔNG ĐẠT
-        if (deadline.getStatus() == DeadlineStatus.EXTENDED) {
+        if (deadline != null && deadline.getStatus() == DeadlineStatus.EXTENDED) {
             if (decision != OutlineStatus.APPROVED && decision != OutlineStatus.REJECTED) {
                 throw new AppException(ErrorCode.OUTLINE_DECISION_INVALID_IN_GRADING_PERIOD);
             }

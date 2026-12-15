@@ -337,13 +337,10 @@ public class ThesisReportServiceImpl implements ThesisReportService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        SemesterDeadline deadline = getConfiguredReportDeadline(topic.getSemester().getId(), report);
+        SemesterDeadline deadline = findReportDeadline(topic.getSemester().getId(), report);
         validateReviewDecisionAndDeadline(deadline, decision, now);
 
-        // Điều kiện tiên quyết: GVHD phải đã nộp Phiếu theo dõi tiến độ trước khi ra quyết định
-        if (!thesisProgressReportRepository.existsByThesisTopicId(topic.getId())) {
-            throw new AppException(ErrorCode.PROGRESS_REPORT_NOT_SUBMITTED);
-        }
+        // Không yêu cầu đã nộp Phiếu theo dõi tiến độ: chỉ cần sinh viên đã nộp báo cáo final (báo cáo đang PENDING)
 
         // Tự động bóc tách và đối chiếu file PDF báo cáo kiểm tra trùng lặp
         String expectedStudentCode = (topic.getStudent() != null) ? topic.getStudent().getStudentCode() : null;
@@ -722,14 +719,6 @@ public class ThesisReportServiceImpl implements ThesisReportService {
         }
     }
 
-    private SemesterDeadline getConfiguredReportDeadline(Long semesterId, ThesisFinalReport report) {
-        SemesterDeadline deadline = findReportDeadline(semesterId, report);
-        if (deadline == null || deadline.getStartDate() == null) {
-            throw new AppException(ErrorCode.REPORT_DEADLINE_NOT_FOUND);
-        }
-        return deadline;
-    }
-
     // Mốc nộp báo cáo gắn với báo cáo, chưa có thì lấy mốc của học kỳ; có thể null (chưa thiết lập)
     private SemesterDeadline findReportDeadline(Long semesterId, ThesisFinalReport report) {
         SemesterDeadline deadline = report != null ? report.getDeadline() : null;
@@ -763,19 +752,19 @@ public class ThesisReportServiceImpl implements ThesisReportService {
         }
     }
 
+    // GVHD thẩm định ngay khi SV đã nộp báo cáo: không kiểm tra giờ bắt đầu, chưa có mốc vẫn thẩm định được;
+    // chỉ chặn khi đã quá giờ kết thúc (nếu có) hoặc mốc đã đóng
     private void validateReviewDecisionAndDeadline(
             SemesterDeadline deadline,
             FinalReportStatus decision,
             LocalDateTime now
     ) {
-        if (now.isBefore(deadline.getStartDate())) {
-            throw new AppException(ErrorCode.FINAL_REPORT_SUBMISSION_DEADLINE_CLOSED);
-        }
-        if (deadline.isEndedAt(now) || deadline.getStatus() == DeadlineStatus.COMPLETED) {
+        if (deadline != null
+                && (deadline.isEndedAt(now) || deadline.getStatus() == DeadlineStatus.COMPLETED)) {
             throw new AppException(ErrorCode.FINAL_REPORT_GRADING_CLOSED);
         }
 
-        if (deadline.getStatus() == DeadlineStatus.EXTENDED) {
+        if (deadline != null && deadline.getStatus() == DeadlineStatus.EXTENDED) {
             if (decision != FinalReportStatus.APPROVED && decision != FinalReportStatus.REJECTED) {
                 throw new AppException(ErrorCode.FINAL_REPORT_DECISION_INVALID_IN_GRADING_PERIOD);
             }

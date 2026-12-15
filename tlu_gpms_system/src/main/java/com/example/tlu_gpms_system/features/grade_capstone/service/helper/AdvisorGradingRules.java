@@ -8,6 +8,7 @@ import com.example.tlu_gpms_system.features.grade_capstone.enums.GradingReadonly
 import com.example.tlu_gpms_system.features.outline.entity.ThesisTopic;
 import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
 import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
+import com.example.tlu_gpms_system.features.score_config.constant.ScoreConstants;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -24,13 +25,28 @@ import java.util.stream.Collectors;
  * - Chỉ GVHD chính chấm phiếu hướng dẫn; GV đồng hướng dẫn không chấm. Điểm Hướng dẫn = điểm phiếu của GVHD chính.
  * - Được chấm từ khi sinh viên nộp báo cáo final lần đầu (không cần chờ duyệt đạt), kể cả khi đề tài đã đạt phản biện.
  * - Nộp phiếu với điểm < PASS_SCORE thì đề tài bị đình chỉ (trượt), không được phản biện.
- * - Phiếu đã nộp vẫn sửa và nộp lại được cho đến khi khóa.
+ * - Phiếu đã nộp vẫn sửa và nộp lại được cho đến khi khóa, kể cả khi đề tài bị đình chỉ do chính điểm hướng dẫn;
+ *   nộp lại đạt PASS_SCORE thì đề tài trở lại đang thực hiện. Đình chỉ vì lý do khác thì phiếu chỉ còn xem.
  * - Khóa sau endDate của mốc TO_CHUC_HOI_DONG_BAO_VE của học kỳ (chung cả khoa); học kỳ chưa có mốc thì chưa khóa.
  * Lý do chỉ xem xét theo thứ tự ưu tiên: trạng thái đề tài -> khóa theo mốc hội đồng -> rubric của học kỳ.
  */
 public final class AdvisorGradingRules {
 
+    /**
+     * Lý do đình chỉ khi điểm hướng dẫn dưới ngưỡng đạt (dùng để nhận biết đề tài bị đình chỉ do điểm hướng dẫn).
+     */
+    public static final String DISQUALIFY_REASON_ADVISOR_SCORE =
+            "Điểm hướng dẫn dưới " + ScoreConstants.PASS_SCORE + ", không đủ điều kiện tham gia phản biện";
+
     private AdvisorGradingRules() {
+    }
+
+    /**
+     * Đề tài bị đình chỉ do điểm hướng dẫn dưới ngưỡng đạt (GVHD vẫn được sửa / nộp lại phiếu).
+     */
+    public static boolean isDisqualifiedByAdvisorScore(ThesisTopic topic) {
+        return topic.getStatus() == TopicStatus.DISQUALIFIED
+                && DISQUALIFY_REASON_ADVISOR_SCORE.equals(topic.getDisqualificationReason());
     }
 
     /**
@@ -86,9 +102,10 @@ public final class AdvisorGradingRules {
 
     /**
      * Lý do theo trạng thái đề tài; null nếu đề tài đủ điều kiện.
+     * Đề tài bị đình chỉ do điểm hướng dẫn được xét như đang thực hiện (vẫn kiểm tra stage và báo cáo final).
      */
     public static GradingReadonlyReason topicReason(ThesisTopic topic, boolean finalReportSubmitted) {
-        TopicStatus status = topic.getStatus();
+        TopicStatus status = isDisqualifiedByAdvisorScore(topic) ? TopicStatus.IN_PROGRESS : topic.getStatus();
         if (status == TopicStatus.DISQUALIFIED) {
             return GradingReadonlyReason.TOPIC_DISQUALIFIED;
         }

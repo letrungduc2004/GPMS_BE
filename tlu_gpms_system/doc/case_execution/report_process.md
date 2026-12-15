@@ -31,7 +31,7 @@ flowchart TD
         R1["GVHD chính gửi decision + plagiarismRate + plagiarismFile + feedback"] --> R2["Kiểm tra: GVHD chính, topic IN_PROGRESS, report.status == PENDING"]
         R2 --> R3["Kiểm tra điều kiện tiên quyết: Đã nộp ThesisProgressReport"]
         R3 --> R4["Validate 0 <= plagiarismRate <= 100 & plagiarismFile (.doc/.docx/.pdf, < 10MB)"]
-        R4 --> R5{"Kiểm tra hạn chấm<br/>(startDate <= now <= endDate & != COMPLETED)"}
+        R4 --> R5{"Kiểm tra hạn chấm<br/>(chưa quá endDate & != COMPLETED;<br/>chưa có mốc / chưa tới startDate vẫn được)"}
         R5 -- "Thời gian nộp (!= EXTENDED)" --> R6["Chỉ nhận APPROVED hoặc REQUEST_CHANGES"]
         R5 -- "Gia hạn chấm (== EXTENDED)" --> R7["Chỉ nhận APPROVED hoặc REJECTED"]
         R6 --> R8["Upload plagiarismFile, cập nhật History & FinalReport"]
@@ -65,7 +65,7 @@ Thêm nhóm mã lỗi GĐ 4 theo đúng bảng đã chốt trong tài liệu (`4
   - `REPORT_STAGE_INVALID(3090, "Đề tài chưa được duyệt đề cương hoặc không ở giai đoạn làm báo cáo", HttpStatus.CONFLICT)`
   - `FINAL_REPORT_ALREADY_FINALIZED(3091, "Báo cáo đã được phê duyệt hoặc đã có kết quả cuối cùng, không thể nộp lại", HttpStatus.CONFLICT)`
   - `FINAL_REPORT_NOT_PENDING(3092, "Báo cáo không ở trạng thái chờ thẩm định", HttpStatus.CONFLICT)`
-  - `PROGRESS_REPORT_NOT_SUBMITTED(3093, "GVHD chưa nộp phiếu theo dõi tiến độ cho đề tài này", HttpStatus.CONFLICT)`
+  - `PROGRESS_REPORT_NOT_SUBMITTED(3093, "GVHD chưa nộp phiếu theo dõi tiến độ cho đề tài này", HttpStatus.CONFLICT)` (giữ trong `ErrorCode`, không còn dùng ở bước thẩm định)
   - `REPORT_DEADLINE_NOT_FOUND(3094, "Chưa cấu hình thời hạn nộp báo cáo cho học kỳ này", HttpStatus.NOT_FOUND)`
   - `FINAL_REPORT_SUBMISSION_DEADLINE_CLOSED(3095, "Thời hạn sinh viên nộp báo cáo chưa mở hoặc đã kết thúc", HttpStatus.FORBIDDEN)`
   - `PROGRESS_REPORT_DEADLINE_CLOSED(3096, "Thời hạn nộp phiếu theo dõi tiến độ chưa mở hoặc đã kết thúc", HttpStatus.FORBIDDEN)`
@@ -164,12 +164,11 @@ Tạo `ThesisReportService.java` và `impl/ThesisReportServiceImpl.java`:
    - Kiểm tra người duyệt là **GVHD chính** (`topic.lecturer.id == currentTeacher.id`; nếu là `coLecturer` hoặc giảng viên khác $\rightarrow$ `FORBIDDEN`).
    - Kiểm tra `topic.status == IN_PROGRESS` (`TOPIC_NOT_IN_PROGRESS`), học kỳ đang `ONGOING`, và `report.status == FinalReportStatus.PENDING` (`FINAL_REPORT_NOT_PENDING`).
    - Kiểm tra hạn chấm (từ `report.getDeadline()`, nếu `null` thì lấy mốc học kỳ):
-     - Chưa có mốc $\rightarrow$ `REPORT_DEADLINE_NOT_FOUND`.
-     - `now.isBefore(startDate)` $\rightarrow$ `FINAL_REPORT_SUBMISSION_DEADLINE_CLOSED`.
+     - GVHD thẩm định ngay khi sinh viên đã nộp báo cáo: **không kiểm tra `startDate`**, chưa có mốc vẫn thẩm định được (không còn ném `REPORT_DEADLINE_NOT_FOUND`). Mốc không có `endDate` thì không giới hạn thời gian.
      - `now.isAfter(endDate)` hoặc `status == COMPLETED` $\rightarrow$ `FINAL_REPORT_GRADING_CLOSED`.
-     - Nếu `status != EXTENDED` (thời gian nộp): chỉ nhận `APPROVED` hoặc `REQUEST_CHANGES` (khác $\rightarrow$ `FINAL_REPORT_DECISION_INVALID_IN_SUBMISSION_PERIOD`).
+     - Nếu chưa có mốc hoặc `status != EXTENDED` (thời gian nộp): chỉ nhận `APPROVED` hoặc `REQUEST_CHANGES` (khác $\rightarrow$ `FINAL_REPORT_DECISION_INVALID_IN_SUBMISSION_PERIOD`).
      - Nếu `status == EXTENDED` (thời gian chấm): chỉ nhận `APPROVED` hoặc `REJECTED` (khác $\rightarrow$ `FINAL_REPORT_DECISION_INVALID_IN_GRADING_PERIOD`).
-   - Kiểm tra điều kiện tiên quyết: `thesisProgressReportRepository.existsByThesisTopicId(topic.getId())` phải `true`, nếu chưa có $\rightarrow$ `PROGRESS_REPORT_NOT_SUBMITTED`.
+   - Không kiểm tra Phiếu theo dõi tiến độ: chỉ cần sinh viên đã nộp báo cáo Final (báo cáo đang `PENDING`). Mã `PROGRESS_REPORT_NOT_SUBMITTED` không còn được ném ở bước này.
    - Upload `plagiarismFile` lên Cloudinary $\rightarrow$ cập nhật bản ghi `ThesisFinalReportHistory` đang `PENDING` gần nhất và bản ghi `ThesisFinalReport` chính (`plagiarismRate`, `plagiarismFile`, `supervisorFeedback`, `status = decision`, `reviewedAt = now`).
    - Rẽ nhánh cập nhật `ThesisTopic` qua `thesisTopicService.save(topic)`:
      - `APPROVED` $\rightarrow$ `topic.setCurrentStage(ThesisStage.STAGE_4_REPORT_APPROVED)`.

@@ -1605,27 +1605,127 @@ class SupervisorGradeServiceImplTest {
                 eq(t.getStudent().getAccount()));
     }
 
+    // Đề tài của sinh viên Nguyễn Văn An đang bị đình chỉ với lý do cho trước
+    private ThesisTopic disqualifiedTopic(String reason) {
+        ThesisTopic t = topic(TOPIC_DB_ID, TOPIC_ID, student("2251061001", account(200L, "Nguyễn Văn", "An")),
+                teacher, null, ThesisStage.STAGE_4_REPORT_APPROVED, TopicStatus.DISQUALIFIED, semester);
+        t.setDisqualificationReason(reason);
+        return t;
+    }
+
     // submit(UUID sheetPublicId, EvaluationSheetRequest request)
     @Test
-    @UnitTestCase(id = "UTC052", method = "submit", type = Type.ABNORMAL,
-            precondition = "Lecturer Lê Trung Đức (GV001) submitted a score below 5.5 for topic \"Hệ thống quản lý đồ án tốt nghiệp\", " +
-                    "so the topic was disqualified. He tries to submit the sheet again with higher scores",
+    @UnitTestCase(id = "UTC052", method = "submit", type = Type.NORMAL,
+            precondition = "Lecturer Lê Trung Đức (GV001) submitted a score of 5.2 for topic \"Hệ thống quản lý đồ án tốt nghiệp\", " +
+                    "so the topic was disqualified with reason \"Điểm hướng dẫn dưới 5.5, không đủ điều kiện tham gia phản biện\". " +
+                    "He submits the sheet again with higher scores. No council deadline",
+            input = "sheetPublicId = 01900000-0000-7000-8000-000000000501\n" +
+                    "request.generalComment = \"Sinh viên hoàn thành tốt đề tài\"\n" +
+                    "request.details = [{criteriaId: \"Thái độ làm việc\", score: 8.5}, {criteriaId: \"Chất lượng báo cáo\", score: 7.0}]",
+            returns = "The sheet is resubmitted with total score 7.9. The topic goes back to IN_PROGRESS, the disqualification reason " +
+                    "is cleared and the topic is saved. The student is notified that the project can go to the review stage again")
+    void UTC052_submit_disqualifiedByAdvisorScoreResubmitPass_restoreTopic() {
+        loginAs(teacher);
+        ThesisTopic t = disqualifiedTopic("Điểm hướng dẫn dưới 5.5, không đủ điều kiện tham gia phản biện");
+        EvaluationSheet s = stubSubmittableSheet(t, EvaluationSheetStatus.SUBMITTED, "5.2", List.of());
+        stubNoDeadline();
+        stubSaveAllReturnsInput();
+        given(evaluationSheetRepository.findByThesisTopicIdInAndType(eq(List.of(TOPIC_DB_ID)), eq(EvaluationType.ADVISOR)))
+                .willReturn(List.of(s));
+
+        supervisorGradeService.submit(SHEET_ID, request(COMMENT, score(C1_ID, "8.5"), score(C2_ID, "7.0")));
+
+        assertThat(s.getStatus()).isEqualTo(EvaluationSheetStatus.SUBMITTED);
+        assertThat(s.getTotalScore()).isEqualByComparingTo("7.9");
+        assertThat(t.getStatus()).isEqualTo(TopicStatus.IN_PROGRESS);
+        assertThat(t.getDisqualificationReason()).isNull();
+        verify(thesisTopicService).save(eq(t));
+        verify(evaluationSheetCommandService).sendNotification(
+                eq("Giảng viên hướng dẫn đã cập nhật điểm hướng dẫn cho đồ án \"Hệ thống quản lý đồ án tốt nghiệp\" của bạn. " +
+                        "Đồ án đã đủ điều kiện tham gia phản biện trở lại."),
+                eq(t.getStudent().getAccount()));
+    }
+
+    // submit(UUID sheetPublicId, EvaluationSheetRequest request)
+    @Test
+    @UnitTestCase(id = "UTC053", method = "submit", type = Type.NORMAL,
+            precondition = "Topic \"Hệ thống quản lý đồ án tốt nghiệp\" was disqualified because of an advisor score of 5.2. " +
+                    "Lecturer Lê Trung Đức (GV001) submits the sheet again, still below 5.5. No council deadline",
+            input = "sheetPublicId = 01900000-0000-7000-8000-000000000501\n" +
+                    "request.generalComment = \"Sinh viên hoàn thành tốt đề tài\"\n" +
+                    "request.details = [{criteriaId: \"Thái độ làm việc\", score: 5.0}, {criteriaId: \"Chất lượng báo cáo\", score: 4.0}]",
+            returns = "The sheet is resubmitted with total score 4.6. The topic stays DISQUALIFIED with the advisor-score reason. " +
+                    "The student is notified that the score was updated and the project cannot go to the review stage")
+    void UTC053_submit_disqualifiedByAdvisorScoreResubmitStillFail_stayDisqualified() {
+        loginAs(teacher);
+        ThesisTopic t = disqualifiedTopic("Điểm hướng dẫn dưới 5.5, không đủ điều kiện tham gia phản biện");
+        EvaluationSheet s = stubSubmittableSheet(t, EvaluationSheetStatus.SUBMITTED, "5.2", List.of());
+        stubNoDeadline();
+        stubSaveAllReturnsInput();
+        given(evaluationSheetRepository.findByThesisTopicIdInAndType(eq(List.of(TOPIC_DB_ID)), eq(EvaluationType.ADVISOR)))
+                .willReturn(List.of(s));
+
+        supervisorGradeService.submit(SHEET_ID, request(COMMENT, score(C1_ID, "5.0"), score(C2_ID, "4.0")));
+
+        assertThat(s.getTotalScore()).isEqualByComparingTo("4.6");
+        assertThat(t.getStatus()).isEqualTo(TopicStatus.DISQUALIFIED);
+        assertThat(t.getDisqualificationReason())
+                .isEqualTo("Điểm hướng dẫn dưới 5.5, không đủ điều kiện tham gia phản biện");
+        verify(evaluationSheetCommandService).sendNotification(
+                eq("Giảng viên hướng dẫn đã cập nhật điểm hướng dẫn cho đồ án \"Hệ thống quản lý đồ án tốt nghiệp\" của bạn. " +
+                        "Điểm hướng dẫn chưa đạt 5.5 nên đồ án không đủ điều kiện tham gia phản biện."),
+                eq(t.getStudent().getAccount()));
+    }
+
+    // submit(UUID sheetPublicId, EvaluationSheetRequest request)
+    @Test
+    @UnitTestCase(id = "UTC054", method = "submit", type = Type.ABNORMAL,
+            precondition = "Topic \"Hệ thống quản lý đồ án tốt nghiệp\" was disqualified with reason " +
+                    "\"Không hoàn thành phê duyệt báo cáo đúng hạn\" (not because of the advisor score). " +
+                    "Lecturer Lê Trung Đức (GV001) tries to submit his sheet again",
             input = "sheetPublicId = 01900000-0000-7000-8000-000000000501\n" +
                     "request.generalComment = \"Sinh viên hoàn thành tốt đề tài\"\n" +
                     "request.details = [{criteriaId: \"Thái độ làm việc\", score: 8.5}, {criteriaId: \"Chất lượng báo cáo\", score: 7.0}]",
             exception = "Đề tài chưa được duyệt báo cáo, đã bảo vệ xong hoặc không còn trong quá trình thực hiện, không thể chấm điểm")
-    void UTC052_submit_topicDisqualifiedByLowScore_throwGradingTopicNotEligible() {
+    void UTC054_submit_topicDisqualifiedByOtherReason_throwGradingTopicNotEligible() {
         loginAs(teacher);
-        ThesisTopic t = topic(TOPIC_DB_ID, TOPIC_ID, student("2251061001", account(200L, "Nguyễn Văn", "An")),
-                teacher, null, ThesisStage.STAGE_4_REPORT_APPROVED, TopicStatus.DISQUALIFIED, semester);
-        EvaluationSheet s = sheet(SHEET_DB_ID, t, teacher, EvaluationSheetStatus.SUBMITTED, "5.2");
+        ThesisTopic t = disqualifiedTopic("Không hoàn thành phê duyệt báo cáo đúng hạn");
+        EvaluationSheet s = sheet(SHEET_DB_ID, t, teacher, EvaluationSheetStatus.SUBMITTED, "7.0");
         given(evaluationSheetRepository.findByPublicIdForUpdate(eq(SHEET_ID))).willReturn(Optional.of(s));
         given(thesisTopicService.getTopicByPublicId(eq(TOPIC_ID))).willReturn(Optional.of(t));
 
         assertAppException(() -> supervisorGradeService.submit(SHEET_ID,
                         request(COMMENT, score(C1_ID, "8.5"), score(C2_ID, "7.0"))),
                 ErrorCode.GRADING_TOPIC_NOT_ELIGIBLE);
-        assertThat(s.getTotalScore()).isEqualByComparingTo("5.2");
+        assertThat(s.getTotalScore()).isEqualByComparingTo("7.0");
+        assertThat(t.getStatus()).isEqualTo(TopicStatus.DISQUALIFIED);
         verifyNoInteractions(thesisScoreService, eventPublisher);
+    }
+
+    // getTopics(UUID semesterPublicId)
+    @Test
+    @UnitTestCase(id = "UTC055", method = "getTopics", type = Type.NORMAL,
+            precondition = "Lecturer Lê Trung Đức (GV001) submitted a sheet of 5.2 for topic of student 2251061001, " +
+                    "so the topic was disqualified because of the advisor score. No council deadline",
+            input = "semesterPublicId = 01900000-0000-7000-8000-000000000001",
+            returns = "The item shows topic status DISQUALIFIED but can still be graded (no read-only reason), so the advisor can edit the score")
+    void UTC055_getTopics_disqualifiedByAdvisorScore_canStillGrade() {
+        loginAs(teacher);
+        ThesisTopic t = listTopic(1L, "2251061001", ThesisStage.STAGE_4_REPORT_APPROVED, TopicStatus.DISQUALIFIED);
+        t.setDisqualificationReason("Điểm hướng dẫn dưới 5.5, không đủ điều kiện tham gia phản biện");
+        given(semesterService.getSemesterEntity(eq(SEMESTER_ID))).willReturn(semester);
+        given(thesisTopicService.getTopicsForSupervisorInSemester(eq(10L), eq(SEMESTER_ID))).willReturn(List.of(t));
+        stubNoDeadline();
+        given(evaluationSheetRepository.findByThesisTopicIdInAndType(eq(List.of(1L)), eq(EvaluationType.ADVISOR)))
+                .willReturn(List.of());
+        given(evaluationTemplateService.countCriteriaByTemplateIds(eq(Set.of(TEMPLATE_DB_ID))))
+                .willReturn(Map.of(TEMPLATE_DB_ID, 2));
+
+        AdvisorGradeTopicListResponse response = supervisorGradeService.getTopics(SEMESTER_ID);
+
+        AdvisorGradeTopicResponse item = response.getItems().get(0);
+        assertThat(item.getTopicStatus()).isEqualTo("DISQUALIFIED");
+        assertThat(item.getCanGrade()).isTrue();
+        assertThat(item.getReadonlyReason()).isNull();
     }
 }

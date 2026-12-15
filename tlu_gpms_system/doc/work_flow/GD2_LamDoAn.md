@@ -238,7 +238,7 @@ Tài liệu gồm các phần:
      * Giảng viên đăng nhập đúng là `reviewer` được phân công.
      * `ThesisOutline` đang ở trạng thái `PENDING`.
      * `thesis_topic.status == IN_PROGRESS`.
-     * **Kiểm tra hạn chấm:** `start_date <= now <= end_date` và mốc chưa `COMPLETED`. Quá `end_date` thì chặn, TBM phải lùi `end_date` (giữ `EXTENDED`).
+     * **Kiểm tra hạn chấm:** chỉ chặn khi quá `end_date` hoặc mốc `COMPLETED`; quá `end_date` thì TBM phải lùi `end_date` (giữ `EXTENDED`). Không kiểm tra `start_date`: sinh viên đã nộp thì thẩm định được ngay, kể cả khi học kỳ chưa có mốc hoặc mốc chưa có `end_date`.
      * `decision` hợp lệ với khoảng thời gian hiện tại như mô tả ở Input.
      * **Chỉ được chọn `APPROVED` khi tên đề tài đã được GVHD xác nhận (đã chốt):** `thesis_topic.name != null`, `currentStage == STAGE_2_TOPIC_CONFIRMED` và không có yêu cầu chốt tên / đổi tên nào của đề tài đang `PENDING` trong `topic_title_history`. Vi phạm thì báo `OUTLINE_TOPIC_TITLE_NOT_CONFIRMED` (mã mới, xem bên dưới). `REQUEST_CHANGES` và `REJECTED` không cần điều kiện này.
        * Trong thời gian chấm (`EXTENDED`), nếu tên còn `PENDING` thì GVHD cần xác nhận tên trước, sau đó GV nhận xét mới duyệt ĐẠT được.
@@ -275,7 +275,7 @@ Tài liệu gồm các phần:
      * Giảng viên đăng nhập đúng là GVHD của đề tài (`topic.lecturer.id == currentTeacherId`).
      * `thesis_topic.status == IN_PROGRESS`.
      * Sinh viên **đã nộp đề cương** (`ThesisOutline.status != null`, tức đã có `outlineFile`). Chưa nộp thì chặn.
-     * **Kiểm tra hạn chấm:** `start_date <= now <= end_date` và mốc chưa `COMPLETED` (mốc lấy từ `ThesisOutline.deadline`, chưa có thì lấy mốc của học kỳ). GVHD được nhận xét cả trong thời gian nộp lẫn thời gian chấm; quá `end_date` thì chặn (nếu TBM lùi `end_date` thì GVHD được nhận xét tới mốc mới).
+     * **Kiểm tra hạn chấm:** chỉ chặn khi quá `end_date` hoặc mốc `COMPLETED` (mốc lấy từ `ThesisOutline.deadline`, chưa có thì lấy mốc của học kỳ). Không kiểm tra `start_date`, học kỳ chưa có mốc vẫn nhận xét được. GVHD được nhận xét cả trong thời gian nộp lẫn thời gian chấm; quá `end_date` thì chặn (nếu TBM lùi `end_date` thì GVHD được nhận xét tới mốc mới).
   2. **Thực thi:**
      * Gán `ThesisOutline.advisorFeedback = feedback`. GVHD được viết lại nhiều lần, lần sau ghi đè lần trước.
      * `advisorFeedback` chỉ lưu ở `ThesisOutline` (bảng `thesis_outline_history` không có field này nên không lưu vết theo từng lần nộp).
@@ -352,7 +352,7 @@ Tài liệu gồm các phần:
      * Người duyệt đúng là GVHD chính của đề tài (`topic.lecturer.id == currentTeacherId`). GVHD đồng hướng dẫn (`coLecturer`) **không** được duyệt (đã chốt, đồng nhất với GĐ 2).
      * Báo cáo đang ở trạng thái `PENDING`.
      * `thesis_topic.status == IN_PROGRESS`.
-     * **Kiểm tra hạn chấm:** `start_date <= now <= end_date` và mốc chưa `COMPLETED` (mốc lấy từ `ThesisFinalReport.deadline`). Quá `end_date` thì chặn, TBM phải lùi `end_date` (giữ `EXTENDED`).
+     * **Kiểm tra hạn chấm:** chỉ chặn khi quá `end_date` hoặc mốc `COMPLETED` (mốc lấy từ `ThesisFinalReport.deadline`, chưa có thì lấy mốc của học kỳ); quá `end_date` thì TBM phải lùi `end_date` (giữ `EXTENDED`). Không kiểm tra `start_date`: sinh viên đã nộp báo cáo final thì GVHD thẩm định được ngay, kể cả khi học kỳ chưa có mốc hoặc mốc chưa có `end_date`.
      * `decision` hợp lệ với khoảng thời gian hiện tại như mô tả ở Input.
      * **Validate tỷ lệ đạo văn (`plagiarismRate`, đã chốt):** Bắt buộc nhập; phải nằm trong khoảng `0 <= plagiarismRate <= 100` (%). Bỏ trống hoặc ngoài khoảng thì chặn.
      * **Quy tắc tỷ lệ đạo văn tối đa 35% (đã chốt):**
@@ -372,7 +372,7 @@ Tài liệu gồm các phần:
          2. *Đối chiếu 1-1 giữa tỷ lệ GVHD nhập và tỷ lệ thực tế trong file PDF:* Tỷ lệ `plagiarismRate` GVHD nhập phải khớp hoàn toàn với tỷ lệ trích xuất được từ file báo cáo (sai số cho phép $< 0.01\%$). Nếu không khớp, hệ thống chặn lại và báo lỗi `PLAGIARISM_SCORE_MISMATCH`.
          3. *Kiểm tra ngưỡng tối đa 35%:* Điểm số bóc tách từ file báo cáo không được vượt quá `35.0%`. Nếu vượt quá $\rightarrow$ báo lỗi `PLAGIARISM_RATE_EXCEEDED`.
          4. *Đối chiếu Mã sinh viên (Chống nộp nhầm file của sinh viên khác):* Hệ thống bóc tách mã sinh viên từ mục *Tên tài liệu* trên báo cáo PDF (quy chuẩn `Lop_MSV_HoTen`) và đối chiếu với mã sinh viên của đề tài đang duyệt (`expectedStudentId`). Nếu không tìm thấy MSV hoặc MSV không khớp $\rightarrow$ báo lỗi `PLAGIARISM_REPORT_STUDENT_ID_NOT_FOUND` hoặc `PLAGIARISM_REPORT_STUDENT_ID_MISMATCH`.
-     * **Điều kiện tiên quyết (đã chốt):** GVHD phải **đã nộp Phiếu theo dõi tiến độ** (`ThesisProgressReport`) cho đề tài. Chưa nộp thì **chặn mọi quyết định** (`APPROVED`, `REQUEST_CHANGES`, `REJECTED`), báo `PROGRESS_REPORT_NOT_SUBMITTED`.
+     * **Điều kiện tiên quyết (đã chốt):** sinh viên phải **đã nộp báo cáo Final** (báo cáo đang `PENDING`). **Không yêu cầu** GVHD đã nộp Phiếu theo dõi tiến độ (`ThesisProgressReport`): chưa nộp phiếu vẫn được nộp phiếu kiểm tra trùng lặp và ra mọi quyết định (`APPROVED`, `REQUEST_CHANGES`, `REJECTED`).
   2. **Thực thi cập nhật kết quả:**
      * Upload file kết quả quét đạo văn $\rightarrow$ lấy chuỗi URL `plagiarismUrl`.
      * **Cập nhật History (lần nộp gần nhất)**:
@@ -463,7 +463,7 @@ Tài liệu gồm các phần:
 | `REPORT_STAGE_INVALID` | 3090 | `CONFLICT` | Đề tài chưa được duyệt đề cương hoặc không ở giai đoạn làm báo cáo | Pha 1, 2 |
 | `FINAL_REPORT_ALREADY_FINALIZED` | 3091 | `CONFLICT` | Báo cáo đã được phê duyệt hoặc đã có kết quả cuối cùng, không thể nộp lại | Pha 2 |
 | `FINAL_REPORT_NOT_PENDING` | 3092 | `CONFLICT` | Báo cáo không ở trạng thái chờ thẩm định | Pha 3 |
-| `PROGRESS_REPORT_NOT_SUBMITTED` | 3093 | `CONFLICT` | GVHD chưa nộp phiếu theo dõi tiến độ cho đề tài này | Pha 3 |
+| `PROGRESS_REPORT_NOT_SUBMITTED` | 3093 | `CONFLICT` | GVHD chưa nộp phiếu theo dõi tiến độ cho đề tài này | Không còn dùng (đã bỏ ràng buộc ở Pha 3) |
 | `REPORT_DEADLINE_NOT_FOUND` | 3094 | `NOT_FOUND` | Chưa cấu hình thời hạn nộp báo cáo cho học kỳ này | Pha 1, 2, 3 |
 | `FINAL_REPORT_SUBMISSION_DEADLINE_CLOSED` | 3095 | `FORBIDDEN` | Thời hạn sinh viên nộp báo cáo chưa mở hoặc đã kết thúc | Pha 2 |
 | `PROGRESS_REPORT_DEADLINE_CLOSED` | 3096 | `FORBIDDEN` | Thời hạn nộp phiếu theo dõi tiến độ chưa mở hoặc đã kết thúc | Pha 1 |

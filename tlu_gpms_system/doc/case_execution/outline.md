@@ -40,7 +40,7 @@ flowchart TD
     subgraph AdvisorFlow["3. GVHD chính góp ý đề cương (PUT /outline/{publicId}/advisor-feedback)"]
         A1["GVHD chính gửi feedback"] --> A2["Kiểm tra currentTeacher.id == topic.lecturer.id (đồng GVHD chỉ được xem)"]
         A2 --> A3["Kiểm tra topic.status == IN_PROGRESS & outline.status != null (SV đã nộp file)"]
-        A3 --> A4["Kiểm tra còn hạn chấm (startDate <= now <= endDate, kể cả IN_PROGRESS hoặc EXTENDED)"]
+        A3 --> A4["Kiểm tra còn hạn chấm (chưa quá endDate & != COMPLETED; chưa có mốc hoặc chưa tới startDate vẫn được)"]
         A4 --> A5["Ghi đè ThesisOutline.advisorFeedback (không đổi status / currentStage)"]
     end
 
@@ -63,12 +63,12 @@ Giữ nguyên cấu trúc bảng `semester_deadlines` hiện tại ([SemesterDea
    - Hợp lệ khi: `startDate != null && endDate != null`, `!now.isBefore(startDate) && !now.isAfter(endDate)` **VÀ** `deadline.getStatus() != DeadlineStatus.EXTENDED`.
    - Nếu `deadline.getStatus() == DeadlineStatus.EXTENDED` (TBM đang mở gia hạn chỉ để giảng viên chấm nốt các bài `PENDING`) hoặc `now.isAfter(endDate)`: chặn sinh viên nộp bài (`OUTLINE_SUBMISSION_DEADLINE_CLOSED`).
 2. **Thời gian thẩm định của GV nhận xét (Pha 3 — `reviewOutline`)**:
-   - Hợp lệ khi: `!now.isBefore(startDate) && !now.isAfter(endDate)`:
-     - Khi **`deadline.getStatus() != DeadlineStatus.EXTENDED`** (đang trong thời gian nộp): GV nhận xét chỉ được chọn `APPROVED` hoặc `REQUEST_CHANGES`.
+   - Hợp lệ ngay khi sinh viên đã nộp đề cương: **không kiểm tra `startDate`**, học kỳ chưa có mốc vẫn thẩm định được (không còn ném `OUTLINE_DEADLINE_NOT_FOUND`). Mốc không có `endDate` thì không giới hạn thời gian.
+     - Khi **chưa có mốc** hoặc **`deadline.getStatus() != DeadlineStatus.EXTENDED`** (đang trong thời gian nộp): GV nhận xét chỉ được chọn `APPROVED` hoặc `REQUEST_CHANGES`.
      - Khi **`deadline.getStatus() == DeadlineStatus.EXTENDED`** (đang trong thời gian gia hạn chấm): GV nhận xét chỉ xử lý bản `PENDING` và chỉ được chọn `APPROVED` hoặc `REJECTED` (nếu `REJECTED` $\rightarrow$ `topic.status = DISQUALIFIED` ngay).
-   - Khi `now.isAfter(endDate)`: chặn chấm (`OUTLINE_GRADING_CLOSED`), TBM phải gia hạn mốc (`status = EXTENDED`, lùi `endDate`) để GV chấm tiếp.
+   - Khi `now.isAfter(endDate)` hoặc `deadline.getStatus() == DeadlineStatus.COMPLETED`: chặn chấm (`OUTLINE_GRADING_CLOSED`), TBM phải gia hạn mốc (`status = EXTENDED`, lùi `endDate`) để GV chấm tiếp.
 3. **Thời gian nhận xét góp ý của GVHD chính (Pha 3b — `writeAdvisorFeedback`)**:
-   - Hợp lệ cả trong thời gian nộp lẫn thời gian gia hạn chấm (`!now.isBefore(startDate) && !now.isAfter(endDate)`, không phân biệt `IN_PROGRESS` hay `EXTENDED`), miễn là sinh viên đã nộp đề cương (`outline.getStatus() != null`).
+   - Hợp lệ miễn là sinh viên đã nộp đề cương (`outline.getStatus() != null`): không kiểm tra `startDate`, chưa có mốc vẫn nhận xét được, không phân biệt `IN_PROGRESS` hay `EXTENDED`. Chỉ chặn khi quá `endDate` hoặc mốc `COMPLETED` (`OUTLINE_GRADING_CLOSED`).
 4. **Thời điểm kích hoạt Job quét vi phạm hạn nộp của Sinh viên (Pha 4)**:
    - Kích hoạt khi thời gian nộp của sinh viên đã khép lại: `now.isAfter(deadline.getEndDate())` **HOẶC** `deadline.getStatus() == DeadlineStatus.EXTENDED` (khi TBM đã chuyển mốc sang giai đoạn gia hạn chấm cho giảng viên).
 
@@ -91,7 +91,7 @@ Thêm các mã lỗi validation (`4000`) và mã lỗi nghiệp vụ nối tiế
   - `OUTLINE_ALREADY_FINALIZED(3081, "Đề cương đã được phê duyệt hoặc đã có kết quả cuối cùng, không thể nộp lại", HttpStatus.CONFLICT)`
   - `OUTLINE_NOT_SUBMITTED(3082, "Sinh viên chưa nộp file đề cương", HttpStatus.CONFLICT)`
   - `OUTLINE_NOT_PENDING(3083, "Đề cương không ở trạng thái chờ thẩm định", HttpStatus.CONFLICT)`
-  - `OUTLINE_DEADLINE_NOT_FOUND(3084, "Chưa cấu hình thời hạn nộp đề cương cho học kỳ này", HttpStatus.NOT_FOUND)`
+  - `OUTLINE_DEADLINE_NOT_FOUND(3084, "Chưa cấu hình thời hạn nộp đề cương cho học kỳ này", HttpStatus.NOT_FOUND)` (giữ trong `ErrorCode`, thẩm định / nhận xét đề cương không còn ném mã này)
   - `OUTLINE_SUBMISSION_DEADLINE_CLOSED(3085, "Thời hạn sinh viên nộp đề cương chưa mở hoặc đã kết thúc", HttpStatus.FORBIDDEN)`
   - `OUTLINE_GRADING_CLOSED(3086, "Đã quá thời hạn giảng viên nhận xét đề cương, vui lòng liên hệ Trưởng bộ môn gia hạn", HttpStatus.FORBIDDEN)`
   - `OUTLINE_DECISION_INVALID_IN_SUBMISSION_PERIOD(3087, "Trong thời gian nhận bài chỉ được chọn Đạt (APPROVED) hoặc Yêu cầu chỉnh sửa (REQUEST_CHANGES)", HttpStatus.BAD_REQUEST)`

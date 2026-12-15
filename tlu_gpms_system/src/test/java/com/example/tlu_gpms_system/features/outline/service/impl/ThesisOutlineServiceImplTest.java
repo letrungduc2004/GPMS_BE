@@ -2482,6 +2482,87 @@ class ThesisOutlineServiceImplTest {
         verify(thesisOutlineRepository, never()).save(any());
     }
 
+    // reviewOutline(UUID outlinePublicId, OutlineReviewRequest request)
+    @Test
+    @UnitTestCase(id = "UTC073", method = "reviewOutline", type = Type.NORMAL,
+            precondition = "Commenting lecturer Trần Thị Hoa is assigned to student Lê Trung Đức's Pending outline at advisor-assigned stage; the outline deadline has not started yet (starts tomorrow, ends in 10 days)",
+            input = "outlinePublicId = outline of student Lê Trung Đức\n" +
+                    "request = {decision: REQUEST_CHANGES, feedback: \"Cần bổ sung phạm vi đề tài\"}",
+            returns = "The outline is reviewed even before the deadline start time: the outline and its latest Pending history are updated to Request Changes with feedback \"Cần bổ sung phạm vi đề tài\"")
+    void UTC073_reviewOutline_deadlineNotStarted_stillReviewed() {
+        topic.setCurrentStage(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+        outline.setStatus(OutlineStatus.PENDING);
+        outline.setDeadline(SemesterDeadline.builder()
+                .id(206L)
+                .semester(ongoingSemester)
+                .startDate(LocalDateTime.now().plusDays(1))
+                .endDate(LocalDateTime.now().plusDays(10))
+                .status(DeadlineStatus.NOT_STARTED)
+                .build());
+        ThesisOutlineHistory pendingHistory = ThesisOutlineHistory.builder()
+                .id(512L)
+                .thesisOutline(outline)
+                .status(OutlineStatus.PENDING)
+                .submittedAt(LocalDateTime.now().minusHours(1))
+                .build();
+        OutlineReviewRequest request = OutlineReviewRequest.builder()
+                .decision(OutlineStatus.REQUEST_CHANGES)
+                .feedback("Cần bổ sung phạm vi đề tài")
+                .build();
+
+        given(authenticationService.getAccountInfo()).willReturn(reviewerAccount);
+        given(teacherService.findTeacherByEmail(reviewerAccount.getEmail())).willReturn(Optional.of(reviewer));
+        given(thesisOutlineRepository.findByPublicId(outline.getPublicId())).willReturn(Optional.of(outline));
+        given(thesisOutlineHistoryRepository.findFirstByThesisOutlineIdAndStatusOrderBySubmittedAtDesc(
+                outline.getId(), OutlineStatus.PENDING))
+                .willReturn(Optional.of(pendingHistory));
+
+        thesisOutlineService.reviewOutline(outline.getPublicId(), request);
+
+        assertThat(pendingHistory.getStatus()).isEqualTo(OutlineStatus.REQUEST_CHANGES);
+        assertThat(outline.getStatus()).isEqualTo(OutlineStatus.REQUEST_CHANGES);
+        assertThat(outline.getReviewFeedback()).isEqualTo("Cần bổ sung phạm vi đề tài");
+        verify(thesisOutlineRepository).save(eq(outline));
+    }
+
+    // reviewOutline(UUID outlinePublicId, OutlineReviewRequest request)
+    @Test
+    @UnitTestCase(id = "UTC074", method = "reviewOutline", type = Type.NORMAL,
+            precondition = "Commenting lecturer Trần Thị Hoa is assigned to student Lê Trung Đức's Pending outline at advisor-assigned stage; Học kỳ 1 năm học 2025-2026 has no outline submission deadline configured",
+            input = "outlinePublicId = outline of student Lê Trung Đức\n" +
+                    "request = {decision: REQUEST_CHANGES, feedback: \"Sửa lại mục tiêu\"}",
+            returns = "The outline is reviewed without any deadline: the outline and its latest Pending history are updated to Request Changes with feedback \"Sửa lại mục tiêu\"")
+    void UTC074_reviewOutline_noDeadlineConfigured_stillReviewed() {
+        topic.setCurrentStage(ThesisStage.STAGE_1_ADVISOR_ASSIGNED);
+        outline.setStatus(OutlineStatus.PENDING);
+        outline.setDeadline(null);
+        ThesisOutlineHistory pendingHistory = ThesisOutlineHistory.builder()
+                .id(513L)
+                .thesisOutline(outline)
+                .status(OutlineStatus.PENDING)
+                .submittedAt(LocalDateTime.now().minusHours(1))
+                .build();
+        OutlineReviewRequest request = OutlineReviewRequest.builder()
+                .decision(OutlineStatus.REQUEST_CHANGES)
+                .feedback("Sửa lại mục tiêu")
+                .build();
+
+        given(authenticationService.getAccountInfo()).willReturn(reviewerAccount);
+        given(teacherService.findTeacherByEmail(reviewerAccount.getEmail())).willReturn(Optional.of(reviewer));
+        given(thesisOutlineRepository.findByPublicId(outline.getPublicId())).willReturn(Optional.of(outline));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId())).willReturn(Optional.empty());
+        given(thesisOutlineHistoryRepository.findFirstByThesisOutlineIdAndStatusOrderBySubmittedAtDesc(
+                outline.getId(), OutlineStatus.PENDING))
+                .willReturn(Optional.of(pendingHistory));
+
+        thesisOutlineService.reviewOutline(outline.getPublicId(), request);
+
+        assertThat(pendingHistory.getStatus()).isEqualTo(OutlineStatus.REQUEST_CHANGES);
+        assertThat(outline.getStatus()).isEqualTo(OutlineStatus.REQUEST_CHANGES);
+        assertThat(outline.getReviewFeedback()).isEqualTo("Sửa lại mục tiêu");
+        verify(thesisOutlineRepository).save(eq(outline));
+    }
+
     /** Mốc nộp đề cương đã kết thúc cách đây {@code daysAfterEnd} ngày, TBM chưa gia hạn (IN_PROGRESS) */
     private SemesterDeadline buildEndedDeadline(int daysAfterEnd) {
         LocalDateTime now = LocalDateTime.now();
