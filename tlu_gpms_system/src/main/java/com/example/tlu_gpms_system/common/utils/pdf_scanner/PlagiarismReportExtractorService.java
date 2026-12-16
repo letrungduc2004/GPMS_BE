@@ -40,11 +40,17 @@ public class PlagiarismReportExtractorService {
     private static final Pattern SOURCES_PATTERN = Pattern.compile("Nguồn trùng lặp tiêu biểu\\s*[\\r\\n]+([^\\r\\n]+)");
     private static final Pattern STUDENT_ID_PATTERN = Pattern.compile("(?<!\\d)(\\d{10})(?!\\d)");
 
+
     /**
-     * HÀM NGHIỆP VỤ CHÍNH: Kiểm tra khắt khe báo cáo PDF so với số liệu GVHD nhập
+     * HÀM NGHIỆP VỤ CHÍNH: Kiểm tra khắt khe báo cáo PDF khi GVHD bấm Lưu
+     *
+     * GVHD không tự nhập tỷ lệ: ô tỷ lệ do hệ thống tự điền khi chọn file và chỉ có số khi hệ thống (PDFBox)
+     * và AI (đọc ảnh trang 1) đọc ra cùng con số. Khi Lưu, đọc lại cả 2 cách:
+     * - Hệ thống không đọc được / AI đọc ra số khác -> yêu cầu chọn lại file
+     * - Tỷ lệ gửi lên phải đúng số đã đọc (chống sửa tay qua request)
      *
      * file               File PDF GVHD tải lên
-     * lecturerInputScore Tỷ lệ % trùng lặp do GVHD tự nhập trên Form
+     * lecturerInputScore Tỷ lệ % trùng lặp trên Form (do hệ thống tự điền)
      * expectedStudentId  Mã sinh viên của đồ án lấy từ DB tham chiếu đến sinh viên giáo viên duyệt/từ chối
      */
     public PlagiarismReportDto verifyAndValidateStrict(
@@ -59,48 +65,49 @@ public class PlagiarismReportExtractorService {
             throw new AppException(ErrorCode.PLAGIARISM_RATE_INVALID);
         }
 
-        // 1. Trích xuất dữ liệu từ trang 1 của PDF
-        PlagiarismReportDto extracted = extractFirstPage(file);
+        try (PDDocument document = loadDocument(file)) {
+            // 1. Hệ thống đọc trang 1 bằng PDFBox + Regex (không dùng AI); không đọc được -> chọn lại file
+            PlagiarismReportDto extracted = parseWithRegex(readFirstPageText(document))
+                    .orElseThrow(() -> new AppException(ErrorCode.PLAGIARISM_REPORT_DATA_NOT_FOUND));
 
-        // 2. Kiểm tra xem có đọc được điểm trùng lặp hợp lệ không
-        if (extracted.similarityScore() == null) {
-            throw new AppException(ErrorCode.PLAGIARISM_REPORT_DATA_NOT_FOUND);
+            // 2. ĐỐI CHIẾU 1 (Chống tải nhầm file của SV khác) - kiểm tra TRƯỚC khi so tỷ lệ
+            checkStudentId(extracted, expectedStudentId);
+
+            // 3. AI đọc độc lập để xác nhận số hệ thống đọc; lệch -> không xác nhận được, chọn lại file
+            PlagiarismReportDto aiResult = extractWithGeminiVision(document);
+            if (!isSameScore(aiResult.similarityScore(), extracted.similarityScore())) {
+                throw new AppException(
+                        ErrorCode.PLAGIARISM_SCORE_MISMATCH,
+                        String.format(
+                                "Hệ thống đọc ra %s%% nhưng AI đọc ra %s%%, không xác nhận được tỷ lệ trùng lặp trong file. Vui lòng chọn lại file!",
+                                formatScore(extracted.similarityScore()),
+                                aiResult.similarityScore() != null ? formatScore(aiResult.similarityScore()) : "?"
+                        )
+                );
+            }
+
+            // 4. Tỷ lệ gửi lên phải đúng số đã đọc từ file (sai số < 0.01)
+            if (!isSameScore(extracted.similarityScore(), lecturerInputScore)) {
+                throw new AppException(
+                        ErrorCode.PLAGIARISM_SCORE_MISMATCH,
+                        String.format(
+                                "Số liệu không khớp! Tỷ lệ trùng lặp gửi lên (%s%%) khác với kết quả ghi nhận trong file báo cáo PDF (%s%%). Vui lòng chọn lại file!",
+                                formatScore(lecturerInputScore),
+                                formatScore(extracted.similarityScore())
+                        )
+                );
+            }
+
+            return checkThreshold(extracted, expectedStudentId);
         }
-
-        // 3. ĐỐI CHIẾU 1 (Chống tải nhầm file của SV khác) - Mã sinh viên trong mục "Tên tài liệu" của PDF.
-        //    Kiểm tra TRƯỚC khi so tỷ lệ để file nộp nhầm luôn báo đúng lỗi nộp nhầm, dù GVHD nhập tỷ lệ bao nhiêu.
-        //    Khác SV của đề tài -> báo lỗi. Không xác định được -> vẫn cho lưu (FE đã cảnh báo ở bước precheck).
-        checkStudentId(extracted, expectedStudentId);
-
-        // 4. ĐỐI CHIẾU NGẶT NGHÈO 2: So khớp tỷ lệ % GVHD nhập với tỷ lệ % trong PDF (sai số < 0.01)
-        if (Math.abs(extracted.similarityScore() - lecturerInputScore) >= 0.01) {
-            throw new AppException(
-                    ErrorCode.PLAGIARISM_SCORE_MISMATCH,
-                    String.format(
-                            "Số liệu không khớp! Tỷ lệ trùng lặp bạn nhập (%s%%) khác với kết quả ghi nhận trong file báo cáo PDF (%s%%). Vui lòng kiểm tra lại tỷ lệ %% đã gõ!",
-                            formatScore(lecturerInputScore),
-                            formatScore(extracted.similarityScore())
-                    )
-            );
-        }
-
-        // 5. KIỂM TRA NGƯỠNG TRÙNG LẶP (Tối đa 35% theo quy định)
-        if (extracted.similarityScore() > 35.0) {
-            throw new AppException(
-                    ErrorCode.PLAGIARISM_RATE_EXCEEDED,
-                    String.format(
-                            "Tỷ lệ trùng lặp trong file báo cáo PDF (%s%%) vượt quá ngưỡng cho phép (tối đa 35%%). Đồ án không đủ điều kiện duyệt!",
-                            formatScore(extracted.similarityScore())
-                    )
-            );
-        }
-
-        return extracted;
     }
 
     /**
-     * KIỂM TRA SƠ BỘ trước khi GVHD bấm Lưu (chỉ đọc file, không lưu gì).
-     * Chỉ đối chiếu Mã sinh viên, KHÔNG kiểm tra tỷ lệ % (GVHD có thể chưa nhập).
+     * KIỂM TRA SƠ BỘ ngay khi GVHD chọn file (chỉ đọc file, không lưu gì).
+     * - Hệ thống đọc tỷ lệ bằng PDFBox (không dùng AI) -> FE tự điền vào ô tỷ lệ
+     * - Sau đó AI đọc ảnh trang 1 và so sánh với số hệ thống đọc
+     * - Chỉ MATCHED mới nhận tỷ lệ; trạng thái khác FE yêu cầu chọn lại file (GVHD không tự nhập tỷ lệ)
+     * - Đối chiếu Mã sinh viên trong "Tên tài liệu"
      *
      * file              File PDF GVHD vừa chọn
      * expectedStudentId Mã sinh viên của đề tài lấy từ DB
@@ -110,15 +117,58 @@ public class PlagiarismReportExtractorService {
             throw new AppException(ErrorCode.PLAGIARISM_REPORT_FILE_REQUIRED);
         }
 
-        PlagiarismReportDto extracted = extractFirstPage(file);
+        try (PDDocument document = loadDocument(file)) {
+            // 1. Hệ thống đọc trước (không dùng AI)
+            Optional<PlagiarismReportDto> systemResult = parseWithRegex(readFirstPageText(document));
 
-        // Không đọc được tỷ lệ trùng lặp -> coi như không phải trang 1 của báo cáo kiểm tra trùng lặp
-        if (extracted.similarityScore() == null) {
-            throw new AppException(ErrorCode.PLAGIARISM_REPORT_DATA_NOT_FOUND);
+            // 2. AI đọc độc lập để so sánh
+            PlagiarismReportDto aiResult = null;
+            try {
+                aiResult = extractWithGeminiVision(document);
+            } catch (AppException e) {
+                log.warn("AI không đọc được file báo cáo trùng lặp (precheck): {}", e.getMessage());
+            }
+            Double systemScore = systemResult.map(PlagiarismReportDto::similarityScore).orElse(null);
+            Double aiScore = aiResult != null ? aiResult.similarityScore() : null;
+
+            // Không đọc được tỷ lệ bằng cả 2 cách -> coi như không phải trang 1 của báo cáo kiểm tra trùng lặp
+            PlagiarismReportDto extracted = systemResult.orElse(aiResult);
+            if (extracted == null || extracted.similarityScore() == null) {
+                throw new AppException(ErrorCode.PLAGIARISM_REPORT_DATA_NOT_FOUND);
+            }
+
+            ScoreCheckStatus scoreStatus;
+            if (systemScore == null) {
+                scoreStatus = ScoreCheckStatus.SYSTEM_UNREADABLE;
+            } else if (aiScore == null) {
+                scoreStatus = ScoreCheckStatus.AI_UNAVAILABLE;
+            } else if (isSameScore(systemScore, aiScore)) {
+                scoreStatus = ScoreCheckStatus.MATCHED;
+            } else {
+                scoreStatus = ScoreCheckStatus.MISMATCHED;
+            }
+
+            StudentIdCheckStatus studentIdStatus = checkStudentId(extracted, expectedStudentId);
+            return new PlagiarismPrecheckResult(extracted, studentIdStatus, systemScore, aiScore, scoreStatus);
         }
+    }
 
-        StudentIdCheckStatus status = checkStudentId(extracted, expectedStudentId);
-        return new PlagiarismPrecheckResult(extracted, status);
+    // KIỂM TRA NGƯỠNG TRÙNG LẶP (Tối đa 35% theo quy định)
+    private PlagiarismReportDto checkThreshold(PlagiarismReportDto extracted, String expectedStudentId) {
+        if (extracted.similarityScore() > 35.0) {
+            throw new AppException(
+                    ErrorCode.PLAGIARISM_RATE_EXCEEDED,
+                    String.format(
+                            "Tỷ lệ trùng lặp trong file báo cáo PDF (%s%%) vượt quá ngưỡng cho phép (tối đa 35%%). Đồ án không đủ điều kiện duyệt!",
+                            formatScore(extracted.similarityScore())
+                    )
+            );
+        }
+        return extracted;
+    }
+
+    private boolean isSameScore(Double a, Double b) {
+        return a != null && b != null && Math.abs(a - b) < 0.01;
     }
 
     /**
@@ -143,34 +193,39 @@ public class PlagiarismReportExtractorService {
         return StudentIdCheckStatus.MATCHED;
     }
 
+    /**
+     * Đọc trang 1: ưu tiên PDFBox + Regex, PDF dạng ảnh (không có text layer) thì dùng AI Vision.
+     */
     public PlagiarismReportDto extractFirstPage(MultipartFile file) throws IOException {
-        byte[] pdfBytes = file.getBytes();
-
-        try (PDDocument document = Loader.loadPDF(pdfBytes)) {
-            if (document.getNumberOfPages() == 0) {
-                throw new AppException(ErrorCode.PDF_FILE_EMPTY);
-            }
-
-            // BƯỚC 1: Dùng PDFBox chỉ trích xuất văn bản ở TRANG 1
-            PDFTextStripper stripper = new PDFTextStripper();
-            stripper.setStartPage(1);
-            stripper.setEndPage(1);
-            stripper.setSortByPosition(true);
-            String page1Text = stripper.getText(document);
-
-            log.debug("Text trích xuất từ trang 1:\n{}", page1Text);
-
-            // Thử bóc tách bằng Regex trước
-            Optional<PlagiarismReportDto> regexResult = parseWithRegex(page1Text);
+        try (PDDocument document = loadDocument(file)) {
+            Optional<PlagiarismReportDto> regexResult = parseWithRegex(readFirstPageText(document));
             if (regexResult.isPresent()) {
                 log.info("Trích xuất thành công bằng PDFBox + Regex!");
                 return regexResult.get();
             }
-
-            // BƯỚC 2 (FALLBACK): Nếu file là PDF scan/ảnh chụp, chuyển trang 1 thành ảnh và gọi Gemini Vision
             log.warn("Không tìm thấy text layer hợp lệ. Chuyển sang chế độ Gemini AI Fallback...");
             return extractWithGeminiVision(document);
         }
+    }
+
+    private PDDocument loadDocument(MultipartFile file) throws IOException {
+        PDDocument document = Loader.loadPDF(file.getBytes());
+        if (document.getNumberOfPages() == 0) {
+            document.close();
+            throw new AppException(ErrorCode.PDF_FILE_EMPTY);
+        }
+        return document;
+    }
+
+    // Dùng PDFBox chỉ trích xuất văn bản ở TRANG 1
+    private String readFirstPageText(PDDocument document) throws IOException {
+        PDFTextStripper stripper = new PDFTextStripper();
+        stripper.setStartPage(1);
+        stripper.setEndPage(1);
+        stripper.setSortByPosition(true);
+        String page1Text = stripper.getText(document);
+        log.debug("Text trích xuất từ trang 1:\n{}", page1Text);
+        return page1Text;
     }
 
     /**

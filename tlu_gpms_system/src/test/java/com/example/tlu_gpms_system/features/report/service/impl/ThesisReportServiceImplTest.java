@@ -6,6 +6,7 @@ import com.example.tlu_gpms_system.common.utils.file.DocumentFileValidator;
 import com.example.tlu_gpms_system.common.utils.pdf_scanner.PlagiarismPrecheckResult;
 import com.example.tlu_gpms_system.common.utils.pdf_scanner.PlagiarismReportDto;
 import com.example.tlu_gpms_system.common.utils.pdf_scanner.PlagiarismReportExtractorService;
+import com.example.tlu_gpms_system.common.utils.pdf_scanner.ScoreCheckStatus;
 import com.example.tlu_gpms_system.common.utils.pdf_scanner.StudentIdCheckStatus;
 import com.example.tlu_gpms_system.configuration.exception.AppException;
 import com.example.tlu_gpms_system.configuration.exception.ErrorCode;
@@ -2578,7 +2579,7 @@ class ThesisReportServiceImplTest {
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisFinalReportRepository.findByPublicId(report.getPublicId())).willReturn(Optional.of(report));
         given(plagiarismReportExtractorService.precheck(plagiarismFile, "2251172401"))
-                .willReturn(new PlagiarismPrecheckResult(dto, StudentIdCheckStatus.MATCHED));
+                .willReturn(new PlagiarismPrecheckResult(dto, StudentIdCheckStatus.MATCHED, dto.similarityScore(), dto.similarityScore(), ScoreCheckStatus.MATCHED));
 
         PlagiarismPrecheckResponse response = thesisReportService.precheckPlagiarismReport(report.getPublicId(), plagiarismFile);
 
@@ -2606,7 +2607,7 @@ class ThesisReportServiceImplTest {
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisFinalReportRepository.findByPublicId(report.getPublicId())).willReturn(Optional.of(report));
         given(plagiarismReportExtractorService.precheck(plagiarismFile, "2251172401"))
-                .willReturn(new PlagiarismPrecheckResult(dto, StudentIdCheckStatus.UNVERIFIED));
+                .willReturn(new PlagiarismPrecheckResult(dto, StudentIdCheckStatus.UNVERIFIED, dto.similarityScore(), dto.similarityScore(), ScoreCheckStatus.MATCHED));
 
         PlagiarismPrecheckResponse response = thesisReportService.precheckPlagiarismReport(report.getPublicId(), plagiarismFile);
 

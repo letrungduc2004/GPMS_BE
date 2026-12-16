@@ -434,6 +434,9 @@ public class ThesisReportServiceImpl implements ThesisReportService {
                 .studentIdStatus(result.studentIdStatus())
                 .documentName(result.report().documentName())
                 .similarityScore(result.report().similarityScore())
+                .systemScore(result.systemScore())
+                .aiScore(result.aiScore())
+                .scoreCheckStatus(result.scoreCheckStatus())
                 .build();
     }
 
