@@ -627,7 +627,7 @@ class AdvisorServiceImplTest {
             precondition = "Semester Học kỳ 1 năm học 2025-2026 is in progress. Lecturer Nguyễn Văn An (role Giảng viên) exists but the account is locked and is not in the supervisor list",
             input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
                     "file = .xlsx file with 1 data row: Mã GV GV001, Học vị TS., Họ và tên Nguyễn Văn An, Email an.nv@tlu.edu.vn, Hạn mức 5",
-            returns = "The result reports 1 row in total, 1 successful, 0 failed. The account of Nguyễn Văn An is unlocked, promoted to Giảng viên hướng dẫn and added to the supervisor list with quota 5")
+            returns = "The result reports 1 row in total, 1 successful, 0 failed. The account of Nguyễn Văn An is unlocked, promoted to Giảng viên hướng dẫn and added to the supervisor list with the default quota 7 of title TS. (the Hạn mức 5 in the file is ignored)")
     void UTC021_importAdvisorsExcel_teacherAccountLocked_reactivateAndAssign() {
         given(authenticationService.getAccountInfo()).willReturn(admin());
         stubSemester(semester(SemesterStatus.ONGOING));
@@ -648,7 +648,7 @@ class AdvisorServiceImplTest {
         assertThat(roleNames(accountCaptor.getValue())).containsExactly("SUPERVISOR");
         verify(semesterAdvisorRepository).save(advisorCaptor.capture());
         assertThat(advisorCaptor.getValue().getTeacher()).isSameAs(an);
-        assertThat(advisorCaptor.getValue().getMaxStudents()).isEqualTo(5);
+        assertThat(advisorCaptor.getValue().getMaxStudents()).isEqualTo(7);
         verify(teacherService, never()).createNewTeachers(anyList());
     }
 
@@ -711,7 +711,7 @@ class AdvisorServiceImplTest {
             precondition = "Semester Học kỳ 1 năm học 2025-2026 is in progress. Email an.nv@tlu.edu.vn is new to the system (no lecturer profile) and the row passes the lecturer creation checks",
             input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
                     "file = .xlsx file with 1 data row: Mã GV GV001, Học vị TS., Họ và tên Nguyễn Văn An, Email an.nv@tlu.edu.vn, Hạn mức 5",
-            returns = "The result reports 1 row in total, 1 successful, 0 failed. Lecturer Nguyễn Văn An is created, promoted from Giảng viên to Giảng viên hướng dẫn and added to the supervisor list with quota 5")
+            returns = "The result reports 1 row in total, 1 successful, 0 failed. Lecturer Nguyễn Văn An is created, promoted from Giảng viên to Giảng viên hướng dẫn and added to the supervisor list with the default quota 7 of title TS. (the Hạn mức 5 in the file is ignored)")
     void UTC024_importAdvisorsExcel_teacherNotInSystem_createdAndAssigned() {
         given(authenticationService.getAccountInfo()).willReturn(admin());
         stubSemester(semester(SemesterStatus.ONGOING));
@@ -732,7 +732,7 @@ class AdvisorServiceImplTest {
         verify(teacherService).createNewTeachers(anyList());
         verify(semesterAdvisorRepository).save(advisorCaptor.capture());
         assertThat(advisorCaptor.getValue().getTeacher()).isSameAs(created);
-        assertThat(advisorCaptor.getValue().getMaxStudents()).isEqualTo(5);
+        assertThat(advisorCaptor.getValue().getMaxStudents()).isEqualTo(7);
         assertThat(roleNames(created.getAccount())).containsExactly("SUPERVISOR");
     }
 
@@ -768,7 +768,7 @@ class AdvisorServiceImplTest {
             precondition = "Semester Học kỳ 1 năm học 2025-2026 is in progress. Lecturer Nguyễn Văn An (TS., teacher code GV001) exists with an active account and the role Giáo viên, and is not yet in the supervisor list",
             input = "semesterId = Học kỳ 1 năm học 2025-2026\n" +
                     "file = .xlsx file with 1 data row: Mã GV GV001, Học vị TS., Họ và tên Nguyễn Văn An, Email an.nv@tlu.edu.vn, Hạn mức 5",
-            returns = "The result reports 1 row in total, 1 successful, 0 skipped, 0 failed. Lecturer Nguyễn Văn An is added to the supervisor list with a limit of 5 students, assigned by the current administrator, and receives the supervisor role. No new lecturer is created")
+            returns = "The result reports 1 row in total, 1 successful, 0 skipped, 0 failed. Lecturer Nguyễn Văn An is added to the supervisor list with the default quota 7 of title TS. (the Hạn mức 5 in the file is ignored), assigned by the current administrator, and receives the supervisor role. No new lecturer is created")
     void UTC026_importAdvisorsExcel_existingTeacher_addedToSemester() {
         Account adminAccount = admin();
         Semester sem = semester(SemesterStatus.ONGOING);
@@ -791,7 +791,7 @@ class AdvisorServiceImplTest {
         SemesterAdvisor saved = advisorCaptor.getValue();
         assertThat(saved.getTeacher()).isSameAs(an);
         assertThat(saved.getSemester()).isSameAs(sem);
-        assertThat(saved.getMaxStudents()).isEqualTo(5);
+        assertThat(saved.getMaxStudents()).isEqualTo(7);
         assertThat(saved.getStatus()).isEqualTo(ActiveStatus.ACTIVE);
         assertThat(saved.getAssignedBy()).isSameAs(adminAccount);
         verify(accountRepository).save(an.getAccount());

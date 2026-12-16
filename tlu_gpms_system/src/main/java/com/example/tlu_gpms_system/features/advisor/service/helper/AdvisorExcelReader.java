@@ -23,7 +23,8 @@ import java.util.Locale;
  * Helper đọc và trích xuất dữ liệu từ file Excel phân công GVHD.
  * Hỗ trợ nhận diện cột động từ tiêu đề (header):
  * - Họ tên chung 1 ô hoặc tách riêng 2 ô (Họ đệm + Tên).
- * - Tự động nhận diện cột Email, Mã GV, Số lượng SV tối đa, Đơn vị công tác, SĐT, Ngành.
+ * - Tự động nhận diện cột Email, Mã GV, Đơn vị công tác, SĐT, Ngành.
+ * - Cột hạn mức / Số lượng SV tối đa (nếu file cũ còn) bị bỏ qua: hạn mức luôn lấy theo chức danh.
  */
 public final class AdvisorExcelReader {
 
@@ -75,7 +76,6 @@ public final class AdvisorExcelReader {
                 int colFullName = -1;
                 int colLastNamePrefix = -1;
                 int colFirstName = -1;
-                int colQuota = -1;
                 int colOrg = -1;
                 int colPhone = -1;
                 int colMajor = -1;
@@ -106,7 +106,9 @@ public final class AdvisorExcelReader {
                             colFullName = c;
                         } else if (key.contains("hạn mức") || key.contains("tối đa") || key.contains("số lượng")
                                 || key.contains("quota") || key.contains("chỉ tiêu") || key.contains("max")) {
-                            colQuota = c;
+                            // Không import hạn mức: hạn mức luôn lấy theo chức danh. Vẫn nhận diện tiêu đề
+                            // để file cũ còn cột này không bị nhầm sang cột khác.
+                            continue;
                         } else if (key.contains("đơn vị") || key.contains("cơ quan") || key.contains("trường")
                                 || key.contains("nơi công tác") || key.contains("organization")) {
                             colOrg = c;
@@ -128,7 +130,6 @@ public final class AdvisorExcelReader {
                     colTeacherCode = 1;
                     colFullName = 2;
                     colEmail = 3;
-                    colQuota = 4;
                 }
 
                 List<AdvisorRowData> rows = new ArrayList<>();
@@ -197,20 +198,7 @@ public final class AdvisorExcelReader {
                         academicTitle = "";
                     }
 
-                    // 5. Số lượng SV tối đa
-                    Integer maxStudents = null;
-                    String quotaStr = (colQuota >= 0 && colQuota < cells.size()) ? cells.get(colQuota).trim() : "";
-                    if (!quotaStr.isEmpty()) {
-                        try {
-                            if (quotaStr.contains(".")) {
-                                quotaStr = quotaStr.substring(0, quotaStr.indexOf('.'));
-                            }
-                            maxStudents = Integer.parseInt(quotaStr);
-                        } catch (NumberFormatException ignored) {
-                        }
-                    }
-
-                    // 6. Đơn vị công tác, SĐT, Ngành
+                    // 5. Đơn vị công tác, SĐT, Ngành
                     String organization = (colOrg >= 0 && colOrg < cells.size()) ? cells.get(colOrg).trim() : null;
                     String phone = (colPhone >= 0 && colPhone < cells.size()) ? cells.get(colPhone).trim() : null;
                     String major = (colMajor >= 0 && colMajor < cells.size()) ? cells.get(colMajor).trim() : null;
@@ -224,7 +212,6 @@ public final class AdvisorExcelReader {
                             .lastName(lastName)
                             .email(email)
                             .phone(phone)
-                            .maxStudents(maxStudents)
                             .organization(organization)
                             .major(major)
                             .build());

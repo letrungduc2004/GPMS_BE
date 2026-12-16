@@ -70,7 +70,8 @@ public final class ExcelTemplateHelper {
 
     /**
      * Tạo file mẫu Excel Import Giảng viên hướng dẫn (GVHD).
-     * Cột: STT, Mã giảng viên, Học hàm/Học vị, Họ và tên, Email, Số điện thoại, Đơn vị công tác, Ngành, Số lượng SV tối đa
+     * Cột: STT, Mã giảng viên, Học hàm/Học vị, Họ và tên, Email, Số điện thoại, Đơn vị công tác, Ngành.
+     * Không có cột hạn mức: hạn mức GVHD luôn lấy theo chức danh.
      */
     public static byte[] generateSupervisorImportTemplate() {
         List<String> headers = List.of(
@@ -81,16 +82,15 @@ public final class ExcelTemplateHelper {
                 "Email",
                 "Số điện thoại",
                 "Đơn vị công tác",
-                "Ngành",
-                "Số lượng SV tối đa"
+                "Ngành"
         );
 
         List<List<String>> sampleRows = List.of(
-                List.of("1", "GV001", "TS.", "Nguyễn Văn Bình", "binhnv@tlu.edu.vn", "0912345678", "Trường Đại học Thủy lợi", "Công nghệ thông tin", "5"),
-                List.of("2", "GV002", "ThS.", "Trần Thị Mai", "maitt@gmail.com", "0987654321", "Đại học Bách Khoa Hà Nội", "Kỹ thuật phần mềm", "3")
+                List.of("1", "GV001", "TS.", "Nguyễn Văn Bình", "binhnv@tlu.edu.vn", "0912345678", "Trường Đại học Thủy lợi", "Công nghệ thông tin"),
+                List.of("2", "GV002", "ThS.", "Trần Thị Mai", "maitt@gmail.com", "0987654321", "Đại học Bách Khoa Hà Nội", "Kỹ thuật phần mềm")
         );
 
-        int[] columnWidths = {8, 16, 18, 24, 28, 16, 30, 26, 20};
+        int[] columnWidths = {8, 16, 18, 24, 28, 16, 30, 26};
         return createSimpleWorkbook("Mẫu import GVHD", headers, sampleRows, columnWidths);
     }
 
