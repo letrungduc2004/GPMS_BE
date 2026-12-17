@@ -1,6 +1,9 @@
-# Cổng vào duy nhất từ Internet: Nginx nhận 80/443, giữ chứng chỉ HTTPS,
-# rồi chuyển request theo tên miền tới container BE / FE trong tlu-gpms-network.
-# Chạy SAU khi đã lấy chứng chỉ lần đầu (xem README.md), trong deployment/proxy:
+# nginx-proxy dùng CHUNG cho TLU GPMS và Exam-System (VPS chỉ có một chương trình giữ cổng 80/443).
+# File này là bản compose proxy của TLU GPMS, thêm network exam-system-network để Nginx
+# gọi được exam-system-fe / exam-system-be theo tên container.
+#
+# Trên VPS, file này THAY cho ~/deployment/proxy/docker-compose.yml của TLU
+# (thư mục conf.d/, snippets/, certbot/ ở đó giữ nguyên). Xem README.md. Chạy trong thư mục đó:
 #   docker compose up -d
 services:
   nginx:
@@ -11,14 +14,15 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./conf.d:/etc/nginx/conf.d:ro             # mỗi tên miền một file .conf
+      - ./conf.d:/etc/nginx/conf.d:ro             # mỗi tên miền một file .conf (của cả TLU và Exam-System)
       - ./snippets:/etc/nginx/snippets:ro         # cấu hình SSL dùng chung
       - ./certbot/conf:/etc/letsencrypt:ro        # chứng chỉ do certbot tạo
       - ./certbot/www:/var/www/certbot:ro         # file xác minh tên miền khi gia hạn
     # 6 giờ nạp lại cấu hình một lần để dùng chứng chỉ mới sau khi gia hạn
     command: /bin/sh -c "while :; do sleep 6h; nginx -s reload; done & exec nginx -g 'daemon off;'"
     networks:
-      - tlu-gpms-network
+      - tlu-gpms-network               # tới tlu-gpms-be, tlu-gpms-lecturer, tlu-gpms-student
+      - exam-system-network            # tới exam-system-fe, exam-system-be
 
   certbot:
     image: certbot/certbot:latest
@@ -27,9 +31,11 @@ services:
     volumes:
       - ./certbot/conf:/etc/letsencrypt
       - ./certbot/www:/var/www/certbot
-    # 12 giờ kiểm tra một lần; chứng chỉ chỉ được gia hạn khi còn dưới 30 ngày
+    # 12 giờ kiểm tra một lần; gia hạn mọi chứng chỉ (quanlydoan và exam-system) khi còn dưới 30 ngày
     entrypoint: /bin/sh -c "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done"
 
 networks:
   tlu-gpms-network:
-    external: true                   # dùng chung network với BE và FE
+    external: true                   # network của TLU GPMS
+  exam-system-network:
+    external: true                   # network của Exam-System (tạo ở Bước 5 Docker.md)
