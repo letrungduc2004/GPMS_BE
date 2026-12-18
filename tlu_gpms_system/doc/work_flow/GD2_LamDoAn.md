@@ -125,11 +125,11 @@ Tài liệu gồm các phần:
   * Đề tài chưa có tên chính thức (`thesis_topic.name == null`).
   * Kiểm tra không có yêu cầu nào khác của đề tài này đang ở trạng thái `PENDING` trong `topic_title_history` (chống gửi trùng lặp).
 * **Quy trình:**
-  1. Sinh viên nhập tên đề tài chính thức qua API `POST /topic/confirm-title` (không nhập mô tả, vì `thesis_topic` không còn field `description`) trong thời gian nộp của mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` (Quy tắc chung). Sinh viên phải hoàn tất chốt tên đề tài này với GVHD trước khi được phép nộp đề cương (GĐ 3). Tên chờ xác nhận được lưu vào `topic_title_history`, `thesis_topic.name` chưa đổi:
+  1. Sinh viên nhập tên đề tài chính thức qua API `POST /topic/confirm-title` (không nhập mô tả, vì `thesis_topic` không còn field `description`) khi mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` chưa đóng: chỉ chặn khi quá `end_date` hoặc mốc `EXTENDED` / `COMPLETED`; không kiểm tra `start_date`, học kỳ chưa có mốc hoặc mốc chưa có `end_date` vẫn gửi được. Sinh viên phải hoàn tất chốt tên đề tài này với GVHD trước khi được phép nộp đề cương (GĐ 3). Tên chờ xác nhận được lưu vào `topic_title_history`, `thesis_topic.name` chưa đổi:
      * `old_name`: `null` (vì đề tài chưa có tên chính thức).
      * `new_name`: Tên sinh viên nhập.
      * `status`: `PENDING`, `requested_at` = `LocalDateTime.now()`.
-  2. GVHD chính của đề tài xác nhận hoặc từ chối qua API `PUT /topic/title-request/{publicId}/review`, trong khoảng `start_date <= now <= end_date` của mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` và mốc chưa `COMPLETED` (được xử lý cả khi mốc đang `EXTENDED`). Chỉ sau khi GVHD xác nhận, tên đề tài mới được chốt.
+  2. GVHD chính của đề tài xác nhận hoặc từ chối qua API `PUT /topic/title-request/{publicId}/review`, chỉ bị chặn khi quá `end_date` của mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` hoặc mốc `COMPLETED` (được xử lý cả khi mốc đang `EXTENDED`). Không kiểm tra `start_date`: sinh viên đã gửi yêu cầu thì GVHD xử lý được ngay, kể cả khi học kỳ chưa có mốc hoặc mốc chưa có `end_date`. Chỉ sau khi GVHD xác nhận, tên đề tài mới được chốt.
      * Từ chối trong thời gian nộp (mốc chưa `EXTENDED`): sinh viên nhập lại tên khác.
      * Từ chối trong thời gian chấm (mốc `EXTENDED`): sinh viên không được gửi lại; Job ở lần quét kế tiếp (tối đa 5 phút) áp dụng quy tắc "không có tên được xác nhận" ở mục hết hạn bên dưới.
 * **Biến động trạng thái (khi GVHD xác nhận `APPROVED`):**
@@ -150,7 +150,7 @@ Tài liệu gồm các phần:
      * `thesis_topic.status == IN_PROGRESS`.
      * `thesis_topic.current_stage == STAGE_2_TOPIC_CONFIRMED` (đã có tên chính thức `thesis_topic.name != null` và đề cương **chưa** được duyệt ĐẠT).
      * **Không được đổi tên sau khi đề cương đã `APPROVED`** (đã chốt): đề tài đã lên `STAGE_3_OUTLINE_APPROVED` trở đi thì chặn, kể cả khi mốc còn trong thời gian nộp. Dùng mã lỗi `TOPIC_STAGE_INVALID_FOR_TITLE`.
-     * Mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` đang trong thời gian nộp (Quy tắc chung). Mốc đã đóng thì không đổi tên được nữa.
+     * Mốc `SV_CHINH_SUA_NOP_LAI_DE_CUONG` chưa đóng: chỉ chặn khi quá `end_date` hoặc mốc `EXTENDED` / `COMPLETED`; không kiểm tra `start_date`, học kỳ chưa có mốc hoặc mốc chưa có `end_date` vẫn gửi được.
      * Kiểm tra không có yêu cầu nào khác của đề tài này đang ở trạng thái `PENDING` (chống spam / gửi trùng lặp).
   2. **Thực thi:** Gọi API `POST /topic/change-title`, tạo mới 1 bản ghi vào bảng `topic_title_history`:
      * `thesis_topic_id`: ID của đề tài.

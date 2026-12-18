@@ -516,11 +516,12 @@ class TopicTitleServiceImplTest {
 
     // confirmInitialTitle(TopicTitleSubmitRequest request)
     @Test
-    @UnitTestCase(id = "UTC012", method = "confirmInitialTitle", type = Type.ABNORMAL,
-            precondition = "Student Lê Trung Đức's thesis topic is eligible for initial title confirmation, but the outline and title confirmation deadline has not been configured for Học kỳ 1 năm học 2025-2026",
+    @UnitTestCase(id = "UTC012", method = "confirmInitialTitle", type = Type.BOUNDARY,
+            precondition = "Student Lê Trung Đức's thesis topic is eligible for initial title confirmation, and the outline and title confirmation deadline has not been configured for Học kỳ 1 năm học 2025-2026",
             input = "request = {newName: \"Hệ thống quản lý đồ án tốt nghiệp\"}",
-            exception = "Chưa cấu hình thời hạn nộp đề cương và cập nhật tên đề tài cho học kỳ này")
-    void UTC012_confirmInitialTitle_deadlineNotConfigured_throwDeadlineNotFound() {
+            returns = "A pending initial title request is created with new title \"Hệ thống quản lý đồ án tốt nghiệp\"",
+            log = "Sinh viên Lê Trung Đức đã gửi tên đề tài chính thức chờ bạn xác nhận.")
+    void UTC012_confirmInitialTitle_deadlineNotConfigured_saveHistory() {
         ThesisTopic topic = buildTopic(507L, ThesisStage.STAGE_1_ADVISOR_ASSIGNED, TopicStatus.IN_PROGRESS, null);
         TopicTitleSubmitRequest request = TopicTitleSubmitRequest.builder()
                 .newName("Hệ thống quản lý đồ án tốt nghiệp")
@@ -530,41 +531,45 @@ class TopicTitleServiceImplTest {
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(topic));
         given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId())).willReturn(Optional.empty());
+        given(topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(topic.getId(), TopicTitleChangeStatus.PENDING))
+                .willReturn(false);
+        given(topicTitleMapping.formatFullName(studentAccount)).willReturn("Lê Trung Đức");
 
-        assertThatThrownBy(() -> topicTitleService.confirmInitialTitle(request))
-                .isInstanceOf(AppException.class)
-                .hasMessage("Chưa cấu hình thời hạn nộp đề cương và cập nhật tên đề tài cho học kỳ này")
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.TOPIC_CONFIRMATION_DEADLINE_NOT_FOUND);
-        verify(topicTitleHistoryRepository, never()).save(any());
+        topicTitleService.confirmInitialTitle(request);
+
+        ArgumentCaptor<TopicTitleHistory> historyCaptor = ArgumentCaptor.forClass(TopicTitleHistory.class);
+        verify(topicTitleHistoryRepository).save(historyCaptor.capture());
+        assertThat(historyCaptor.getValue().getNewName()).isEqualTo("Hệ thống quản lý đồ án tốt nghiệp");
+        assertThat(historyCaptor.getValue().getStatus()).isEqualTo(TopicTitleChangeStatus.PENDING);
     }
 
     // confirmInitialTitle(TopicTitleSubmitRequest request)
     @Test
-    @UnitTestCase(id = "UTC013", method = "confirmInitialTitle", type = Type.ABNORMAL,
+    @UnitTestCase(id = "UTC013", method = "confirmInitialTitle", type = Type.BOUNDARY,
             precondition = "Student Lê Trung Đức's thesis topic is eligible, and the title confirmation deadline has not started yet",
             input = "request = {newName: \"Hệ thống quản lý đồ án tốt nghiệp\"}",
-            exception = "Thời hạn nộp đề cương và cập nhật tên đề tài chưa mở hoặc đã kết thúc")
-    void UTC013_confirmInitialTitle_deadlineNotStarted_throwDeadlineClosed() {
+            returns = "A pending initial title request is created with new title \"Hệ thống quản lý đồ án tốt nghiệp\"",
+            log = "Sinh viên Lê Trung Đức đã gửi tên đề tài chính thức chờ bạn xác nhận.")
+    void UTC013_confirmInitialTitle_deadlineNotStarted_saveHistory() {
         ThesisTopic topic = buildTopic(508L, ThesisStage.STAGE_1_ADVISOR_ASSIGNED, TopicStatus.IN_PROGRESS, null);
-        SemesterDeadline futureDeadline = buildDeadline(
-                LocalDateTime.now().plusDays(1), LocalDateTime.now().plusDays(10), DeadlineStatus.NOT_STARTED);
         TopicTitleSubmitRequest request = TopicTitleSubmitRequest.builder()
                 .newName("Hệ thống quản lý đồ án tốt nghiệp")
                 .build();
-
         given(authenticationService.getAccountInfo()).willReturn(studentAccount);
         given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
         given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
                 .willReturn(Optional.of(topic));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId())).willReturn(Optional.of(futureDeadline));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId())).willReturn(Optional.of(buildDeadline(LocalDateTime.now().plusDays(1), LocalDateTime.now().plusDays(10), DeadlineStatus.NOT_STARTED)));
+        given(topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(topic.getId(), TopicTitleChangeStatus.PENDING))
+                .willReturn(false);
+        given(topicTitleMapping.formatFullName(studentAccount)).willReturn("Lê Trung Đức");
 
-        assertThatThrownBy(() -> topicTitleService.confirmInitialTitle(request))
-                .isInstanceOf(AppException.class)
-                .hasMessage("Thời hạn nộp đề cương và cập nhật tên đề tài chưa mở hoặc đã kết thúc")
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.TOPIC_CONFIRMATION_DEADLINE_CLOSED);
-        verify(topicTitleHistoryRepository, never()).save(any());
+        topicTitleService.confirmInitialTitle(request);
+
+        ArgumentCaptor<TopicTitleHistory> historyCaptor = ArgumentCaptor.forClass(TopicTitleHistory.class);
+        verify(topicTitleHistoryRepository).save(historyCaptor.capture());
+        assertThat(historyCaptor.getValue().getNewName()).isEqualTo("Hệ thống quản lý đồ án tốt nghiệp");
+        assertThat(historyCaptor.getValue().getStatus()).isEqualTo(TopicTitleChangeStatus.PENDING);
     }
 
     // confirmInitialTitle(TopicTitleSubmitRequest request)
@@ -1378,55 +1383,54 @@ class TopicTitleServiceImplTest {
 
     // reviewTopicTitle(UUID historyPublicId, TopicTitleReviewRequest request)
     @Test
-    @UnitTestCase(id = "UTC044", method = "reviewTopicTitle", type = Type.ABNORMAL,
-            precondition = "Main supervisor Nguyễn Văn Minh is logged in; a pending initial title request exists, but the deadline has no start date configured",
+    @UnitTestCase(id = "UTC044", method = "reviewTopicTitle", type = Type.BOUNDARY,
+            precondition = "Main supervisor Nguyễn Văn Minh is logged in; a pending initial title request exists, and the deadline has no start date configured",
             input = "historyPublicId = pending initial title request of student Lê Trung Đức\n" +
                     "request = {decision: APPROVED}",
-            exception = "Chưa cấu hình thời hạn nộp đề cương và cập nhật tên đề tài cho học kỳ này")
-    void UTC044_reviewTopicTitle_deadlineMissingStartDate_throwDeadlineNotFound() {
+            returns = "The request is approved, the topic's official title is set to \"Hệ thống quản lý đồ án tốt nghiệp\" and the topic moves to the topic-confirmed stage",
+            log = "Yêu cầu tên đề tài \"Hệ thống quản lý đồ án tốt nghiệp\" của bạn đã được phê duyệt.")
+    void UTC044_reviewTopicTitle_deadlineMissingStartDate_approveInitialTitle() {
         ThesisTopic topic = buildTopic(540L, ThesisStage.STAGE_1_ADVISOR_ASSIGNED, TopicStatus.IN_PROGRESS, null);
         TopicTitleHistory history = buildHistory(614L, topic, null, "Hệ thống quản lý đồ án tốt nghiệp", TopicTitleChangeStatus.PENDING);
-        SemesterDeadline incompleteDeadline = buildDeadline(null, LocalDateTime.now().plusDays(1), DeadlineStatus.IN_PROGRESS);
         TopicTitleReviewRequest request = TopicTitleReviewRequest.builder().decision(TopicTitleChangeStatus.APPROVED).build();
 
         given(authenticationService.getAccountInfo()).willReturn(mainLecturerAccount);
         given(teacherService.findTeacherByEmail(mainLecturerAccount.getEmail())).willReturn(Optional.of(mainLecturer));
         given(topicTitleHistoryRepository.findByPublicId(history.getPublicId())).willReturn(Optional.of(history));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId())).willReturn(Optional.of(incompleteDeadline));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId())).willReturn(Optional.of(buildDeadline(null, LocalDateTime.now().plusDays(1), DeadlineStatus.IN_PROGRESS)));
 
-        assertThatThrownBy(() -> topicTitleService.reviewTopicTitle(history.getPublicId(), request))
-                .isInstanceOf(AppException.class)
-                .hasMessage("Chưa cấu hình thời hạn nộp đề cương và cập nhật tên đề tài cho học kỳ này")
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.TOPIC_CONFIRMATION_DEADLINE_NOT_FOUND);
-        verify(topicTitleHistoryRepository, never()).save(any());
+        topicTitleService.reviewTopicTitle(history.getPublicId(), request);
+
+        assertThat(history.getStatus()).isEqualTo(TopicTitleChangeStatus.APPROVED);
+        assertThat(topic.getName()).isEqualTo("Hệ thống quản lý đồ án tốt nghiệp");
+        assertThat(topic.getCurrentStage()).isEqualTo(ThesisStage.STAGE_2_TOPIC_CONFIRMED);
+        verify(topicTitleHistoryRepository).save(eq(history));
     }
 
     // reviewTopicTitle(UUID historyPublicId, TopicTitleReviewRequest request)
     @Test
-    @UnitTestCase(id = "UTC045", method = "reviewTopicTitle", type = Type.ABNORMAL,
-            precondition = "Main supervisor Nguyễn Văn Minh is logged in; a pending initial title request exists, and the confirmation deadline has not started yet",
+    @UnitTestCase(id = "UTC045", method = "reviewTopicTitle", type = Type.BOUNDARY,
+            precondition = "Main supervisor Nguyễn Văn Minh is logged in; a pending initial title request exists, and the deadline has not started yet",
             input = "historyPublicId = pending initial title request of student Lê Trung Đức\n" +
                     "request = {decision: APPROVED}",
-            exception = "Thời hạn nộp đề cương và cập nhật tên đề tài chưa mở hoặc đã kết thúc")
-    void UTC045_reviewTopicTitle_deadlineNotStarted_throwDeadlineClosed() {
+            returns = "The request is approved, the topic's official title is set to \"Hệ thống quản lý đồ án tốt nghiệp\" and the topic moves to the topic-confirmed stage",
+            log = "Yêu cầu tên đề tài \"Hệ thống quản lý đồ án tốt nghiệp\" của bạn đã được phê duyệt.")
+    void UTC045_reviewTopicTitle_deadlineNotStarted_approveInitialTitle() {
         ThesisTopic topic = buildTopic(541L, ThesisStage.STAGE_1_ADVISOR_ASSIGNED, TopicStatus.IN_PROGRESS, null);
         TopicTitleHistory history = buildHistory(615L, topic, null, "Hệ thống quản lý đồ án tốt nghiệp", TopicTitleChangeStatus.PENDING);
-        SemesterDeadline futureDeadline = buildDeadline(
-                LocalDateTime.now().plusDays(1), LocalDateTime.now().plusDays(7), DeadlineStatus.NOT_STARTED);
         TopicTitleReviewRequest request = TopicTitleReviewRequest.builder().decision(TopicTitleChangeStatus.APPROVED).build();
 
         given(authenticationService.getAccountInfo()).willReturn(mainLecturerAccount);
         given(teacherService.findTeacherByEmail(mainLecturerAccount.getEmail())).willReturn(Optional.of(mainLecturer));
         given(topicTitleHistoryRepository.findByPublicId(history.getPublicId())).willReturn(Optional.of(history));
-        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId())).willReturn(Optional.of(futureDeadline));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId())).willReturn(Optional.of(buildDeadline(LocalDateTime.now().plusDays(1), LocalDateTime.now().plusDays(10), DeadlineStatus.NOT_STARTED)));
 
-        assertThatThrownBy(() -> topicTitleService.reviewTopicTitle(history.getPublicId(), request))
-                .isInstanceOf(AppException.class)
-                .hasMessage("Thời hạn nộp đề cương và cập nhật tên đề tài chưa mở hoặc đã kết thúc")
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.TOPIC_CONFIRMATION_DEADLINE_CLOSED);
-        verify(topicTitleHistoryRepository, never()).save(any());
+        topicTitleService.reviewTopicTitle(history.getPublicId(), request);
+
+        assertThat(history.getStatus()).isEqualTo(TopicTitleChangeStatus.APPROVED);
+        assertThat(topic.getName()).isEqualTo("Hệ thống quản lý đồ án tốt nghiệp");
+        assertThat(topic.getCurrentStage()).isEqualTo(ThesisStage.STAGE_2_TOPIC_CONFIRMED);
+        verify(topicTitleHistoryRepository).save(eq(history));
     }
 
     // reviewTopicTitle(UUID historyPublicId, TopicTitleReviewRequest request)
@@ -2069,5 +2073,59 @@ class TopicTitleServiceImplTest {
         assertThat(topic.getDisqualificationReason()).isEqualTo("Không chốt tên đề tài đúng hạn");
         verify(thesisTopicRepository).save(eq(topic));
         verifyNoInteractions(notificationService);
+    }
+
+    // Luật mới: chốt tên lần đầu chỉ chặn khi quá giờ kết thúc
+    @Test
+    @UnitTestCase(id = "UTC069", method = "confirmInitialTitle", type = Type.BOUNDARY,
+            precondition = "Student Lê Trung Đức's thesis topic is eligible; the title confirmation deadline started 2 days ago and has no end date",
+            input = "request = {newName: \"Hệ thống quản lý đồ án tốt nghiệp\"}",
+            returns = "A pending initial title request is created with new title \"Hệ thống quản lý đồ án tốt nghiệp\"",
+            log = "Sinh viên Lê Trung Đức đã gửi tên đề tài chính thức chờ bạn xác nhận.")
+    void UTC069_confirmInitialTitle_deadlineWithoutEndDate_saveHistory() {
+        ThesisTopic topic = buildTopic(580L, ThesisStage.STAGE_1_ADVISOR_ASSIGNED, TopicStatus.IN_PROGRESS, null);
+        TopicTitleSubmitRequest request = TopicTitleSubmitRequest.builder()
+                .newName("Hệ thống quản lý đồ án tốt nghiệp")
+                .build();
+        given(authenticationService.getAccountInfo()).willReturn(studentAccount);
+        given(semesterService.findOngoingSemesterEntities()).willReturn(List.of(ongoingSemester));
+        given(thesisTopicRepository.findByStudentAccountIdAndSemesterId(studentAccount.getId(), ongoingSemester.getId()))
+                .willReturn(Optional.of(topic));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId())).willReturn(Optional.of(buildDeadline(LocalDateTime.now().minusDays(2), null, DeadlineStatus.IN_PROGRESS)));
+        given(topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(topic.getId(), TopicTitleChangeStatus.PENDING))
+                .willReturn(false);
+        given(topicTitleMapping.formatFullName(studentAccount)).willReturn("Lê Trung Đức");
+
+        topicTitleService.confirmInitialTitle(request);
+
+        ArgumentCaptor<TopicTitleHistory> historyCaptor = ArgumentCaptor.forClass(TopicTitleHistory.class);
+        verify(topicTitleHistoryRepository).save(historyCaptor.capture());
+        assertThat(historyCaptor.getValue().getNewName()).isEqualTo("Hệ thống quản lý đồ án tốt nghiệp");
+        assertThat(historyCaptor.getValue().getStatus()).isEqualTo(TopicTitleChangeStatus.PENDING);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC070", method = "reviewTopicTitle", type = Type.BOUNDARY,
+            precondition = "Main supervisor Nguyễn Văn Minh is logged in; a pending initial title request exists, and the deadline has not been configured for Học kỳ 1 năm học 2025-2026",
+            input = "historyPublicId = pending initial title request of student Lê Trung Đức\n" +
+                    "request = {decision: APPROVED}",
+            returns = "The request is approved, the topic's official title is set to \"Hệ thống quản lý đồ án tốt nghiệp\" and the topic moves to the topic-confirmed stage",
+            log = "Yêu cầu tên đề tài \"Hệ thống quản lý đồ án tốt nghiệp\" của bạn đã được phê duyệt.")
+    void UTC070_reviewTopicTitle_deadlineNotConfigured_approveInitialTitle() {
+        ThesisTopic topic = buildTopic(581L, ThesisStage.STAGE_1_ADVISOR_ASSIGNED, TopicStatus.IN_PROGRESS, null);
+        TopicTitleHistory history = buildHistory(680L, topic, null, "Hệ thống quản lý đồ án tốt nghiệp", TopicTitleChangeStatus.PENDING);
+        TopicTitleReviewRequest request = TopicTitleReviewRequest.builder().decision(TopicTitleChangeStatus.APPROVED).build();
+
+        given(authenticationService.getAccountInfo()).willReturn(mainLecturerAccount);
+        given(teacherService.findTeacherByEmail(mainLecturerAccount.getEmail())).willReturn(Optional.of(mainLecturer));
+        given(topicTitleHistoryRepository.findByPublicId(history.getPublicId())).willReturn(Optional.of(history));
+        given(deadlineCheckService.getSvNopDeCuongDeadline(ongoingSemester.getId())).willReturn(Optional.empty());
+
+        topicTitleService.reviewTopicTitle(history.getPublicId(), request);
+
+        assertThat(history.getStatus()).isEqualTo(TopicTitleChangeStatus.APPROVED);
+        assertThat(topic.getName()).isEqualTo("Hệ thống quản lý đồ án tốt nghiệp");
+        assertThat(topic.getCurrentStage()).isEqualTo(ThesisStage.STAGE_2_TOPIC_CONFIRMED);
+        verify(topicTitleHistoryRepository).save(eq(history));
     }
 }

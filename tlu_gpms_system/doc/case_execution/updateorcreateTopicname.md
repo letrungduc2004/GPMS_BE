@@ -50,7 +50,7 @@ Thêm các mã lỗi nghiệp vụ và validation (nối tiếp dãy `3049+` và
   - `TOPIC_TITLE_HISTORY_NOT_FOUND(3050, "Không tìm thấy yêu cầu chốt/đổi tên đề tài", HttpStatus.NOT_FOUND)`
   - `TOPIC_TITLE_PENDING_EXISTS(3051, "Đề tài đang có yêu cầu chờ giảng viên hướng dẫn xác nhận", HttpStatus.CONFLICT)`
   - `TOPIC_TITLE_NOT_PENDING(3052, "Yêu cầu này đã được xử lý trước đó", HttpStatus.CONFLICT)`
-  - `TOPIC_CONFIRMATION_DEADLINE_NOT_FOUND(3053, "Chưa cấu hình thời hạn chốt tên đề tài cho học kỳ này", HttpStatus.NOT_FOUND)`
+  - `TOPIC_CONFIRMATION_DEADLINE_NOT_FOUND(3053, "Chưa cấu hình thời hạn chốt tên đề tài cho học kỳ này", HttpStatus.NOT_FOUND)` — không còn được ném: học kỳ chưa có mốc thì sinh viên vẫn gửi được và GVHD vẫn duyệt được. Chỉ chặn khi quá `endDate` (sinh viên: thêm `EXTENDED` / `COMPLETED`; GVHD: thêm `COMPLETED`), không kiểm tra `startDate`.
   - `TOPIC_CONFIRMATION_DEADLINE_CLOSED(3054, "Thời hạn gửi tên đề tài đã kết thúc hoặc chưa mở", HttpStatus.FORBIDDEN)`
   - `TOPIC_CONFIRMATION_GRADING_CLOSED(3055, "Đã quá thời hạn giảng viên xác nhận tên đề tài, vui lòng liên hệ Trưởng bộ môn gia hạn chấm", HttpStatus.FORBIDDEN)`
   - `TOPIC_STAGE_INVALID_FOR_TITLE(3056, "Đề tài không ở giai đoạn hợp lệ để thực hiện thao tác này", HttpStatus.CONFLICT)`

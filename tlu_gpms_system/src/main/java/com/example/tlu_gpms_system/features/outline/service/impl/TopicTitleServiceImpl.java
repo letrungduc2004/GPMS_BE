@@ -102,7 +102,7 @@ public class TopicTitleServiceImpl implements TopicTitleService {
         }
 
         // Chốt tên lần đầu dùng chung mốc đề cương SV_CHINH_SUA_NOP_LAI_DE_CUONG (đóng khi ngoài hạn hoặc đang EXTENDED)
-        checkTopicConfirmationDeadlineOpen(semester.getId());
+        checkStudentTitleDeadlineOpen(semester.getId());
 
         // Kiểm tra chống gửi trùng lặp yêu cầu đang PENDING
         if (topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(topic.getId(), TopicTitleChangeStatus.PENDING)) {
@@ -164,7 +164,7 @@ public class TopicTitleServiceImpl implements TopicTitleService {
 
         // Đổi tên dùng chung mốc đề cương SV_CHINH_SUA_NOP_LAI_DE_CUONG, kiểm tra giống nộp đề cương:
         // không xét giờ bắt đầu, chỉ chặn khi quá giờ kết thúc (nếu có) hoặc đang EXTENDED / COMPLETED
-        checkTitleChangeDeadlineOpen(semester.getId());
+        checkStudentTitleDeadlineOpen(semester.getId());
 
         // Kiểm tra chống gửi trùng lặp yêu cầu đang PENDING
         if (topicTitleHistoryRepository.existsByThesisTopicIdAndStatus(topic.getId(), TopicTitleChangeStatus.PENDING)) {
@@ -467,42 +467,11 @@ public class TopicTitleServiceImpl implements TopicTitleService {
     }
 
     /**
-     * Chốt tên lần đầu và đổi tên đề tài dùng chung mốc đề cương SV_CHINH_SUA_NOP_LAI_DE_CUONG.
-     */
-    private SemesterDeadline getConfiguredConfirmationDeadline(Long semesterId) {
-        Optional<SemesterDeadline> deadlineOpt = deadlineCheckService.getSvNopDeCuongDeadline(semesterId);
-        if (deadlineOpt.isEmpty()
-                || deadlineOpt.get().getStartDate() == null) {
-            throw new AppException(
-                    ErrorCode.TOPIC_CONFIRMATION_DEADLINE_NOT_FOUND,
-                    "Chưa cấu hình thời hạn " + TITLE_DEADLINE_LABEL + " cho học kỳ này"
-            );
-        }
-        return deadlineOpt.get();
-    }
-
-    private void checkTopicConfirmationDeadlineOpen(Long semesterId) {
-        SemesterDeadline deadline = getConfiguredConfirmationDeadline(semesterId);
-        LocalDateTime now = LocalDateTime.now();
-
-        // Đồng bộ với luồng nộp đề cương: chỉ mở cho sinh viên khi ở trong [startDate, endDate] và không ở trạng thái EXTENDED / COMPLETED
-        if (now.isBefore(deadline.getStartDate())
-                || deadline.isEndedAt(now)
-                || deadline.getStatus() == DeadlineStatus.EXTENDED
-                || deadline.getStatus() == DeadlineStatus.COMPLETED) {
-            throw new AppException(
-                    ErrorCode.TOPIC_CONFIRMATION_DEADLINE_CLOSED,
-                    "Thời hạn " + TITLE_DEADLINE_LABEL + " chưa mở hoặc đã kết thúc"
-            );
-        }
-    }
-
-    /**
-     * Sinh viên gửi yêu cầu đổi tên đề tài: kiểm tra giống nộp đề cương.
+     * Sinh viên gửi yêu cầu chốt tên lần đầu / đổi tên đề tài: kiểm tra giống nộp đề cương (dùng chung mốc đề cương).
      * Không xét giờ bắt đầu, mốc chưa thiết lập thì không chặn; chỉ chặn khi đã quá giờ kết thúc (nếu có)
      * hoặc mốc đang gia hạn chấm (EXTENDED) / đã đóng (COMPLETED).
      */
-    private void checkTitleChangeDeadlineOpen(Long semesterId) {
+    private void checkStudentTitleDeadlineOpen(Long semesterId) {
         SemesterDeadline deadline = deadlineCheckService.getSvNopDeCuongDeadline(semesterId).orElse(null);
         if (deadline == null) {
             return;
@@ -517,31 +486,14 @@ public class TopicTitleServiceImpl implements TopicTitleService {
         }
     }
 
+    /**
+     * GVHD duyệt yêu cầu chốt tên lần đầu / đổi tên đề tài: giống GVHD chấm đề cương.
+     * Không xét giờ bắt đầu, chưa có mốc vẫn xử lý được; chỉ chặn khi đã quá giờ kết thúc (nếu có) hoặc mốc đã đóng.
+     */
     private void checkConfirmationDeadlineForTeacherReview(Long semesterId, boolean isInitialConfirmation, LocalDateTime now) {
-        if (!isInitialConfirmation) {
-            // Duyệt yêu cầu đổi tên: giống GVHD chấm đề cương, không xét giờ bắt đầu, chưa có mốc vẫn xử lý được;
-            // chỉ chặn khi đã quá giờ kết thúc (nếu có) hoặc mốc đã đóng
-            SemesterDeadline changeDeadline = deadlineCheckService.getSvNopDeCuongDeadline(semesterId).orElse(null);
-            if (changeDeadline != null
-                    && (changeDeadline.isEndedAt(now) || changeDeadline.getStatus() == DeadlineStatus.COMPLETED)) {
-                throw new AppException(
-                        ErrorCode.TOPIC_CONFIRMATION_GRADING_CLOSED,
-                        "Đã quá thời hạn giảng viên xác nhận yêu cầu đổi tên đề tài, vui lòng liên hệ Trưởng bộ môn gia hạn chấm"
-                );
-            }
-            return;
-        }
-
-        SemesterDeadline deadline = getConfiguredConfirmationDeadline(semesterId);
-
-        if (now.isBefore(deadline.getStartDate())) {
-            throw new AppException(
-                    ErrorCode.TOPIC_CONFIRMATION_DEADLINE_CLOSED,
-                    "Thời hạn " + TITLE_DEADLINE_LABEL + " chưa mở hoặc đã kết thúc"
-            );
-        }
-
-        if (deadline.isEndedAt(now) || deadline.getStatus() == DeadlineStatus.COMPLETED) {
+        SemesterDeadline deadline = deadlineCheckService.getSvNopDeCuongDeadline(semesterId).orElse(null);
+        if (deadline != null
+                && (deadline.isEndedAt(now) || deadline.getStatus() == DeadlineStatus.COMPLETED)) {
             String targetAction = isInitialConfirmation ? "tên đề tài" : "yêu cầu đổi tên đề tài";
             throw new AppException(
                     ErrorCode.TOPIC_CONFIRMATION_GRADING_CLOSED,
