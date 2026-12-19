@@ -5,7 +5,7 @@
 # Không container nào mở cổng ra Internet: mọi request đi qua Nginx proxy (deployment/proxy).
 services:
   tlu-gpms-be:
-    image: letrungduc123/tlu-gpms-be:1.1.1
+    image: letrungduc123/tlu-gpms-be:1.1.2
     container_name: tlu-gpms-be      # proxy gọi BE bằng tên này: http://tlu-gpms-be:8080
     restart: unless-stopped
     env_file: .env                   # toàn bộ biến môi trường của application-prod.properties
