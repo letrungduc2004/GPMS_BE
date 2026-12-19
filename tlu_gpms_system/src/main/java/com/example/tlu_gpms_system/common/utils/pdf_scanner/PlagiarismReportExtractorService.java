@@ -49,7 +49,11 @@ public class PlagiarismReportExtractorService {
      * - Hệ thống không đọc được / AI đọc ra số khác -> yêu cầu chọn lại file
      * - Tỷ lệ gửi lên phải đúng số đã đọc (chống sửa tay qua request)
      *
-     * file               File PDF GVHD tải lên
+     * Hàm này chỉ kiểm tra file có thật và đúng không, KHÔNG kiểm tra ngưỡng 35%.
+     * Ngưỡng 35% chỉ cấm Duyệt (APPROVED), nên do ThesisReportServiceImpl.reviewFinalReport kiểm tra theo decision;
+     * tỷ lệ trên 35% vẫn được Yêu cầu sửa (REQUEST_CHANGES) hoặc Từ chối (REJECTED).
+     *
+     * file            File PDF GVHD tải lên
      * lecturerInputScore Tỷ lệ % trùng lặp trên Form (do hệ thống tự điền)
      * expectedStudentId  Mã sinh viên của đồ án lấy từ DB tham chiếu đến sinh viên giáo viên duyệt/từ chối
      */
@@ -98,7 +102,7 @@ public class PlagiarismReportExtractorService {
                 );
             }
 
-            return checkThreshold(extracted, expectedStudentId);
+            return extracted;
         }
     }
 
@@ -151,20 +155,6 @@ public class PlagiarismReportExtractorService {
             StudentIdCheckStatus studentIdStatus = checkStudentId(extracted, expectedStudentId);
             return new PlagiarismPrecheckResult(extracted, studentIdStatus, systemScore, aiScore, scoreStatus);
         }
-    }
-
-    // KIỂM TRA NGƯỠNG TRÙNG LẶP (Tối đa 35% theo quy định)
-    private PlagiarismReportDto checkThreshold(PlagiarismReportDto extracted, String expectedStudentId) {
-        if (extracted.similarityScore() > 35.0) {
-            throw new AppException(
-                    ErrorCode.PLAGIARISM_RATE_EXCEEDED,
-                    String.format(
-                            "Tỷ lệ trùng lặp trong file báo cáo PDF (%s%%) vượt quá ngưỡng cho phép (tối đa 35%%). Đồ án không đủ điều kiện duyệt!",
-                            formatScore(extracted.similarityScore())
-                    )
-            );
-        }
-        return extracted;
     }
 
     private boolean isSameScore(Double a, Double b) {
