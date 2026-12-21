@@ -722,6 +722,9 @@ public enum ErrorCode {
         DEFENSE_SESSION_IN_PROGRESS(3222,
                         "Ca bảo vệ đã đến giờ bắt đầu, không thể chuyển hoặc gỡ sinh viên ra khỏi ca",
                         HttpStatus.CONFLICT),
+        // Đổi vị trí trong cùng ca: vị trí phải từ 1 đến số sinh viên của ca
+        DEFENSE_SLOT_POSITION_OUT_OF_RANGE(3223, "Vị trí trong ca vượt quá số sinh viên của ca",
+                        HttpStatus.BAD_REQUEST),
         DEFENSE_GRADING_NOT_STARTED(3215, "Chưa đến giờ bắt đầu ca bảo vệ của sinh viên, chưa thể chấm điểm Hội đồng",
                         HttpStatus.CONFLICT),
         COUNCIL_OUT_OF_DEFENSE_DEADLINE(3214,

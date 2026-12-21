@@ -346,6 +346,29 @@ class DefenseScheduleServiceImplTest {
     }
 
     @Test
+    @UnitTestCase(id = "UTC090", method = "getCouncilDefenseSchedule", type = Type.NORMAL,
+            precondition = "Council HD01 has completed all defenses. The viewer is its chairperson and the milestone is set",
+            input = "councilPublicId = council HD01",
+            returns = "Scheduling is not allowed because \"Hội đồng đã hoàn tất bảo vệ\" (not \"Hội đồng chưa được công bố\")")
+    void UTC090_getCouncilDefenseSchedule_councilCompleted_scheduleBlocked() {
+        council.setStatus(CouncilStatus.COMPLETED);
+        UUID councilId = council.getPublicId();
+        given(councilRepository.findWithDetailsByPublicId(councilId)).willReturn(Optional.of(council));
+        stubCurrentTeacher();
+        given(councilPermissionService.requirePermission(council, me, VIEW_PLAN)).willReturn(myMembership);
+        given(deadlineCheckService.getToChucHoiDongBaoVeDeadline(5L)).willReturn(Optional.of(deadline));
+        given(assignmentRepository.findAllByCouncilIdWithTopicDetails(1L)).willReturn(List.of(assignment));
+        given(evaluationSheetService.findThesisScores(List.of(200L))).willReturn(List.of());
+
+        CouncilDefenseScheduleResponse result = service.getCouncilDefenseSchedule(councilId);
+
+        assertThat(result.isCanSchedule()).isFalse();
+        assertThat(result.getScheduleBlockedReason()).isEqualTo(ScheduleBlockedReason.COUNCIL_COMPLETED);
+        assertThat(result.getScheduleBlockedReason().getDescription()).isEqualTo("Hội đồng đã hoàn tất bảo vệ");
+        assertThat(result.getStudents().get(0).isCanSchedule()).isFalse();
+    }
+
+    @Test
     @UnitTestCase(id = "UTC005", method = "getCouncilDefenseSchedule", type = Type.NORMAL,
             precondition = "Council HD01 is published and the viewer is its chairperson. The semester has not set the defense organization milestone. Student Lê Trung Đức (2251172489) is ready for defense",
             input = "councilPublicId = council HD01",
@@ -456,7 +479,7 @@ class DefenseScheduleServiceImplTest {
             input = "defenseAssignmentPublicId = student Lê Trung Đức in council HD01\n" +
                     "req = {slotOrder: 1, defenseStartTime: 08:00 10/12/2026, defenseEndTime: 08:45 10/12/2026, room: \" Phòng 302 \"}",
             returns = "Student Lê Trung Đức gets slot 1 from 08:00 to 08:45 on 10/12/2026 in Phòng 302 (spaces around the room name are removed), scheduled by Nguyễn Văn Hùng, status \"Đã xếp ca bảo vệ\"",
-            log = "Student: \"Bạn đã được xếp lịch bảo vệ đồ án: ca số 1, 08:00 10/12/2026 - 08:45, tại Phòng 302 (Hội đồng HD01).\"; each council member: \"Hội đồng HD01: sinh viên Lê Trung Đức (2251172489) được xếp lịch bảo vệ ca số 1, 08:00 10/12/2026 - 08:45, tại Phòng 302.\"")
+            log = "Student: \"Bạn đã được xếp lịch bảo vệ đồ án: Ca 1 (thứ tự 1 trong ca), 08:00 10/12/2026 - 08:45, tại Phòng 302 (Hội đồng HD01).\"; each council member: \"Hội đồng HD01: sinh viên Lê Trung Đức (2251172489) được xếp lịch bảo vệ Ca 1 (thứ tự 1 trong ca), 08:00 10/12/2026 - 08:45, tại Phòng 302.\"")
     void UTC010_scheduleDefenseSlot_readyStudent_scheduleAndNotify() {
         Account memberAccount1 = Account.builder().id(71L).firstName("Phạm").lastName("An").build();
         Account memberAccount2 = Account.builder().id(72L).firstName("Vũ").lastName("Bình").build();
@@ -478,10 +501,10 @@ class DefenseScheduleServiceImplTest {
         assertThat(assignment.getScheduledAt()).isNotNull();
         assertThat(assignment.getDefenseStatus()).isEqualTo(DefenseStatus.SCHEDULED);
         verify(notificationService).pushNotification(eq(
-                "Bạn đã được xếp lịch bảo vệ đồ án: ca số 1, 08:00 10/12/2026 - 08:45, tại Phòng 302 (Hội đồng HD01)."),
+                "Bạn đã được xếp lịch bảo vệ đồ án: Ca 1 (thứ tự 1 trong ca), 08:00 10/12/2026 - 08:45, tại Phòng 302 (Hội đồng HD01)."),
                 eq(studentAccount));
         String memberMessage = "Hội đồng HD01: sinh viên Lê Trung Đức (2251172489) được xếp lịch bảo vệ "
-                + "ca số 1, 08:00 10/12/2026 - 08:45, tại Phòng 302.";
+                + "Ca 1 (thứ tự 1 trong ca), 08:00 10/12/2026 - 08:45, tại Phòng 302.";
         verify(notificationService).pushNotification(eq(memberMessage), eq(memberAccount1));
         verify(notificationService).pushNotification(eq(memberMessage), eq(memberAccount2));
         verifyNoMoreInteractions(notificationService);
@@ -493,7 +516,7 @@ class DefenseScheduleServiceImplTest {
             input = "defenseAssignmentPublicId = student Lê Trung Đức in council HD01\n" +
                     "req = {slotOrder: 1, defenseStartTime: 08:30 10/12/2026, defenseEndTime: 09:15 10/12/2026, room: \"Phòng 302\"}",
             returns = "The slot of student Lê Trung Đức is changed to 08:30 - 09:15 in Phòng 302 and stays \"Đã xếp ca bảo vệ\" (the student's own old slot is not counted as a conflict)",
-            log = "Student: \"Lịch bảo vệ đồ án của bạn đã được thay đổi: ca số 1, 08:30 10/12/2026 - 09:15, tại Phòng 302 (Hội đồng HD01).\"; council member: \"Hội đồng HD01: đã đổi lịch bảo vệ của sinh viên Lê Trung Đức (2251172489) sang ca số 1, 08:30 10/12/2026 - 09:15, tại Phòng 302.\"")
+            log = "Student: \"Lịch bảo vệ đồ án của bạn đã được thay đổi: Ca 1 (thứ tự 1 trong ca), 08:30 10/12/2026 - 09:15, tại Phòng 302 (Hội đồng HD01).\"; council member: \"Hội đồng HD01: đã đổi lịch bảo vệ của sinh viên Lê Trung Đức (2251172489) sang Ca 1 (thứ tự 1 trong ca), 08:30 10/12/2026 - 09:15, tại Phòng 302.\"")
     void UTC011_scheduleDefenseSlot_alreadyScheduled_rescheduleAndNotify() {
         assignment.setDefenseStatus(DefenseStatus.SCHEDULED);
         assignment.setSlotOrder(1);
@@ -516,11 +539,11 @@ class DefenseScheduleServiceImplTest {
         assertThat(assignment.getRoom()).isEqualTo("Phòng 302");
         assertThat(assignment.getDefenseStatus()).isEqualTo(DefenseStatus.SCHEDULED);
         verify(notificationService).pushNotification(eq(
-                "Lịch bảo vệ đồ án của bạn đã được thay đổi: ca số 1, 08:30 10/12/2026 - 09:15, tại Phòng 302 (Hội đồng HD01)."),
+                "Lịch bảo vệ đồ án của bạn đã được thay đổi: Ca 1 (thứ tự 1 trong ca), 08:30 10/12/2026 - 09:15, tại Phòng 302 (Hội đồng HD01)."),
                 eq(studentAccount));
         verify(notificationService).pushNotification(eq(
                 "Hội đồng HD01: đã đổi lịch bảo vệ của sinh viên Lê Trung Đức (2251172489) sang "
-                        + "ca số 1, 08:30 10/12/2026 - 09:15, tại Phòng 302."),
+                        + "Ca 1 (thứ tự 1 trong ca), 08:30 10/12/2026 - 09:15, tại Phòng 302."),
                 eq(memberAccount));
         verifyNoMoreInteractions(notificationService);
     }
@@ -1966,8 +1989,8 @@ class DefenseScheduleServiceImplTest {
             precondition = "Council HD01 is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. Ca 1 (08:00 - 10:00) has Lê Trung Đức (1) and An (2); Ca 2 (10:00 - 12:00) has Bình (3) and Chi (4)",
             input = "defenseAssignmentPublicId = student Lê Trung Đức\n" +
                     "req = {slotOrder: 1, session: Ca 2, room: \"Phòng 301\"}",
-            returns = "Lê Trung Đức moves to the top of Ca 2. Numbers are renumbered in session order: An 1, Lê Trung Đức 2, Bình 3, Chi 4")
-    void UTC082_scheduleDefenseSlot_moveToOtherSession_putFirstAndRenumber() {
+            returns = "Lê Trung Đức moves to the end of Ca 2 (the requested position is ignored when changing session). Numbers are renumbered in session order: An 1, Bình 2, Chi 3, Lê Trung Đức 4")
+    void UTC082_scheduleDefenseSlot_moveToOtherSession_putLastAndRenumber() {
         DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
         DefenseSession ca2 = sessionOf(2L, "Ca 2", 10, 12);
         scheduleInto(assignment, ca1, 1);
@@ -1984,9 +2007,9 @@ class DefenseScheduleServiceImplTest {
 
         assertThat(assignment.getDefenseSession()).isSameAs(ca2);
         assertThat(an.getSlotOrder()).isEqualTo(1);
-        assertThat(assignment.getSlotOrder()).isEqualTo(2);
-        assertThat(binh.getSlotOrder()).isEqualTo(3);
-        assertThat(chi.getSlotOrder()).isEqualTo(4);
+        assertThat(binh.getSlotOrder()).isEqualTo(2);
+        assertThat(chi.getSlotOrder()).isEqualTo(3);
+        assertThat(assignment.getSlotOrder()).isEqualTo(4);
         assertThat(assignment.getDefenseStartTime()).isEqualTo(at(10, 0));
     }
 
@@ -2015,6 +2038,35 @@ class DefenseScheduleServiceImplTest {
         assertThat(assignment.getSlotOrder()).isEqualTo(1);
         assertThat(chi.getSlotOrder()).isEqualTo(2);
         assertThat(binh.getSlotOrder()).isEqualTo(3);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC091", method = "scheduleDefenseSlot", type = Type.ABNORMAL,
+            precondition = "Council HD01 is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. Ca 1 (08:00 - 10:00) has Lê Trung Đức (1); Ca 2 (10:00 - 12:00) has Bình (2) and Chi (3)",
+            input = "defenseAssignmentPublicId = student Chi\n" +
+                    "req = {slotOrder: 3, session: Ca 2, room: \"Phòng 301\"}",
+            exception = "AppException DEFENSE_SLOT_POSITION_OUT_OF_RANGE: \"Vị trí trong ca phải từ 1 đến 2\"; nothing is saved")
+    void UTC091_scheduleDefenseSlot_positionOutOfSessionRange_throws() {
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        DefenseSession ca2 = sessionOf(2L, "Ca 2", 10, 12);
+        scheduleInto(assignment, ca1, 1);
+        DefenseAssignment binh = scheduledStudent(112L, "2251172512", "Bình", ca2, 2);
+        DefenseAssignment chi = scheduledStudent(113L, "2251172513", "Chi", ca2, 3);
+        given(assignmentRepository.findByPublicId(chi.getPublicId())).willReturn(Optional.of(chi));
+        stubCurrentTeacher();
+        stubCanCreateSlot();
+        stubSession(ca2);
+        lenient().when(assignmentRepository.findAllByCouncilId(1L)).thenReturn(List.of(assignment, binh, chi));
+        lenient().when(sessionRepository.findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(1L)).thenReturn(List.of(ca1, ca2));
+
+        assertThatThrownBy(() -> service.scheduleDefenseSlot(chi.getPublicId(), ScheduleDefenseSlotRequest.builder()
+                .slotOrder(3).room("Phòng 301").sessionPublicId(ca2.getPublicId()).build()))
+                .isInstanceOf(AppException.class)
+                .hasMessage("Vị trí trong ca phải từ 1 đến 2")
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.DEFENSE_SLOT_POSITION_OUT_OF_RANGE);
+        verify(assignmentRepository, never()).save(any());
+        assertThat(chi.getSlotOrder()).isEqualTo(3);
     }
 
     @Test
