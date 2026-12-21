@@ -51,7 +51,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -91,6 +93,7 @@ class DefenseScheduleServiceImplTest {
     @Mock
     DefenseSessionRepository sessionRepository;
     @Mock NotificationMailSender notificationMailSender;
+    @Mock Clock clock;
     @InjectMocks DefenseScheduleServiceImpl service;
 
     private Account myAccount;
@@ -141,9 +144,19 @@ class DefenseScheduleServiceImplTest {
         assignment = assignmentOf(100L, 200L, "2251172489", studentAccount,
                 DefenseStatus.READY_FOR_DEFENSE, ThesisStage.STAGE_5_REVIEW_PASSED, TopicStatus.IN_PROGRESS);
         topic = assignment.getThesisTopic();
+
+        // "Bây giờ" mặc định là 07:00 ngày 10/12/2026, trước mọi ca trong test: ca chưa bắt đầu
+        nowAt(at(7, 0));
     }
 
     // ===== Dữ liệu và stub dùng chung =====
+
+    /** Cố định giờ hiện tại mà service đọc qua Clock. */
+    private void nowAt(LocalDateTime now) {
+        ZoneId zone = ZoneId.of("Asia/Ho_Chi_Minh");
+        lenient().when(clock.getZone()).thenReturn(zone);
+        lenient().when(clock.instant()).thenReturn(now.atZone(zone).toInstant());
+    }
 
     private static LocalDateTime at(int hour, int minute) {
         return LocalDateTime.of(2026, 12, 10, hour, minute);
@@ -2047,6 +2060,99 @@ class DefenseScheduleServiceImplTest {
         assertAppError(() -> service.scheduleDefenseSlot(assignment.getPublicId(), ScheduleDefenseSlotRequest.builder()
                 .slotOrder(1).room("Phòng 301").sessionPublicId(ca2.getPublicId()).build()),
                 ErrorCode.DEFENSE_SESSION_FINALIZED);
+
+        assertThat(assignment.getDefenseSession()).isSameAs(ca1);
+        assertThat(assignment.getSlotOrder()).isEqualTo(1);
+        verify(assignmentRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC086", method = "scheduleDefenseSlot", type = Type.ABNORMAL,
+            precondition = "Council HD01 is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. It is 08:30 on 10/12/2026. Lê Trung Đức (1) is in Ca 1 (08:00 - 10:00), which has started and is not finalized; Ca 2 (10:00 - 12:00) is open",
+            input = "defenseAssignmentPublicId = student Lê Trung Đức\n" +
+                    "req = {slotOrder: 1, session: Ca 2, room: \"Phòng 301\"}",
+            returns = "AppException DEFENSE_SESSION_IN_PROGRESS (3222). Lê Trung Đức stays in Ca 1 with number 1 and nothing is saved")
+    void UTC086_scheduleDefenseSlot_moveOutOfStartedSession_throwAppException() {
+        nowAt(at(8, 30));
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        DefenseSession ca2 = sessionOf(2L, "Ca 2", 10, 12);
+        scheduleInto(assignment, ca1, 1);
+        stubScheduleUpToDeadline();
+        stubSession(ca2);
+
+        assertAppError(() -> service.scheduleDefenseSlot(assignment.getPublicId(), ScheduleDefenseSlotRequest.builder()
+                .slotOrder(1).room("Phòng 301").sessionPublicId(ca2.getPublicId()).build()),
+                ErrorCode.DEFENSE_SESSION_IN_PROGRESS);
+
+        assertThat(assignment.getDefenseSession()).isSameAs(ca1);
+        assertThat(assignment.getSlotOrder()).isEqualTo(1);
+        verify(assignmentRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC087", method = "scheduleDefenseSlot", type = Type.ABNORMAL,
+            precondition = "Council HD01 is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. It is 11:00 on 10/12/2026. Lê Trung Đức (1) is in Ca 1 (08:00 - 10:00), which has ended but is not finalized; Ca 2 (13:00 - 15:00) is open",
+            input = "defenseAssignmentPublicId = student Lê Trung Đức\n" +
+                    "req = {slotOrder: 1, session: Ca 2, room: \"Phòng 301\"}",
+            returns = "AppException DEFENSE_SESSION_IN_PROGRESS (3222). Lê Trung Đức stays in Ca 1 and nothing is saved")
+    void UTC087_scheduleDefenseSlot_moveOutOfEndedSession_throwAppException() {
+        nowAt(at(11, 0));
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        DefenseSession ca2 = sessionOf(2L, "Ca 2", 13, 15);
+        scheduleInto(assignment, ca1, 1);
+        stubScheduleUpToDeadline();
+        stubSession(ca2);
+
+        assertAppError(() -> service.scheduleDefenseSlot(assignment.getPublicId(), ScheduleDefenseSlotRequest.builder()
+                .slotOrder(1).room("Phòng 301").sessionPublicId(ca2.getPublicId()).build()),
+                ErrorCode.DEFENSE_SESSION_IN_PROGRESS);
+
+        assertThat(assignment.getDefenseSession()).isSameAs(ca1);
+        verify(assignmentRepository, never()).save(any());
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC088", method = "scheduleDefenseSlot", type = Type.NORMAL,
+            precondition = "Council HD01 is published and Giảng viên Nguyễn Văn Hùng may arrange defense slots. It is 10:30 on 10/12/2026. Ca 1 (08:00 - 10:00) has Lê Trung Đức (1); Ca 2 (10:00 - 12:00) has started and has Bình (2) and Chi (3)",
+            input = "defenseAssignmentPublicId = student Chi\n" +
+                    "req = {slotOrder: 1, session: Ca 2, room: \"Phòng 301\"}",
+            returns = "Chi still moves up inside the started Ca 2: Lê Trung Đức 1, Chi 2, Bình 3")
+    void UTC088_scheduleDefenseSlot_reorderInsideStartedSession_allowed() {
+        nowAt(at(10, 30));
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        DefenseSession ca2 = sessionOf(2L, "Ca 2", 10, 12);
+        scheduleInto(assignment, ca1, 1);
+        DefenseAssignment binh = scheduledStudent(112L, "2251172512", "Bình", ca2, 2);
+        DefenseAssignment chi = scheduledStudent(113L, "2251172513", "Chi", ca2, 3);
+        given(assignmentRepository.findByPublicId(chi.getPublicId())).willReturn(Optional.of(chi));
+        stubCurrentTeacher();
+        stubCanCreateSlot();
+        stubSession(ca2);
+        given(assignmentRepository.findAllByCouncilId(1L)).willReturn(List.of(assignment, binh, chi));
+        given(sessionRepository.findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(1L)).willReturn(List.of(ca1, ca2));
+
+        service.scheduleDefenseSlot(chi.getPublicId(), ScheduleDefenseSlotRequest.builder()
+                .slotOrder(1).room("Phòng 301").sessionPublicId(ca2.getPublicId()).build());
+
+        assertThat(chi.getDefenseSession()).isSameAs(ca2);
+        assertThat(chi.getSlotOrder()).isEqualTo(2);
+        assertThat(binh.getSlotOrder()).isEqualTo(3);
+    }
+
+    @Test
+    @UnitTestCase(id = "UTC089", method = "unscheduleDefenseSlot", type = Type.ABNORMAL,
+            precondition = "Council HD01 is published and the viewer is its chairperson. It is 08:30 on 10/12/2026. Student Lê Trung Đức (1) is in Ca 1 (08:00 - 10:00), which has started and is not finalized; no defense grading sheet exists yet",
+            input = "defenseAssignmentPublicId = student Lê Trung Đức in council HD01",
+            returns = "AppException DEFENSE_SESSION_IN_PROGRESS (3222). The slot is kept and nothing is saved")
+    void UTC089_unscheduleDefenseSlot_startedSession_throwAppException() {
+        nowAt(at(8, 30));
+        DefenseSession ca1 = sessionOf(1L, "Ca 1", 8, 10);
+        scheduleInto(assignment, ca1, 1);
+        given(assignmentRepository.findByPublicId(assignment.getPublicId())).willReturn(Optional.of(assignment));
+        stubCurrentTeacher();
+        stubCanCreateSlot();
+
+        assertAppError(() -> service.unscheduleDefenseSlot(assignment.getPublicId()), ErrorCode.DEFENSE_SESSION_IN_PROGRESS);
 
         assertThat(assignment.getDefenseSession()).isSameAs(ca1);
         assertThat(assignment.getSlotOrder()).isEqualTo(1);

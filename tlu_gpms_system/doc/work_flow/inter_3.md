@@ -138,6 +138,7 @@ Kiểm tra mốc qua `DeadlineCheckService` (`checkDeadline` / `isDeadlineOpen` 
   2. Sinh viên **đã pass phản biện**: `currentStage == STAGE_5_REVIEW_PASSED` và `defenseStatus ∈ {READY_FOR_DEFENSE, SCHEDULED}`.
   3. 🆕 Lịch bảo vệ & ca phải nằm trong mốc **`TO_CHUC_HOI_DONG_BAO_VE`**: `deadline.startDate <= defenseStartTime < defenseEndTime <= deadline.endDate`.
   4. Ca nằm trong khung lịch tổng thể của Hội đồng (`council.defenseStartTime/EndTime`), không chồng lấn ca khác. `slotOrder` là vị trí trong ca; hệ thống tự đánh lại STT toàn Hội đồng 1..N theo thứ tự ca (ca đã chốt giữ nguyên số).
+  5. Ca hiện tại của sinh viên đã đến giờ bắt đầu (kể cả đã qua giờ kết thúc mà chưa chốt) → không chuyển sang ca khác / không gỡ ca (`DEFENSE_SESSION_IN_PROGRESS`, 3222); đổi vị trí trong cùng ca vẫn được.
 * **Thực thi:** Lưu thông tin ca, `scheduledAt = now()`, `defenseStatus = SCHEDULED`; thông báo sinh viên + thành viên Hội đồng.
 
 ---

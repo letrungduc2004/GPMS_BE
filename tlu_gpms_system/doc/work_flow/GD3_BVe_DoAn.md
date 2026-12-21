@@ -189,6 +189,7 @@
        * `defenseStartTime < defenseEndTime`.
        * Ca bảo vệ chi tiết **phải nằm trọn trong thời gian bảo vệ tổng thể của Hội đồng**: `defenseStartTime >= council.defenseStartTime` và `defenseEndTime <= council.defenseEndTime`.
      * Kiểm tra khung giờ ca mới **không bị chồng lấn** với ca của sinh viên khác trong cùng Hội đồng. `slotOrder` là **vị trí trong ca** (1 = bảo vệ đầu tiên của ca); sau mỗi lần xếp/chuyển ca, gỡ ca, xóa ca, sửa giờ ca, hệ thống tự đánh lại STT toàn Hội đồng liên tục 1..N theo thứ tự ca (ngày, giờ bắt đầu). Ca đã chốt giữ nguyên STT, các ca sau đánh tiếp sau số lớn nhất đứng trước.
+     * Sinh viên đang ở ca **đã đến giờ bắt đầu** (đang diễn ra hoặc đã qua giờ kết thúc mà chưa chốt) thì không được chuyển sang ca khác hay gỡ ca: trả `DEFENSE_SESSION_IN_PROGRESS` (3222, 409). Vẫn được đổi vị trí trong chính ca đó.
   2. **Thực thi:**
      * Cập nhật `slotOrder`, `defenseStartTime`, `defenseEndTime`, `room`, `scheduledBy = currentTeacher`, `scheduledAt = LocalDateTime.now()`.
      * Cập nhật `defenseAssignment.defenseStatus = DefenseStatus.SCHEDULED`.

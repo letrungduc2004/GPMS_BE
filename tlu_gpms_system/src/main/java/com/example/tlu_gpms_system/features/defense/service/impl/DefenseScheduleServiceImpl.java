@@ -46,6 +46,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -96,6 +97,8 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
     private final DefenseSessionRepository sessionRepository;
     private final DefenseLockService defenseLockService;
     private final DefenseScheduleGuardService scheduleGuardService;
+    // Giờ hiện tại (bean ClockConfiguration), dùng để biết ca đã đến giờ bắt đầu chưa
+    private final Clock clock;
 
     // =========================================================================
     // XEM LỊCH BẢO VỆ
@@ -230,6 +233,12 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
                 throw new AppException(ErrorCode.DEFENSE_SESSION_NOT_IN_COUNCIL);
             }
         }
+        // Ca hiện tại của sinh viên đã đến giờ bắt đầu: không chuyển sinh viên sang ca khác
+        //    (vẫn cho đổi vị trí trong chính ca đó)
+        DefenseSession currentSession = assignment.getDefenseSession();
+        if (currentSession != null && !isSameSession(currentSession, session) && hasStarted(currentSession)) {
+            throw new AppException(ErrorCode.DEFENSE_SESSION_IN_PROGRESS);
+        }
         if (session == null) {
             throw new AppException(ErrorCode.DEFENSE_SESSION_REQUIRED);
         }
@@ -316,6 +325,10 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         }
         if (assignment.getDefenseSession() != null && assignment.getDefenseSession().isFinalized()) {
             throw new AppException(ErrorCode.DEFENSE_SESSION_FINALIZED);
+        }
+        // Ca đã đến giờ bắt đầu: không gỡ sinh viên ra khỏi ca
+        if (assignment.getDefenseSession() != null && hasStarted(assignment.getDefenseSession())) {
+            throw new AppException(ErrorCode.DEFENSE_SESSION_IN_PROGRESS);
         }
         // Hội đồng đã bắt đầu chấm sinh viên này thì không gỡ ca được
         if (assignmentRepository.existsCouncilSheetByTopicId(topic.getId())) {
@@ -935,5 +948,10 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
                     "Chưa hết thời gian phản biện (đến %s), chưa thể phân ca bảo vệ",
                     review.getEndDate() != null ? review.getEndDate().format(DATE_TIME_FORMATTER) : ""));
         }
+    }
+
+    /** Ca đã đến giờ bắt đầu (đang diễn ra hoặc đã kết thúc). */
+    private boolean hasStarted(DefenseSession session) {
+        return !LocalDateTime.now(clock).isBefore(session.getSessionDate().atTime(session.getStartTime()));
     }
 }
