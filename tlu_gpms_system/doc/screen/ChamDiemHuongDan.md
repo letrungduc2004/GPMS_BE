@@ -79,6 +79,7 @@ flowchart LR
   4. Gửi thông báo cho sinh viên của đề tài (xem BR-ADV-08).
 * **Không** có ngưỡng đạt / không đạt, **không** đổi `current_stage` hay `status` của đề tài.
 * **Nộp lại:** phiếu `SUBMITTED` được gọi C5 lại để sửa điểm / nhận xét, khi đề tài vẫn đủ điều kiện (BR-ADV-03) và chưa khóa chấm (BR-ADV-02). Server tính lại `total_score`, cập nhật `submitted_at` và `advisor_score`, phiếu vẫn `SUBMITTED`.
+* **Sinh viên đã vào phản biện / ra Hội đồng** (đề tài đã được TBM gán Hội đồng / phân GVPB, hoặc đã `STAGE_5_REVIEW_PASSED`): GVHD vẫn sửa và nộp lại được, nhưng điểm hướng dẫn mới phải ≥ 5.5. Dưới 5.5 thì server trả `ADVISOR_SCORE_BELOW_PASS_IN_DEFENSE` (3221) và hủy cả lần nộp (phiếu, điểm cũ, trạng thái đề tài giữ nguyên). Trước khi được gán Hội đồng, nộp điểm < 5.5 vẫn đình chỉ đề tài như cũ.
 * Qua `endDate` mốc `TO_CHUC_HOI_DONG_BAO_VE` thì phiếu chỉ xem, không ai sửa được. Không có thao tác xóa phiếu hay đưa phiếu về nháp.
 * Chống ghi đồng thời: đọc phiếu bằng khóa ghi (`PESSIMISTIC_WRITE`) ở lưu nháp và nộp phiếu.
 
@@ -234,7 +235,8 @@ Mọi API: role `SUPERVISOR` (`@PreAuthorize` đặt ở `SupervisorGradeService
   "updatedAt": "2026-12-05T10:15:00",
   "deadline": { "startDate": "...", "endDate": "...", "locked": false },
   "canEdit": true,
-  "readonlyReason": null
+  "readonlyReason": null,
+  "scoreFloorLocked": false
 }
 ```
 * Nhóm và tiêu chí sắp theo `displayOrder`. `group.weight` = tổng `weight` các tiêu chí trong nhóm. `maxScore = weight / 10` (điểm đóng góp tối đa vào thang 10).
@@ -242,6 +244,7 @@ Mọi API: role `SUPERVISOR` (`@PreAuthorize` đặt ở `SupervisorGradeService
 * `totalScore` (không làm tròn) và `advisorScore` (làm tròn 1 chữ số) chỉ có khi `SUBMITTED`.
 * `updatedAt` dùng cho dòng "Đã lưu lúc …".
 * `deadline`: mốc `TO_CHUC_HOI_DONG_BAO_VE` của ngành sinh viên, `locked = true` khi đã qua `endDate`; `null` khi ngành chưa có mốc hoặc mốc chưa có `endDate`.
+* `scoreFloorLocked = true` khi sinh viên đã vào phản biện / ra Hội đồng (BR-ADV-07): FE hiện chữ đỏ và khóa nút Nộp nếu điểm tạm tính < 5.5.
 * `canEdit` / `readonlyReason` theo bảng ở C1. Phiếu `SUBMITTED` chưa khóa vẫn `canEdit = true` (chỉ dùng được nút Nộp lại).
 
 | Lỗi | Khi nào |
@@ -314,6 +317,7 @@ Tiếp nối dải `3101–3114` của phần cấu hình rubric:
 | `EVALUATION_DETAILS_REQUIRED` | 4000 | Danh sách điểm tiêu chí không được để trống | 400 |
 | `EVALUATION_CRITERIA_ID_REQUIRED` | 4000 | Mã tiêu chí không được để trống | 400 |
 | `EVALUATION_SCORE_INVALID` | 4000 | Điểm tiêu chí phải từ 0 đến 10, tối đa 1 chữ số thập phân | 400 |
+| `ADVISOR_SCORE_BELOW_PASS_IN_DEFENSE` | 3221 | Sinh viên đã vào phản biện / ra Hội đồng: không thể sửa điểm hướng dẫn xuống dưới mức đạt (message thực tế kèm điểm, ví dụ "Điểm hướng dẫn sẽ là 5.2, thấp hơn mức đạt 5.5…") | 409 |
 | `ADVISOR_GRADING_LOCKED` | 3168 | Đã qua thời gian tổ chức hội đồng bảo vệ, không thể chấm hoặc sửa điểm hướng dẫn | 403 |
 
 Dùng lại: `FORBIDDEN` (2001), `THESIS_TOPIC_NOT_FOUND` (3049), lỗi học kỳ của `SemesterService`. Chức năng này không còn trả `DEADLINE_NOT_CONFIGURED` / `DEADLINE_NOT_OPEN` / `DEADLINE_EXPIRED`.

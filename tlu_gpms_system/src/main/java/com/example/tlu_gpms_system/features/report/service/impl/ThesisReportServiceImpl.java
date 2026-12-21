@@ -119,15 +119,20 @@ public class ThesisReportServiceImpl implements ThesisReportService {
             );
         }
 
-        validateTopicAndSemesterActive(topic, "Học kỳ không còn trong thời gian nộp phiếu theo dõi tiến độ");
+        // GVHD nộp phiếu theo dõi không phụ thuộc trạng thái đề tài (kể cả bị đình chỉ, đã hoàn thành, đã hủy);
+        // chỉ yêu cầu học kỳ của đề tài đang diễn ra
+        if (topic.getSemester() == null || topic.getSemester().getStatus() != SemesterStatus.ONGOING) {
+            throw new AppException(ErrorCode.FORBIDDEN, "Học kỳ không còn trong thời gian nộp phiếu theo dõi tiến độ");
+        }
 
-        if (topic.getCurrentStage() != ThesisStage.STAGE_3_OUTLINE_APPROVED) {
+        // Từ giai đoạn đã duyệt đề cương trở đi (kể cả sau khi báo cáo Final đã được duyệt) GVHD vẫn nộp/cập nhật được phiếu
+        if (topic.getCurrentStage() == null
+                || topic.getCurrentStage().getOrder() < ThesisStage.STAGE_3_OUTLINE_APPROVED.getOrder()) {
             throw new AppException(ErrorCode.REPORT_STAGE_INVALID);
         }
 
+        // GVHD nộp phiếu theo dõi không bị giới hạn bởi mốc hạn nộp: quá giờ kết thúc hoặc mốc đã đóng vẫn cho nộp
         LocalDateTime now = LocalDateTime.now();
-        SemesterDeadline deadline = findReportDeadline(topic.getSemester().getId(), null);
-        validateProgressReportWindowOpen(deadline, now);
 
         DocumentFileValidator.validateDocumentFile(
                 file,
@@ -729,17 +734,6 @@ public class ThesisReportServiceImpl implements ThesisReportService {
             deadline = deadlineCheckService.getNopBaoCaoVaPhieuTheoDoiDeadline(semesterId).orElse(null);
         }
         return deadline;
-    }
-
-    // GVHD nộp phiếu theo dõi: không kiểm tra giờ bắt đầu; chỉ chặn khi đã quá giờ kết thúc (nếu có) hoặc mốc đã đóng
-    private void validateProgressReportWindowOpen(SemesterDeadline deadline, LocalDateTime now) {
-        if (deadline == null) {
-            return;
-        }
-        if (deadline.isEndedAt(now)
-                || deadline.getStatus() == DeadlineStatus.COMPLETED) {
-            throw new AppException(ErrorCode.PROGRESS_REPORT_DEADLINE_CLOSED);
-        }
     }
 
     // Sinh viên nộp báo cáo: không kiểm tra giờ bắt đầu; chỉ chặn khi đã quá giờ kết thúc (nếu có)

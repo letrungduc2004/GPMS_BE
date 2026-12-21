@@ -519,6 +519,12 @@ public class DefenseEvaluationServiceImpl implements DefenseEvaluationService {
                 .orElse(false);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasDefenseAssignment(Long topicId) {
+        return assignmentRepository.existsByThesisTopicId(topicId);
+    }
+
     // =========================================================================
     // PHA 2: BIÊN BẢN BẢO VỆ
     // =========================================================================

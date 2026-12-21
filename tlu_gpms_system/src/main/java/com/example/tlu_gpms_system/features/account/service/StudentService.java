@@ -22,7 +22,7 @@ import java.util.UUID;
 public interface StudentService {
     // Danh sách sinh viên có thesis_topic trong học kỳ semesterId (null -> học kỳ hiện tại; không có kỳ hiện tại -> trang rỗng).
     // keyword tìm theo mã SV / họ tên / email, majorId là publicId ngành lấy từ GET /major.
-    // status: mã StudentListStatus (tên ThesisStage, STAGE_1_ADVISOR_REQUESTED, DISQUALIFIED / CANCELLED), sai -> STUDENT_STATUS_FILTER_INVALID.
+    // status: mã StudentListStatus (tên ThesisStage, STAGE_1_ADVISOR_REQUESTED, FAILED_REVIEW, DISQUALIFIED / CANCELLED), sai -> STUDENT_STATUS_FILTER_INVALID.
     // Chỉ sort được theo các trường trong whitelist, trường khác ném INVALID_SORT_FIELD
     Page<StudentResponse> getAllStudents(UUID semesterId, String keyword, String batch, UUID majorId, String status,
                                          Pageable pageable);

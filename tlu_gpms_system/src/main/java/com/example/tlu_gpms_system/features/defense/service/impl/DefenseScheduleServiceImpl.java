@@ -219,6 +219,10 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
 
         // 3. Sinh viên bắt buộc thuộc 1 ca của đúng Hội đồng; giờ bảo vệ lấy theo giờ của ca (không nhận từ client)
         DefenseSession session = assignment.getDefenseSession();
+        // Ca hiện tại của sinh viên đã chốt: không chuyển sinh viên ra khỏi ca đó
+        if (session != null && session.isFinalized()) {
+            throw new AppException(ErrorCode.DEFENSE_SESSION_FINALIZED);
+        }
         if (req.getSessionPublicId() != null) {
             session = sessionRepository.findByPublicId(req.getSessionPublicId())
                     .orElseThrow(() -> new AppException(ErrorCode.DEFENSE_SESSION_NOT_FOUND));
@@ -242,16 +246,13 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         // 4a. Ca nằm trong khung lịch tổng thể của Hội đồng
         requireWithinCouncilTime(council, start, end);
 
-        // 4b. Không trùng slotOrder, không chồng giờ sinh viên ở ca khác trong Hội đồng (sinh viên cùng ca chung giờ)
+        // 4b. Không chồng giờ sinh viên ở ca khác trong Hội đồng (sinh viên cùng ca chung giờ).
+        //     slotOrder là vị trí trong ca (1 = đầu ca), STT toàn Hội đồng do hệ thống đánh lại nên không kiểm tra trùng
         List<DefenseAssignment> others = assignmentRepository.findAllByCouncilId(council.getId()).stream()
                 .filter(a -> !a.getId().equals(assignment.getId()))
                 .filter(a -> a.getDefenseStatus() == DefenseStatus.SCHEDULED || a.getDefenseStatus() == DefenseStatus.COMPLETED)
                 .toList();
         for (DefenseAssignment other : others) {
-            if (req.getSlotOrder().equals(other.getSlotOrder())) {
-                throw new AppException(ErrorCode.DEFENSE_SLOT_ORDER_DUPLICATE, String.format(
-                        "Ca số %d đã được xếp cho sinh viên khác trong Hội đồng", req.getSlotOrder()));
-            }
             if (!isSameSession(session, other.getDefenseSession()) && overlaps(start, end, other)) {
                 throw new AppException(ErrorCode.DEFENSE_SLOT_OVERLAP, String.format(
                         "Ca bảo vệ bị chồng lấn với ca số %s (%s - %s)",
@@ -272,13 +273,15 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
 
         boolean isReschedule = assignment.getDefenseStatus() == DefenseStatus.SCHEDULED;
 
-        // Thực thi: lưu ca, scheduledAt = now(), defenseStatus = SCHEDULED
-        applySlot(assignment, session, req.getSlotOrder(), start, end, room, me);
+        // Thực thi: lưu ca (tạm giữ STT cũ), scheduledAt = now(), defenseStatus = SCHEDULED
+        applySlot(assignment, session, assignment.getSlotOrder(), start, end, room, me);
+        // Đánh số lại cả Hội đồng: sinh viên đứng ở vị trí req.slotOrder trong ca mới
+        renumberCouncilSlots(council.getId(), assignment, req.getSlotOrder(), Map.of());
 
-        // Thông báo sinh viên + thành viên Hội đồng
+        // Thông báo sinh viên + thành viên Hội đồng (STT sau khi đánh số lại)
         String studentName = fullName(topic.getStudent().getAccount());
         String slotText = String.format("ca số %d, %s - %s, tại %s",
-                req.getSlotOrder(), format(start), end.toLocalTime(), room);
+                assignment.getSlotOrder(), format(start), end.toLocalTime(), room);
         notifyStudent(topic.getStudent().getAccount(), String.format(
                 isReschedule
                         ? "Lịch bảo vệ đồ án của bạn đã được thay đổi: %s (Hội đồng %s)."
@@ -321,6 +324,8 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         }
 
         clearSlot(assignment);
+        // Lấp chỗ trống: các sinh viên phía sau lùi lên 1 số
+        renumberCouncilSlots(council.getId(), null, null, Map.of());
     }
 
     // =========================================================================
@@ -431,33 +436,30 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
                     scheduleGuardService.requireNoCrossCouncilConflict(council, p.start(), p.end(), room));
         }
 
-        Set<Integer> usedOrders = assignments.stream()
-                .map(DefenseAssignment::getSlotOrder)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-        int order = 1;
+        // Lưu ca và gắn sinh viên (chưa có STT); trong mỗi ca giữ đúng thứ tự sinh viên trong request
+        Map<Long, Integer> planRank = new HashMap<>();
+        Set<Long> rescheduled = new HashSet<>();
         int scheduled = 0;
         for (PlannedSession p : plan) {
             DefenseSession session = sessionRepository.save(p.session());
             for (DefenseAssignment student : p.students()) {
-                boolean isReschedule = student.getDefenseStartTime() != null;
-                // Sinh viên đã có số thứ tự thì giữ; chưa có thì lấy số nhỏ nhất chưa ai dùng
-                Integer slotOrder = student.getSlotOrder();
-                if (slotOrder == null) {
-                    while (usedOrders.contains(order)) {
-                        order++;
-                    }
-                    usedOrders.add(order);
-                    slotOrder = order;
+                if (student.getDefenseStartTime() != null) {
+                    rescheduled.add(student.getId());
                 }
-                String room = roomOf.apply(student);
-                applySlot(student, session, slotOrder, p.start(), p.end(), room, me);
+                planRank.put(student.getId(), scheduled++);
+                applySlot(student, session, null, p.start(), p.end(), roomOf.apply(student), me);
+            }
+        }
+        // Đánh số lại cả Hội đồng theo thứ tự ca rồi mới báo sinh viên STT cuối cùng
+        renumberCouncilSlots(council.getId(), null, null, planRank);
+        for (PlannedSession p : plan) {
+            for (DefenseAssignment student : p.students()) {
                 notifyStudent(student.getThesisTopic().getStudent().getAccount(), String.format(
-                        isReschedule
+                        rescheduled.contains(student.getId())
                                 ? "Lịch bảo vệ đồ án của bạn đã được thay đổi: ca số %d, %s - %s, tại %s (Hội đồng %s)."
                                 : "Bạn đã được xếp lịch bảo vệ đồ án: ca số %d, %s - %s, tại %s (Hội đồng %s).",
-                        slotOrder, format(p.start()), p.end().toLocalTime(), room, council.getCode()));
-                scheduled++;
+                        student.getSlotOrder(), format(p.start()), p.end().toLocalTime(), student.getRoom(),
+                        council.getCode()));
             }
         }
 
@@ -571,6 +573,10 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
             a.setDefenseStartTime(start);
             a.setDefenseEndTime(end);
             assignmentRepository.save(a);
+        }
+        // Ca đổi ngày / giờ có thể đổi thứ tự so với các ca khác -> đánh số lại rồi mới báo STT
+        renumberCouncilSlots(council.getId(), null, null, Map.of());
+        for (DefenseAssignment a : scheduled) {
             notifyStudent(a.getThesisTopic().getStudent().getAccount(), String.format(
                     "Lịch bảo vệ đồ án của bạn đã được thay đổi: ca số %d, %s - %s, tại %s (Hội đồng %s).",
                     a.getSlotOrder(), format(start), end.toLocalTime(), a.getRoom(), council.getCode()));
@@ -623,6 +629,8 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
         }
         assignmentRepository.flush();
         sessionRepository.delete(session);
+        // Lấp chỗ trống do sinh viên của ca bị xóa để lại
+        renumberCouncilSlots(council.getId(), null, null, Map.of());
     }
 
     // Gỡ ca của sinh viên (về READY_FOR_DEFENSE) và báo cho sinh viên
@@ -694,6 +702,100 @@ public class DefenseScheduleServiceImpl implements DefenseScheduleService {
                 .endTime(req.getEndTime())
                 .createdBy(creator)
                 .build();
+    }
+
+    /**
+     * Đánh số lại STT (slotOrder) trong Hội đồng: liên tục 1, 2, 3... theo thứ tự ca (ngày, giờ bắt đầu),
+     * trong mỗi ca theo STT hiện tại.
+     * - Ca đã chốt giữ nguyên STT (biên bản đã dùng); ca chưa chốt phía sau đánh tiếp sau số lớn nhất phía trước.
+     * - Sinh viên đã xếp mà không thuộc ca nào giữ nguyên STT, các sinh viên khác không dùng lại số đó.
+     * - moved (nếu có) được đặt ở vị trí position trong ca của mình (1 = đầu ca, lớn hơn số sinh viên = cuối ca).
+     * - planRank: thứ tự của sinh viên chưa có STT trong cùng ca (tạo ca tự động giữ thứ tự của request).
+     */
+    private void renumberCouncilSlots(Long councilId, DefenseAssignment moved, Integer position,
+                                      Map<Long, Integer> planRank) {
+        List<DefenseAssignment> placed = new ArrayList<>();
+        for (DefenseAssignment a : assignmentRepository.findAllByCouncilId(councilId)) {
+            // Dùng đúng đối tượng vừa sửa (phòng khi repository trả về bản khác)
+            DefenseAssignment current = moved != null && Objects.equals(a.getId(), moved.getId()) ? moved : a;
+            if (current.getDefenseStatus() == DefenseStatus.SCHEDULED
+                    || current.getDefenseStatus() == DefenseStatus.COMPLETED) {
+                placed.add(current);
+            }
+        }
+        if (moved != null && placed.stream().noneMatch(a -> a == moved)) {
+            placed.add(moved);
+        }
+
+        // Thứ tự ca: lấy từ DB, bổ sung ca của sinh viên nếu chưa có trong danh sách
+        Map<Long, DefenseSession> sessionsById = new LinkedHashMap<>();
+        sessionRepository.findAllByCouncilIdOrderBySessionDateAscStartTimeAscIdAsc(councilId)
+                .forEach(s -> sessionsById.put(s.getId(), s));
+        placed.stream().map(DefenseAssignment::getDefenseSession).filter(Objects::nonNull)
+                .forEach(s -> sessionsById.putIfAbsent(s.getId(), s));
+        List<DefenseSession> sessions = sessionsById.values().stream()
+                .sorted(Comparator.comparing(DefenseSession::getSessionDate)
+                        .thenComparing(DefenseSession::getStartTime)
+                        .thenComparing(DefenseSession::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+
+        Map<Long, List<DefenseAssignment>> bySession = new HashMap<>();
+        Set<Integer> reserved = new HashSet<>();
+        for (DefenseAssignment a : placed) {
+            DefenseSession s = a.getDefenseSession();
+            if (s == null || s.isFinalized()) {
+                if (a.getSlotOrder() != null) {
+                    reserved.add(a.getSlotOrder());
+                }
+            }
+            if (s != null) {
+                bySession.computeIfAbsent(s.getId(), k -> new ArrayList<>()).add(a);
+            }
+        }
+
+        Comparator<DefenseAssignment> byCurrentOrder = Comparator
+                .comparing(DefenseAssignment::getSlotOrder, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(a -> planRank.getOrDefault(a.getId(), Integer.MAX_VALUE))
+                .thenComparing(DefenseAssignment::getId, Comparator.nullsLast(Comparator.naturalOrder()));
+        Map<DefenseAssignment, Integer> target = new LinkedHashMap<>();
+        int counter = 0;
+        for (DefenseSession s : sessions) {
+            List<DefenseAssignment> students = new ArrayList<>(bySession.getOrDefault(s.getId(), List.of()));
+            if (s.isFinalized()) {
+                // Ca đã chốt: không đổi số, ca sau đánh tiếp sau số lớn nhất của ca này
+                for (DefenseAssignment a : students) {
+                    if (a.getSlotOrder() != null) {
+                        counter = Math.max(counter, a.getSlotOrder());
+                    }
+                }
+                continue;
+            }
+            students.sort(byCurrentOrder);
+            if (moved != null && students.remove(moved)) {
+                int index = position == null ? students.size() : Math.max(0, Math.min(position - 1, students.size()));
+                students.add(index, moved);
+            }
+            for (DefenseAssignment a : students) {
+                do {
+                    counter++;
+                } while (reserved.contains(counter));
+                target.put(a, counter);
+            }
+        }
+
+        // Unique (council_id, slot_order): bỏ số cũ của các dòng đổi số, flush rồi mới gán số mới
+        List<DefenseAssignment> changed = target.entrySet().stream()
+                .filter(e -> !e.getValue().equals(e.getKey().getSlotOrder()))
+                .map(Map.Entry::getKey)
+                .toList();
+        if (changed.isEmpty()) {
+            return;
+        }
+        changed.forEach(a -> a.setSlotOrder(null));
+        assignmentRepository.saveAll(changed);
+        assignmentRepository.flush();
+        changed.forEach(a -> a.setSlotOrder(target.get(a)));
+        assignmentRepository.saveAll(changed);
     }
 
     private void applySlot(DefenseAssignment assignment, DefenseSession session, Integer slotOrder,

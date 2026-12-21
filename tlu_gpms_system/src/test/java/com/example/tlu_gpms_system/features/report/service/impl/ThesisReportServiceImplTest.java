@@ -301,8 +301,6 @@ class ThesisReportServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisTopicService.getTopicByPublicId(stage3Topic.getPublicId())).willReturn(Optional.of(stage3Topic));
-        given(deadlineCheckService.getNopBaoCaoVaPhieuTheoDoiDeadline(ongoingSemester.getId()))
-                .willReturn(Optional.of(openDeadline));
         given(cloudinaryFunction.uploadFile(file)).willReturn(uploadedUrl);
         given(thesisProgressReportRepository.findByThesisTopicId(stage3Topic.getId())).willReturn(Optional.empty());
 
@@ -346,8 +344,6 @@ class ThesisReportServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisTopicService.getTopicByPublicId(stage3Topic.getPublicId())).willReturn(Optional.of(stage3Topic));
-        given(deadlineCheckService.getNopBaoCaoVaPhieuTheoDoiDeadline(ongoingSemester.getId()))
-                .willReturn(Optional.of(extendedDeadline));
         given(cloudinaryFunction.uploadFile(file)).willReturn(newUrl);
         given(thesisProgressReportRepository.findByThesisTopicId(stage3Topic.getId())).willReturn(Optional.of(existing));
 
@@ -383,8 +379,6 @@ class ThesisReportServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisTopicService.getTopicByPublicId(stage3Topic.getPublicId())).willReturn(Optional.of(stage3Topic));
-        given(deadlineCheckService.getNopBaoCaoVaPhieuTheoDoiDeadline(ongoingSemester.getId()))
-                .willReturn(Optional.of(openDeadline));
         given(cloudinaryFunction.uploadFile(file)).willReturn(uploadedUrl);
         given(thesisProgressReportRepository.findByThesisTopicId(stage3Topic.getId())).willReturn(Optional.empty());
 
@@ -535,26 +529,32 @@ class ThesisReportServiceImplTest {
 
     // submitProgressReport(UUID topicPublicId, MultipartFile file, String supervisorNote)
     @Test
-    @UnitTestCase(id = "UTC010", method = "submitProgressReport", type = Type.ABNORMAL,
-            precondition = "Topic \"Hệ thống quản lý đồ án tốt nghiệp\" has been disqualified",
+    @UnitTestCase(id = "UTC010", method = "submitProgressReport", type = Type.NORMAL,
+            precondition = "Topic \"Hệ thống quản lý đồ án tốt nghiệp\" has been disqualified; lecturer Trần Minh Tuấn is the main supervisor",
             input = "topicPublicId = topic \"Hệ thống quản lý đồ án tốt nghiệp\"\n" +
                     "file = PDF file \"64KTPM1_2251172401_NguyenVanAn.pdf\" (1024 bytes)\n" +
                     "supervisorNote = \"Đạt tiến độ\"",
-            exception = "Đề tài không ở trạng thái đang thực hiện")
-    void UTC010_submitProgressReport_topicDisqualified_throwAppException() {
+            returns = "The submission is accepted regardless of topic status: a progress report is saved with the uploaded file URL and note \"Đạt tiến độ\"",
+            log = "\"GVHD đã nộp phiếu theo dõi tiến độ.\"")
+    void UTC010_submitProgressReport_topicDisqualified_saveProgressReport() {
         stage3Topic.setStatus(TopicStatus.DISQUALIFIED);
         MultipartFile file = createFile(VALID_PDF_NAME, 1024L);
+        String uploadedUrl = "https://res.cloudinary.com/gpms/progress-disqualified.pdf";
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisTopicService.getTopicByPublicId(stage3Topic.getPublicId())).willReturn(Optional.of(stage3Topic));
+        given(cloudinaryFunction.uploadFile(file)).willReturn(uploadedUrl);
+        given(thesisProgressReportRepository.findByThesisTopicId(stage3Topic.getId())).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> thesisReportService.submitProgressReport(stage3Topic.getPublicId(), file, "Đạt tiến độ"))
-                .isInstanceOf(AppException.class)
-                .hasMessage("Đề tài không ở trạng thái đang thực hiện")
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.TOPIC_NOT_IN_PROGRESS);
+        thesisReportService.submitProgressReport(stage3Topic.getPublicId(), file, "Đạt tiến độ");
 
-        verifyNoInteractions(thesisProgressReportRepository, cloudinaryFunction);
+        // Đề tài bị đình chỉ vẫn nộp được phiếu và trạng thái đề tài giữ nguyên
+        ArgumentCaptor<ThesisProgressReport> captor = ArgumentCaptor.forClass(ThesisProgressReport.class);
+        verify(thesisProgressReportRepository).save(captor.capture());
+        ThesisProgressReport saved = captor.getValue();
+        assertThat(saved.getProgressFile()).isEqualTo(uploadedUrl);
+        assertThat(saved.getSupervisorNote()).isEqualTo("Đạt tiến độ");
+        assertThat(stage3Topic.getStatus()).isEqualTo(TopicStatus.DISQUALIFIED);
     }
 
     // submitProgressReport(UUID topicPublicId, MultipartFile file, String supervisorNote)
@@ -620,8 +620,6 @@ class ThesisReportServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisTopicService.getTopicByPublicId(stage3Topic.getPublicId())).willReturn(Optional.of(stage3Topic));
-        given(deadlineCheckService.getNopBaoCaoVaPhieuTheoDoiDeadline(ongoingSemester.getId()))
-                .willReturn(Optional.empty());
         given(cloudinaryFunction.uploadFile(file)).willReturn(uploadedUrl);
         given(thesisProgressReportRepository.findByThesisTopicId(stage3Topic.getId())).willReturn(Optional.empty());
 
@@ -636,27 +634,59 @@ class ThesisReportServiceImplTest {
 
     // submitProgressReport(UUID topicPublicId, MultipartFile file, String supervisorNote)
     @Test
-    @UnitTestCase(id = "UTC014", method = "submitProgressReport", type = Type.ABNORMAL,
-            precondition = "The report and progress form deadline for Học kỳ 1 năm học 2025-2026 has already ended",
+    @UnitTestCase(id = "UTC089", method = "submitProgressReport", type = Type.NORMAL,
+            precondition = "Topic \"Hệ thống quản lý đồ án tốt nghiệp\" has its final report approved (STAGE_4_REPORT_APPROVED); lecturer Trần Minh Tuấn is the main supervisor and the report deadline is not configured",
             input = "topicPublicId = topic \"Hệ thống quản lý đồ án tốt nghiệp\"\n" +
                     "file = PDF file \"64KTPM1_2251172401_NguyenVanAn.pdf\" (1024 bytes)\n" +
-                    "supervisorNote = \"Đạt tiến độ\"",
-            exception = "Thời hạn nộp phiếu theo dõi tiến độ chưa mở hoặc đã kết thúc")
-    void UTC014_submitProgressReport_deadlineClosed_throwAppException() {
+                    "supervisorNote = \"Cập nhật sau khi duyệt Final\"",
+            returns = "The submission is accepted: a progress report is saved with the uploaded file URL and note \"Cập nhật sau khi duyệt Final\"",
+            log = "\"GVHD đã nộp phiếu theo dõi tiến độ.\"")
+    void UTC089_submitProgressReport_stageAfterFinalReportApproved_saveProgressReport() {
+        stage3Topic.setCurrentStage(ThesisStage.STAGE_4_REPORT_APPROVED);
         MultipartFile file = createFile(VALID_PDF_NAME, 1024L);
+        String uploadedUrl = "https://res.cloudinary.com/gpms/progress-stage4.pdf";
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisTopicService.getTopicByPublicId(stage3Topic.getPublicId())).willReturn(Optional.of(stage3Topic));
-        given(deadlineCheckService.getNopBaoCaoVaPhieuTheoDoiDeadline(ongoingSemester.getId()))
-                .willReturn(Optional.of(completedDeadline));
+        given(cloudinaryFunction.uploadFile(file)).willReturn(uploadedUrl);
+        given(thesisProgressReportRepository.findByThesisTopicId(stage3Topic.getId())).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> thesisReportService.submitProgressReport(stage3Topic.getPublicId(), file, "Đạt tiến độ"))
-                .isInstanceOf(AppException.class)
-                .hasMessage("Thời hạn nộp phiếu theo dõi tiến độ chưa mở hoặc đã kết thúc")
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.PROGRESS_REPORT_DEADLINE_CLOSED);
+        thesisReportService.submitProgressReport(stage3Topic.getPublicId(), file, "Cập nhật sau khi duyệt Final");
 
-        verifyNoInteractions(thesisProgressReportRepository, cloudinaryFunction);
+        ArgumentCaptor<ThesisProgressReport> captor = ArgumentCaptor.forClass(ThesisProgressReport.class);
+        verify(thesisProgressReportRepository).save(captor.capture());
+        ThesisProgressReport saved = captor.getValue();
+        assertThat(saved.getProgressFile()).isEqualTo(uploadedUrl);
+        assertThat(saved.getSupervisorNote()).isEqualTo("Cập nhật sau khi duyệt Final");
+    }
+
+    // submitProgressReport(UUID topicPublicId, MultipartFile file, String supervisorNote)
+    @Test
+    @UnitTestCase(id = "UTC014", method = "submitProgressReport", type = Type.NORMAL,
+            precondition = "The report and progress form deadline for Học kỳ 1 năm học 2025-2026 has already ended (end time passed, milestone COMPLETED); lecturer Trần Minh Tuấn is the main supervisor",
+            input = "topicPublicId = topic \"Hệ thống quản lý đồ án tốt nghiệp\"\n" +
+                    "file = PDF file \"64KTPM1_2251172401_NguyenVanAn.pdf\" (1024 bytes)\n" +
+                    "supervisorNote = \"Đạt tiến độ\"",
+            returns = "The submission is accepted without checking the deadline: a progress report is saved with the uploaded file URL and note \"Đạt tiến độ\"",
+            log = "\"GVHD đã nộp phiếu theo dõi tiến độ.\"")
+    void UTC014_submitProgressReport_deadlineClosed_saveProgressReport() {
+        MultipartFile file = createFile(VALID_PDF_NAME, 1024L);
+        String uploadedUrl = "https://res.cloudinary.com/gpms/progress-after-deadline.pdf";
+        given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
+        given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
+        given(thesisTopicService.getTopicByPublicId(stage3Topic.getPublicId())).willReturn(Optional.of(stage3Topic));
+        given(cloudinaryFunction.uploadFile(file)).willReturn(uploadedUrl);
+        given(thesisProgressReportRepository.findByThesisTopicId(stage3Topic.getId())).willReturn(Optional.empty());
+
+        thesisReportService.submitProgressReport(stage3Topic.getPublicId(), file, "Đạt tiến độ");
+
+        ArgumentCaptor<ThesisProgressReport> captor = ArgumentCaptor.forClass(ThesisProgressReport.class);
+        verify(thesisProgressReportRepository).save(captor.capture());
+        ThesisProgressReport saved = captor.getValue();
+        assertThat(saved.getProgressFile()).isEqualTo(uploadedUrl);
+        assertThat(saved.getSupervisorNote()).isEqualTo("Đạt tiến độ");
+        // Nộp phiếu theo dõi không còn đọc mốc hạn nộp
+        verifyNoInteractions(deadlineCheckService);
     }
 
     // submitProgressReport(UUID topicPublicId, MultipartFile file, String supervisorNote)
@@ -672,8 +702,6 @@ class ThesisReportServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisTopicService.getTopicByPublicId(stage3Topic.getPublicId())).willReturn(Optional.of(stage3Topic));
-        given(deadlineCheckService.getNopBaoCaoVaPhieuTheoDoiDeadline(ongoingSemester.getId()))
-                .willReturn(Optional.of(openDeadline));
 
         assertThatThrownBy(() -> thesisReportService.submitProgressReport(stage3Topic.getPublicId(), emptyFile, "Đạt tiến độ"))
                 .isInstanceOf(AppException.class)
@@ -697,8 +725,6 @@ class ThesisReportServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisTopicService.getTopicByPublicId(stage3Topic.getPublicId())).willReturn(Optional.of(stage3Topic));
-        given(deadlineCheckService.getNopBaoCaoVaPhieuTheoDoiDeadline(ongoingSemester.getId()))
-                .willReturn(Optional.of(openDeadline));
 
         assertThatThrownBy(() -> thesisReportService.submitProgressReport(stage3Topic.getPublicId(), xlsxFile, "Đạt tiến độ"))
                 .isInstanceOf(AppException.class)
@@ -722,8 +748,6 @@ class ThesisReportServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisTopicService.getTopicByPublicId(stage3Topic.getPublicId())).willReturn(Optional.of(stage3Topic));
-        given(deadlineCheckService.getNopBaoCaoVaPhieuTheoDoiDeadline(ongoingSemester.getId()))
-                .willReturn(Optional.of(openDeadline));
 
         assertThatThrownBy(() -> thesisReportService.submitProgressReport(stage3Topic.getPublicId(), largeFile, "Đạt tiến độ"))
                 .isInstanceOf(AppException.class)
@@ -747,8 +771,6 @@ class ThesisReportServiceImplTest {
         given(authenticationService.getAccountInfo()).willReturn(mainSupervisorAccount);
         given(teacherService.findTeacherByEmail(mainSupervisorAccount.getEmail())).willReturn(Optional.of(mainSupervisor));
         given(thesisTopicService.getTopicByPublicId(stage3Topic.getPublicId())).willReturn(Optional.of(stage3Topic));
-        given(deadlineCheckService.getNopBaoCaoVaPhieuTheoDoiDeadline(ongoingSemester.getId()))
-                .willReturn(Optional.of(openDeadline));
 
         assertThatThrownBy(() -> thesisReportService.submitProgressReport(stage3Topic.getPublicId(), invalidNameFile, "Đạt tiến độ"))
                 .isInstanceOf(AppException.class)

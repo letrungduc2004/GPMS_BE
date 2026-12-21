@@ -68,7 +68,7 @@ public class StudentController {
 
     // Danh sách sinh viên tham gia đồ án trong 1 học kỳ.
     // Ví dụ: /student?semesterId=<publicId học kỳ>&keyword=đức&majorId=<publicId ngành>&status=STAGE_1_ADVISOR_ASSIGNED&sort=name,asc
-    // semesterId bỏ trống -> học kỳ hiện tại. status: mã StudentListStatus (tên ThesisStage, STAGE_1_ADVISOR_REQUESTED, DISQUALIFIED / CANCELLED)
+    // semesterId bỏ trống -> học kỳ hiện tại. status: mã StudentListStatus (tên ThesisStage, STAGE_1_ADVISOR_REQUESTED, FAILED_REVIEW, DISQUALIFIED / CANCELLED)
     // sort: studentCode | name | majorName | className | batch
     @GetMapping({"/student", "/api/students"})
     public APIResponse<Page<StudentResponse>> getAllStudent(

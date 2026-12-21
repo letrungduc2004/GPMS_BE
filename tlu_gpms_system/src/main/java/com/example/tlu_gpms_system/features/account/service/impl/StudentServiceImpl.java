@@ -149,14 +149,15 @@ public class StudentServiceImpl implements StudentService {
         return findStudentList(targetSemesterId, keyword, batch, majorId, statusFilter, whitelisted);
     }
 
-    // "Đã gửi đơn đăng ký GVHD" chỉ có ở cột hiển thị (không phải ThesisStage) nên lọc thẳng theo mã StudentListStatus
+    // "Đã gửi đơn đăng ký GVHD" / "Không đạt phản biện" chỉ có ở cột hiển thị (không phải ThesisStage)
+    // nên lọc thẳng theo mã StudentListStatus
     private Page<StudentResponse> findStudentList(UUID semesterId, String keyword, String batch, UUID majorId,
                                                   StatusFilter statusFilter, Pageable pageable) {
         String normalizedKeyword = StudentQueryHelper.blankToNull(TextNormalizer.normalize(keyword));
         String normalizedBatch = StudentQueryHelper.blankToNull(TextNormalizer.toUpperKey(batch));
-        if (statusFilter.advisorRequested()) {
+        if (statusFilter.displayOnlyStatus() != null) {
             return studentRepository.searchStudents(semesterId, normalizedKeyword, normalizedBatch, majorId,
-                    StudentListStatus.STAGE_1_ADVISOR_REQUESTED.name(), pageable);
+                    statusFilter.displayOnlyStatus().name(), pageable);
         }
         return studentRepository.findAllStudents(semesterId, normalizedKeyword, normalizedBatch, majorId,
                 statusFilter.stage(), statusFilter.topicStatus(), pageable);

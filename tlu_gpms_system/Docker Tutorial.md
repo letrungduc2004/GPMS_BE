@@ -140,16 +140,31 @@ Ba file sau đã có sẵn trong dự án:
 
 ## Giai đoạn 2: Build và đẩy image lên Docker Hub
 
+Từ đây trở đi, lệnh được viết theo dạng chung. Thay các giá trị `<...>` theo dự án:
+
+| Placeholder | Ý nghĩa | Ví dụ (TLU GPMS) |
+|---|---|---|
+| `<Tên Docker Hub>` | Username Docker Hub | `letrungduc123` |
+| `<Tên repo>` | Tên repo image trên Docker Hub | `tlu-gpms-be` |
+| `<Tag>` / `<Tag mới>` | Phiên bản image | `1.0.0` / `1.0.1` |
+| `<Tên network>` | Network chung của các container | `tlu-gpms-network` |
+| `<Tên container MySQL>` | Tên container MySQL, cũng là host trong `DB_URL` | `mysql` |
+| `<Tên container app>` | Tên container của ứng dụng | `tlu-gpms-be` |
+| `<Tên volume>` | Volume lưu dữ liệu MySQL | `mysql-data` |
+| `<Tên database>` | Database tạo sẵn | `tlu_gpms_system_production` |
+| `<Cổng VPS>` / `<Cổng app>` | Cổng mở trên VPS / cổng app nghe trong container | `8080` / `8080` |
+| `<Tên class Application>` | Class `main` của Spring Boot | `TluGpmsSystemApplication` |
+
 **Bước 1 (💻 Local):** bật Docker Desktop, rồi build image:
 
 ```powershell
-docker buildx build -t letrungduc123/tlu-gpms-be:1.0.0 .
+docker buildx build -t <Tên Docker Hub>/<Tên repo>:<Tag> .
 ```
 
 **Bước 2 (💻 Local):** kiểm tra image không chứa secret. Kết quả chỉ được có `application-prod.properties`:
 
 ```powershell
-docker run --rm --entrypoint sh letrungduc123/tlu-gpms-be:1.0.0 -c "unzip -l app.jar | grep application"
+docker run --rm --entrypoint sh <Tên Docker Hub>/<Tên repo>:<Tag> -c "unzip -l app.jar | grep application"
 ```
 
 **Bước 3 (💻 Local):** đăng nhập Docker Hub, rồi push image:
@@ -159,15 +174,15 @@ docker login
 ```
 
 ```powershell
-docker image push letrungduc123/tlu-gpms-be:1.0.0
+docker image push <Tên Docker Hub>/<Tên repo>:<Tag>
 ```
 
 ## Giai đoạn 3: Dựng MySQL trên VPS (🖥️ VPS)
 
-**Bước 4:** tạo mạng chung cho các container. BE gọi MySQL bằng tên container `mysql`:
+**Bước 4:** tạo mạng chung cho các container. BE gọi MySQL bằng tên container `<Tên container MySQL>`:
 
 ```bash
-docker network create tlu-gpms-network
+docker network create <Tên network>
 ```
 
 **Bước 5:** sinh mật khẩu mạnh. Chỉ lưu mật khẩu ở chỗ an toàn, không dán vào chat hay commit:
@@ -179,10 +194,10 @@ openssl rand -base64 24
 **Bước 6:** chạy MySQL, có volume để giữ dữ liệu và tạo sẵn database:
 
 ```bash
-docker run --network tlu-gpms-network --name mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD='<MAT_KHAU_MYSQL>' -e MYSQL_DATABASE=tlu_gpms_system_production -v mysql-data:/var/lib/mysql --restart unless-stopped -d mysql:8.4
+docker run --network <Tên network> --name <Tên container MySQL> -p 3306:3306 -e MYSQL_ROOT_PASSWORD='<MAT_KHAU_MYSQL>' -e MYSQL_DATABASE=<Tên database> -v <Tên volume>:/var/lib/mysql --restart unless-stopped -d mysql:8.4
 ```
 
-Mật khẩu root chỉ có tác dụng ở lần khởi tạo đầu tiên, khi volume `mysql-data` còn trống.
+Mật khẩu root chỉ có tác dụng ở lần khởi tạo đầu tiên, khi volume `<Tên volume>` còn trống.
 
 `--restart unless-stopped`: khi VPS khởi động lại, Docker tự chạy lại container. Chỉ khi chủ động `docker stop` thì container mới đứng yên.
 
@@ -193,7 +208,7 @@ docker ps
 ```
 
 ```bash
-docker logs mysql 2>&1 | grep "ready for connections"
+docker logs <Tên container MySQL> 2>&1 | grep "ready for connections"
 ```
 
 **Bước 8 (🐬 Workbench):** kết nối thử tới `<IP-VPS>:3306`, user `root`. Ở Giai đoạn 5 sẽ chuyển sang kết nối qua SSH.
@@ -206,10 +221,10 @@ docker logs mysql 2>&1 | grep "ready for connections"
 nano prod.env
 ```
 
-Ghi theo dạng `TEN=giatri`, mỗi biến một dòng, không có dấu nháy, không có dấu cách quanh dấu `=`:
+Ghi theo dạng `TEN=giatri`, mỗi biến một dòng, không có dấu nháy, không có dấu cách quanh dấu `=`. Danh sách dưới là biến của TLU GPMS, dự án khác thay bằng biến mà dự án đó đọc:
 
 ```
-DB_URL=jdbc:mysql://mysql:3306/tlu_gpms_system_production
+DB_URL=jdbc:mysql://<Tên container MySQL>:3306/<Tên database>
 DB_USERNAME=root
 DB_PASSWORD=<MAT_KHAU_MYSQL>
 JWT_SIGN_KEY=<...>
@@ -223,7 +238,7 @@ MAIL_USERNAME=<...>
 MAIL_PASSWORD=<...>
 SENDGRID_API_KEY=<...>
 SENDGRID_FROM=<...>
-docker image push letrungduc123/tlu-gpms-be:1.0.2APP_STUDENT_LOGIN_URL=<...>
+APP_STUDENT_LOGIN_URL=<...>
 AI_API_KEY=<...>
 ```
 
@@ -253,13 +268,13 @@ docker login
 ```
 
 ```bash
-docker run --name tlu-gpms-be --network tlu-gpms-network -p 8080:8080 --env-file prod.env --restart unless-stopped -d letrungduc123/tlu-gpms-be:1.0.0
+docker run --name <Tên container app> --network <Tên network> -p <Cổng VPS>:<Cổng app> --env-file prod.env --restart unless-stopped -d <Tên Docker Hub>/<Tên repo>:<Tag>
 ```
 
-**Bước 12:** xem log, chờ dòng `Started TluGpmsSystemApplication`. Bấm `Ctrl+C` để thoát xem log, container vẫn chạy:
+**Bước 12:** xem log, chờ dòng `Started <Tên class Application>`. Bấm `Ctrl+C` để thoát xem log, container vẫn chạy:
 
 ```bash
-docker logs -f tlu-gpms-be
+docker logs -f <Tên container app>
 ```
 
 Lỗi thường gặp:
@@ -269,9 +284,9 @@ Lỗi thường gặp:
 | `Could not resolve placeholder 'XXX'` | `prod.env` thiếu biến `XXX` |
 | `Unknown database` | Database chưa được tạo |
 | `Access denied for user 'root'` | `DB_PASSWORD` không khớp mật khẩu MySQL |
-| `Communications link failure` | Container `mysql` không chạy, hoặc không cùng network |
+| `Communications link failure` | Container `<Tên container MySQL>` không chạy, hoặc không cùng network |
 
-**Bước 13 (🌐 Web):** mở `http://<IP-VPS>:8080`. Nếu thấy:
+**Bước 13 (🌐 Web):** mở `http://<IP-VPS>:<Cổng VPS>`. Với TLU GPMS, nếu thấy:
 
 ```json
 {"code":2000,"message":"Phiên đăng nhập của bạn đã hết hạn"}
@@ -286,7 +301,7 @@ thì BE đã chạy. Đây là phản hồi bình thường khi request chưa c�
 | Action | Protocol | Port | Source | Ghi chú |
 |---|---|---|---|---|
 | Accept | SSH (TCP) | 22 | Any / IP cá nhân | **Bắt buộc**, nếu không sẽ mất quyền vào Termius |
-| Accept | TCP | 8080 | Any | API của BE |
+| Accept | TCP | `<Cổng VPS>` | Any | API của app |
 
 Mọi cổng khác bị chặn. Sau này, khi deploy FE và HTTPS, thêm `80` và `443`.
 
@@ -303,12 +318,12 @@ Firewall của hPanel chặn ngay từ phía Hostinger, nên chặn được c�
 | MySQL Server Port | `3306` |
 | Username | `root` |
 | Password | mật khẩu **MySQL** (Store in Vault…) |
-| Default Schema | `tlu_gpms_system_production` |
+| Default Schema | `<Tên database>` |
 
 **Bước 16 (🌐 hPanel):** khi kết nối SSH ở bước 15 đã chạy được, **xóa rule 3306** (nếu đã mở).
 
 - Từ đây MySQL không còn ra Internet.
-- BE vẫn gọi MySQL qua mạng Docker nội bộ `tlu-gpms-network`.
+- BE vẫn gọi MySQL qua mạng Docker nội bộ `<Tên network>`.
 
 ---
 
@@ -317,28 +332,28 @@ Firewall của hPanel chặn ngay từ phía Hostinger, nên chặn được c�
 **💻 Local:** tăng tag, không ghi đè tag cũ:
 
 ```powershell
-docker buildx build -t letrungduc123/tlu-gpms-be:1.0.1 .
+docker buildx build -t <Tên Docker Hub>/<Tên repo>:<Tag mới> .
 ```
 
 ```powershell
-docker image push letrungduc123/tlu-gpms-be:1.0.1
+docker image push <Tên Docker Hub>/<Tên repo>:<Tag mới>
 ```
 
 **🖥️ VPS:** thay container cũ. Dữ liệu MySQL không bị ảnh hưởng:
 
 ```bash
-docker pull letrungduc123/tlu-gpms-be:1.0.1
+docker pull <Tên Docker Hub>/<Tên repo>:<Tag mới>
 ```
 
 ```bash
-docker rm -f tlu-gpms-be
+docker rm -f <Tên container app>
 ```
 
 ```bash
-docker run --name tlu-gpms-be --network tlu-gpms-network -p 8080:8080 --env-file prod.env --restart unless-stopped -d letrungduc123/tlu-gpms-be:1.0.1
+docker run --name <Tên container app> --network <Tên network> -p <Cổng VPS>:<Cổng app> --env-file prod.env --restart unless-stopped -d <Tên Docker Hub>/<Tên repo>:<Tag mới>
 ```
 
-Khi sửa `prod.env` cũng làm tương tự: `docker rm -f tlu-gpms-be` rồi `docker run` lại. Container không tự đọc lại file env.
+Khi sửa `prod.env` cũng làm tương tự: `docker rm -f <Tên container app>` rồi `docker run` lại. Container không tự đọc lại file env.
 
 > ⚠️ Chế độ `--restart` gắn với từng container. Sau `docker rm -f`, container mới phải có lại `--restart unless-stopped` trong lệnh `docker run`. Nếu thiếu, lần sau VPS khởi động lại thì BE sẽ không tự chạy.
 
@@ -348,13 +363,13 @@ Khi sửa `prod.env` cũng làm tương tự: `docker rm -f tlu-gpms-be` rồi `
 |---|---|
 | `docker ps` | Liệt kê container đang chạy |
 | `docker ps -a` | Liệt kê cả container đã dừng |
-| `docker logs -f tlu-gpms-be` | Xem log BE trực tiếp |
-| `docker restart tlu-gpms-be` | Khởi động lại BE |
-| `docker update --restart unless-stopped mysql tlu-gpms-be` | Bật tự khởi động lại cho container đã tạo mà thiếu `--restart` |
-| `docker exec -it mysql mysql -uroot -p` | Vào MySQL bằng dòng lệnh |
-| `docker volume ls` | Liệt kê volume (có `mysql-data`) |
+| `docker logs -f <Tên container app>` | Xem log BE trực tiếp |
+| `docker restart <Tên container app>` | Khởi động lại BE |
+| `docker update --restart unless-stopped <Tên container MySQL> <Tên container app>` | Bật tự khởi động lại cho container đã tạo mà thiếu `--restart` |
+| `docker exec -it <Tên container MySQL> mysql -uroot -p` | Vào MySQL bằng dòng lệnh |
+| `docker volume ls` | Liệt kê volume (có `<Tên volume>`) |
 
-> ⚠️ **Không chạy `docker volume rm mysql-data`** khi đã có dữ liệu thật. Lệnh này xóa vĩnh viễn toàn bộ database.
+> ⚠️ **Không chạy `docker volume rm <Tên volume>`** khi đã có dữ liệu thật. Lệnh này xóa vĩnh viễn toàn bộ database.
 
 ---
 

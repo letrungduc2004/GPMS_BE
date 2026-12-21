@@ -27,10 +27,16 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     // - Giai đoạn 1 chưa phân công nhưng sinh viên đã có đơn đăng ký GVHD còn hiệu lực trong kỳ
     //   (PENDING / TEACHER_APPROVED / HOD_APPROVED, subquery chỉ đọc sang feature registration) -> "Đã gửi đơn đăng ký GVHD"
     // - Giai đoạn 2 nhưng chưa có tên đề tài (TBM chốt danh sách GVHD đẩy thẳng lên Giai đoạn 2) -> "Đã phân công GVHD"
+    // - Trượt phản biện: đề tài vẫn IN_PROGRESS, giữ Giai đoạn 4, chỉ defense_assignment.defense_status = FAILED_REVIEW
+    //   (subquery chỉ đọc sang feature defense) -> "Không đạt phản biện"
     String STUDENT_LIST_STATUS = """
             CASE
                 WHEN t.status = com.example.tlu_gpms_system.features.outline.enums.TopicStatus.DISQUALIFIED THEN 'DISQUALIFIED'
                 WHEN t.status = com.example.tlu_gpms_system.features.outline.enums.TopicStatus.CANCELLED THEN 'CANCELLED'
+                WHEN EXISTS (SELECT 1 FROM DefenseAssignment da
+                             WHERE da.thesisTopic = t
+                               AND da.defenseStatus = com.example.tlu_gpms_system.features.defense.enums.DefenseStatus.FAILED_REVIEW)
+                     THEN 'FAILED_REVIEW'
                 WHEN t.currentStage = com.example.tlu_gpms_system.features.outline.enums.ThesisStage.STAGE_1_REGISTERING_ADVISOR
                      AND EXISTS (SELECT 1 FROM AdvisorRegistration r
                                  WHERE r.student = s AND r.semester = se

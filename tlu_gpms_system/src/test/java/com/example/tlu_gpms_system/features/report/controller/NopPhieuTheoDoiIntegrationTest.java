@@ -539,7 +539,7 @@ class NopPhieuTheoDoiIntegrationTest {
                     + "2. Open the \"Đánh giá hướng dẫn\" screen (\"/lecturer/guiding-evaluation\").",
             expected = "1. The API GET /report/supervisor-list returns HTTP 200 with code = 1000 and 3 supervised students at STAGE_3_OUTLINE_APPROVED or higher (excluding the STAGE_2_TOPIC_CONFIRMED student), all with canSubmitProgressReport = true and deadlineStatus = \"OPEN\".\n"
                     + "2. The database confirms 4 topics exist for supervisor \"GV999901\" (2 at STAGE_3_OUTLINE_APPROVED, 1 at STAGE_4_REPORT_APPROVED, and 1 at STAGE_2_TOPIC_CONFIRMED) and 2 thesis_progress_report records exist.\n"
-                    + "3. The UI displays deadline badge \"Đang mở\", tab counters \"Tất cả\" = 3, \"Chưa nộp phiếu\" = 1, \"Đã nộp phiếu\" = 2, an enabled \"Nộp phiếu\" button and status \"Chưa nộp phiếu theo dõi\" for student \"9990000901\", file link with \"Cập nhật phiếu theo dõi\" and status \"Đã nộp phiếu\" for student \"9990000902\", file link without \"Cập nhật phiếu theo dõi\" for student \"9990000903\" (STAGE_4_REPORT_APPROVED), and does not list student \"9990000904\" (STAGE_2_TOPIC_CONFIRMED).",
+                    + "3. The UI displays deadline badge \"Đang mở\", tab counters \"Tất cả\" = 3, \"Chưa nộp phiếu\" = 1, \"Đã nộp phiếu\" = 2, an enabled \"Nộp phiếu\" button and status \"Chưa nộp phiếu theo dõi\" for student \"9990000901\", file link with \"Cập nhật phiếu theo dõi\" and status \"Đã nộp phiếu\" for student \"9990000902\", file link with \"Cập nhật phiếu theo dõi\" for student \"9990000903\" (STAGE_4_REPORT_APPROVED), and does not list student \"9990000904\" (STAGE_2_TOPIC_CONFIRMED).",
             precondition = "1. An ongoing semester exists with an OPEN \"Nộp báo cáo và phiếu theo dõi tiến độ\" deadline.\n"
                     + "2. Main supervisor \"Nguyễn Minh Quân\" (\"GV999901\") supervises 4 students: \"9990000901\" (STAGE_3_OUTLINE_APPROVED, no progress report), \"9990000902\" (STAGE_3_OUTLINE_APPROVED, progress report uploaded), \"9990000903\" (STAGE_4_REPORT_APPROVED, progress report uploaded and final report approved), and \"9990000904\" (STAGE_2_TOPIC_CONFIRMED, outline not approved yet)."
     )
@@ -638,11 +638,11 @@ class NopPhieuTheoDoiIntegrationTest {
     @IntegrationTestCase(
             id = "ITC019",
             function = "View and Filter Supervised Progress Reports",
-            description = "Verify that progress report upload controls are disabled with appropriate blocked reasons when the deadline is closed or has not started yet",
+            description = "Verify that the supervisor list returns the CLOSED and NOT_STARTED deadline status for display only, while progress report upload stays enabled",
             procedure = "1. Log in as a main Supervisor (\"Nguyễn Minh Quân\") and open \"/lecturer/guiding-evaluation\" while the \"NOP_BAO_CAO_VA_PHIEU_THEO_DOI\" deadline is CLOSED.\n"
                     + "2. Update the deadline to NOT_STARTED and reload \"/lecturer/guiding-evaluation\".",
-            expected = "1. When CLOSED, GET /report/supervisor-list returns HTTP 200 with code = 1000 and deadlineStatus = \"CLOSED\"; the header displays \"(Đã hết hạn)\", the \"Nộp phiếu\" button for student \"9990000901\" is disabled, and the row displays blocked reason \"Đã hết hạn nộp phiếu theo dõi\".\n"
-                    + "2. When NOT_STARTED, GET /report/supervisor-list returns HTTP 200 with code = 1000 and deadlineStatus = \"NOT_STARTED\"; the header displays badge \"Chưa mở\", the \"Nộp phiếu\" button for student \"9990000901\" is disabled, and the row displays blocked reason \"Chưa tới thời gian mở\".",
+            expected = "1. When CLOSED, GET /report/supervisor-list returns HTTP 200 with code = 1000 and deadlineStatus = \"CLOSED\"; the header displays \"(Đã hết hạn)\" and the \"Nộp phiếu\" button for student \"9990000901\" stays enabled because the progress report is not limited by the deadline.\n"
+                    + "2. When NOT_STARTED, GET /report/supervisor-list returns HTTP 200 with code = 1000 and deadlineStatus = \"NOT_STARTED\"; the header displays badge \"Chưa mở\" and the \"Nộp phiếu\" button for student \"9990000901\" stays enabled.",
             precondition = "1. Student \"Trần Đức Anh\" (\"9990000901\") is at STAGE_3_OUTLINE_APPROVED supervised by \"GV999901\" with no progress report uploaded.\n"
                     + "2. The \"NOP_BAO_CAO_VA_PHIEU_THEO_DOI\" deadline is configured sequentially as CLOSED and NOT_STARTED."
     )
@@ -999,17 +999,16 @@ class NopPhieuTheoDoiIntegrationTest {
     @IntegrationTestCase(
             id = "ITC029",
             function = "Submit and Update Progress Report",
-            description = "Verify that submitting a progress report is blocked when the progress report deadline closes concurrently before clicking confirm",
-            procedure = "1. Log in as a main Supervisor (\"Nguyễn Minh Quân\"), open \"/lecturer/guiding-evaluation\" while the deadline is open, click \"Nộp phiếu\" on student \"Trần Đức Anh\" (\"9990000901\"), and select \"64HTTT99_9990000901_TranDucAnh.pdf\".\n"
-                    + "2. The \"NOP_BAO_CAO_VA_PHIEU_THEO_DOI\" deadline transitions to COMPLETED before clicking confirm.\n"
-                    + "3. Click \"Xác nhận nộp file\".",
-            expected = "1. The API POST /report/progress-report returns HTTP 403 with code = 3096.\n"
-                    + "2. The response message is \"Thời hạn nộp phiếu theo dõi tiến độ chưa mở hoặc đã kết thúc\".\n"
-                    + "3. The database contains 0 thesis_progress_report records for student \"9990000901\".\n"
-                    + "4. The modal remains open and displays server error alert \"Thời hạn nộp phiếu theo dõi tiến độ chưa mở hoặc đã kết thúc\".",
-            precondition = "1. Main supervisor \"GV999901\" opens the upload modal for student \"9990000901\" while the deadline is OPEN, and the deadline transitions to COMPLETED before submitting."
+            description = "Verify that a main supervisor can still submit a progress report after the progress report deadline has closed",
+            procedure = "1. Log in as a main Supervisor (\"Nguyễn Minh Quân\"), open \"/lecturer/guiding-evaluation\" while the \"NOP_BAO_CAO_VA_PHIEU_THEO_DOI\" deadline is past its end time and COMPLETED.\n"
+                    + "2. Click \"Nộp phiếu\" on student \"Trần Đức Anh\" (\"9990000901\"), select \"64HTTT99_9990000901_TranDucAnh.pdf\" and click \"Xác nhận nộp file\".",
+            expected = "1. The API POST /report/progress-report returns HTTP 200 with code = 1000.\n"
+                    + "2. The response message is \"Nộp phiếu theo dõi tiến độ thành công\".\n"
+                    + "3. The database contains 1 thesis_progress_report record for student \"9990000901\" with progress_file containing \"64HTTT99_9990000901_TranDucAnh.pdf\".",
+            precondition = "1. Student \"Trần Đức Anh\" (\"9990000901\") is at STAGE_3_OUTLINE_APPROVED (IN_PROGRESS) supervised by main supervisor \"GV999901\".\n"
+                    + "2. The \"NOP_BAO_CAO_VA_PHIEU_THEO_DOI\" deadline ended 5 minutes ago and its status is COMPLETED."
     )
-    void ITC029_submitProgressReport_whenDeadlineClosed_returns403() throws Exception {
+    void ITC029_submitProgressReport_whenDeadlineClosed_succeeds() throws Exception {
         ThesisTopic t1 = saveTopic(student1, mainSupervisor, null, ThesisStage.STAGE_3_OUTLINE_APPROVED, TopicStatus.IN_PROGRESS, null);
 
         reportDeadline.setStartDate(LocalDateTime.now().minusDays(5));
@@ -1021,44 +1020,45 @@ class NopPhieuTheoDoiIntegrationTest {
                         .file(validPdfFile(VALID_PDF_FILENAME_1))
                         .param("topicPublicId", t1.getPublicId().toString())
                         .cookie(mainSupervisorCookie))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(3096))
-                .andExpect(jsonPath("$.message").value("Thời hạn nộp phiếu theo dõi tiến độ chưa mở hoặc đã kết thúc"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.message").value("Nộp phiếu theo dõi tiến độ thành công"));
 
-        assertThat(thesisProgressReportRepository.findByThesisTopicId(t1.getId())).isEmpty();
+        ThesisProgressReport persisted = thesisProgressReportRepository.findByThesisTopicId(t1.getId()).orElseThrow();
+        assertThat(persisted.getProgressFile()).contains(VALID_PDF_FILENAME_1);
     }
 
     @Test
     @IntegrationTestCase(
             id = "ITC030",
             function = "Submit and Update Progress Report",
-            description = "Verify that updating a progress report is blocked when the student's thesis advances to STAGE_4_REPORT_APPROVED concurrently before clicking confirm",
-            procedure = "1. Log in as a main Supervisor (\"Nguyễn Minh Quân\"), open \"/lecturer/guiding-evaluation\", click \"Cập nhật phiếu theo dõi\" on student \"Trần Đức Anh\" (\"9990000901\"), and select \"64HTTT99_9990000901_TranDucAnh.docx\".\n"
-                    + "2. Concurrently, the student's PENDING final report is approved so the thesis advances to STAGE_4_REPORT_APPROVED.\n"
-                    + "3. Click \"Xác nhận cập nhật\".",
-            expected = "1. The API POST /report/progress-report returns HTTP 409 with code = 3090.\n"
-                    + "2. The response message is \"Đề tài chưa được duyệt đề cương hoặc không ở giai đoạn làm báo cáo\".\n"
-                    + "3. The database preserves the original PDF progress report file URL and original note while thesis_topic.current_stage remains STAGE_4_REPORT_APPROVED.\n"
-                    + "4. The modal remains open and displays server error alert \"Đề tài chưa được duyệt đề cương hoặc không ở giai đoạn làm báo cáo\".",
-            precondition = "1. Student \"Trần Đức Anh\" (\"9990000901\") is at STAGE_3_OUTLINE_APPROVED with an existing PDF progress report and a PENDING final report.\n"
-                    + "2. Main supervisor \"GV999901\" opens the update modal before the final report is approved concurrently."
+            description = "Verify that a main supervisor can still update a progress report after the student's final report has been approved (STAGE_4_REPORT_APPROVED)",
+            procedure = "1. Log in as a main Supervisor (\"Nguyễn Minh Quân\"), open \"/lecturer/guiding-evaluation\", click \"Cập nhật phiếu theo dõi\" on student \"Trần Đức Anh\" (\"9990000901\") whose final report has been approved, and select \"64HTTT99_9990000901_TranDucAnh.docx\".\n"
+                    + "2. Enter note \"Cập nhật phiếu sau khi duyệt báo cáo Final\" and click \"Xác nhận cập nhật\".",
+            expected = "1. The API POST /report/progress-report returns HTTP 200 with code = 1000 and message \"Nộp phiếu theo dõi tiến độ thành công\".\n"
+                    + "2. The database overwrites the existing thesis_progress_report record with the new DOCX file URL and note \"Cập nhật phiếu sau khi duyệt báo cáo Final\" while thesis_topic.current_stage remains STAGE_4_REPORT_APPROVED.\n"
+                    + "3. The UI displays a success toast, closes the modal and shows the new file link.",
+            precondition = "1. Student \"Trần Đức Anh\" (\"9990000901\") is at STAGE_4_REPORT_APPROVED (final report approved) with an existing PDF progress report.\n"
+                    + "2. An ongoing semester exists with an OPEN \"Nộp báo cáo và phiếu theo dõi tiến độ\" deadline."
     )
-    void ITC030_updateProgressReport_whenStageAdvancedToStage4_returns409() throws Exception {
+    void ITC030_updateProgressReport_whenStageIsStage4_succeeds() throws Exception {
         String originalNote = "Phiếu ban đầu trước khi duyệt báo cáo Final";
+        String newNote = "Cập nhật phiếu sau khi duyệt báo cáo Final";
         ThesisTopic t1 = saveTopic(student1, mainSupervisor, null, ThesisStage.STAGE_4_REPORT_APPROVED, TopicStatus.IN_PROGRESS, null);
         saveProgressReport(t1, mainSupervisor, "https://res.cloudinary.com/test/raw/upload/v1/orig_" + VALID_PDF_FILENAME_1, originalNote);
 
         mockMvc.perform(multipart("/report/progress-report")
                         .file(validDocxFile(VALID_DOCX_FILENAME_1))
                         .param("topicPublicId", t1.getPublicId().toString())
+                        .param("supervisorNote", newNote)
                         .cookie(mainSupervisorCookie))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(3090))
-                .andExpect(jsonPath("$.message").value("Đề tài chưa được duyệt đề cương hoặc không ở giai đoạn làm báo cáo"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.message").value("Nộp phiếu theo dõi tiến độ thành công"));
 
         ThesisProgressReport persisted = thesisProgressReportRepository.findByThesisTopicId(t1.getId()).orElseThrow();
-        assertThat(persisted.getProgressFile()).contains(VALID_PDF_FILENAME_1);
-        assertThat(persisted.getSupervisorNote()).isEqualTo(originalNote);
+        assertThat(persisted.getProgressFile()).contains(VALID_DOCX_FILENAME_1);
+        assertThat(persisted.getSupervisorNote()).isEqualTo(newNote);
         assertThat(thesisTopicRepository.findById(t1.getId()).orElseThrow().getCurrentStage()).isEqualTo(ThesisStage.STAGE_4_REPORT_APPROVED);
     }
 
@@ -1066,18 +1066,16 @@ class NopPhieuTheoDoiIntegrationTest {
     @IntegrationTestCase(
             id = "ITC031",
             function = "Submit and Update Progress Report",
-            description = "Verify that updating a progress report is blocked when the thesis topic becomes DISQUALIFIED concurrently before clicking confirm",
-            procedure = "1. Log in as a main Supervisor (\"Nguyễn Minh Quân\"), open \"/lecturer/guiding-evaluation\", click \"Cập nhật phiếu theo dõi\" on student \"Trần Đức Anh\" (\"9990000901\"), and select \"64HTTT99_9990000901_TranDucAnh.docx\".\n"
-                    + "2. Concurrently, the deadline switches to EXTENDED and the student's PENDING final report is rejected so thesis_topic.status becomes DISQUALIFIED.\n"
-                    + "3. Click \"Xác nhận cập nhật\".",
-            expected = "1. The API POST /report/progress-report returns HTTP 409 with code = 3057.\n"
-                    + "2. The response message is \"Đề tài không ở trạng thái đang thực hiện\".\n"
-                    + "3. The database preserves the original PDF progress report file URL and original note while thesis_topic.status remains DISQUALIFIED.\n"
-                    + "4. The modal remains open and displays server error alert \"Đề tài không ở trạng thái đang thực hiện\".",
-            precondition = "1. Student \"Trần Đức Anh\" (\"9990000901\") is at STAGE_3_OUTLINE_APPROVED with an existing PDF progress report and a PENDING final report.\n"
-                    + "2. Main supervisor \"GV999901\" opens the update modal before the final report is rejected concurrently during the EXTENDED period."
+            description = "Verify that a main supervisor can still update a progress report when the thesis topic has been DISQUALIFIED",
+            procedure = "1. Log in as a main Supervisor (\"Nguyễn Minh Quân\"), open \"/lecturer/guiding-evaluation\", click \"Cập nhật phiếu theo dõi\" on student \"Trần Đức Anh\" (\"9990000901\") whose topic has been disqualified, and select \"64HTTT99_9990000901_TranDucAnh.docx\".\n"
+                    + "2. Click \"Xác nhận cập nhật\".",
+            expected = "1. The API POST /report/progress-report returns HTTP 200 with code = 1000 and message \"Nộp phiếu theo dõi tiến độ thành công\".\n"
+                    + "2. The database overwrites the existing thesis_progress_report record with the new DOCX file URL while thesis_topic.status remains DISQUALIFIED.\n"
+                    + "3. The UI displays a success toast, closes the modal and shows the new file link.",
+            precondition = "1. Student \"Trần Đức Anh\" (\"9990000901\") is at STAGE_3_OUTLINE_APPROVED with an existing PDF progress report and thesis_topic.status = DISQUALIFIED.\n"
+                    + "2. Main supervisor \"GV999901\" belongs to an ongoing semester."
     )
-    void ITC031_updateProgressReport_whenTopicDisqualified_returns409() throws Exception {
+    void ITC031_updateProgressReport_whenTopicDisqualified_succeeds() throws Exception {
         String originalNote = "Phiếu ban đầu trước khi đình chỉ đề tài";
         ThesisTopic t1 = saveTopic(student1, mainSupervisor, null, ThesisStage.STAGE_3_OUTLINE_APPROVED,
                 TopicStatus.DISQUALIFIED, "Không hoàn thành phê duyệt báo cáo đúng hạn");
@@ -1087,13 +1085,13 @@ class NopPhieuTheoDoiIntegrationTest {
                         .file(validDocxFile(VALID_DOCX_FILENAME_1))
                         .param("topicPublicId", t1.getPublicId().toString())
                         .cookie(mainSupervisorCookie))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(3057))
-                .andExpect(jsonPath("$.message").value("Đề tài không ở trạng thái đang thực hiện"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.message").value("Nộp phiếu theo dõi tiến độ thành công"));
 
+        // Đề tài bị đình chỉ vẫn cập nhật được phiếu; trạng thái đề tài giữ nguyên
         ThesisProgressReport persisted = thesisProgressReportRepository.findByThesisTopicId(t1.getId()).orElseThrow();
-        assertThat(persisted.getProgressFile()).contains(VALID_PDF_FILENAME_1);
-        assertThat(persisted.getSupervisorNote()).isEqualTo(originalNote);
+        assertThat(persisted.getProgressFile()).contains(VALID_DOCX_FILENAME_1);
         assertThat(thesisTopicRepository.findById(t1.getId()).orElseThrow().getStatus()).isEqualTo(TopicStatus.DISQUALIFIED);
     }
 

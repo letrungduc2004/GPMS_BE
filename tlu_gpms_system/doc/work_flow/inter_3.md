@@ -137,7 +137,7 @@ Kiểm tra mốc qua `DeadlineCheckService` (`checkDeadline` / `isDeadlineOpen` 
   1. Sinh viên **thuộc Hội đồng do Trưởng ngành phân công** (`defenseAssignment.council` = Hội đồng của người thao tác).
   2. Sinh viên **đã pass phản biện**: `currentStage == STAGE_5_REVIEW_PASSED` và `defenseStatus ∈ {READY_FOR_DEFENSE, SCHEDULED}`.
   3. 🆕 Lịch bảo vệ & ca phải nằm trong mốc **`TO_CHUC_HOI_DONG_BAO_VE`**: `deadline.startDate <= defenseStartTime < defenseEndTime <= deadline.endDate`.
-  4. Ca nằm trong khung lịch tổng thể của Hội đồng (`council.defenseStartTime/EndTime`), không chồng lấn ca khác, không trùng `slotOrder`.
+  4. Ca nằm trong khung lịch tổng thể của Hội đồng (`council.defenseStartTime/EndTime`), không chồng lấn ca khác. `slotOrder` là vị trí trong ca; hệ thống tự đánh lại STT toàn Hội đồng 1..N theo thứ tự ca (ca đã chốt giữ nguyên số).
 * **Thực thi:** Lưu thông tin ca, `scheduledAt = now()`, `defenseStatus = SCHEDULED`; thông báo sinh viên + thành viên Hội đồng.
 
 ---

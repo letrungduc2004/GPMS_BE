@@ -1605,6 +1605,102 @@ class SupervisorGradeServiceImplTest {
                 eq(t.getStudent().getAccount()));
     }
 
+    // Đề tài đang thực hiện của sinh viên Nguyễn Văn An ở giai đoạn cho trước
+    private ThesisTopic inProgressTopic(ThesisStage stage) {
+        return topic(TOPIC_DB_ID, TOPIC_ID, student("2251061001", account(200L, "Nguyễn Văn", "An")),
+                teacher, null, stage, TopicStatus.IN_PROGRESS, semester);
+    }
+
+    // submit(UUID sheetPublicId, EvaluationSheetRequest request)
+    @Test
+    @UnitTestCase(id = "UTC056", method = "submit", type = Type.ABNORMAL,
+            precondition = "Topic \"Hệ thống quản lý đồ án tốt nghiệp\" of student Nguyễn Văn An is at STAGE_4_REPORT_APPROVED and " +
+                    "has already been assigned to a defense council (review stage). Lecturer Lê Trung Đức (GV001) is the only advisor " +
+                    "and owns a submitted sheet with score 7.9. No council deadline",
+            input = "sheetPublicId = 01900000-0000-7000-8000-000000000501\n" +
+                    "request.generalComment = \"Sinh viên hoàn thành tốt đề tài\"\n" +
+                    "request.details = [{criteriaId: \"Thái độ làm việc\", score: 5.0}, {criteriaId: \"Chất lượng báo cáo\", score: 5.5}]",
+            returns = "Throw AppException ADVISOR_SCORE_BELOW_PASS_IN_DEFENSE (3221) because the advisor score would be 5.2. " +
+                    "The advisor score is not updated, the topic stays IN_PROGRESS and is not saved")
+    void UTC056_submit_assignedToCouncilScoreBelowPass_throwAdvisorScoreBelowPassInDefense() {
+        loginAs(teacher);
+        ThesisTopic t = inProgressTopic(ThesisStage.STAGE_4_REPORT_APPROVED);
+        EvaluationSheet s = stubSubmittableSheet(t, EvaluationSheetStatus.SUBMITTED, "7.9", List.of());
+        stubNoDeadline();
+        stubSaveAllReturnsInput();
+        given(evaluationSheetRepository.findByThesisTopicIdInAndType(eq(List.of(TOPIC_DB_ID)), eq(EvaluationType.ADVISOR)))
+                .willReturn(List.of(s));
+        given(defenseEvaluationService.hasDefenseAssignment(TOPIC_DB_ID)).willReturn(true);
+
+        assertAppException(() -> supervisorGradeService.submit(SHEET_ID,
+                        request(COMMENT, score(C1_ID, "5.0"), score(C2_ID, "5.5"))),
+                ErrorCode.ADVISOR_SCORE_BELOW_PASS_IN_DEFENSE);
+
+        assertThat(t.getStatus()).isEqualTo(TopicStatus.IN_PROGRESS);
+        assertThat(t.getDisqualificationReason()).isNull();
+        verify(thesisScoreService, never()).updateAdvisorScore(any(), any());
+        verify(thesisTopicService, never()).save(any());
+    }
+
+    // submit(UUID sheetPublicId, EvaluationSheetRequest request)
+    @Test
+    @UnitTestCase(id = "UTC057", method = "submit", type = Type.ABNORMAL,
+            precondition = "Topic \"Hệ thống quản lý đồ án tốt nghiệp\" of student Nguyễn Văn An has passed the review " +
+                    "(STAGE_5_REVIEW_PASSED, ready for defense). Lecturer Lê Trung Đức (GV001) is the only advisor " +
+                    "and owns a submitted sheet with score 7.9. No council deadline",
+            input = "sheetPublicId = 01900000-0000-7000-8000-000000000501\n" +
+                    "request.generalComment = \"Sinh viên hoàn thành tốt đề tài\"\n" +
+                    "request.details = [{criteriaId: \"Thái độ làm việc\", score: 5.0}, {criteriaId: \"Chất lượng báo cáo\", score: 5.5}]",
+            returns = "Throw AppException ADVISOR_SCORE_BELOW_PASS_IN_DEFENSE (3221). The topic stays IN_PROGRESS and is not saved")
+    void UTC057_submit_reviewPassedScoreBelowPass_throwAdvisorScoreBelowPassInDefense() {
+        loginAs(teacher);
+        ThesisTopic t = inProgressTopic(ThesisStage.STAGE_5_REVIEW_PASSED);
+        EvaluationSheet s = stubSubmittableSheet(t, EvaluationSheetStatus.SUBMITTED, "7.9", List.of());
+        stubNoDeadline();
+        stubSaveAllReturnsInput();
+        given(evaluationSheetRepository.findByThesisTopicIdInAndType(eq(List.of(TOPIC_DB_ID)), eq(EvaluationType.ADVISOR)))
+                .willReturn(List.of(s));
+
+        assertAppException(() -> supervisorGradeService.submit(SHEET_ID,
+                        request(COMMENT, score(C1_ID, "5.0"), score(C2_ID, "5.5"))),
+                ErrorCode.ADVISOR_SCORE_BELOW_PASS_IN_DEFENSE);
+
+        assertThat(t.getStatus()).isEqualTo(TopicStatus.IN_PROGRESS);
+        verify(thesisScoreService, never()).updateAdvisorScore(any(), any());
+        verify(thesisTopicService, never()).save(any());
+    }
+
+    // submit(UUID sheetPublicId, EvaluationSheetRequest request)
+    @Test
+    @UnitTestCase(id = "UTC058", method = "submit", type = Type.NORMAL,
+            precondition = "Topic \"Hệ thống quản lý đồ án tốt nghiệp\" of student Nguyễn Văn An is at STAGE_4_REPORT_APPROVED and " +
+                    "has already been assigned to a defense council. Lecturer Lê Trung Đức (GV001) is the only advisor " +
+                    "and owns a submitted sheet with score 5.2. No council deadline",
+            input = "sheetPublicId = 01900000-0000-7000-8000-000000000501\n" +
+                    "request.generalComment = \"Sinh viên hoàn thành tốt đề tài\"\n" +
+                    "request.details = [{criteriaId: \"Thái độ làm việc\", score: 8.5}, {criteriaId: \"Chất lượng báo cáo\", score: 7.0}]",
+            returns = "The sheet is resubmitted with total score 7.9, the topic stays IN_PROGRESS and the response has " +
+                    "scoreFloorLocked = true")
+    void UTC058_submit_assignedToCouncilScorePass_submitSuccessfully() {
+        loginAs(teacher);
+        ThesisTopic t = inProgressTopic(ThesisStage.STAGE_4_REPORT_APPROVED);
+        EvaluationSheet s = stubSubmittableSheet(t, EvaluationSheetStatus.SUBMITTED, "5.2", List.of());
+        stubNoDeadline();
+        stubSaveAllReturnsInput();
+        given(evaluationSheetRepository.findByThesisTopicIdInAndType(eq(List.of(TOPIC_DB_ID)), eq(EvaluationType.ADVISOR)))
+                .willReturn(List.of(s));
+        given(defenseEvaluationService.hasDefenseAssignment(TOPIC_DB_ID)).willReturn(true);
+
+        EvaluationSheetResponse response = supervisorGradeService.submit(SHEET_ID,
+                request(COMMENT, score(C1_ID, "8.5"), score(C2_ID, "7.0")));
+
+        assertThat(s.getStatus()).isEqualTo(EvaluationSheetStatus.SUBMITTED);
+        assertThat(s.getTotalScore()).isEqualByComparingTo("7.9");
+        assertThat(t.getStatus()).isEqualTo(TopicStatus.IN_PROGRESS);
+        assertThat(response.getScoreFloorLocked()).isTrue();
+        verify(thesisTopicService, never()).save(any());
+    }
+
     // Đề tài của sinh viên Nguyễn Văn An đang bị đình chỉ với lý do cho trước
     private ThesisTopic disqualifiedTopic(String reason) {
         ThesisTopic t = topic(TOPIC_DB_ID, TOPIC_ID, student("2251061001", account(200L, "Nguyễn Văn", "An")),

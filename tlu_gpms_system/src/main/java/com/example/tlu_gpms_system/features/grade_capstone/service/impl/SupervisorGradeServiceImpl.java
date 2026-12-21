@@ -295,6 +295,14 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
         // Đi qua ThesisScoreService để khóa dòng điểm, tránh ghi đè điểm Phản biện / Hội đồng chấm cùng lúc
         BigDecimal advisorScore = AdvisorGradingRules.advisorScore(topic,
                 evaluationSheetRepository.findByThesisTopicIdInAndType(List.of(topic.getId()), SHEET_TYPE));
+        // Sinh viên đã vào phản biện / ra Hội đồng: không cho điểm hướng dẫn xuống dưới mức đạt.
+        // Ném lỗi để rollback cả lần nộp (phiếu, điểm cũ và trạng thái đề tài giữ nguyên)
+        if (advisorScore != null && !ScoreConstants.isPassed(advisorScore)
+                && AdvisorGradingRules.isScoreFloorLocked(topic, defenseEvaluationService.hasDefenseAssignment(topic.getId()))) {
+            throw new AppException(ErrorCode.ADVISOR_SCORE_BELOW_PASS_IN_DEFENSE, String.format(
+                    "Điểm hướng dẫn sẽ là %s, thấp hơn mức đạt %s. Sinh viên đã vào phản biện / ra Hội đồng nên không thể lưu điểm này",
+                    advisorScore, ScoreConstants.PASS_SCORE));
+        }
         thesisScoreService.updateAdvisorScore(topic, advisorScore);
         // Xét lại điểm bảo vệ / điểm Tổng kết (QĐ1305) nếu sinh viên đã được gán Hội đồng
         defenseEvaluationService.recalculateByTopicId(topic.getId());
@@ -526,7 +534,11 @@ public class SupervisorGradeServiceImpl implements SupervisorGradeService {
         SemesterDeadline councilDeadline = findCouncilDeadline(topic);
         GradingReadonlyReason reason = AdvisorGradingRules.resolve(topic, hasSubmittedFinalReport(topic),
                 councilDeadline, true, now);
-        return EvaluationSheetAssembler.toSheetResponse(sheet, criteria, details, councilDeadline, reason, now);
+        EvaluationSheetResponse response =
+                EvaluationSheetAssembler.toSheetResponse(sheet, criteria, details, councilDeadline, reason, now);
+        response.setScoreFloorLocked(AdvisorGradingRules.isScoreFloorLocked(topic,
+                defenseEvaluationService.hasDefenseAssignment(topic.getId())));
+        return response;
     }
 
     /**

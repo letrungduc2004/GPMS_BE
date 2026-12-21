@@ -69,4 +69,10 @@ public interface DefenseEvaluationService {
      * Dùng để quyết định sinh viên đã được xem điểm Hội đồng / Tổng kết. Không đặt @PreAuthorize (gọi nội bộ).
      */
     boolean isDefenseCompleted(Long topicId);
+
+    /**
+     * Đề tài đã được TBM gán vào Hội đồng / phân GVPB chưa (có DefenseAssignment).
+     * Dùng để chặn GVHD sửa điểm hướng dẫn xuống dưới mức đạt khi sinh viên đã vào phản biện. Không đặt @PreAuthorize (gọi nội bộ).
+     */
+    boolean hasDefenseAssignment(Long topicId);
 }

@@ -22,22 +22,24 @@ public final class StudentQueryHelper {
     }
 
     // Bộ lọc "Trạng thái" (mã StudentListStatus): tên ThesisStage -> lọc theo giai đoạn;
-    // DISQUALIFIED / CANCELLED -> lọc theo TopicStatus; STAGE_1_ADVISOR_REQUESTED -> đã gửi đơn đăng ký GVHD
+    // DISQUALIFIED / CANCELLED -> lọc theo TopicStatus; trạng thái chỉ có khi hiển thị
+    // (STAGE_1_ADVISOR_REQUESTED = đã gửi đơn đăng ký GVHD, FAILED_REVIEW = không đạt phản biện) -> lọc thẳng theo mã
     public static StatusFilter parseStatusFilter(String status) {
         String key = status == null ? "" : TextNormalizer.toUpperKey(status);
         if (key.isEmpty()) {
-            return new StatusFilter(null, null, false);
+            return new StatusFilter(null, null, null);
         }
         for (ThesisStage stage : ThesisStage.values()) {
             if (stage.name().equals(key)) {
-                return new StatusFilter(stage, null, false);
+                return new StatusFilter(stage, null, null);
             }
         }
         if (TopicStatus.DISQUALIFIED.name().equals(key) || TopicStatus.CANCELLED.name().equals(key)) {
-            return new StatusFilter(null, TopicStatus.valueOf(key), false);
+            return new StatusFilter(null, TopicStatus.valueOf(key), null);
         }
-        if (StudentListStatus.STAGE_1_ADVISOR_REQUESTED.name().equals(key)) {
-            return new StatusFilter(null, null, true);
+        if (StudentListStatus.STAGE_1_ADVISOR_REQUESTED.name().equals(key)
+                || StudentListStatus.FAILED_REVIEW.name().equals(key)) {
+            return new StatusFilter(null, null, StudentListStatus.valueOf(key));
         }
         throw new AppException(ErrorCode.STUDENT_STATUS_FILTER_INVALID);
     }
@@ -79,7 +81,8 @@ public final class StudentQueryHelper {
         return value.isEmpty() ? null : value;
     }
 
-    // Bộ lọc trạng thái đã parse: tối đa 1 trong 3 có giá trị (stage khác null, topicStatus khác null, advisorRequested = true)
-    public record StatusFilter(ThesisStage stage, TopicStatus topicStatus, boolean advisorRequested) {
+    // Bộ lọc trạng thái đã parse: tối đa 1 trong 3 khác null.
+    // displayOnlyStatus: trạng thái chỉ có ở cột hiển thị (không phải ThesisStage / TopicStatus)
+    public record StatusFilter(ThesisStage stage, TopicStatus topicStatus, StudentListStatus displayOnlyStatus) {
     }
 }

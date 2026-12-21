@@ -1,5 +1,6 @@
 package com.example.tlu_gpms_system.features.account.enums;
 
+import com.example.tlu_gpms_system.features.defense.enums.DefenseStatus;
 import com.example.tlu_gpms_system.features.outline.enums.ThesisStage;
 import com.example.tlu_gpms_system.features.outline.enums.TopicStatus;
 import lombok.Getter;
@@ -11,6 +12,8 @@ import lombok.RequiredArgsConstructor;
 // Khác dữ liệu gốc ở 2 chỗ:
 // - STAGE_1_REGISTERING_ADVISOR nhưng đã có đơn đăng ký GVHD còn hiệu lực -> STAGE_1_ADVISOR_REQUESTED
 // - STAGE_2_TOPIC_CONFIRMED nhưng chưa có tên đề tài (TBM chốt danh sách GVHD đẩy thẳng lên Giai đoạn 2) -> STAGE_1_ADVISOR_ASSIGNED
+// - Trượt phản biện (defense_assignment.defense_status = FAILED_REVIEW): đề tài vẫn IN_PROGRESS và giữ STAGE_4
+//   để GVPB còn sửa phiếu được, nên hiển thị riêng -> FAILED_REVIEW
 @Getter
 @RequiredArgsConstructor
 public enum StudentListStatus {
@@ -20,6 +23,7 @@ public enum StudentListStatus {
     STAGE_2_TOPIC_CONFIRMED(ThesisStage.STAGE_2_TOPIC_CONFIRMED.getDescription()),
     STAGE_3_OUTLINE_APPROVED(ThesisStage.STAGE_3_OUTLINE_APPROVED.getDescription()),
     STAGE_4_REPORT_APPROVED(ThesisStage.STAGE_4_REPORT_APPROVED.getDescription()),
+    FAILED_REVIEW(DefenseStatus.FAILED_REVIEW.getDescription()),
     STAGE_5_REVIEW_PASSED(ThesisStage.STAGE_5_REVIEW_PASSED.getDescription()),
     STAGE_6_DEFENSE_COMPLETED(ThesisStage.STAGE_6_DEFENSE_COMPLETED.getDescription()),
     DISQUALIFIED(TopicStatus.DISQUALIFIED.getDescription()),

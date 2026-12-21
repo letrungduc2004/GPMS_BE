@@ -27,6 +27,8 @@ import java.util.stream.Collectors;
  * - Nộp phiếu với điểm < PASS_SCORE thì đề tài bị đình chỉ (trượt), không được phản biện.
  * - Phiếu đã nộp vẫn sửa và nộp lại được cho đến khi khóa, kể cả khi đề tài bị đình chỉ do chính điểm hướng dẫn;
  *   nộp lại đạt PASS_SCORE thì đề tài trở lại đang thực hiện. Đình chỉ vì lý do khác thì phiếu chỉ còn xem.
+ * - Sinh viên đã vào phản biện (đã được gán Hội đồng / phân GVPB) hoặc đã đạt phản biện thì GVHD vẫn sửa được phiếu
+ *   nhưng điểm hướng dẫn phải đạt PASS_SCORE (không cho trượt khi sinh viên đã được ra Hội đồng).
  * - Khóa sau endDate của mốc TO_CHUC_HOI_DONG_BAO_VE của học kỳ (chung cả khoa); học kỳ chưa có mốc thì chưa khóa.
  * Lý do chỉ xem xét theo thứ tự ưu tiên: trạng thái đề tài -> khóa theo mốc hội đồng -> rubric của học kỳ.
  */
@@ -152,6 +154,14 @@ public final class AdvisorGradingRules {
             return reason;
         }
         return templateAvailable ? null : GradingReadonlyReason.TEMPLATE_NOT_ASSIGNED;
+    }
+
+    /**
+     * Sinh viên đã vào phản biện / ra Hội đồng: đã được gán Hội đồng (có DefenseAssignment) hoặc đã đạt phản biện.
+     * Khi đó điểm hướng dẫn nộp lên không được dưới PASS_SCORE.
+     */
+    public static boolean isScoreFloorLocked(ThesisTopic topic, boolean hasDefenseAssignment) {
+        return hasDefenseAssignment || topic.getCurrentStage() == ThesisStage.STAGE_5_REVIEW_PASSED;
     }
 
     /**
