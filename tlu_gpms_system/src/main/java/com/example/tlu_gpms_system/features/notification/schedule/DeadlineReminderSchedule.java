@@ -20,7 +20,8 @@ public class DeadlineReminderSchedule {
      *     nhắc lại 1 lần nếu giờ kết thúc mốc bị dời.
      * Mỗi lần nhắc được ghi vào deadline_reminder_log để không gửi trùng.
      */
-    @Scheduled(cron = "0 */15 * * * ?")
+    //@Scheduled(cron = "0 */15 * * * ?")
+    @Scheduled(cron = "0 */2 * * * ?") // Đổi thành: 2 phút/lần
     public void scheduleDeadlineReminders() {
         try {
             deadlineReminderService.sendDeadlineReminders();
